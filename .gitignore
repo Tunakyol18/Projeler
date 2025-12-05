@@ -1,0 +1,12 @@
+# Godot 4+ specific ignores
+.godot/
+# Godot gereksizleri
+.godot/
+*.tmp
+export_presets.cfg
+
+# Python gereksizleri
+__pycache__/
+*.pyc
+venv/
+.env

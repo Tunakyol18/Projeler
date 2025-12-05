@@ -1,0 +1,423 @@
+[gd_scene load_steps=39 format=3 uid="uid://b53nuggs2k747"]
+
+[ext_resource type="Script" path="res://main.gd" id="1_e7ahr"]
+[ext_resource type="Texture2D" uid="uid://c181gusg1rpo5" path="res://oyunpngleri/arkaplan.jpg" id="2_6tqeb"]
+[ext_resource type="Texture2D" uid="uid://dk3ww1mgevmf3" path="res://oyunpngleri/Start-Photoroom.png" id="2_v8i35"]
+[ext_resource type="Texture2D" uid="uid://bhj60lhps0lge" path="res://oyunpngleri/Faster-Photoroom.png" id="3_pa8k7"]
+[ext_resource type="Texture2D" uid="uid://cddxiqwek6igw" path="res://oyunpngleri/kalp (3).png" id="3_pxpjf"]
+[ext_resource type="Texture2D" uid="uid://c48p11uxkv8vo" path="res://oyunpngleri/Completed-Photoroom.png" id="4_fmv7m"]
+[ext_resource type="Texture2D" uid="uid://dpec4i5xb3cmg" path="res://oyunpngleri/GameOver.png" id="4_llp87"]
+[ext_resource type="Texture2D" uid="uid://bmj3bo7nissaf" path="res://oyunpngleri/Kalkan.png" id="4_m1u7v"]
+[ext_resource type="Texture2D" uid="uid://cvn1k8atx8vln" path="res://hits/hit (0).png" id="5_8x52o"]
+[ext_resource type="Texture2D" uid="uid://hvwrbohii4e6" path="res://oyunpngleri/Restartkücük.png" id="5_q23xq"]
+[ext_resource type="Texture2D" uid="uid://cuoxtalexxurg" path="res://oyunpngleri/Homeküçük.png" id="6_5g5xg"]
+[ext_resource type="Texture2D" uid="uid://bibwnkxevtkap" path="res://hits/hit (1).png" id="6_d7c8j"]
+[ext_resource type="Texture2D" uid="uid://cjw8xsim41ii6" path="res://hits/hit (2).png" id="7_5ruql"]
+[ext_resource type="Texture2D" uid="uid://cpsmqfwldrqow" path="res://hits/hit (3).png" id="8_iefpt"]
+[ext_resource type="Texture2D" uid="uid://dvma0i6pdyfvu" path="res://hits/hit (4).png" id="9_ey8dg"]
+[ext_resource type="Texture2D" uid="uid://dexee4jonhwat" path="res://hits/hit (5).png" id="10_12b5r"]
+[ext_resource type="Texture2D" uid="uid://by1s7d5nwx30t" path="res://hits/hit (6).png" id="11_hexrn"]
+[ext_resource type="FontFile" uid="uid://davweqb7owv88" path="res://Fonts/ArchivoBlack-Regular.ttf" id="11_ii3hs"]
+[ext_resource type="Texture2D" uid="uid://y410vci1bh47" path="res://hits/hit (7).png" id="12_51myo"]
+[ext_resource type="Texture2D" uid="uid://bgsaj6jy254mi" path="res://hits/hit (9).png" id="13_0wfvr"]
+[ext_resource type="Texture2D" uid="uid://d21my2nnecxpu" path="res://hits/hit (8).png" id="13_2pjc6"]
+[ext_resource type="Texture2D" uid="uid://csk56m2g1mbao" path="res://oyunpngleri/hitpanel.png" id="14_3ugaf"]
+[ext_resource type="Texture2D" uid="uid://cc7rfhcjg67i3" path="res://hits/pERFECT.png" id="14_b07m5"]
+[ext_resource type="Texture2D" uid="uid://efwkki7p5j2k" path="res://oyunpngleri/2XScore.png" id="16_f2c44"]
+[ext_resource type="Texture2D" uid="uid://bekxmowt7cmn3" path="res://oyunpngleri/3XScore.png" id="17_f5oia"]
+[ext_resource type="Texture2D" uid="uid://djpxveiiykv83" path="res://oyunpngleri/GhostMode.png" id="18_p3vgs"]
+[ext_resource type="Texture2D" uid="uid://cdrol7enbag78" path="res://oyunpngleri/altpanel.png" id="22_he63q"]
+[ext_resource type="Texture2D" uid="uid://oxxevjs726h6" path="res://oyunpngleri/SkorKutusu.png" id="25_dohgo"]
+[ext_resource type="FontFile" uid="uid://bgmi1iceqph8e" path="res://Fonts/Micro5-Regular.ttf" id="26_m4aux"]
+[ext_resource type="Texture2D" uid="uid://dxqgcwg4tct8a" path="res://oyunpngleri/NewBestGorseli.png" id="28_kpk28"]
+[ext_resource type="Texture2D" uid="uid://rnio7qd3fvum" path="res://oyunpngleri/PauseButtonu.png" id="29_j5a53"]
+[ext_resource type="Texture2D" uid="uid://b8rnpxr2trl6v" path="res://oyunpngleri/ResumeButtonu.png" id="30_qdj7s"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_gj74d"]
+size = Vector2(158, 148)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_v5ylx"]
+size = Vector2(137.886, 39.955)
+
+[sub_resource type="LabelSettings" id="LabelSettings_kh0io"]
+line_spacing = 1.0
+font = ExtResource("26_m4aux")
+font_size = 110
+font_color = Color(0.0156863, 0.172549, 0.380392, 1)
+outline_size = 11
+shadow_color = Color(0, 0, 0, 0.729412)
+
+[sub_resource type="LabelSettings" id="LabelSettings_eyq8b"]
+font = ExtResource("11_ii3hs")
+font_size = 64
+font_color = Color(0, 0.376471, 0.631373, 1)
+outline_size = 10
+shadow_size = 10
+shadow_color = Color(0.00392157, 1, 0.827451, 1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_4ea4u"]
+font = ExtResource("11_ii3hs")
+font_size = 40
+font_color = Color(1, 1, 0.682353, 1)
+outline_size = 7
+outline_color = Color(0.494118, 0.490196, 0, 1)
+
+[sub_resource type="Environment" id="Environment_van20"]
+background_mode = 3
+glow_enabled = true
+glow_intensity = 1.5
+glow_strength = 1.1
+glow_blend_mode = 1
+
+[node name="main" type="Node2D"]
+position = Vector2(5, 9)
+script = ExtResource("1_e7ahr")
+seviye_resimleri = Array[Texture2D]([ExtResource("2_v8i35"), ExtResource("3_pa8k7"), ExtResource("4_fmv7m")])
+hit_rakam_resimleri = Array[Texture2D]([ExtResource("5_8x52o"), ExtResource("6_d7c8j"), ExtResource("7_5ruql"), ExtResource("8_iefpt"), ExtResource("9_ey8dg"), ExtResource("10_12b5r"), ExtResource("11_hexrn"), ExtResource("12_51myo"), ExtResource("13_2pjc6"), ExtResource("13_0wfvr")])
+perfect_resmi = ExtResource("14_b07m5")
+carpan_resimleri = Array[Texture2D]([ExtResource("16_f2c44"), ExtResource("17_f5oia")])
+mor_ok_uyari_resmi = ExtResource("18_p3vgs")
+
+[node name="ArkaPlan" type="TextureRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -5.0
+offset_top = -9.0
+offset_right = 715.0
+offset_bottom = 1271.0
+grow_horizontal = 2
+grow_vertical = 2
+scale = Vector2(1.00064, 0.999766)
+texture = ExtResource("2_6tqeb")
+expand_mode = 1
+
+[node name="Kalp" type="Sprite2D" parent="."]
+position = Vector2(357, 685)
+scale = Vector2(0.729848, 0.729848)
+texture = ExtResource("3_pxpjf")
+
+[node name="KalpAlani" type="Area2D" parent="Kalp"]
+visible = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Kalp/KalpAlani"]
+shape = SubResource("RectangleShape2D_gj74d")
+
+[node name="KalkanMerkezi" type="Node2D" parent="."]
+position = Vector2(357, 685)
+
+[node name="KalkanGörseli" type="Sprite2D" parent="KalkanMerkezi"]
+position = Vector2(2, -64)
+scale = Vector2(0.950062, 0.750844)
+texture = ExtResource("4_m1u7v")
+
+[node name="Area2D" type="Area2D" parent="KalkanMerkezi/KalkanGörseli"]
+position = Vector2(-2.10513, 85.2374)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="KalkanMerkezi/KalkanGörseli/Area2D"]
+visible = false
+position = Vector2(-1.05258, -83.9055)
+shape = SubResource("RectangleShape2D_v5ylx")
+
+[node name="Timer" type="Timer" parent="."]
+autostart = true
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="Control" type="Control" parent="UI"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="SkorCercevesi" type="TextureRect" parent="UI/Control"]
+custom_minimum_size = Vector2(234, 0)
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -271.0
+offset_top = 91.0
+offset_right = 45.0
+offset_bottom = 212.0
+grow_horizontal = 0
+scale = Vector2(0.853909, 0.853909)
+texture = ExtResource("25_dohgo")
+
+[node name="SkorEtiketi" type="Label" parent="UI/Control/SkorCercevesi"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -269.157
+offset_top = -0.999985
+offset_right = 10.8434
+offset_bottom = 111.0
+grow_horizontal = 0
+scale = Vector2(0.977049, 0.977049)
+text = "000000"
+label_settings = SubResource("LabelSettings_kh0io")
+
+[node name="UstPanel" type="TextureRect" parent="UI/Control"]
+clip_contents = true
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -640.0
+offset_top = -768.0
+offset_right = 640.0
+offset_bottom = 13.0
+grow_horizontal = 2
+grow_vertical = 2
+scale = Vector2(0.643884, 0.643884)
+pivot_offset = Vector2(640, 349)
+texture = ExtResource("14_3ugaf")
+
+[node name="BilgiGorseli" type="TextureRect" parent="UI/Control/UstPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+scale = Vector2(0.389491, 0.389491)
+pivot_offset = Vector2(640, 390.5)
+expand_mode = 1
+stretch_mode = 5
+
+[node name="HitGorseli" type="TextureRect" parent="UI/Control/UstPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 9.4516
+offset_top = -1.9949
+offset_right = 9.45166
+offset_bottom = -1.99487
+grow_horizontal = 2
+grow_vertical = 2
+scale = Vector2(0.350668, 0.350668)
+pivot_offset = Vector2(640, 390.5)
+expand_mode = 1
+stretch_mode = 3
+
+[node name="AcilDurumButonu" type="TextureButton" parent="UI/Control"]
+modulate = Color(0.121569, 0.105882, 0.109804, 1)
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 184.0
+offset_top = -189.0
+offset_right = -183.0
+offset_bottom = -97.0
+grow_horizontal = 2
+grow_vertical = 0
+pivot_offset = Vector2(177.5, 46)
+texture_normal = ExtResource("22_he63q")
+ignore_texture_size = true
+stretch_mode = 0
+
+[node name="Canlar" type="HBoxContainer" parent="UI/Control"]
+layout_mode = 1
+offset_left = 20.0
+offset_top = 20.0
+offset_right = 236.0
+offset_bottom = 60.0
+scale = Vector2(1.47249, 1.47249)
+
+[node name="can" type="TextureRect" parent="UI/Control/Canlar"]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+texture = ExtResource("3_pxpjf")
+expand_mode = 1
+
+[node name="can2" type="TextureRect" parent="UI/Control/Canlar"]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+texture = ExtResource("3_pxpjf")
+expand_mode = 1
+
+[node name="can3" type="TextureRect" parent="UI/Control/Canlar"]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+texture = ExtResource("3_pxpjf")
+expand_mode = 1
+
+[node name="can4" type="TextureRect" parent="UI/Control/Canlar"]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+texture = ExtResource("3_pxpjf")
+expand_mode = 1
+
+[node name="can5" type="TextureRect" parent="UI/Control/Canlar"]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+texture = ExtResource("3_pxpjf")
+expand_mode = 1
+
+[node name="BitirPaneli" type="ColorRect" parent="UI"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 1
+color = Color(0, 0, 0, 0.545098)
+
+[node name="GameOverBaslik" type="TextureRect" parent="UI/BitirPaneli"]
+layout_mode = 0
+offset_left = 47.0
+offset_top = 290.0
+offset_right = 1207.0
+offset_bottom = 433.0
+scale = Vector2(0.547982, 0.547982)
+mouse_filter = 2
+texture = ExtResource("4_llp87")
+
+[node name="RestartButton" type="TextureButton" parent="UI/BitirPaneli"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -180.0
+offset_top = -190.0
+offset_right = -30.0
+offset_bottom = -30.0
+grow_horizontal = 0
+grow_vertical = 0
+texture_normal = ExtResource("5_q23xq")
+
+[node name="HomeButton" type="TextureButton" parent="UI/BitirPaneli"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 30.0
+offset_top = -190.0
+offset_right = 180.0
+offset_bottom = -30.0
+grow_vertical = 0
+texture_normal = ExtResource("6_5g5xg")
+
+[node name="NewBestGorsel" type="TextureRect" parent="UI/BitirPaneli"]
+layout_mode = 0
+offset_left = 91.0
+offset_top = 719.0
+offset_right = 1041.0
+offset_bottom = 902.0
+scale = Vector2(0.563752, 0.563752)
+texture = ExtResource("28_kpk28")
+
+[node name="SonucSkorLabel" type="Label" parent="UI/BitirPaneli"]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -75.0
+offset_top = 176.0
+offset_right = 75.0
+offset_bottom = 250.0
+grow_horizontal = 2
+grow_vertical = 2
+label_settings = SubResource("LabelSettings_eyq8b")
+
+[node name="RekorSkorLabel" type="Label" parent="UI/BitirPaneli"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -79.0
+offset_top = -158.0
+offset_right = 79.0
+offset_bottom = -110.0
+grow_horizontal = 2
+grow_vertical = 2
+label_settings = SubResource("LabelSettings_4ea4u")
+
+[node name="PauseButton" type="TextureButton" parent="UI"]
+process_mode = 3
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -82.0
+offset_top = 10.0
+offset_right = -10.0
+offset_bottom = 82.0
+grow_horizontal = 0
+texture_normal = ExtResource("29_j5a53")
+
+[node name="DurdurmaPaneli" type="ColorRect" parent="UI"]
+process_mode = 2
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0.0392157, 0.470588)
+
+[node name="PauseHomeButton" type="TextureButton" parent="UI/DurdurmaPaneli"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 30.0
+offset_top = -190.0
+offset_right = 180.0
+offset_bottom = -30.0
+grow_vertical = 0
+texture_normal = ExtResource("6_5g5xg")
+
+[node name="PauseRestartButton" type="TextureButton" parent="UI/DurdurmaPaneli"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -180.0
+offset_top = -190.0
+offset_right = -30.0
+offset_bottom = -30.0
+grow_horizontal = 0
+grow_vertical = 0
+texture_normal = ExtResource("5_q23xq")
+
+[node name="ResumeButton" type="TextureButton" parent="UI/DurdurmaPaneli"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -82.0
+offset_top = 9.0
+offset_right = -10.0
+offset_bottom = 81.0
+grow_horizontal = 0
+texture_normal = ExtResource("30_qdj7s")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_van20")
+
+[connection signal="area_entered" from="Kalp/KalpAlani" to="." method="_on_kalp_alani_area_entered"]
+[connection signal="area_entered" from="KalkanMerkezi/KalkanGörseli/Area2D" to="." method="_on_area_2d_area_entered"]
+[connection signal="timeout" from="Timer" to="." method="_on_timer_timeout"]
+[connection signal="pressed" from="UI/BitirPaneli/RestartButton" to="." method="_on_restart_button_pressed"]
+[connection signal="pressed" from="UI/BitirPaneli/HomeButton" to="." method="_on_home_button_pressed"]
+[connection signal="pressed" from="UI/PauseButton" to="." method="_on_pause_button_pressed"]
+[connection signal="pressed" from="UI/DurdurmaPaneli/PauseHomeButton" to="." method="_on_pause_home_button_pressed"]
+[connection signal="pressed" from="UI/DurdurmaPaneli/PauseRestartButton" to="." method="_on_pause_restart_button_pressed"]
+[connection signal="pressed" from="UI/DurdurmaPaneli/ResumeButton" to="." method="_on_resume_button_pressed"]
