@@ -67,6 +67,11 @@ var ok_kalibi = preload("res://Ok.tscn")
 var ekran_genisligi
 var ekran_yuksekligi
 
+const SPAWN_UST_MESAFE = 220      # Üstten ne kadar aşağıda doğsun?
+const SPAWN_ALT_MESAFE = 140      # Alttan ne kadar yukarıda doğsun?
+const SPAWN_YAN_TAŞMA = 50        # Ekranın sağından/solundan ne kadar dışarıda doğsun?
+const SPAWN_MERKEZ_SAPMA = 45     # Y ekseninde tam ortadan ne kadar kaysın?
+
 func _ready():
 	ekran_genisligi = get_viewport_rect().size.x
 	ekran_yuksekligi = get_viewport_rect().size.y
@@ -187,24 +192,24 @@ func yon_hesapla(vektor):
 func _on_timer_timeout():
 	if not oyun_basladi or oyun_bitti: return
 	
-	# Görünmezlik kontrolü
+	# ... (Görünmezlik ve Mor ok bekleme kısımları aynen kalsın) ...
 	if gorunmezlik_kalan_ok > 0:
 		gorunmezlik_kalan_ok -= 1
 		if gorunmezlik_kalan_ok <= 0:
 			var tween = create_tween()
 			tween.tween_property(kalkan_kolu, "modulate:a", 1.0, 0.5)
 
-	# Mor Ok Cezası kontrolü
 	if mor_ok_bekleme_sayaci > 0:
 		mor_ok_bekleme_sayaci -= 1
 
-	# OK OLUŞTURMA
+	# --- BURASI DEĞİŞTİ ---
 	var yeni_ok = ok_kalibi.instantiate()
-	yeni_ok.position = rastgele_konum_sec()
-	yeni_ok.hedef_konum = kalp_hedefi.position
-	yeni_ok.hiz = guncel_ok_hizi
 	
-	# TİP SEÇİMİ
+	# ESKİ KODLARI SİL (position = ..., hedef_konum = ... vb.)
+	# YERİNE SADECE BUNU YAZ:
+	yeni_ok.baslat(rastgele_konum_sec(), kalp_hedefi.position, guncel_ok_hizi)
+	
+	# --- TİP SEÇİMİ (AYNEN KALIYOR) ---
 	if gelecek_yesil_ok_sayisi > 0:
 		yeni_ok.add_to_group("yesil_ok")
 		yeni_ok.modulate = Color.GREEN 
@@ -222,52 +227,68 @@ func _on_timer_timeout():
 	
 	add_child(yeni_ok)
 
-# --- ÇARPIŞMA VE HASAR ---
+# --- ÇARPIŞMA YÖNETİMİ (REFACTORED) ---
 
 func _on_area_2d_area_entered(area):
-	if area.is_in_group("oklar"):
-		area.set_deferred("monitoring", false)
-		
-		# 1. MOR OK
-		if area.is_in_group("mor_ok"):
-			area.queue_free()
-			var tween = create_tween()
-			tween.tween_property(kalkan_kolu, "modulate:a", 0.0, 0.3)
-			gorunmezlik_kalan_ok = 10
-			if mor_ok_uyari_resmi: level_mesaj_goster(mor_ok_uyari_resmi)
-			combo_sayisi += 1
-			ulti_sayaci += 1
-			hit_goster_guncelle()
+	if not area.is_in_group("oklar"): return
+	
+	# Çarpışma algılandı, tekrar tetiklenmesin diye kapatıyoruz
+	area.set_deferred("monitoring", false)
+	
+	if area.is_in_group("mor_ok"):
+		mor_ok_etkilesimi(area)
+	elif area.is_in_group("yesil_ok"):
+		yesil_ok_etkilesimi(area)
+	elif area.is_in_group("beyaz_ok"):
+		beyaz_ok_etkilesimi(area)
 
-		# 2. YEŞİL OK
-		elif area.is_in_group("yesil_ok"):
-			can_kazan()
-			area.queue_free()
-			combo_sayisi += 1
-			ulti_sayaci += 1
-			hit_goster_guncelle()
-			
-		# 3. BEYAZ OK
-		elif area.is_in_group("beyaz_ok"):
-			var carpan = 1
-			if can == 2: carpan = 2
-			elif can == 1: carpan = 3
-			
-			skor += 10 * carpan
-			skor_etiketi.text = "%06d" % skor
-			area.queue_free()
-			
-			combo_sayisi += 1
-			if sfx_player and ses_vurus:
-				sfx_player.stream = ses_vurus
-				sfx_player.play()
-			
-			ulti_sayaci += 1
-			if ulti_sayaci >= 50:
-				butonu_aktif_et()
-			
-			hit_goster_guncelle()
-			seviye_kontrol()
+# --- YARDIMCI FONKSİYONLAR ---
+
+func mor_ok_etkilesimi(ok):
+	ok.queue_free()
+	
+	# Görsel Efekt
+	var tween = create_tween()
+	tween.tween_property(kalkan_kolu, "modulate:a", 0.0, 0.3)
+	
+	# Mantık
+	gorunmezlik_kalan_ok = 10
+	if mor_ok_uyari_resmi: level_mesaj_goster(mor_ok_uyari_resmi)
+	
+	combo_ve_ulti_arttir()
+
+func yesil_ok_etkilesimi(ok):
+	can_kazan()
+	ok.queue_free()
+	combo_ve_ulti_arttir()
+
+func beyaz_ok_etkilesimi(ok):
+	# Skor Hesaplama
+	var carpan = 1
+	if can == 2: carpan = 2
+	elif can == 1: carpan = 3
+	
+	skor += 10 * carpan
+	skor_etiketi.text = "%06d" % skor
+	ok.queue_free()
+	
+	# Ses ve Combo
+	if sfx_player and ses_vurus:
+		sfx_player.stream = ses_vurus
+		sfx_player.play()
+	
+	combo_ve_ulti_arttir() # Bunu aşağıda tanımladım, tekrar eden kodu önler
+	seviye_kontrol()
+
+# Tekrar eden kodları da birleştirdim:
+func combo_ve_ulti_arttir():
+	combo_sayisi += 1
+	ulti_sayaci += 1
+	
+	if ulti_sayaci >= 50:
+		butonu_aktif_et()
+		
+	hit_goster_guncelle()
 
 func _on_kalp_alani_area_entered(area):
 	if area.is_in_group("oklar"):
@@ -424,11 +445,20 @@ func seviye_kontrol():
 func rastgele_konum_sec():
 	var kenar = randi() % 4
 	var pos = Vector2()
+	
 	match kenar:
-		0: pos = Vector2(ekran_genisligi / 2, 220)
-		1: pos = Vector2(ekran_genisligi / 2, ekran_yuksekligi - 140)
-		2: pos = Vector2(-50, ekran_yuksekligi / 2 + 45)
-		3: pos = Vector2(ekran_genisligi + 50, ekran_yuksekligi / 2 + 45)
+		0: # ÜST KENAR (Yatayda orta, Dikeyde belirlenen mesafe)
+			pos = Vector2(ekran_genisligi / 2, SPAWN_UST_MESAFE)
+			
+		1: # ALT KENAR (Yatayda orta, Dikeyde ekran boyu eksi mesafe)
+			pos = Vector2(ekran_genisligi / 2, ekran_yuksekligi - SPAWN_ALT_MESAFE)
+			
+		2: # SOL KENAR (Ekranın solu eksi taşma payı)
+			pos = Vector2(-SPAWN_YAN_TAŞMA, ekran_yuksekligi / 2 + SPAWN_MERKEZ_SAPMA)
+			
+		3: # SAĞ KENAR (Ekran genişliği artı taşma payı)
+			pos = Vector2(ekran_genisligi + SPAWN_YAN_TAŞMA, ekran_yuksekligi / 2 + SPAWN_MERKEZ_SAPMA)
+			
 	return pos
 
 func kalpleri_guncelle():
