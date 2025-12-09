@@ -1,4 +1,4 @@
-[gd_scene load_steps=39 format=3 uid="uid://b53nuggs2k747"]
+[gd_scene load_steps=44 format=3 uid="uid://b53nuggs2k747"]
 
 [ext_resource type="Script" path="res://main.gd" id="1_e7ahr"]
 [ext_resource type="Texture2D" uid="uid://c181gusg1rpo5" path="res://oyunpngleri/arkaplan.jpg" id="2_6tqeb"]
@@ -26,12 +26,16 @@
 [ext_resource type="Texture2D" uid="uid://efwkki7p5j2k" path="res://oyunpngleri/2XScore.png" id="16_f2c44"]
 [ext_resource type="Texture2D" uid="uid://bekxmowt7cmn3" path="res://oyunpngleri/3XScore.png" id="17_f5oia"]
 [ext_resource type="Texture2D" uid="uid://djpxveiiykv83" path="res://oyunpngleri/GhostMode.png" id="18_p3vgs"]
+[ext_resource type="AudioStream" uid="uid://cqb7ve87psyhd" path="res://SesParcaları/Shield.wav" id="19_hoqks"]
+[ext_resource type="AudioStream" uid="uid://dmi06fygjgob4" path="res://SesParcaları/hitHurt.wav" id="20_yukgk"]
 [ext_resource type="Texture2D" uid="uid://cdrol7enbag78" path="res://oyunpngleri/altpanel.png" id="22_he63q"]
 [ext_resource type="Texture2D" uid="uid://oxxevjs726h6" path="res://oyunpngleri/SkorKutusu.png" id="25_dohgo"]
 [ext_resource type="FontFile" uid="uid://bgmi1iceqph8e" path="res://Fonts/Micro5-Regular.ttf" id="26_m4aux"]
 [ext_resource type="Texture2D" uid="uid://dxqgcwg4tct8a" path="res://oyunpngleri/NewBestGorseli.png" id="28_kpk28"]
 [ext_resource type="Texture2D" uid="uid://rnio7qd3fvum" path="res://oyunpngleri/PauseButtonu.png" id="29_j5a53"]
 [ext_resource type="Texture2D" uid="uid://b8rnpxr2trl6v" path="res://oyunpngleri/ResumeButtonu.png" id="30_qdj7s"]
+[ext_resource type="Texture2D" uid="uid://cncyx3gvacp8a" path="res://oyunpngleri/logo.png" id="35_pwteo"]
+[ext_resource type="FontFile" uid="uid://r6yencqkuh3q" path="res://Fonts/Montserrat-Italic-VariableFont_wght.ttf" id="36_8567l"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_gj74d"]
 size = Vector2(158, 148)
@@ -62,6 +66,13 @@ font_color = Color(1, 1, 0.682353, 1)
 outline_size = 7
 outline_color = Color(0.494118, 0.490196, 0, 1)
 
+[sub_resource type="LabelSettings" id="LabelSettings_r205j"]
+font = ExtResource("36_8567l")
+font_size = 60
+font_color = Color(0.0117647, 0.188235, 1, 1)
+outline_size = 10
+outline_color = Color(0.905882, 1, 1, 1)
+
 [sub_resource type="Environment" id="Environment_van20"]
 background_mode = 3
 glow_enabled = true
@@ -70,30 +81,23 @@ glow_strength = 1.1
 glow_blend_mode = 1
 
 [node name="main" type="Node2D"]
-position = Vector2(5, 9)
 script = ExtResource("1_e7ahr")
 seviye_resimleri = Array[Texture2D]([ExtResource("2_v8i35"), ExtResource("3_pa8k7"), ExtResource("4_fmv7m")])
 hit_rakam_resimleri = Array[Texture2D]([ExtResource("5_8x52o"), ExtResource("6_d7c8j"), ExtResource("7_5ruql"), ExtResource("8_iefpt"), ExtResource("9_ey8dg"), ExtResource("10_12b5r"), ExtResource("11_hexrn"), ExtResource("12_51myo"), ExtResource("13_2pjc6"), ExtResource("13_0wfvr")])
 perfect_resmi = ExtResource("14_b07m5")
 carpan_resimleri = Array[Texture2D]([ExtResource("16_f2c44"), ExtResource("17_f5oia")])
 mor_ok_uyari_resmi = ExtResource("18_p3vgs")
+ses_vurus = ExtResource("19_hoqks")
+ses_hata = ExtResource("20_yukgk")
 
-[node name="ArkaPlan" type="TextureRect" parent="."]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -5.0
-offset_top = -9.0
-offset_right = 715.0
-offset_bottom = 1271.0
-grow_horizontal = 2
-grow_vertical = 2
-scale = Vector2(1.00064, 0.999766)
+[node name="ArkaPlan2" type="TextureRect" parent="."]
+offset_right = 720.0
+offset_bottom = 1280.0
 texture = ExtResource("2_6tqeb")
 expand_mode = 1
 
 [node name="Kalp" type="Sprite2D" parent="."]
-position = Vector2(357, 685)
+position = Vector2(360, 685)
 scale = Vector2(0.729848, 0.729848)
 texture = ExtResource("3_pxpjf")
 
@@ -104,10 +108,10 @@ visible = false
 shape = SubResource("RectangleShape2D_gj74d")
 
 [node name="KalkanMerkezi" type="Node2D" parent="."]
-position = Vector2(357, 685)
+position = Vector2(360, 685)
 
 [node name="KalkanGörseli" type="Sprite2D" parent="KalkanMerkezi"]
-position = Vector2(2, -64)
+position = Vector2(2, -65)
 scale = Vector2(0.950062, 0.750844)
 texture = ExtResource("4_m1u7v")
 
@@ -409,8 +413,50 @@ offset_bottom = 81.0
 grow_horizontal = 0
 texture_normal = ExtResource("30_qdj7s")
 
+[node name="MenuPaneli" type="Control" parent="UI"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Logo" type="TextureRect" parent="UI/MenuPaneli"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -509.5
+offset_top = -33.0
+offset_right = 509.5
+offset_bottom = 484.0
+grow_horizontal = 2
+scale = Vector2(0.488542, 0.488542)
+pivot_offset = Vector2(509.5, 258.5)
+texture = ExtResource("35_pwteo")
+
+[node name="SwipeToPlay" type="Label" parent="UI/MenuPaneli"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -143.0
+offset_top = -174.0
+offset_right = 143.0
+offset_bottom = -121.0
+grow_horizontal = 2
+grow_vertical = 0
+text = "Swipe To Play..."
+label_settings = SubResource("LabelSettings_r205j")
+
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_van20")
+
+[node name="SfxPlayer" type="AudioStreamPlayer2D" parent="."]
+
+[node name="MuzicPlayer" type="AudioStreamPlayer2D" parent="."]
 
 [connection signal="area_entered" from="Kalp/KalpAlani" to="." method="_on_kalp_alani_area_entered"]
 [connection signal="area_entered" from="KalkanMerkezi/KalkanGörseli/Area2D" to="." method="_on_area_2d_area_entered"]
