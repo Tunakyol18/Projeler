@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://arayuz/hud.gd" id="1_hud"]
+[ext_resource type="Script" path="res://arayuz/duraklat_butonu.gd" id="2_duraklat"]
 
 [node name="Hud" type="Control"]
 layout_mode = 3
@@ -20,3 +21,33 @@ offset_right = 328.0
 offset_bottom = 96.0
 mouse_filter = 2
 text = "0"
+
+[node name="DuraklatButonu" type="Button" parent="."]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -112.0
+offset_top = 16.0
+offset_right = -24.0
+offset_bottom = 104.0
+grow_horizontal = 0
+focus_mode = 0
+script = ExtResource("2_duraklat")
+
+[node name="GeriSayim" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -150.0
+offset_top = -110.0
+offset_right = 150.0
+offset_bottom = 110.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+horizontal_alignment = 1
+vertical_alignment = 1

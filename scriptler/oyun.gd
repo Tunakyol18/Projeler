@@ -1,7 +1,8 @@
 extends Node2D
 
-# Oyunun kök düğümü: arenayı ekran boyutuna göre kurar, girdiyi kalkana iletir,
-# okları ilerletir ve çarpışmaları değerlendirir.
+# Oyunun kök düğümü: durumları (menü/oyun/duraklama/bitti) yönetir, arenayı ekran
+# boyutuna göre kurar, girdiyi kalkana iletir, okları ilerletir ve çarpışmaları değerlendirir.
+# Oyun mantığı yalnızca OYUN durumunda ilerler; bu yüzden duraklatma tek bir kontrolle olur.
 
 const TUS_YONLERI := {
 	KEY_UP: Yon.YUKARI, KEY_W: Yon.YUKARI,
@@ -9,42 +10,88 @@ const TUS_YONLERI := {
 	KEY_DOWN: Yon.ASAGI, KEY_S: Yon.ASAGI,
 	KEY_LEFT: Yon.SOL, KEY_A: Yon.SOL,
 }
-
 const BITIS_GECIKMESI := 0.5
+const GERI_SAYIM_ADIMI := 0.6
 
 var arena: Arena
 var kaydirma: KaydirmaAlgilayici
 var durum: int = Durum.MENU
 var skor := 0
+var _geri_sayim_no := 0  # Değişince süren geri sayım iptal olur.
 
 @onready var arena_cizim: Node2D = $ArenaCizim
 @onready var uretici: Node2D = $OkUretici
 @onready var oklar: Node2D = $Oklar
 @onready var kalkan: Node2D = $Kalkan
 @onready var hud: Control = $Arayuz/Hud
+@onready var ana_menu: Control = $Arayuz/AnaMenu
+@onready var pause_ekrani: Control = $Arayuz/PauseEkrani
 @onready var bitis_ekrani: Control = $Arayuz/BitisEkrani
 
 
 func _ready() -> void:
+	get_tree().set_quit_on_go_back(false)
 	RenderingServer.set_default_clear_color(Tema.renk("arka_plan"))
 	get_viewport().size_changed.connect(_ekran_degisti)
 	_ekran_degisti()
 	uretici.ok_dogdu.connect(_ok_dogdu)
+	hud.duraklat_istendi.connect(duraklat)
+	pause_ekrani.devam_istendi.connect(devam_et)
+	pause_ekrani.tekrar_istendi.connect(oyunu_baslat)
+	pause_ekrani.menu_istendi.connect(ana_menuye_don)
 	bitis_ekrani.tekrar_istendi.connect(oyunu_baslat)
-	oyunu_baslat()
+	bitis_ekrani.menu_istendi.connect(ana_menuye_don)
+	ana_menuye_don()
 
+
+# --- Durum geçişleri ---
 
 func durum_degistir(yeni: int) -> void:
 	durum = yeni
+	hud.visible = durum == Durum.OYUN or durum == Durum.DURAKLADI
+	hud.duraklat_butonu_goster(durum == Durum.OYUN)
+
+
+func ana_menuye_don() -> void:
+	_geri_sayim_no += 1
+	_sahneyi_temizle()
+	pause_ekrani.gizle()
+	bitis_ekrani.gizle()
+	ana_menu.goster(Kayit.rekor)
+	durum_degistir(Durum.MENU)
 
 
 func oyunu_baslat() -> void:
-	_oklari_temizle()
+	_geri_sayim_no += 1
+	_sahneyi_temizle()
 	skor = 0
 	hud.skor_goster(skor)
-	kalkan.sifirla()
+	ana_menu.gizle()
+	pause_ekrani.gizle()
 	bitis_ekrani.gizle()
 	uretici.baslat()
+	durum_degistir(Durum.OYUN)
+
+
+func duraklat() -> void:
+	if durum != Durum.OYUN and durum != Durum.DURAKLADI:
+		return
+	_geri_sayim_no += 1
+	hud.geri_sayim_gizle()
+	pause_ekrani.goster()
+	durum_degistir(Durum.DURAKLADI)
+
+
+func devam_et() -> void:
+	pause_ekrani.gizle()
+	_geri_sayim_no += 1
+	var no := _geri_sayim_no
+	for sayi in [3, 2, 1]:
+		hud.geri_sayim_goster(sayi)
+		await get_tree().create_timer(GERI_SAYIM_ADIMI).timeout
+		if no != _geri_sayim_no:
+			return
+	hud.geri_sayim_gizle()
 	durum_degistir(Durum.OYUN)
 
 
@@ -59,10 +106,19 @@ func oyunu_bitir() -> void:
 		bitis_ekrani.goster(skor, Kayit.rekor, yeni_rekor)
 
 
+func _sahneyi_temizle() -> void:
+	uretici.durdur()
+	_oklari_temizle()
+	kalkan.sifirla()
+	hud.geri_sayim_gizle()
+
+
 func _oklari_temizle() -> void:
 	for ok in oklar.get_children():
 		ok.queue_free()
 
+
+# --- Ekran ve sistem olayları ---
 
 func _ekran_degisti() -> void:
 	var boyut := get_viewport_rect().size
@@ -75,7 +131,46 @@ func _ekran_degisti() -> void:
 	uretici.arena = arena
 	for ok in oklar.get_children():
 		ok.guncelle(arena)
+	_guvenli_alani_uygula(olcek)
+	# Oyun sırasında (veya devam geri sayımında) ekran dönerse oyuncu hazırlıksız kalmasın.
+	if durum == Durum.OYUN or durum == Durum.DURAKLADI:
+		duraklat()
 
+
+func _guvenli_alani_uygula(olcek: float) -> void:
+	if not OS.has_feature("mobile") or olcek <= 0.0:
+		return
+	var ekran := Vector2(DisplayServer.screen_get_size())
+	var guvenli := Rect2(DisplayServer.get_display_safe_area())
+	hud.guvenli_alan_uygula(
+		guvenli.position.x / olcek,
+		guvenli.position.y / olcek,
+		(ekran.x - guvenli.end.x) / olcek,
+		(ekran.y - guvenli.end.y) / olcek
+	)
+
+
+func _notification(bildirim: int) -> void:
+	match bildirim:
+		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED:
+			if durum == Durum.OYUN or durum == Durum.DURAKLADI:
+				duraklat()
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			_geri_tusu()
+
+
+# Android geri tuşu: oyundayken duraklatır, menüdeyken uygulamadan çıkar, diğer ekranlarda menüye döner.
+func _geri_tusu() -> void:
+	match durum:
+		Durum.OYUN:
+			duraklat()
+		Durum.MENU:
+			get_tree().quit()
+		_:
+			ana_menuye_don()
+
+
+# --- Oyun döngüsü ---
 
 func _process(delta: float) -> void:
 	if durum != Durum.OYUN:
@@ -102,6 +197,8 @@ func _ok_dogdu(ok: Ok) -> void:
 	ok.guncelle(arena)
 
 
+# --- Girdi ---
+
 func _unhandled_input(olay: InputEvent) -> void:
 	if olay is InputEventScreenTouch:
 		if olay.pressed:
@@ -111,9 +208,17 @@ func _unhandled_input(olay: InputEvent) -> void:
 	elif olay is InputEventScreenDrag:
 		_yon_girdisi(kaydirma.hareket(olay.index, olay.position))
 	elif olay is InputEventKey and olay.pressed and not olay.echo:
-		_yon_girdisi(TUS_YONLERI.get(olay.keycode, Yon.YOK))
+		if olay.keycode == KEY_ESCAPE:
+			duraklat()
+		else:
+			_yon_girdisi(TUS_YONLERI.get(olay.keycode, Yon.YOK))
 
 
 func _yon_girdisi(yon: int) -> void:
-	if durum == Durum.OYUN:
-		kalkan.cevir(yon)
+	if yon == Yon.YOK:
+		return
+	match durum:
+		Durum.OYUN:
+			kalkan.cevir(yon)
+		Durum.MENU:
+			oyunu_baslat()

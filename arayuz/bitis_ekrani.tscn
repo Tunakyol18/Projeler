@@ -64,5 +64,4 @@ alignment = 1
 layout_mode = 2
 
 [node name="Menu" type="Button" parent="Kutu/Butonlar"]
-visible = false
 layout_mode = 2

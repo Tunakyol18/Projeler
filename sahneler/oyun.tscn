@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scriptler/oyun.gd" id="1_oyun"]
 [ext_resource type="Script" path="res://scriptler/arena_cizim.gd" id="2_arena"]
@@ -6,6 +6,8 @@
 [ext_resource type="Script" path="res://scriptler/ok_uretici.gd" id="4_uretici"]
 [ext_resource type="PackedScene" path="res://arayuz/hud.tscn" id="5_hud"]
 [ext_resource type="PackedScene" path="res://arayuz/bitis_ekrani.tscn" id="6_bitis"]
+[ext_resource type="PackedScene" path="res://arayuz/ana_menu.tscn" id="7_menu"]
+[ext_resource type="PackedScene" path="res://arayuz/pause_ekrani.tscn" id="8_pause"]
 
 [node name="Oyun" type="Node2D"]
 script = ExtResource("1_oyun")
@@ -24,5 +26,9 @@ script = ExtResource("3_kalkan")
 [node name="Arayuz" type="CanvasLayer" parent="."]
 
 [node name="Hud" parent="Arayuz" instance=ExtResource("5_hud")]
+
+[node name="AnaMenu" parent="Arayuz" instance=ExtResource("7_menu")]
+
+[node name="PauseEkrani" parent="Arayuz" instance=ExtResource("8_pause")]
 
 [node name="BitisEkrani" parent="Arayuz" instance=ExtResource("6_bitis")]
