@@ -17,6 +17,7 @@ var arena: Arena
 var kaydirma: KaydirmaAlgilayici
 var durum: int = Durum.MENU
 var skor := 0
+var gecen_sure := 0.0  # Yalnızca OYUN durumunda artar; zorluk buna bağlı.
 var _geri_sayim_no := 0  # Değişince süren geri sayım iptal olur.
 
 @onready var arena_cizim: Node2D = $ArenaCizim
@@ -65,6 +66,7 @@ func oyunu_baslat() -> void:
 	_geri_sayim_no += 1
 	_sahneyi_temizle()
 	skor = 0
+	gecen_sure = 0.0
 	hud.skor_goster(skor)
 	ana_menu.gizle()
 	pause_ekrani.gizle()
@@ -175,6 +177,12 @@ func _geri_tusu() -> void:
 func _process(delta: float) -> void:
 	if durum != Durum.OYUN:
 		return
+	var onceki_sure := gecen_sure
+	gecen_sure += delta
+	if Zorluk.esik_gecildi_mi(onceki_sure, gecen_sure):
+		hud.bildirim_goster(tr("DAHA_HIZLI"))
+	uretici.varis_suresi = Zorluk.varis_suresi(gecen_sure)
+	uretici.aralik = Zorluk.aralik(gecen_sure)
 	uretici.ilerle(delta)
 	for ok: Ok in oklar.get_children():
 		if ok.is_queued_for_deletion():

@@ -7,12 +7,17 @@ signal duraklat_istendi
 @onready var skor_etiketi: Label = $Skor
 @onready var duraklat_butonu: Button = $DuraklatButonu
 @onready var geri_sayim: Label = $GeriSayim
+@onready var bildirim: Label = $Bildirim
+
+var _bildirim_tween: Tween
 
 
 func _ready() -> void:
 	ArayuzStil.yazi(skor_etiketi, 56, true)
 	ArayuzStil.yazi(geri_sayim, 160, true)
+	ArayuzStil.yazi(bildirim, 48, true, "vurgu")
 	geri_sayim.visible = false
+	bildirim.visible = false
 	duraklat_butonu.pressed.connect(duraklat_istendi.emit)
 
 
@@ -34,6 +39,20 @@ func geri_sayim_goster(sayi: int) -> void:
 
 func geri_sayim_gizle() -> void:
 	geri_sayim.visible = false
+
+
+# Kısa süre görünüp kaybolan üst bildirim ("Daha hızlı!" gibi).
+func bildirim_goster(metin: String) -> void:
+	if _bildirim_tween:
+		_bildirim_tween.kill()
+	bildirim.text = metin
+	bildirim.visible = true
+	bildirim.modulate.a = 0.0
+	_bildirim_tween = create_tween()
+	_bildirim_tween.tween_property(bildirim, "modulate:a", 1.0, 0.2)
+	_bildirim_tween.tween_interval(1.0)
+	_bildirim_tween.tween_property(bildirim, "modulate:a", 0.0, 0.4)
+	_bildirim_tween.tween_callback(func(): bildirim.visible = false)
 
 
 # Çentik/yuvarlak köşe gibi alanlardan kaçınmak için kenar boşlukları (viewport birimi).

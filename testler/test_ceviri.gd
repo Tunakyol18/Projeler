@@ -4,6 +4,7 @@ const CSV := "res://ceviri/metinler.csv"
 const GEREKLI := [
 	"OYUN_BITTI", "SKOR", "REKOR", "YENI_REKOR", "YENIDEN", "ANA_MENU",
 	"BASLA_IPUCU", "DURAKLATILDI", "DEVAM",
+	"DAHA_HIZLI",
 ]
 
 
