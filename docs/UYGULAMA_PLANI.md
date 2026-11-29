@@ -38,7 +38,9 @@ autoload'larından gelir.
 1. **Oyun ortasında ekran döndürme:** Arena yeniden hesaplanmalı, uçan oklar yeni ekranda aynı
    oranda yerinde kalmalı, oyun duraklamalı. → Görev 3 (`Ok` konumu orandan hesaplanır, test) ve Görev 5.
 2. **İkinci parmak:** Kaydırma sırasında ekrana ikinci parmak değerse ilk kaydırma bozulmamalı.
-   → Görev 2 testi `test_ikinci_parmak_yok_sayilir`.
+   → Görev 2 testi `test_ikinci_parmak_yok_sayilir` (son gözden geçirmeden sonra her parmak
+   ayrı takip edilecek şekilde değişti: `test_ikinci_parmak_ilkini_bozmaz`,
+   `test_dinlenen_parmak_digerini_engellemez`).
 3. **Uygulama arka plana atılınca** (ana ekran, arama) oyun duraklamalı; dönünce ok kalbe vurmuş olmamalı. → Görev 5.
 4. **Bozuk/eksik kayıt dosyası:** Oyun çökmeden varsayılanlarla açılmalı. → Görev 1 testi `test_bozuk_dosya_varsayilan`.
 5. **Çentikli/uzun telefonlar:** Skor ve pause butonu güvenli alanın içinde, kalp tam ortada. → Görev 5 (safe area).

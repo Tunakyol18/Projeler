@@ -55,14 +55,42 @@ func test_baskin_eksen() -> void:
 	dogrula(k.hareket(0, BAS + Vector2(30, -50)) == Yon.YUKARI, "(30,-50) YUKARI olmalı")
 
 
-func test_ikinci_parmak_yok_sayilir() -> void:
+func test_ikinci_parmak_ilkini_bozmaz() -> void:
 	var k = _algilayici()
 	if k == null:
 		return
 	k.basla(0, BAS)
 	k.basla(1, Vector2(500, 500))
-	dogrula(k.hareket(1, Vector2(600, 500)) == Yon.YOK, "ikinci parmak yön üretmemeli")
-	dogrula(k.hareket(0, BAS + Vector2(0, 45)) == Yon.ASAGI, "ilk parmak çalışmaya devam etmeli")
+	dogrula(k.hareket(0, BAS + Vector2(0, 45)) == Yon.ASAGI, "ikinci parmak değince ilk parmak çalışmaya devam etmeli")
+
+
+# Tableti iki elle tutarken kenarda duran başparmak, diğer eldeki kaydırmayı engellememeli.
+func test_dinlenen_parmak_digerini_engellemez() -> void:
+	var k = _algilayici()
+	if k == null:
+		return
+	k.basla(0, Vector2(10, 500))
+	k.basla(1, BAS)
+	dogrula(k.hareket(1, BAS + Vector2(45, 0)) == Yon.SAG, "ikinci parmağın kaydırması yön üretmeli")
+
+
+func test_her_parmagin_kendi_referansi() -> void:
+	var k = _algilayici()
+	if k == null:
+		return
+	k.basla(0, Vector2(10, 500))
+	k.basla(1, BAS)
+	dogrula(k.hareket(1, BAS + Vector2(30, 0)) == Yon.YOK, "30 px kendi başlangıcına göre eşik altı, yön çıkmamalı")
+
+
+func test_kalkan_parmak_birakilir() -> void:
+	var k = _algilayici()
+	if k == null:
+		return
+	k.basla(0, BAS)
+	k.basla(1, Vector2(500, 500))
+	k.bitir(1)
+	dogrula(k.hareket(1, Vector2(600, 500)) == Yon.YOK, "kalkan parmak yön üretmemeli")
 
 
 func test_bitirdikten_sonra_yon_yok() -> void:

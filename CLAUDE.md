@@ -26,7 +26,8 @@ Tasarım, kararlar ve ilerleme: **[docs/PLAN.md](docs/PLAN.md)** — işe başla
   `"<godot_console>" --headless --path C:/Users/tunak/Projeler --quit`
 - Testler: `"<godot_console>" --headless --path . --script res://testler/calistir.gd` → `TUMU GECTI`
   (yeni `class_name` eklediysen önce `--headless --path . --import`)
-- Uçtan uca duman testi (gerçek sahne, otomatik kalkan): `--script res://testler/duman_oyun.gd` → `DUMAN GECTI`
+- Uçtan uca duman testleri: `--script res://testler/duman_oyun.gd` → `DUMAN GECTI` (oyun döngüsü),
+  `--script res://testler/duman_durum.gd` → `DUMAN DURUM GECTI` (pause/geri tuşu/güvenli alan)
 - Tablete yükleme (Claude yapar; Godot'daki Remote Deploy simgesine gerek yok):
   1. `"<godot_console>" --headless --path . --export-debug Android build/theshield-debug.apk`
   2. `adb install -r build/theshield-debug.apk` (adb: `C:/Users/tunak/AppData/Local/Android/Sdk/platform-tools/adb.exe`)

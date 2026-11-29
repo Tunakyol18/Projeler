@@ -12,6 +12,8 @@ const TUS_YONLERI := {
 }
 const BITIS_GECIKMESI := 0.5
 const GERI_SAYIM_ADIMI := 0.6
+const GUVENLI_ALAN_KONTROL_ARALIGI := 0.5
+const GERI_TUSU_TEKRAR_MS := 250
 
 var arena: Arena
 var kaydirma: KaydirmaAlgilayici
@@ -20,6 +22,10 @@ var skor := 0
 var gecen_sure := 0.0  # Yalnızca OYUN durumunda artar; zorluk buna bağlı.
 var halka := HalkaSayaci.new()
 var _geri_sayim_no := 0  # Değişince süren geri sayım iptal olur.
+var _son_guvenli_alan := Rect2()
+var _son_ekran_boyutu := Vector2()
+var _guvenli_alan_sayaci := 0.0
+var _son_geri_tusu_ms := -100000
 
 @onready var arena_cizim: Node2D = $ArenaCizim
 @onready var uretici: Node2D = $OkUretici
@@ -56,6 +62,7 @@ func durum_degistir(yeni: int) -> void:
 
 
 func ana_menuye_don() -> void:
+	_yarim_kosuyu_kaydet()
 	_geri_sayim_no += 1
 	_sahneyi_temizle()
 	pause_ekrani.gizle()
@@ -65,6 +72,7 @@ func ana_menuye_don() -> void:
 
 
 func oyunu_baslat() -> void:
+	_yarim_kosuyu_kaydet()
 	_geri_sayim_no += 1
 	_sahneyi_temizle()
 	skor = 0
@@ -112,6 +120,12 @@ func oyunu_bitir() -> void:
 		bitis_ekrani.goster(skor, Kayit.rekor, yeni_rekor)
 
 
+# Yarıda bırakılan koşunun (pause'dan Menü/Tekrar) skoru da rekora sayılır.
+func _yarim_kosuyu_kaydet() -> void:
+	if durum == Durum.OYUN or durum == Durum.DURAKLADI:
+		Kayit.rekor_dene(skor)
+
+
 func _sahneyi_temizle() -> void:
 	uretici.durdur()
 	_oklari_temizle()
@@ -155,10 +169,21 @@ func _tema_degisti() -> void:
 
 
 func _guvenli_alani_uygula(olcek: float) -> void:
-	if not OS.has_feature("mobile") or olcek <= 0.0:
+	if not OS.has_feature("mobile"):
 		return
-	var ekran := Vector2(DisplayServer.screen_get_size())
-	var guvenli := Rect2(DisplayServer.get_display_safe_area())
+	_guvenli_alani_kontrol_et(
+		Rect2(DisplayServer.get_display_safe_area()), Vector2(DisplayServer.screen_get_size()), olcek
+	)
+
+
+# Yalnızca güvenli alan değiştiyse HUD'u yeniden yerleştirir. Yatay ↔ ters yatay dönüşte
+# ekran boyutu değişmez (size_changed gelmez) ama çentik karşı kenara geçer; bu yüzden
+# _process içinde düzenli aralıklarla da çağrılır.
+func _guvenli_alani_kontrol_et(guvenli: Rect2, ekran: Vector2, olcek: float) -> void:
+	if olcek <= 0.0 or (guvenli == _son_guvenli_alan and ekran == _son_ekran_boyutu):
+		return
+	_son_guvenli_alan = guvenli
+	_son_ekran_boyutu = ekran
 	hud.guvenli_alan_uygula(
 		guvenli.position.x / olcek,
 		guvenli.position.y / olcek,
@@ -173,23 +198,37 @@ func _notification(bildirim: int) -> void:
 			if durum == Durum.OYUN or durum == Durum.DURAKLADI:
 				duraklat()
 		NOTIFICATION_WM_GO_BACK_REQUEST:
-			_geri_tusu()
+			# Android tek basışta ~20 ms arayla iki istek gönderiyor; ikincisini yok say.
+			var simdi := Time.get_ticks_msec()
+			if simdi - _son_geri_tusu_ms >= GERI_TUSU_TEKRAR_MS:
+				_son_geri_tusu_ms = simdi
+				_geri_tusu()
 
 
-# Android geri tuşu: oyundayken duraklatır, menüdeyken uygulamadan çıkar, diğer ekranlarda menüye döner.
+# Android geri tuşu: oyundayken duraklatır; pause ekranını kapatıp devam eder (geri sayım
+# sırasındaysa yeniden duraklatır); Game Over'da menüye döner; menüde uygulamadan çıkar.
 func _geri_tusu() -> void:
 	match durum:
 		Durum.OYUN:
 			duraklat()
+		Durum.DURAKLADI:
+			if pause_ekrani.visible:
+				devam_et()
+			else:
+				duraklat()
+		Durum.BITTI:
+			ana_menuye_don()
 		Durum.MENU:
 			get_tree().quit()
-		_:
-			ana_menuye_don()
 
 
 # --- Oyun döngüsü ---
 
 func _process(delta: float) -> void:
+	_guvenli_alan_sayaci += delta
+	if _guvenli_alan_sayaci >= GUVENLI_ALAN_KONTROL_ARALIGI:
+		_guvenli_alan_sayaci = 0.0
+		_guvenli_alani_uygula(float(get_window().size.y) / get_viewport_rect().size.y)
 	if durum != Durum.OYUN:
 		return
 	var onceki_sure := gecen_sure

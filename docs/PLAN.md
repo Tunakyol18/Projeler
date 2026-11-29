@@ -78,6 +78,11 @@ commit olan `eda0342`'ye konur; yeniden yazım mevcut `refactor` dalında yapıl
 - **Hızlı kaydırma:** Ekranın herhangi bir yerinde parmak bir yöne ~**6 mm** hareket ettiği
   **anda** kalkan o yöne döner; parmağı kaldırmak gerekmez. Dönüşten sonra referans nokta
   parmağın o anki yerine taşınır, böylece parmak kalkmadan yön değiştirilebilir.
+- **Her parmak ayrı takip edilir** (son gözden geçirmeden sonra kararlaştırıldı): ekranda
+  duran bir parmak (ör. tableti tutan başparmak) diğer parmağın kaydırmasını engellemez;
+  hangi parmak eşiği geçerse kalkanı o çevirir.
+- Android geri tuşu: oyunda duraklatır, pause ekranında devam eder, Game Over'da menüye
+  döner, menüde çıkar. Pause'dan Menü/Tekrar ile bırakılan koşunun skoru rekora sayılır.
   (Claude'un kararı: eşik milimetre cinsinden, ekran DPI'ı ile piksele çevrilir; DPI
   okunamazsa kısa kenarın ~%4'ü.)
 - Yön, hareketin baskın eksenine göre seçilir (yatay mı dikey mi).

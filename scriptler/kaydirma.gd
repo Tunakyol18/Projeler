@@ -2,15 +2,15 @@ class_name KaydirmaAlgilayici
 extends RefCounted
 
 # Hızlı kaydırma: parmak eşik kadar hareket ettiği anda yön üretir (parmak kalkmayı beklemez).
-# Yön üretince referans nokta parmağın o anki yerine taşınır; böylece parmak kalkmadan
-# yön değiştirilebilir. Yalnızca ilk dokunan parmak dinlenir.
+# Yön üretince o parmağın referans noktası parmağın o anki yerine taşınır; böylece parmak
+# kalkmadan yön değiştirilebilir. Her parmak ayrı takip edilir: ekranda duran bir parmak
+# (ör. tableti tutan başparmak) diğer parmağın kaydırmasını engellemez ve bozmaz.
 
 const ESIK_MM := 6.0
 const YEDEK_ESIK_ORANI := 0.04
 
 var esik: float
-var _aktif_indeks := -1
-var _referans := Vector2.ZERO
+var _referanslar := {}  # { parmak indeksi: Vector2 }
 
 
 func _init(esik_: float) -> void:
@@ -18,25 +18,21 @@ func _init(esik_: float) -> void:
 
 
 func basla(indeks: int, konum: Vector2) -> void:
-	if _aktif_indeks != -1:
-		return
-	_aktif_indeks = indeks
-	_referans = konum
+	_referanslar[indeks] = konum
 
 
 func hareket(indeks: int, konum: Vector2) -> int:
-	if indeks != _aktif_indeks:
+	if not _referanslar.has(indeks):
 		return Yon.YOK
-	var fark := konum - _referans
+	var fark: Vector2 = konum - _referanslar[indeks]
 	if fark.length() < esik:
 		return Yon.YOK
-	_referans = konum
+	_referanslar[indeks] = konum
 	return Yon.vektorden(fark)
 
 
 func bitir(indeks: int) -> void:
-	if indeks == _aktif_indeks:
-		_aktif_indeks = -1
+	_referanslar.erase(indeks)
 
 
 # dpi: ekranın fiziksel piksel yoğunluğu (bilinmiyorsa 0)
