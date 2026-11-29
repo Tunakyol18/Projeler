@@ -167,7 +167,7 @@ onaylanınca işaretlenir.
 - [x] Görev 1 — Temizlik, iskelet, test çalıştırıcı, Tema ve Kayit — 2026-11-29
 - [x] Görev 2 — Arena, kalp, kalkan ve hızlı kaydırma — 2026-11-29
 - [x] Görev 3 — Oklar, uyarı parıltısı, çarpışma — 2026-11-29
-- [ ] Görev 4 — Skor, ölüm, Game Over, rekor, çeviri altyapısı
+- [x] Görev 4 — Skor, ölüm, Game Over, rekor, çeviri altyapısı — 2026-11-29
 - [ ] Görev 5 — Ana menü, pause, geri sayım, otomatik pause, güvenli alan
 - [ ] Görev 6 — Zorluk eğrisi ve "Daha hızlı!"
 - [ ] Görev 7 — Koruma halkası

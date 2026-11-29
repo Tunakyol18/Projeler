@@ -10,13 +10,19 @@ const TUS_YONLERI := {
 	KEY_LEFT: Yon.SOL, KEY_A: Yon.SOL,
 }
 
+const BITIS_GECIKMESI := 0.5
+
 var arena: Arena
 var kaydirma: KaydirmaAlgilayici
+var durum: int = Durum.MENU
+var skor := 0
 
 @onready var arena_cizim: Node2D = $ArenaCizim
 @onready var uretici: Node2D = $OkUretici
 @onready var oklar: Node2D = $Oklar
 @onready var kalkan: Node2D = $Kalkan
+@onready var hud: Control = $Arayuz/Hud
+@onready var bitis_ekrani: Control = $Arayuz/BitisEkrani
 
 
 func _ready() -> void:
@@ -24,7 +30,38 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_ekran_degisti)
 	_ekran_degisti()
 	uretici.ok_dogdu.connect(_ok_dogdu)
+	bitis_ekrani.tekrar_istendi.connect(oyunu_baslat)
+	oyunu_baslat()
+
+
+func durum_degistir(yeni: int) -> void:
+	durum = yeni
+
+
+func oyunu_baslat() -> void:
+	_oklari_temizle()
+	skor = 0
+	hud.skor_goster(skor)
+	kalkan.sifirla()
+	bitis_ekrani.gizle()
 	uretici.baslat()
+	durum_degistir(Durum.OYUN)
+
+
+func oyunu_bitir() -> void:
+	durum_degistir(Durum.BITTI)
+	uretici.durdur()
+	_oklari_temizle()
+	arena_cizim.yanip_son()
+	var yeni_rekor: bool = Kayit.rekor_dene(skor)
+	await get_tree().create_timer(BITIS_GECIKMESI).timeout
+	if durum == Durum.BITTI:
+		bitis_ekrani.goster(skor, Kayit.rekor, yeni_rekor)
+
+
+func _oklari_temizle() -> void:
+	for ok in oklar.get_children():
+		ok.queue_free()
 
 
 func _ekran_degisti() -> void:
@@ -41,6 +78,8 @@ func _ekran_degisti() -> void:
 
 
 func _process(delta: float) -> void:
+	if durum != Durum.OYUN:
+		return
 	uretici.ilerle(delta)
 	for ok: Ok in oklar.get_children():
 		if ok.is_queued_for_deletion():
@@ -49,9 +88,11 @@ func _process(delta: float) -> void:
 		match Carpisma.kontrol(ok.mesafe(arena), ok.yon, kalkan.yon, arena):
 			Carpisma.Sonuc.BLOK:
 				ok.queue_free()
+				skor += 1
+				hud.skor_goster(skor)
 			Carpisma.Sonuc.VURUS:
-				ok.queue_free()
-				arena_cizim.yanip_son()
+				oyunu_bitir()
+				return
 			_:
 				ok.guncelle(arena)
 
@@ -68,6 +109,11 @@ func _unhandled_input(olay: InputEvent) -> void:
 		else:
 			kaydirma.bitir(olay.index)
 	elif olay is InputEventScreenDrag:
-		kalkan.cevir(kaydirma.hareket(olay.index, olay.position))
+		_yon_girdisi(kaydirma.hareket(olay.index, olay.position))
 	elif olay is InputEventKey and olay.pressed and not olay.echo:
-		kalkan.cevir(TUS_YONLERI.get(olay.keycode, Yon.YOK))
+		_yon_girdisi(TUS_YONLERI.get(olay.keycode, Yon.YOK))
+
+
+func _yon_girdisi(yon: int) -> void:
+	if durum == Durum.OYUN:
+		kalkan.cevir(yon)

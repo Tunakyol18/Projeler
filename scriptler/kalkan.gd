@@ -22,6 +22,11 @@ func cevir(y: int) -> void:
 	queue_redraw()
 
 
+func sifirla() -> void:
+	yon = Yon.YUKARI
+	queue_redraw()
+
+
 func _draw() -> void:
 	if arena == null:
 		return

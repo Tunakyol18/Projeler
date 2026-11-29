@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://d134igdfeqw3f"
+
+[deps]
+
+files=["res://ceviri/metinler.en.translation", "res://ceviri/metinler.tr.translation"]
+
+source_file="res://ceviri/metinler.csv"
+dest_files=["res://ceviri/metinler.en.translation", "res://ceviri/metinler.tr.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true
