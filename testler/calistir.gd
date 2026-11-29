@@ -13,7 +13,13 @@ func _initialize() -> void:
 	for dosya in DirAccess.get_files_at(KLASOR):
 		if not dosya.begins_with("test_") or not dosya.ends_with(".gd") or dosya == "test_temel.gd":
 			continue
-		var ornek: TestTemel = load(KLASOR + dosya).new()
+		var betik: Script = load(KLASOR + dosya)
+		if betik == null or not betik.can_instantiate():
+			toplam += 1
+			basarisiz += 1
+			print("  KALDI  %s :: dosya yüklenemedi (derleme hatası?)" % dosya)
+			continue
+		var ornek: TestTemel = betik.new()
 		for metot in ornek.get_method_list():
 			var ad: String = metot["name"]
 			if not ad.begins_with("test_"):

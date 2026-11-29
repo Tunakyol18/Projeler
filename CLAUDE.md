@@ -28,4 +28,6 @@ Tasarım, kararlar ve ilerleme: **[docs/PLAN.md](docs/PLAN.md)** — işe başla
   1. `"<godot_console>" --headless --path . --export-debug Android build/theshield-debug.apk`
   2. `adb install -r build/theshield-debug.apk` (adb: `C:/Users/tunak/AppData/Local/Android/Sdk/platform-tools/adb.exe`)
   3. `adb shell monkey -p com.example.theshield -c android.intent.category.LAUNCHER 1`
+  - `adb devices` boşsa: `adb kill-server && adb start-server`.
+  - Kendi kontrolün için: `adb exec-out screencap -p > dosya.png`, `adb shell input swipe x1 y1 x2 y2 250`.
 - Eski sürüm git etiketi: `eski-surum`.
