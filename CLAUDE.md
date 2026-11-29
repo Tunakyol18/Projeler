@@ -1,0 +1,31 @@
+# TheShield
+
+Undyne savaşından ilham alan Android refleks oyunu (Godot 4.7, GL Compatibility).
+Tasarım, kararlar ve ilerleme: **[docs/PLAN.md](docs/PLAN.md)** — işe başlamadan oku.
+
+## Çalışma şekli
+- Her seferinde küçük, ayrı test edilebilir bir adım. Adım bitince kullanıcıya **nasıl test
+  edeceğini** söyle ve `docs/PLAN.md` → "İlerleme" bölümünü güncelle.
+- Ana test cihazı Poco Pad (tablet, genelde yatay). Kullanıcı Türkçe konuşur.
+- Commit/push sadece kullanıcı isteyince.
+
+## Kurallar
+- **Sabit piksel koordinatı yok.** Konum/boyutlar ekran merkezine ve kısa kenara göre
+  hesaplanır (bkz. PLAN.md §5.4).
+- **Renkler sadece tema tanımından** gelir; scriptlerde renk sabiti yazma.
+- Ekranda görünen her metin `tr()` ile çeviri tablosundan gelir (Türkçe + İngilizce).
+- Görseller kodla çizilir (`_draw()`); yeni PNG ekleme.
+- Çarpışma fizikle değil mesafe + yön ile (PLAN.md §7).
+- Oyun ayarı sayıları (hız, aralık, eşik) tek bir yerde toplanır.
+- Değişken/fonksiyon adları ve yorumlar Türkçe (eski kodla ve kullanıcıyla uyumlu);
+  Godot API'si olduğu gibi.
+
+## Araçlar
+- Godot: `C:\Users\tunak\Downloads\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe`
+- Script hatası kontrolü (başsız):
+  `"<godot_console>" --headless --path C:/Users/tunak/Projeler --quit`
+- Tablete yükleme (Claude yapar; Godot'daki Remote Deploy simgesine gerek yok):
+  1. `"<godot_console>" --headless --path . --export-debug Android build/theshield-debug.apk`
+  2. `adb install -r build/theshield-debug.apk` (adb: `C:/Users/tunak/AppData/Local/Android/Sdk/platform-tools/adb.exe`)
+  3. `adb shell monkey -p com.example.theshield -c android.intent.category.LAUNCHER 1`
+- Eski sürüm git etiketi: `eski-surum`.
