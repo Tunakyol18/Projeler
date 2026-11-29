@@ -23,6 +23,10 @@ static func buton(dugme: Button, boyut: int) -> void:
 	dugme.add_theme_stylebox_override("hover", _kutu(vurgu, 0.12))
 	dugme.add_theme_stylebox_override("pressed", _kutu(vurgu, 0.25))
 	dugme.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	# Tıklama sesi bir kez bağlanır (stil her gösterimde yeniden uygulanabilir).
+	if not dugme.has_meta("tik_bagli"):
+		dugme.set_meta("tik_bagli", true)
+		dugme.pressed.connect(func(): Ses.cal("tik"))
 
 
 static func _kutu(kenar_rengi: Color, dolgu_opakligi: float) -> StyleBoxFlat:

@@ -5,6 +5,7 @@ extends Button
 
 func _ready() -> void:
 	text = ""
+	pressed.connect(func(): Ses.cal("tik"))
 	for durum in ["normal", "hover", "pressed", "focus", "disabled"]:
 		add_theme_stylebox_override(durum, StyleBoxEmpty.new())
 

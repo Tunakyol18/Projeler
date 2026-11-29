@@ -172,4 +172,4 @@ onaylanınca işaretlenir.
 - [x] Görev 6 — Zorluk eğrisi ve "Daha hızlı!" — 2026-11-29
 - [x] Görev 7 — Koruma halkası — 2026-11-29
 - [x] Görev 8 — Tema seçimi — 2026-11-29
-- [ ] Görev 9 — Sesler (1. aşama tamam)
+- [x] Görev 9 — Sesler (1. aşama tamam) — 2026-11-29

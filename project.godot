@@ -18,6 +18,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 
 Kayit="*res://autoload/kayit.gd"
 Tema="*res://autoload/tema.gd"
+Ses="*res://autoload/ses.gd"
 
 [display]
 

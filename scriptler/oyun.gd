@@ -102,6 +102,7 @@ func devam_et() -> void:
 
 func oyunu_bitir() -> void:
 	durum_degistir(Durum.BITTI)
+	Ses.cal("olum")
 	uretici.durdur()
 	_oklari_temizle()
 	arena_cizim.yanip_son()
@@ -209,10 +210,14 @@ func _process(delta: float) -> void:
 				hud.skor_goster(skor)
 				if halka.blok_kaydet():
 					arena_cizim.halka_kazanildi()
+					Ses.cal("halka_kazan")
+				else:
+					Ses.cal("blok")
 			Carpisma.Sonuc.VURUS:
 				ok.queue_free()
 				if halka.halkayi_kullan():
 					arena_cizim.halka_kirildi()
+					Ses.cal("halka")
 				else:
 					oyunu_bitir()
 					return
