@@ -1,10 +1,15 @@
 extends Node2D
 
-# Kalbi (ve ileride koruma halkasını) çizer. Boyutlar Arena'dan, renkler Tema'dan gelir.
+# Kalbi ve koruma halkasını çizer. Boyutlar Arena'dan, renkler Tema'dan gelir.
 
 const KALP_NOKTA_SAYISI := 48
+const HALKA_KALINLIK_ORANI := 0.009
+const HALKA_NOKTA_SAYISI := 64
 
 var arena: Arena
+var halka_var := false
+var _halka_belirme := 1.0   # 0→1: halka yeni kazanılınca büyüyerek belirir
+var _kirilma := 1.0         # 0→1: halka kırılınca genişleyip kaybolur (1 = efekt yok)
 
 
 func ayarla(arena_: Arena) -> void:
@@ -12,17 +17,52 @@ func ayarla(arena_: Arena) -> void:
 	queue_redraw()
 
 
-# Kalbe ok değdiğinde kısa bir yanıp sönme (ölüm Görev 4'te gelecek).
+# Kalbe ok değdiğinde (ölüm) kısa bir yanıp sönme.
 func yanip_son() -> void:
 	var tween := create_tween()
 	modulate.a = 0.2
 	tween.tween_property(self, "modulate:a", 1.0, 0.3)
 
 
+func halka_kazanildi() -> void:
+	halka_var = true
+	_halka_belirme = 0.0
+	create_tween().tween_method(_belirme_ayarla, 0.0, 1.0, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func halka_kirildi() -> void:
+	halka_var = false
+	_kirilma = 0.0
+	create_tween().tween_method(_kirilma_ayarla, 0.0, 1.0, 0.4)
+
+
+func halka_sifirla() -> void:
+	halka_var = false
+	_kirilma = 1.0
+	queue_redraw()
+
+
+func _belirme_ayarla(deger: float) -> void:
+	_halka_belirme = deger
+	queue_redraw()
+
+
+func _kirilma_ayarla(deger: float) -> void:
+	_kirilma = deger
+	queue_redraw()
+
+
 func _draw() -> void:
 	if arena == null:
 		return
 	draw_colored_polygon(_kalp_noktalari(arena.merkez, arena.kalp_yaricapi), Tema.renk("kalp"))
+	var kalinlik := arena.kisa_kenar * HALKA_KALINLIK_ORANI
+	var renk := Tema.renk("halka")
+	if halka_var:
+		draw_arc(arena.merkez, arena.halka_yaricapi * _halka_belirme, 0.0, TAU, HALKA_NOKTA_SAYISI, renk, kalinlik, true)
+	elif _kirilma < 1.0:
+		renk.a = 1.0 - _kirilma
+		draw_arc(arena.merkez, arena.halka_yaricapi * (1.0 + 0.8 * _kirilma), 0.0, TAU, HALKA_NOKTA_SAYISI, renk, kalinlik, true)
 
 
 # Klasik parametrik kalp eğrisi; en geniş yeri ~17 birim olduğundan yarıçapa ölçeklenir.

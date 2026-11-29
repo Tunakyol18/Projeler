@@ -170,6 +170,6 @@ onaylanınca işaretlenir.
 - [x] Görev 4 — Skor, ölüm, Game Over, rekor, çeviri altyapısı — 2026-11-29
 - [x] Görev 5 — Ana menü, pause, geri sayım, otomatik pause, güvenli alan — 2026-11-29
 - [x] Görev 6 — Zorluk eğrisi ve "Daha hızlı!" — 2026-11-29
-- [ ] Görev 7 — Koruma halkası
+- [x] Görev 7 — Koruma halkası — 2026-11-29
 - [ ] Görev 8 — Tema seçimi
 - [ ] Görev 9 — Sesler (1. aşama tamam)

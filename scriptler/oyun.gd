@@ -18,6 +18,7 @@ var kaydirma: KaydirmaAlgilayici
 var durum: int = Durum.MENU
 var skor := 0
 var gecen_sure := 0.0  # Yalnızca OYUN durumunda artar; zorluk buna bağlı.
+var halka := HalkaSayaci.new()
 var _geri_sayim_no := 0  # Değişince süren geri sayım iptal olur.
 
 @onready var arena_cizim: Node2D = $ArenaCizim
@@ -67,6 +68,7 @@ func oyunu_baslat() -> void:
 	_sahneyi_temizle()
 	skor = 0
 	gecen_sure = 0.0
+	halka = HalkaSayaci.new()
 	hud.skor_goster(skor)
 	ana_menu.gizle()
 	pause_ekrani.gizle()
@@ -112,6 +114,7 @@ func _sahneyi_temizle() -> void:
 	uretici.durdur()
 	_oklari_temizle()
 	kalkan.sifirla()
+	arena_cizim.halka_sifirla()
 	hud.geri_sayim_gizle()
 
 
@@ -193,9 +196,15 @@ func _process(delta: float) -> void:
 				ok.queue_free()
 				skor += 1
 				hud.skor_goster(skor)
+				if halka.blok_kaydet():
+					arena_cizim.halka_kazanildi()
 			Carpisma.Sonuc.VURUS:
-				oyunu_bitir()
-				return
+				ok.queue_free()
+				if halka.halkayi_kullan():
+					arena_cizim.halka_kirildi()
+				else:
+					oyunu_bitir()
+					return
 			_:
 				ok.guncelle(arena)
 
