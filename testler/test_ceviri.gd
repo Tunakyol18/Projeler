@@ -50,6 +50,14 @@ func test_her_temanin_adi_cevrilmis() -> void:
 	tema.free()
 
 
+# Yeni saldırı eklenince adının çevirisi de eklenmeli: SALDIRI_<AD>.
+func test_her_saldirinin_adi_cevrilmis() -> void:
+	var tablo := _tabloyu_oku()
+	for tanim in Saldirilar.LISTE:
+		var anahtar := "SALDIRI_" + String(tanim["ad"])
+		dogrula(tablo.has(anahtar), "çeviri tablosunda %s yok" % anahtar)
+
+
 func test_ceviriler_projeye_kayitli() -> void:
 	var onceki := TranslationServer.get_locale()
 	TranslationServer.set_locale("tr")

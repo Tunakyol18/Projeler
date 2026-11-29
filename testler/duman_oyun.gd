@@ -13,6 +13,7 @@ var otomatik := true
 var asama := "blok"
 var hatalar: Array[String] = []
 var gecen := 0.0
+var saldiri_sayisi := 0
 
 
 func _initialize() -> void:
@@ -30,6 +31,7 @@ func _process(delta: float) -> bool:
 	if sahne == null or not sahne.is_node_ready():
 		return false
 	if sahne.durum == Durum.MENU and asama == "blok":
+		sahne.uretici.saldiri_basladi.connect(_saldiri_basladi)
 		sahne.oyunu_baslat()
 		return false
 	if otomatik:
@@ -55,13 +57,23 @@ func _process(delta: float) -> bool:
 		_dogrula(asama == "bitti", "zaman aşımı, kalan aşama: " + asama)
 		var kayit := root.get_node_or_null("Kayit")
 		_dogrula(kayit != null and kayit.rekor >= HalkaSayaci.GEREKEN, "rekor kaydedilmeli")
-		print("DUMAN: skor=%d asama=%s" % [sahne.skor, asama])
+		_dogrula(saldiri_sayisi >= 1, "en az bir saldırı görülmeli")
+		print("DUMAN: skor=%d asama=%s saldiri=%d" % [sahne.skor, asama, saldiri_sayisi])
 		for h in hatalar:
 			print("  - " + h)
 		print("DUMAN GECTI" if hatalar.is_empty() else "DUMAN KALDI")
 		quit(0 if hatalar.is_empty() else 1)
 		return true
 	return false
+
+
+# Oyunun kendi bağlantısından sonra çalışır: kart o anda görünüyor olmalı.
+func _saldiri_basladi(ad: String) -> void:
+	saldiri_sayisi += 1
+	var kart = sahne.hud.get_node_or_null("SaldiriKarti")
+	_dogrula(kart != null and kart.visible, "%s saldırısında isim kartı görünmeli" % ad)
+	if kart != null:
+		_dogrula(kart.text == sahne.tr("SALDIRI_" + ad), "kart metni SALDIRI_%s çevirisi olmalı, '%s' geldi" % [ad, kart.text])
 
 
 func _dogrula(kosul: bool, mesaj: String) -> void:

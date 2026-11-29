@@ -279,4 +279,4 @@ Ayrıntılı adımlar: [UYGULAMA_PLANI_2.md](UYGULAMA_PLANI_2.md). Her görev ta
 onaylanınca işaretlenir.
 
 - [x] Görev 1 — Saldırı mantığı ve oyuna bağlanması (seriler görünür, isim yok) — 2026-11-29
-- [ ] Görev 2 — İsim kartı, çeviriler, duman testleri (2. aşama tamam)
+- [x] Görev 2 — İsim kartı, çeviriler, duman testleri — 2026-11-29

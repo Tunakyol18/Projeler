@@ -24,6 +24,8 @@ func _calistir() -> void:
 	await _cift_geri_bildirimi_tek_basis_sayilir()
 	await _geri_tusu_pause_ekraninda_devam_eder()
 	await _geri_sayimda_geri_tusu_tekrar_duraklatir()
+	await _saldiri_ortasinda_pause_kaldigi_yerden_surer()
+	_tekrar_yeni_akis_baslatir()
 	_yarida_birakilan_kosu_rekora_sayilir()
 	_guvenli_alan_boyut_degismeden_guncellenir()
 	await create_timer(0.7).timeout  # Bekleyen await'ler bitsin, çıkışta sızıntı kalmasın.
@@ -65,6 +67,45 @@ func _geri_sayimda_geri_tusu_tekrar_duraklatir() -> void:
 	_dogrula(sahne.durum == Durum.DURAKLADI and sahne.pause_ekrani.visible, "geri sayımda geri tuşu yeniden duraklatmalı")
 	await create_timer(2.0).timeout
 	_dogrula(sahne.durum == Durum.DURAKLADI, "iptal edilen geri sayım oyunu başlatmamalı")
+
+
+# Koruma testi: saldırı ortasında duraklatınca akış donmalı (baştan başlamamalı, atlamamalı).
+func _saldiri_ortasinda_pause_kaldigi_yerden_surer() -> void:
+	sahne.oyunu_baslat()
+	Engine.time_scale = 4.0
+	var akis = sahne.uretici.akis
+	var gecen := 0.0
+	while gecen < 30.0:
+		await process_frame
+		gecen += 1.0 / 60.0
+		for ok in sahne.oklar.get_children():  # Otomatik kalkan: ölmeden saldırıya ulaş.
+			if ok.oran < 0.6:
+				sahne.kalkan.cevir(ok.yon)
+				break
+		if akis.asama == akis.Asama.SALDIRI and akis.kalan_adim() <= _adim_sayisi(akis.aktif_ad) - 2:
+			break
+	Engine.time_scale = 1.0
+	if akis.asama != akis.Asama.SALDIRI or sahne.durum != Durum.OYUN:
+		_dogrula(false, "saldırı ortasına ulaşılamadı (aşama %d, durum %d)" % [akis.asama, sahne.durum])
+		return
+	sahne.duraklat()
+	var ad: String = akis.aktif_ad
+	var kalan: int = akis.kalan_adim()
+	await create_timer(1.0).timeout
+	_dogrula(akis.asama == akis.Asama.SALDIRI and akis.aktif_ad == ad and akis.kalan_adim() == kalan, "duraklamada saldırı ilerlememeli")
+
+
+func _tekrar_yeni_akis_baslatir() -> void:
+	sahne.oyunu_baslat()
+	var akis = sahne.uretici.akis
+	_dogrula(akis.asama == akis.Asama.SERBEST and akis.aktif_ad == "", "Tekrar yeni akışla, serbest bölümden başlamalı")
+
+
+func _adim_sayisi(ad: String) -> int:
+	for tanim in Saldirilar.LISTE:
+		if tanim["ad"] == ad:
+			return tanim["adimlar"].size()
+	return 999
 
 
 func _yarida_birakilan_kosu_rekora_sayilir() -> void:

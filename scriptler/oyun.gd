@@ -44,6 +44,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_ekran_degisti)
 	_ekran_degisti()
 	uretici.ok_dogdu.connect(_ok_dogdu)
+	uretici.saldiri_basladi.connect(func(ad: String): hud.saldiri_karti_goster(tr("SALDIRI_" + ad)))
 	hud.duraklat_istendi.connect(duraklat)
 	pause_ekrani.devam_istendi.connect(devam_et)
 	pause_ekrani.tekrar_istendi.connect(oyunu_baslat)
