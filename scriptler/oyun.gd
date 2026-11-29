@@ -34,6 +34,7 @@ var _geri_sayim_no := 0  # Değişince süren geri sayım iptal olur.
 func _ready() -> void:
 	get_tree().set_quit_on_go_back(false)
 	RenderingServer.set_default_clear_color(Tema.renk("arka_plan"))
+	Tema.degisti.connect(_tema_degisti)
 	get_viewport().size_changed.connect(_ekran_degisti)
 	_ekran_degisti()
 	uretici.ok_dogdu.connect(_ok_dogdu)
@@ -140,6 +141,16 @@ func _ekran_degisti() -> void:
 	# Oyun sırasında (veya devam geri sayımında) ekran dönerse oyuncu hazırlıksız kalmasın.
 	if durum == Durum.OYUN or durum == Durum.DURAKLADI:
 		duraklat()
+
+
+# Tüm çizimler renklerini Tema'dan çizim anında okur; yeniden çizdirmek yeterli.
+func _tema_degisti() -> void:
+	RenderingServer.set_default_clear_color(Tema.renk("arka_plan"))
+	for dugum in [arena_cizim, kalkan, uretici]:
+		dugum.queue_redraw()
+	for ok in oklar.get_children():
+		ok.queue_redraw()
+	hud.stil_uygula()
 
 
 func _guvenli_alani_uygula(olcek: float) -> void:

@@ -4,7 +4,7 @@ const CSV := "res://ceviri/metinler.csv"
 const GEREKLI := [
 	"OYUN_BITTI", "SKOR", "REKOR", "YENI_REKOR", "YENIDEN", "ANA_MENU",
 	"BASLA_IPUCU", "DURAKLATILDI", "DEVAM",
-	"DAHA_HIZLI",
+	"DAHA_HIZLI", "TEMA",
 ]
 
 
@@ -36,6 +36,18 @@ func test_gerekli_anahtarlar_var() -> void:
 	var tablo := _tabloyu_oku()
 	for anahtar in GEREKLI:
 		dogrula(tablo.has(anahtar), "çeviri tablosunda %s yok" % anahtar)
+
+
+# Yeni tema eklenince adının çevirisi de eklenmeli: TEMA_<AD>.
+func test_her_temanin_adi_cevrilmis() -> void:
+	var tablo := _tabloyu_oku()
+	var tema = ornek_olustur("res://autoload/tema.gd")
+	if tema == null:
+		return
+	for ad in tema.SIRA:
+		var anahtar := "TEMA_" + String(ad).to_upper()
+		dogrula(tablo.has(anahtar), "çeviri tablosunda %s yok" % anahtar)
+	tema.free()
 
 
 func test_ceviriler_projeye_kayitli() -> void:

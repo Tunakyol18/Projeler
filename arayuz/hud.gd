@@ -13,12 +13,17 @@ var _bildirim_tween: Tween
 
 
 func _ready() -> void:
-	ArayuzStil.yazi(skor_etiketi, 56, true)
-	ArayuzStil.yazi(geri_sayim, 160, true)
-	ArayuzStil.yazi(bildirim, 48, true, "vurgu")
+	stil_uygula()
 	geri_sayim.visible = false
 	bildirim.visible = false
 	duraklat_butonu.pressed.connect(duraklat_istendi.emit)
+
+
+func stil_uygula() -> void:
+	ArayuzStil.yazi(skor_etiketi, 56, true)
+	ArayuzStil.yazi(geri_sayim, 160, true)
+	ArayuzStil.yazi(bildirim, 48, true, "vurgu")
+	duraklat_butonu.queue_redraw()
 
 
 func skor_goster(skor: int) -> void:
