@@ -166,7 +166,7 @@ onaylanınca işaretlenir.
 - [x] Görev 0 — Hazırlık ve Android'e yükleme hattı (eski oyun tablette açılıyor) — 2026-11-29
 - [x] Görev 1 — Temizlik, iskelet, test çalıştırıcı, Tema ve Kayit — 2026-11-29
 - [x] Görev 2 — Arena, kalp, kalkan ve hızlı kaydırma — 2026-11-29
-- [ ] Görev 3 — Oklar, uyarı parıltısı, çarpışma
+- [x] Görev 3 — Oklar, uyarı parıltısı, çarpışma — 2026-11-29
 - [ ] Görev 4 — Skor, ölüm, Game Over, rekor, çeviri altyapısı
 - [ ] Görev 5 — Ana menü, pause, geri sayım, otomatik pause, güvenli alan
 - [ ] Görev 6 — Zorluk eğrisi ve "Daha hızlı!"

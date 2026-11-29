@@ -12,6 +12,13 @@ func ayarla(arena_: Arena) -> void:
 	queue_redraw()
 
 
+# Kalbe ok değdiğinde kısa bir yanıp sönme (ölüm Görev 4'te gelecek).
+func yanip_son() -> void:
+	var tween := create_tween()
+	modulate.a = 0.2
+	tween.tween_property(self, "modulate:a", 1.0, 0.3)
+
+
 func _draw() -> void:
 	if arena == null:
 		return

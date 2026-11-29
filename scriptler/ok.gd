@@ -1,0 +1,43 @@
+class_name Ok
+extends Node2D
+
+# Bir ok, geldiği yönde doğma çemberinden merkeze doğru ilerler.
+# Konum ekran koordinatı olarak değil "oran" olarak tutulur (1 = çember, 0 = merkez);
+# böylece ekran dönse bile ok yeni arenada aynı oranda yerinde kalır.
+
+const UZUNLUK_ORANI := 0.07
+const KALINLIK_ORANI := 0.008
+const UC_ORANI := 0.022
+
+var yon: int = Yon.YUKARI
+var oran: float = 1.0
+var varis_suresi: float = 1.6
+var _kisa_kenar := 0.0
+
+
+func ilerle(delta: float) -> void:
+	oran = maxf(oran - delta / varis_suresi, 0.0)
+
+
+func mesafe(arena: Arena) -> float:
+	return oran * arena.dogma_yaricapi
+
+
+func konum(arena: Arena) -> Vector2:
+	return arena.merkez + Yon.vektor(yon) * mesafe(arena)
+
+
+# Ekrandaki yerini ve boyutunu arenaya göre günceller. Ucu (0,0) noktasıdır ve merkeze bakar.
+func guncelle(arena: Arena) -> void:
+	position = konum(arena)
+	rotation = Yon.aci(yon) + PI
+	if not is_equal_approx(_kisa_kenar, arena.kisa_kenar):
+		_kisa_kenar = arena.kisa_kenar
+		queue_redraw()
+
+
+func _draw() -> void:
+	var renk := Tema.renk("ok")
+	var uc := _kisa_kenar * UC_ORANI
+	draw_line(Vector2(-_kisa_kenar * UZUNLUK_ORANI, 0), Vector2(-uc, 0), renk, _kisa_kenar * KALINLIK_ORANI, true)
+	draw_colored_polygon(PackedVector2Array([Vector2.ZERO, Vector2(-uc * 1.4, -uc * 0.8), Vector2(-uc * 1.4, uc * 0.8)]), renk)
