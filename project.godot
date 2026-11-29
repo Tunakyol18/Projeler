@@ -30,14 +30,13 @@ window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=6
 
-[internationalization]
-
-locale/translations=PackedStringArray("res://ceviri/metinler.en.translation", "res://ceviri/metinler.tr.translation")
-locale/fallback="en"
-
 [input_devices]
 
 pointing/emulate_touch_from_mouse=true
+
+[internationalization]
+
+locale/translations=PackedStringArray("res://ceviri/metinler.en.translation", "res://ceviri/metinler.tr.translation")
 
 [rendering]
 

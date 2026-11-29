@@ -1,27 +1,32 @@
 extends Node2D
 
-# Belirli aralıklarla rastgele bir yönden ok üretir. Her oktan UYARI_SURESI önce
-# doğacağı noktada bir parıltı çizer. Zaman oyun döngüsünün çağırdığı ilerle() ile
-# akar; böylece duraklatma kolaydır.
+# SaldiriAkisi'nın ürettiği olayları oklara çevirir: her "uyari" olayında oktan UYARI_SURESI
+# önce doğacağı noktada bir parıltı çizer, sonra oku doğurur; "kart" olayını saldiri_basladi
+# sinyaliyle bildirir. Zaman oyun döngüsünün çağırdığı ilerle() ile akar; duraklatma kolaydır.
 
 signal ok_dogdu(ok: Ok)
+signal saldiri_basladi(ad: String)
 
 const UYARI_SURESI := 0.3
-const ILK_GECIKME := 0.6
 const PARILTI_ORANI := 0.03
 
 var arena: Arena
 var varis_suresi := 1.6
-var aralik := 1.1
+var akis: SaldiriAkisi
 
 var _calisiyor := false
-var _sayac := 0.0
+var _rng := RandomNumberGenerator.new()
 var _uyarilar: Array[Dictionary] = []  # { "yon": int, "kalan": float }
 
 
+func _ready() -> void:
+	_rng.randomize()
+
+
+# Her çağrı yeni bir akış kurar: oyun yine serbest bölümle başlar.
 func baslat() -> void:
 	_calisiyor = true
-	_sayac = ILK_GECIKME
+	akis = SaldiriAkisi.new(_rng)
 	_uyarilar.clear()
 
 
@@ -31,13 +36,16 @@ func durdur() -> void:
 	queue_redraw()
 
 
-func ilerle(delta: float) -> void:
+# t: oyunda geçen süre (zorluk ve saldırı havuzu buna bağlı).
+func ilerle(delta: float, t: float) -> void:
 	if not _calisiyor:
 		return
-	_sayac -= delta
-	if _sayac <= 0.0:
-		_sayac += aralik
-		_uyarilar.append({ "yon": Yon.HEPSI.pick_random(), "kalan": UYARI_SURESI })
+	for olay in akis.ilerle(delta, t):
+		match olay["tur"]:
+			"uyari":
+				_uyarilar.append({ "yon": olay["yon"], "kalan": UYARI_SURESI })
+			"kart":
+				saldiri_basladi.emit(olay["ad"])
 	for uyari in _uyarilar.duplicate():
 		uyari["kalan"] -= delta
 		if uyari["kalan"] <= 0.0:

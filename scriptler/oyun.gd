@@ -236,8 +236,7 @@ func _process(delta: float) -> void:
 	if Zorluk.esik_gecildi_mi(onceki_sure, gecen_sure):
 		hud.bildirim_goster(tr("DAHA_HIZLI"))
 	uretici.varis_suresi = Zorluk.varis_suresi(gecen_sure)
-	uretici.aralik = Zorluk.aralik(gecen_sure)
-	uretici.ilerle(delta)
+	uretici.ilerle(delta, gecen_sure)
 	for ok: Ok in oklar.get_children():
 		if ok.is_queued_for_deletion():
 			continue

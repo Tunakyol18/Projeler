@@ -154,8 +154,7 @@ boşluk tuşu hilesi, tüm PNG arayüz ve rakam görselleri, kullanılmayan font
   (son an kurtarışı). Bu yöntem çözünürlükten bağımsızdır.
 
 ## 8. Sonraki aşamalar (şimdi yapılmayacak)
-- **2. aşama — desenler:** aynı yönden hızlı seri, saat yönünde dönen seri, son anda yön
-  değiştiren oklar; rastgele seçilen hazır mini desenler.
+- ~~2. aşama — desenler~~ → kararlaştırıldı, bkz. **§11 Saldırılar**.
 - Ek temalar (ör. açık pastel), skorla açılan temalar.
 - Müzik.
 - Play Store hazırlığı (paket adı şu an varsayılan `com.example.theshield`, değişmeli).
@@ -178,3 +177,106 @@ onaylanınca işaretlenir.
 - [x] Görev 7 — Koruma halkası — 2026-11-29
 - [x] Görev 8 — Tema seçimi — 2026-11-29
 - [x] Görev 9 — Sesler (1. aşama tamam) — 2026-11-29
+
+## 11. 2. aşama — Saldırılar
+
+### 11.1 Amaç ve neden
+1. aşama sonunda oyun çalışıyor ama **eğlenceli değil**: oklar tek tek ve rastgele geliyor,
+ritim yok. Undyne savaşını çekici yapan şey, **adı olan saldırı kalıpları**: oyuncu ne
+geleceğini kabaca bilir, hazırlanır, yine de şaşırır. 2. aşama bunu getirir.
+
+### 11.2 Hedefler, hedef olmayanlar, anti-hedefler
+**Hedefler**
+- Adı olan, sabit kalıplı **saldırılar**; her saldırıdan önce adı ekranda belirir.
+- Saldırıların **kendi içinde rastgelelik**: aynı saldırı her seferinde farklı taraftan /
+  farklı dönüş yönüyle gelir.
+- **Kademeli havuz:** başta kolay saldırılar; zamanla zorları havuza katılır.
+- Saldırı olmayan **tekli rastgele oklar kalır** (serbest bölümler).
+
+**Hedef olmayanlar**
+- Havada yön değiştiren tek tek oklar (yön değişimi **desenin** kendisinde olur, ör. Girdap).
+- Farklı ok türleri / renkleri (tek tip ok kararı korunur).
+- Saldırıları editörde düzenleme, boss/bitiş.
+
+**Anti-hedefler**
+- Fiziksel olarak karşılanamayan diziler (farklı yönlerden çok kısa aralıklı iki ok).
+- Oyunun alanını kapatan veya dikkati dağıtan isim kartları.
+- Oyuncunun kural/renk ezberlemek zorunda kalması.
+
+### 11.3 Kısıtlar
+1. aşamanın tüm kararları geçerli (tek vuruşta ölüm, 25 blokta halka, skor = blok sayısı,
+her cihazda aynı varış süresi, renkler Tema'dan, metinler `tr()` ile, mantık saf sınıflarda
+ve testli). Saldırılar duraklatmaya uyar: yalnızca OYUN durumunda ilerler.
+
+### 11.4 Değerlendirilen yaklaşımlar
+| Yaklaşım | Artı | Eksi |
+|---|---|---|
+| **A) Saldırıları veri olarak tanımlamak** ✅ seçildi | Yeni saldırı = bir satır; açılımı oyun çalışmadan test edilir; tüm saldırılar aynı kurallarla oynar | Listeye sığmayan çok özel davranış için oynatıcı genişletilir |
+| B) Her saldırı ayrı kod | Sınırsız esneklik | Daha çok kod; ortak kurallar saldırıdan saldırıya kayar |
+| C) Godot kaynak dosyaları (.tres) | Editörde fareyle düzenleme | Kurulum uzun, editör sürprizleri, metin olarak test zor |
+
+### 11.5 Akış
+```
+[serbest bölüm: rastgele tekli oklar] → [isim kartı] → [saldırı] → [serbest bölüm] → ...
+```
+- Oyun serbest bölümle başlar; **ilk saldırı ~10. saniyede**.
+- Serbest bölüm süresi zamanla kısalır. (Claude'un kararı) **8 sn → 3 sn**, 180. saniyede
+  tabana iner (1. aşamadaki zorluk eğrisiyle aynı yumuşak geçiş).
+- **İsim kartı ~1 sn:** bu sırada yeni ok doğmaz; havadaki oklar yoluna devam eder.
+- (Claude'un kararı) Saldırının son oku doğunca serbest bölüm sayacı başlar.
+- Okların **varış süresi** her zaman 1. aşamadaki zorluk eğrisinden gelir (tekli de saldırı da).
+
+### 11.6 Saldırı tanımı (veri biçimi)
+- Her saldırı: **ad**, **havuza giriş saniyesi** ve **adımlar** listesi.
+- Her adım: **göreli yön** + **bir sonraki oka kadar bekleme çarpanı**.
+  - Göreli yön: `0` = A tarafı, `1` = A'dan bir sonraki taraf, `2` = karşısı,
+    `3` = bir önceki taraf, `R` = her ok için rastgele taraf.
+  - Bekleme = çarpan × o anki normal ok aralığı (1. aşama zorluk eğrisi).
+- Saldırı her başladığında **A tarafı** (üst/sağ/alt/sol) ve **dönüş yönü** (saat yönü/tersi)
+  rastgele seçilir. Saat yönünün tersinde göreli yön `k`, `(4 - k) % 4` olur.
+  Böylece her saldırının 8 hali vardır.
+- **Adillik sınırı:** gerçek bekleme, yön değişiyorsa en az **0,25 sn** (1. aşamanın
+  `ASGARI_BOSLUK`'u), aynı yön tekrarlanıyorsa (Claude'un kararı) en az **0,12 sn**.
+- Aynı saldırı art arda iki kez seçilmez (havuzda tek saldırı varken hariç).
+
+### 11.7 Başlangıç saldırıları
+Sayılar başlangıç değeri; tablette oynayarak ayarlanır. Gösterim: `yönler (çarpan)`.
+
+| # | Ad (TR / EN) | Adımlar | Havuza giriş |
+|---|---|---|---|
+| 1 | Kıskaç / Pincer | `0 0 0` (0,6), sonra `1 3 1 3 1 3` (0,7) | 0. sn |
+| 2 | Yağmur / Rain | `0 0 0 0 0 0` (0,4) | 0. sn |
+| 3 | Girdap / Whirlpool | `0 1 2 3 0 1` (0,7), sonra ters: `0 3 2 1` (0,7) | 45. sn |
+| 4 | Ping-Pong / Ping-Pong | `0 2 0 2 0 2 0 2`, çarpan 1,0'dan 0,5'e iner | 45. sn |
+| 5 | Aldatmaca / Feint | `0 1 2 0 1 2 3` (0,8) — 4. adımda ritim bozulur | 90. sn |
+| 6 | Fırtına / Storm | `R R R R R R` (0,5) | 90. sn |
+| 7 | Çifte Girdap / Double Whirl | `0 1 2 3` (0,8), `2 1 0 3` (0,65), `0 1 2 3` (0,5) | 150. sn |
+
+### 11.8 Görünüm ve ses
+- İsim kartı üst-ortada, büyük yazı (`ArchivoBlack`), `Tema` renkleriyle; ~1 sn görünüp
+  kaybolur. (Claude'un kararı) "Daha hızlı!" bildirimiyle çakışmaması için ayrı bir satırda.
+- Her saldırı okunda da uyarı parıltısı görünür.
+- Sonraya not (kullanıcı şimdilik A'yı seçti): isim saldırı boyunca üstte kalsın ve altında
+  **kalan okları gösteren bir bar** olsun (B); istenirse saldırı sırasında kenarlarda hafif
+  tema parıltısı (C).
+- Saldırıların adları çeviri tablosundan: `SALDIRI_<AD>` (TR + EN); her saldırının çevirisi
+  olduğunu bir test denetler.
+
+### 11.9 Okuyucu kontrolünden sonra netleştirilenler (Claude'un kararı)
+- İlk serbest bölüm 10 sn; sonrakiler 8 sn → 3 sn eğrisini izler.
+- Aldatmaca'daki "ritim bozulması" yöndedir: `0 1 2` sonrası oyuncu 3 bekler, 0 gelir.
+- Ping-Pong'un çarpanı 8 ok boyunca doğrusal olarak 1,0'dan 0,5'e iner.
+- `R` adımı bir önceki tarafı tekrar edebilir (o zaman 0,12 sn sınırı geçerlidir).
+- Son adımın bekleme çarpanı kullanılmaz; serbest bölüm sayacı son ok doğunca başlar.
+- İsim kartı sırasında yalnızca **yeni** uyarı başlamaz; zaten başlamış bir uyarı okunu doğurur.
+
+### 11.10 Uygulayıcıya kalanlar
+Kod yapısı (saldırı tanımlarının ve oynatıcının hangi dosyalarda olduğu), isim kartının
+animasyonu, serbest bölüm ile saldırı arasındaki geçişin tam zamanlaması.
+
+### 11.11 İlerleme
+Ayrıntılı adımlar: [UYGULAMA_PLANI_2.md](UYGULAMA_PLANI_2.md). Her görev tablette test edilip
+onaylanınca işaretlenir.
+
+- [x] Görev 1 — Saldırı mantığı ve oyuna bağlanması (seriler görünür, isim yok) — 2026-11-29
+- [ ] Görev 2 — İsim kartı, çeviriler, duman testleri (2. aşama tamam)
