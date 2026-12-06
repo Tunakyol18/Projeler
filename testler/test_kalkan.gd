@@ -1,0 +1,87 @@
+extends TestTemel
+
+# Kalkan dönüşü: çarpışma için anında, ekranda kısa ve yumuşak (PLAN.md §15).
+
+const BETIK := "res://scriptler/kalkan.gd"
+
+
+func _yakin(a: float, b: float) -> bool:
+	return absf(a - b) < 0.001
+
+
+func test_donus_en_kisa_yoldan() -> void:
+	var b = load(BETIK)
+	if not b.has_method("hedef_aci"):
+		dogrula(false, "Kalkan.hedef_aci() yok")
+		return
+	dogrula(_yakin(b.hedef_aci(Yon.aci(Yon.YUKARI), Yon.aci(Yon.SAG)), 0.0), "yukarı → sağ 90° saat yönünde")
+	dogrula(_yakin(b.hedef_aci(Yon.aci(Yon.YUKARI), Yon.aci(Yon.SOL)), -PI), "yukarı → sol 90° saat yönünün tersine")
+	dogrula(_yakin(b.hedef_aci(Yon.aci(Yon.SOL), Yon.aci(Yon.YUKARI)), 1.5 * PI), "sol → yukarı 90° saat yönünde, sıçramadan")
+
+
+func test_yarim_tur_saat_yonunde() -> void:
+	var b = load(BETIK)
+	if not b.has_method("hedef_aci"):
+		dogrula(false, "Kalkan.hedef_aci() yok")
+		return
+	for y in Yon.HEPSI:
+		var bas := Yon.aci(y)
+		var son: float = b.hedef_aci(bas, Yon.aci(Yon.ters(y)))
+		dogrula(_yakin(son - bas, PI), "%d → karşısı +180° (saat yönünde) olmalı, %.3f geldi" % [y, son - bas])
+
+
+func test_yarida_gelen_kaydirma_bulundugu_yerden() -> void:
+	var b = load(BETIK)
+	if not b.has_method("hedef_aci"):
+		dogrula(false, "Kalkan.hedef_aci() yok")
+		return
+	# Yukarıdan sağa giderken (yarı yolda, -45°) sola kaydırıldı: kısa yol saat yönünün tersi.
+	dogrula(_yakin(b.hedef_aci(-PI / 4.0, Yon.aci(Yon.SOL)), -PI), "yarı yoldan sola en kısa yoldan dönmeli")
+
+
+func test_yon_aninda_gorunum_yumusak() -> void:
+	var k = ornek_olustur(BETIK)
+	if k == null:
+		return
+	if not k.has_method("gorunum_ilerle"):
+		dogrula(false, "Kalkan.gorunum_ilerle() yok")
+		k.free()
+		return
+	k.cevir(Yon.SAG)
+	dogrula(k.yon == Yon.SAG, "çarpışma yönü anında değişmeli")
+	dogrula(_yakin(k.gorunen_aci, Yon.aci(Yon.YUKARI)), "görüntü hemen sıçramamalı")
+	k.gorunum_ilerle(k.DONUS_SURESI / 2.0)
+	dogrula(k.gorunen_aci > Yon.aci(Yon.YUKARI) + 0.01 and k.gorunen_aci < -0.01, "yarı sürede yolun ortasında olmalı, %.3f" % k.gorunen_aci)
+	k.gorunum_ilerle(k.DONUS_SURESI)
+	dogrula(_yakin(k.gorunen_aci, 0.0), "süre dolunca hedefte durmalı, %.3f" % k.gorunen_aci)
+	dogrula(k.DONUS_SURESI <= 0.1, "dönüş kısa olmalı (≤0,1 sn)")
+	k.free()
+
+
+func test_sifirlaninca_yukari_bakar() -> void:
+	var k = ornek_olustur(BETIK)
+	if k == null or not "gorunen_aci" in k:
+		dogrula(false, "Kalkan.gorunen_aci yok")
+		if k != null:
+			k.free()
+		return
+	k.cevir(Yon.ASAGI)
+	k.gorunum_ilerle(0.02)
+	k.sifirla()
+	dogrula(_yakin(k.gorunen_aci, Yon.aci(Yon.YUKARI)), "sıfırlanınca görüntü de anında yukarı dönmeli")
+	k.free()
+
+
+func test_parlama_soner() -> void:
+	var k = ornek_olustur(BETIK)
+	if k == null or not k.has_method("parla"):
+		dogrula(false, "Kalkan.parla() yok")
+		if k != null:
+			k.free()
+		return
+	dogrula(k.parlama == 0.0, "başta parlama olmamalı")
+	k.parla()
+	dogrula(k.parlama == 1.0, "blokta tam parlamalı")
+	k.gorunum_ilerle(k.PARLAMA_SURESI + 0.01)
+	dogrula(k.parlama == 0.0, "parlama kısa sürede sönmeli")
+	k.free()

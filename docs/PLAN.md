@@ -576,3 +576,65 @@ Ayrıntılı adımlar: [UYGULAMA_PLANI_4.md](UYGULAMA_PLANI_4.md).
 - [ ] Adım 1 — Bölüm oynanır (her şey açık) — kodlandı, tablet testi bekliyor. Ana menüde
   Bölümler ve Tema butonları kalbe binmesin diye yan yana alt satırda.
 - [ ] Adım 2 — Kilit ve ilerleme
+
+## 15. Canlandırma (kısa tasarım, 2026-12-06)
+
+**Neden:** Oyun durağan ve sıkıcı görünüyor; kullanıcı "animasyonlar şart" dedi. Saldırılar
+beğenildi; bu tur yalnızca **görüntü ve ses** — oynanış, çarpışma ve zamanlama değişmez.
+
+**Tarz (kullanıcının kararı):** neon temada neon (ışıma, bol kıvılcım, uzun iz); siyah-beyaz
+temada sade ve keskin (ışıma yok, az parça, kısa iz). Animasyonlar iki temada aynı; farkı
+`Tema`'daki **efekt ayarları** belirler (renklerin yanında, temaya göre: ışıma, iz uzunluğu,
+kıvılcım sayısı). Böylece "renk ve görünüm yalnızca temadan" kuralı korunur.
+
+**Değerlendirilen yaklaşımlar:** (a) her temaya ayrı çizim kodu — iki kat iş, tutarsızlaşır;
+(b) GPUParticles/shader — GL Compatibility'de ağır ve tabletteki performansı belirsiz;
+(c) **seçilen:** `_draw()` ile aynı şekiller, temadan gelen birkaç sayıyla. Işıma, düşük
+saydamlıkta üst üste çizilen daha kalın şekillerle taklit edilir.
+
+**Parçalar:**
+1. **Uyarı:** büyüyen dolu daire yerine dışarıdan içeri **daralan bir halka**; halka tam ok
+   doğarken kapanır, ortada parlayan bir çekirdek. Ping-Pong duyuru flaşı da aynı dilde.
+2. **Oklar:** doğarken küçükten büyüyerek belirir; arkasında yolunu izleyen (sarmal oklarda
+   kıvrılan), solan bir **iz**. İz, okun yolundan hesaplanır (geçmiş konum tutulmaz).
+3. **Blok:** kıvılcımlar, ok parçalara ayrılıp savrulur; kalkan kısa bir an parlar ve şişer.
+4. **Kalkan dönüşü:** çarpışma için anında; ekranda ~0,08 sn yumuşak dönüş (en kısa yoldan,
+   180°'de saat yönünde, yarıda gelen yeni kaydırma o anki açıdan devam eder; karşı kalkan da
+   aynı açıyla döner).
+5. **Kaybetme:** ekran sarsılır, kalp titreyip parçalanır, sonra görüntü **tüplü televizyon
+   kapanır gibi** yatay bir çizgiye ezilir, çizgi bir noktaya küçülüp söner (~0,8 sn), sonra
+   bitiş ekranı.
+6. **Sesler:** kodla üretilen `.wav` (indirme yok): tüplü TV kapanma sesi (kısa "pıt", inceden
+   kalına kayan vızıltı, sönen cızırtı) ve bölüm tamamlandı melodisi. Kalkan dönüşüne ses yok.
+   Sesi Claude duyamaz; kullanıcı tablette karar verir.
+
+**Ek istekler (kullanıcı, 2026-12-06, 1. adımın tablet testinden sonra):**
+- **"Fiyuv" sesi:** ok doğarken kısa, kısık bir hava yarma sesi; perdesi her okta biraz değişir
+  (Yağmur'da tekdüze olmasın). **Girdap** oklarında daha uzun, dalgalanan bir versiyonu.
+- **Yeni Aldatmaca:** önce çok yavaş bir ok, hemen ardından onu sollayan 3–4 hızlı ok.
+  **Sarı yalan söyler (kullanıcının kararı):** bu saldırıda sarı, kalbe ilk varacak oku değil
+  yavaş oku gösterir; beyaz oklar önce çarpar. (Diğer saldırılarda sarı dürüst kalır.)
+- **Açılı oklar:** serbest okların bir kısmı aynı kenardan hafif açıyla (±15°'ye kadar) gelir;
+  Yağmur geniş açısını (±30°) korur; diğer saldırılar da arada bir açılı ok gönderebilir.
+
+**Sıra (her adım tablette ayrı test edilir):** 1+2 → 3+4 → fiyuv sesleri → 5 + TV sesi →
+yeni Aldatmaca ve açılı oklar (oynanış değiştiği için ayrı adım).
+
+**Uygulayıcıya kalanlar:** süreler, parça sayıları, ışıma katman sayısı, eğriler.
+
+### 15.1 İlerleme
+- [ ] Adım 1 — Uyarı halkası, ok doğuşu ve izi — kodlandı, tablet testi bekliyor. Efekt ayarları
+  `Tema.EFEKTLER` (ışıma, iz, kıvılcım); iz okun ucundan yol boyunca çizilir.
+- [ ] Adım 2 — Blok efekti ve kalkan dönüşü — kodlandı, tablet testi bekliyor. Dönüş 0,08 sn
+  (`Kalkan.DONUS_SURESI`), efektler `scriptler/efektler.gd`.
+  Tablet geri bildirimi: neon ışıma "pixel pixel" → kodla üretilen Gauss geçiş dokularıyla
+  yumuşak ışıma (`scriptler/isima.gd`); iz ekranda sabit uzunlukta (Girdap'ta uzamıyor).
+- [ ] Adım 3 — Fiyuv sesleri — kodlandı, tablet testi bekliyor. İlk deneme (inceden kalına
+  kayan tiz fiyuv, hızlı dalgalanan Girdap) beğenilmedi; 8 çeşit tablette dinlendi
+  (`araclar/ses_denemeleri.py`). **Seçim:** ok için yumuşak rüzgar + savurma (her okta biri
+  rastgele), Girdap için dönen rüzgar. Üretim `araclar/ses_uret.py`; `Ses.SESLER`'de
+  "dosyalar" ile rastgele dosya, fiyuv -8 dB, perde ±%12. Ses havuzu 8.
+  Aynı turda: ok hangi renkteyse (sarı/beyaz) o renkte kırılır (yeni Aldatmaca'da beyaz);
+  siyah-beyaz temada da iz belirgin (ışımasız).
+- [ ] Adım 4 — Kaybetme (sarsıntı, kalp, TV kapanması) ve TV sesi, bölüm tamamlandı melodisi
+- [ ] Adım 5 — Yeni Aldatmaca (yalancı sarı) ve açılı oklar

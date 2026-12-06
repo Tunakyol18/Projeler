@@ -117,3 +117,95 @@ func test_acili_ok_merkeze_bakar() -> void:
 	var yon_vektoru := (arena.merkez - konum).normalized()
 	dogrula(yon_vektoru.is_equal_approx(Vector2.from_angle(ok.rotation)), "açılı okun ucu merkeze doğrulmalı")
 	ok.free()
+
+
+func test_dogarken_kucuk_sonra_tam_boy() -> void:
+	var ok = _ok(Yon.SAG, 1.6)
+	if ok == null:
+		return
+	if not ok.has_method("olcek"):
+		dogrula(false, "Ok.olcek() yok")
+		ok.free()
+		return
+	dogrula(ok.olcek() < 0.5, "yeni doğan ok küçük başlamalı, %s geldi" % ok.olcek())
+	var onceki: float = ok.olcek()
+	for i in 10:
+		ok.ilerle(ok.DOGUS_SURESI / 10.0)
+		dogrula(ok.olcek() >= onceki, "doğarken ok küçülmemeli")
+		onceki = ok.olcek()
+	dogrula(is_equal_approx(ok.olcek(), 1.0), "doğuş süresinden sonra tam boy olmalı, %s geldi" % ok.olcek())
+	ok.free()
+
+
+func test_iz_dogarken_bos() -> void:
+	var ok = _ok(Yon.SAG, 1.6)
+	if ok == null or not ok.has_method("iz_noktalari"):
+		dogrula(false, "Ok.iz_noktalari() yok")
+		if ok != null:
+			ok.free()
+		return
+	var arena := Arena.new(Vector2(720, 720))
+	var noktalar: PackedVector2Array = ok.iz_noktalari(arena, 0.1, 6)
+	dogrula(noktalar.size() == 6, "6 iz noktası gelmeli, %d geldi" % noktalar.size())
+	for p in noktalar:
+		dogrula(p.distance_to(ok.konum(arena)) < 0.01, "doğma anında iz uzunluğu 0 olmalı (çemberin dışına taşmaz)")
+	ok.free()
+
+
+func test_duz_iz_geriye_uzanir() -> void:
+	var ok = _ok(Yon.SAG, 1.6)
+	if ok == null or not ok.has_method("iz_noktalari"):
+		dogrula(false, "Ok.iz_noktalari() yok")
+		if ok != null:
+			ok.free()
+		return
+	var arena := Arena.new(Vector2(720, 720))
+	ok.oran = 0.5
+	var noktalar: PackedVector2Array = ok.iz_noktalari(arena, 0.1, 5)
+	dogrula(noktalar[0].distance_to(ok.konum(arena)) < 0.01, "iz okun bulunduğu yerden başlamalı")
+	var son := arena.merkez + Vector2.from_angle(Yon.aci(Yon.SAG)) * 0.6 * arena.dogma_yaricapi
+	dogrula(noktalar[-1].distance_to(son) < 0.01, "iz okun 0,1 oran gerisine uzanmalı, %s geldi" % noktalar[-1])
+	ok.free()
+
+
+func test_sarmal_iz_yolu_izler() -> void:
+	var ok = _ok(Yon.SAG, 1.6)
+	if ok == null or not ok.has_method("iz_noktalari"):
+		dogrula(false, "Ok.iz_noktalari() yok")
+		if ok != null:
+			ok.free()
+		return
+	var arena := Arena.new(Vector2(720, 720))
+	ok.yol = OkYolu.SARMAL
+	ok.sapma = PI
+	ok.oran = 0.7
+	var noktalar: PackedVector2Array = ok.iz_noktalari(arena, 0.2, 5)
+	for i in noktalar.size():
+		var o := 0.7 + 0.2 * i / 4.0
+		var beklenen := arena.merkez + Vector2.from_angle(Yon.aci(Yon.SAG) + OkYolu.kayma(OkYolu.SARMAL, PI, o)) * o * arena.dogma_yaricapi
+		dogrula(noktalar[i].distance_to(beklenen) < 0.01, "sarmal iz %d. noktada yoldan sapmamalı" % i)
+	ok.free()
+
+
+func test_iz_ekranda_sabit_uzunlukta_kesilir() -> void:
+	var b = load(BETIK)
+	if not b.has_method("yolu_kirp"):
+		dogrula(false, "Ok.yolu_kirp() yok")
+		return
+	var yol := PackedVector2Array([Vector2(0, 0), Vector2(10, 0), Vector2(20, 0)])
+	var kirpik: PackedVector2Array = b.yolu_kirp(yol, 15.0)
+	dogrula(kirpik.size() == 3 and kirpik[2].is_equal_approx(Vector2(15, 0)), "15 birimde kesilmeli, %s geldi" % kirpik)
+	dogrula(b.yolu_kirp(yol, 30.0) == yol, "yol kısaysa olduğu gibi kalmalı")
+
+
+func test_renk_anahtari() -> void:
+	var ok = _ok(Yon.SAG, 1.6)
+	if ok == null or not ok.has_method("renk_anahtari"):
+		dogrula(false, "Ok.renk_anahtari() yok")
+		if ok != null:
+			ok.free()
+		return
+	dogrula(ok.renk_anahtari() == "ok", "sıradan ok beyaz ('ok') olmalı")
+	ok.siradaki_mi = true
+	dogrula(ok.renk_anahtari() == "siradaki_ok", "sıradaki ok sarı ('siradaki_ok') olmalı")
+	ok.free()

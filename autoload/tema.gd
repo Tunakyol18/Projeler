@@ -33,6 +33,16 @@ const TEMALAR := {
 	},
 }
 
+# Görünüm (efekt) ayarları, temaya göre (PLAN.md §15). Animasyonlar iki temada aynıdır;
+# farkı bu sayılar belirler.
+#   isima: parıltı katmanının gücü (0 = ışıma yok, keskin).
+#   iz: okun arkasında görünen izin uzunluğu, kısa kenar oranı cinsinden.
+#   kivilcim: blokta saçılan kıvılcım sayısı.
+const EFEKTLER := {
+	"neon": { "isima": 1.0, "iz": 0.11, "kivilcim": 10 },
+	"siyah_beyaz": { "isima": 0.0, "iz": 0.10, "kivilcim": 4 },
+}
+
 var aktif: String = SIRA[0]
 
 
@@ -45,6 +55,10 @@ func _ready() -> void:
 
 func renk(anahtar: String) -> Color:
 	return Color(TEMALAR[aktif][anahtar])
+
+
+func efekt(anahtar: String) -> float:
+	return float(EFEKTLER[aktif][anahtar])
 
 
 func sonraki() -> void:

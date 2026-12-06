@@ -41,10 +41,14 @@ var _son_geri_tusu_ms := -100000
 @onready var bolumler_ekrani: Control = $Arayuz/BolumlerEkrani
 @onready var pause_ekrani: Control = $Arayuz/PauseEkrani
 @onready var bitis_ekrani: Control = $Arayuz/BitisEkrani
+var efektler: Node2D  # Blok kıvılcımları ve ok parçaları (kalkanın üstünde çizilir).
 
 
 func _ready() -> void:
 	get_tree().set_quit_on_go_back(false)
+	efektler = preload("res://scriptler/efektler.gd").new()
+	add_child(efektler)
+	move_child(efektler, kalkan.get_index() + 1)
 	RenderingServer.set_default_clear_color(Tema.renk("arka_plan"))
 	Tema.degisti.connect(_tema_degisti)
 	get_viewport().size_changed.connect(_ekran_degisti)
@@ -224,6 +228,13 @@ func _sahneyi_temizle() -> void:
 func _oklari_temizle() -> void:
 	for ok in oklar.get_children():
 		ok.queue_free()
+	efektler.temizle()
+
+
+# Blokta kıvılcım, parçalanan ok ve kalkan parlaması (yalnızca görüntü).
+func _blok_efekti(ok: Ok) -> void:
+	efektler.blok(ok.konum(arena), ok.aci(), int(Tema.efekt("kivilcim")), arena.kisa_kenar, ok.renk_anahtari())
+	kalkan.parla()
 
 
 # --- Ekran ve sistem olayları ---
@@ -336,9 +347,11 @@ func _process(delta: float) -> void:
 		ok.ilerle(delta)
 		match Carpisma.kontrol(ok.mesafe(arena), ok.yon, kalkan.yon, arena, cifte.acik):
 			Carpisma.Sonuc.BLOK:
+				_blok_efekti(ok)
 				ok.queue_free()
 				_blok_say()
 			Carpisma.Sonuc.KARSI_BLOK:
+				_blok_efekti(ok)
 				ok.queue_free()
 				cifte.karsi_blok()
 				_karsi_kalkani_guncelle()

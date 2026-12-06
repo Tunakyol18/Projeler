@@ -33,3 +33,38 @@ func test_renk_aktif_temadan_gelir() -> void:
 	tema.sonraki()
 	dogrula(tema.renk("arka_plan") == Color("#000000"), "siyah_beyaz arka planı #000000 olmalı")
 	tema.free()
+
+
+const EFEKTLER := ["isima", "iz", "kivilcim"]
+
+
+func test_her_temada_tum_efektler() -> void:
+	var tema = ornek_olustur("res://autoload/tema.gd")
+	if tema == null:
+		return
+	dogrula("EFEKTLER" in tema, "Tema.EFEKTLER yok")
+	if "EFEKTLER" in tema:
+		for ad in tema.TEMALAR:
+			dogrula(tema.EFEKTLER.has(ad), "%s temasının efekt ayarı yok" % ad)
+			for anahtar in EFEKTLER:
+				dogrula(tema.EFEKTLER.get(ad, {}).has(anahtar), "%s temasında '%s' efekti yok" % [ad, anahtar])
+	tema.free()
+
+
+# Neon parlak (ışıma, uzun iz, bol kıvılcım); siyah-beyaz sade ve keskin.
+func test_neon_parlak_siyah_beyaz_sade() -> void:
+	var tema = ornek_olustur("res://autoload/tema.gd")
+	if tema == null:
+		return
+	if not tema.has_method("efekt"):
+		dogrula(false, "Tema.efekt() yok")
+		tema.free()
+		return
+	var neon := [tema.efekt("isima"), tema.efekt("iz"), tema.efekt("kivilcim")]
+	tema.sonraki()
+	dogrula(tema.efekt("isima") == 0.0, "siyah-beyazda ışıma olmamalı")
+	dogrula(neon[0] > 0.0, "neonda ışıma olmalı")
+	dogrula(tema.efekt("iz") >= 0.08, "siyah-beyazda da okların arkasında görünür bir iz olmalı")
+	dogrula(neon[2] > tema.efekt("kivilcim"), "neonda daha çok kıvılcım olmalı")
+	tema.free()
+

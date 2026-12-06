@@ -10,7 +10,10 @@ signal kademe_basladi(kademe: int, hak: bool)  # Yalnızca bölümde (BolumAkisi
 signal bolum_tamamlandi
 
 const UYARI_SURESI := SaldiriAkisi.UYARI_SURESI
-const PARILTI_ORANI := 0.03
+const HALKA_BAS_ORANI := 0.075   # Uyarı halkası bu yarıçapla (kısa kenar oranı) başlar,
+const CEKIRDEK_ORANI := 0.012    # ok doğarken bu çekirdeğe kapanır.
+const HALKA_KALINLIK_ORANI := 0.005
+const HALKA_NOKTA_SAYISI := 40
 const DUYURU_ORANI := 0.06        # Duyuru flaşı normal parıltının iki katı.
 const DUYURU_ISIK_SURESI := 0.35  # Flaş hemen parlak yanar, bu sürede söner.
 
@@ -102,12 +105,44 @@ func _draw() -> void:
 		var oran: float = duyuru["kalan"] / DUYURU_ISIK_SURESI
 		renk.a = oran
 		var yaricap := arena.kisa_kenar * DUYURU_ORANI * (0.8 + 0.2 * oran)
-		draw_circle(arena.dogma_noktasi(duyuru["yon"]), yaricap, renk, true, -1.0, true)
+		var nokta := arena.dogma_noktasi(duyuru["yon"])
+		# Flaşın etrafına dışa açılan bir halka: uyarı halkasının tersi.
+		var dalga := renk
+		dalga.a = oran * 0.8
+		var dalga_yaricapi := yaricap * (1.0 + 1.2 * (1.0 - oran))
+		var isima := Tema.efekt("isima")
+		if isima > 0.0:
+			var hale := renk
+			hale.a = 0.6 * isima * oran
+			Isima.parilti(self, nokta, yaricap * 2.6, hale)
+		draw_arc(nokta, dalga_yaricapi, 0.0, TAU, HALKA_NOKTA_SAYISI, dalga, arena.kisa_kenar * HALKA_KALINLIK_ORANI * 1.5, true)
+		draw_circle(nokta, yaricap, renk, true, -1.0, true)
+
+
+# Uyarı halkasının yarıçapı (kısa kenar oranı): ilerleme 0 → 1 iken dışarıdan içeri hızlanarak
+# daralır ve ok doğduğu an çekirdeğe kapanır; okun ne zaman geleceği gözle okunur.
+static func halka_orani(ilerleme: float) -> float:
+	var x := clampf(ilerleme, 0.0, 1.0)
+	return lerpf(HALKA_BAS_ORANI, CEKIRDEK_ORANI, x * x)
 
 
 func _parilti_ciz(nokta: Vector2, kalan: float) -> void:
 	var renk := Tema.renk("uyari")
-	var ilerleme: float = 1.0 - kalan / UYARI_SURESI
-	renk.a = 0.25 + 0.6 * ilerleme
-	var yaricap := arena.kisa_kenar * PARILTI_ORANI * (0.6 + 0.4 * ilerleme)
-	draw_circle(nokta, yaricap, renk, true, -1.0, true)
+	var isima := Tema.efekt("isima")
+	var kk := arena.kisa_kenar
+	var ilerleme: float = clampf(1.0 - kalan / UYARI_SURESI, 0.0, 1.0)
+	var yaricap := kk * halka_orani(ilerleme)
+	var kalinlik := kk * HALKA_KALINLIK_ORANI * (1.0 + ilerleme)
+	var cekirdek := kk * CEKIRDEK_ORANI * (0.4 + 0.6 * ilerleme)
+	var halka := renk
+	halka.a = 0.3 + 0.7 * ilerleme
+	var ic := renk
+	ic.a = 0.5 + 0.5 * ilerleme
+	if isima > 0.0:
+		var hale := renk
+		hale.a = 0.45 * isima * halka.a
+		Isima.yay(self, nokta, yaricap, 0.0, TAU, HALKA_NOKTA_SAYISI, hale, kalinlik * 6.0)
+		hale.a = 0.55 * isima * ic.a
+		Isima.parilti(self, nokta, cekirdek * 4.0, hale)
+	draw_arc(nokta, yaricap, 0.0, TAU, HALKA_NOKTA_SAYISI, halka, kalinlik, true)
+	draw_circle(nokta, cekirdek, ic, true, -1.0, true)
