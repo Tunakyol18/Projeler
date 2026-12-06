@@ -49,6 +49,11 @@ custom_minimum_size = Vector2(320, 0)
 layout_mode = 2
 size_flags_horizontal = 4
 
+[node name="Ayarlar" type="Button" parent="Kutu"]
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+
 [node name="Menu" type="Button" parent="Kutu"]
 custom_minimum_size = Vector2(320, 0)
 layout_mode = 2

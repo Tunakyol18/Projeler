@@ -22,11 +22,23 @@ static func buton(dugme: Button, boyut: int) -> void:
 	dugme.add_theme_stylebox_override("normal", _kutu(vurgu, 0.0))
 	dugme.add_theme_stylebox_override("hover", _kutu(vurgu, 0.12))
 	dugme.add_theme_stylebox_override("pressed", _kutu(vurgu, 0.25))
+	dugme.add_theme_stylebox_override("hover_pressed", _kutu(vurgu, 0.25))  # Seçili seçenek (dokunmatikte hover takılı kalır).
 	dugme.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	# Tıklama sesi bir kez bağlanır (stil her gösterimde yeniden uygulanabilir).
 	if not dugme.has_meta("tik_bagli"):
 		dugme.set_meta("tik_bagli", true)
 		dugme.pressed.connect(func(): Ses.cal("tik"))
+
+
+# Seçenek butonu (ayarlar): seçiliyken vurgu rengiyle dolu, yazı arka plan renginde.
+static func secenek(dugme: Button, boyut: int) -> void:
+	buton(dugme, boyut)
+	var vurgu := Tema.renk("kalkan")
+	var koyu := Tema.renk("arka_plan")
+	dugme.add_theme_stylebox_override("pressed", _kutu(vurgu, 1.0))
+	dugme.add_theme_stylebox_override("hover_pressed", _kutu(vurgu, 1.0))
+	dugme.add_theme_color_override("font_pressed_color", koyu)
+	dugme.add_theme_color_override("font_hover_pressed_color", koyu)
 
 
 static func _kutu(kenar_rengi: Color, dolgu_opakligi: float) -> StyleBoxFlat:

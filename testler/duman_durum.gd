@@ -40,6 +40,13 @@ func _calistir() -> void:
 		await _bolum_bitince_geri_tusu()
 	else:
 		_dogrula(false, "oyunda bölüm modu yok (bolumu_baslat)")
+	if sahne.has_method("ayarlari_ac"):
+		_ayarlar_ana_menuden_acilir_ve_geri_doner()
+		_ayarlar_duraklatmadan_acilir_geri_tusu_duraklatmaya_doner()
+		_ayar_degisince_uygulanir_ve_kaydedilir()
+		_bolumler_butonu_ana_menude()
+	else:
+		_dogrula(false, "oyunda ayarlar yok (ayarlari_ac)")
 	await create_timer(0.7).timeout  # Bekleyen await'ler bitsin, çıkışta sızıntı kalmasın.
 	for h in hatalar:
 		print("  - " + h)
@@ -264,6 +271,63 @@ func _bolum_bitince_geri_tusu() -> void:
 	_dogrula(sahne.durum == Durum.BOLUMLER, "bölüm biterken geri tuşu Bölümler ekranına dönmeli, durum %d" % sahne.durum)
 	await create_timer(0.7).timeout
 	_dogrula(not sahne.bitis_ekrani.visible, "Bölümler ekranına dönünce bitiş ekranı sonradan açılmamalı")
+
+
+# --- Ayarlar (PLAN.md §16) ---
+
+func _ayarlar_ana_menuden_acilir_ve_geri_doner() -> void:
+	sahne.ana_menuye_don()
+	sahne.ana_menu.ayarlar_butonu.pressed.emit()
+	_dogrula(sahne.ayarlar_ekrani.visible, "ana menüdeki çark ayarları açmalı")
+	_dogrula(sahne.durum == Durum.MENU, "ayarlar açılınca oyunun durumu değişmemeli")
+	sahne._yon_girdisi(Yon.YUKARI)
+	_dogrula(sahne.durum == Durum.MENU, "ayarlar açıkken kaydırma oyunu başlatmamalı")
+	sahne.ayarlar_ekrani.geri_butonu.pressed.emit()
+	_dogrula(not sahne.ayarlar_ekrani.visible and sahne.ana_menu.visible, "Geri ana menüye dönmeli")
+	sahne.ana_menu.ayarlar_butonu.pressed.emit()
+	sahne._geri_tusu()
+	_dogrula(not sahne.ayarlar_ekrani.visible and sahne.durum == Durum.MENU, "geri tuşu ayarları kapatmalı, uygulamadan çıkmamalı")
+
+
+func _ayarlar_duraklatmadan_acilir_geri_tusu_duraklatmaya_doner() -> void:
+	sahne.oyunu_baslat()
+	sahne.duraklat()
+	sahne.pause_ekrani.ayarlar_butonu.pressed.emit()
+	_dogrula(sahne.ayarlar_ekrani.visible, "duraklat menüsündeki Ayarlar ayarları açmalı")
+	_dogrula(sahne.durum == Durum.DURAKLADI, "ayarlar açıkken oyun duraklatılmış kalmalı")
+	sahne._geri_tusu()
+	_dogrula(not sahne.ayarlar_ekrani.visible and sahne.pause_ekrani.visible, "geri tuşu duraklat menüsüne dönmeli")
+	_dogrula(sahne.durum == Durum.DURAKLADI, "ayarlardan dönünce oyun hâlâ duraklatılmış olmalı")
+	sahne.ana_menuye_don()
+
+
+func _ayar_degisince_uygulanir_ve_kaydedilir() -> void:
+	var ekran = sahne.ayarlar_ekrani
+	var tema = root.get_node("Tema")  # Autoload adları bu betikte derlenmez.
+	var ses = root.get_node("Ses")
+	sahne.ayarlari_ac()
+	ekran.tema_butonu("siyah_beyaz").pressed.emit()
+	_dogrula(tema.aktif == "siyah_beyaz" and kayit.tema == "siyah_beyaz", "tema seçilince uygulanıp kaydedilmeli")
+	ekran.ses_butonu(false).pressed.emit()
+	_dogrula(not ses.acik and not kayit.ses_acik, "ses kapatılınca kapanıp kaydedilmeli")
+	ekran.ok_sesi_butonu("savurma").pressed.emit()
+	_dogrula(ses.ok_sesi == "savurma" and kayit.ok_sesi == "savurma", "ok sesi seçilince uygulanıp kaydedilmeli")
+	ekran.duzey_kaydirici.value = 40
+	_dogrula(is_equal_approx(ses.duzey, 0.4) and is_equal_approx(kayit.ses_duzeyi, 0.4), "ses düzeyi uygulanıp kaydedilmeli")
+	# Eski hale döndür (sonraki senaryolar ve gerçek oyun etkilenmesin).
+	ekran.tema_butonu("neon").pressed.emit()
+	ekran.ses_butonu(true).pressed.emit()
+	ekran.ok_sesi_butonu("ruzgar").pressed.emit()
+	ekran.duzey_kaydirici.value = 100
+	_dogrula(tema.aktif == "neon" and ses.acik and ses.ok_sesi == "ruzgar", "ayarlar geri alınabilmeli")
+	sahne.ayarlar_ekrani.geri_butonu.pressed.emit()
+
+
+func _bolumler_butonu_ana_menude() -> void:
+	sahne.ana_menuye_don()
+	sahne.ana_menu.bolumler_butonu.pressed.emit()
+	_dogrula(sahne.durum == Durum.BOLUMLER, "ana menüdeki Bölümler butonu Bölümler ekranını açmalı")
+	sahne.ana_menuye_don()
 
 
 func _dogrula(kosul: bool, mesaj: String) -> void:

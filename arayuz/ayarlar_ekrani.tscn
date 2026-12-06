@@ -1,0 +1,59 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://arayuz/ayarlar_ekrani.gd" id="1_ayarlar"]
+
+[node name="AyarlarEkrani" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_ayarlar")
+
+[node name="Arkaplan" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Kutu" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 32.0
+offset_top = 20.0
+offset_right = -32.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 24
+
+[node name="Ust" type="HBoxContainer" parent="Kutu"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="GeriButonu" type="Button" parent="Kutu/Ust"]
+layout_mode = 2
+focus_mode = 0
+
+[node name="Baslik" type="Label" parent="Kutu/Ust"]
+layout_mode = 2
+size_flags_horizontal = 3
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Kaydirma" type="ScrollContainer" parent="Kutu"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Izgara" type="GridContainer" parent="Kutu/Kaydirma"]
+layout_mode = 2
+size_flags_horizontal = 6
+theme_override_constants/h_separation = 32
+theme_override_constants/v_separation = 20
+columns = 2

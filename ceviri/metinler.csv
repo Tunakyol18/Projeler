@@ -25,3 +25,11 @@ HIZ,Speed %d/%d,Hız %d/%d
 BU_HIZDAN,This speed,Bu hızdan
 TAMAMLANDI,Complete!,Tamamlandı!
 ULASILAN_HIZ,Reached speed,Ulaşılan hız
+AYARLAR,Settings,Ayarlar
+SES_EFEKTLERI,Sound effects,Ses efektleri
+SES_DUZEYI,Volume,Ses düzeyi
+OK_SESI,Arrow sound,Ok sesi
+OK_SESI_RUZGAR,Wind,Rüzgar
+OK_SESI_SAVURMA,Swoosh,Savurma
+ACIK,On,Açık
+KAPALI,Off,Kapalı

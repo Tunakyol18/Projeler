@@ -638,3 +638,33 @@ yeni Aldatmaca ve açılı oklar (oynanış değiştiği için ayrı adım).
   siyah-beyaz temada da iz belirgin (ışımasız).
 - [ ] Adım 4 — Kaybetme (sarsıntı, kalp, TV kapanması) ve TV sesi, bölüm tamamlandı melodisi
 - [ ] Adım 5 — Yeni Aldatmaca (yalancı sarı) ve açılı oklar
+
+## 16. Ayarlar menüsü (kısa tasarım, 2026-12-06)
+
+**Neden:** Kullanıcı ses efektlerini açıp kapatmak, ses düzeyini ve ok sesini (rüzgar / savurma)
+seçmek, temayı buradan değiştirmek istedi; "zaten bir ayarlar menüsü şarttı". Ok sesi iki
+çeşitten **biri** olur (ikisi karışık çalmaz).
+
+**Yerleşim (kullanıcı onayladı):**
+- Ana menü: sağ üstte kodla çizilen **çark** (Ayarlar); **Bölümler** sağ alt köşede; Tema
+  butonu ana menüden kalkar. "Başlamak için kaydır" biraz yukarı alınır (dar ekranda Bölümler'le
+  çakışmasın). Test kısayolu sol altta kalır.
+- Duraklat menüsüne **Ayarlar** butonu (Devam / Tekrar / Ayarlar / Menü).
+- Ayarlar ekranı: Geri + başlık; satırlar: **Tema** (Neon / Siyah-beyaz), **Ses efektleri**
+  (Açık / Kapalı), **Ses düzeyi** (kaydırıcı; bırakınca örnek ses), **Ok sesi** (Rüzgar /
+  Savurma; seçince bir kez çalar). Girdap'ın sesi sabit (dönen rüzgar). Müzik yok.
+- Ayarlar ekranı üstte açılan bir katman: oyunun durumunu değiştirmez (duraklatılmış oyun
+  duraklatılmış kalır); Geri ya da Android geri tuşu açıldığı ekrana döner.
+
+**Kayıt:** `Kayit`'a `ses_acik` (varsayılan açık), `ses_duzeyi` (0–1, varsayılan 1),
+`ok_sesi` ("ruzgar" / "savurma", varsayılan rüzgar). Bozuk değer → varsayılan.
+Ses düzeyi algıya uygun olsun diye karesiyle uygulanır (yarım → yaklaşık −12 dB).
+
+**Testler:** kayıt yaz/oku ve bozuk değerler; ses düzeyi hesabı, kapalıyken çalmama, ok sesi
+seçimi; `Tema.sec`; çeviri anahtarları; duman: ana menü → ayarlar → geri, duraklat → ayarlar →
+geri tuşu → duraklat ekranı, ayar değişince kaydedilmesi.
+
+### 16.1 İlerleme
+- [ ] Ayarlar menüsü, çark, Bölümler sağ altta, duraklat menüsünde Ayarlar — kodlandı, tablet
+  testi bekliyor. Seçili seçenek vurgu rengiyle dolu (`ArayuzStil.secenek`); fiyuv artık
+  ayardaki tek sesi çalar (`Ses.ok_sesi_adi`).

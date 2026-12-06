@@ -75,3 +75,43 @@ func test_dosya_yoksa_varsayilan() -> void:
 	dogrula(kayit.rekor == 0, "dosya yoksa rekor 0 olmalı")
 	dogrula(kayit.tema == "neon", "dosya yoksa tema neon olmalı")
 	kayit.free()
+
+
+func test_ses_ayarlari_kaydedilir() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	dogrula(kayit.get("ses_acik") == true, "varsayılan: ses açık")
+	dogrula(kayit.get("ses_duzeyi") == 1.0, "varsayılan: ses düzeyi tam")
+	dogrula(kayit.get("ok_sesi") == "ruzgar", "varsayılan: ok sesi rüzgar")
+	kayit.set("ses_acik", false)
+	kayit.set("ses_duzeyi", 0.4)
+	kayit.set("ok_sesi", "savurma")
+	kayit.kaydet()
+	kayit.free()
+	var yeni = _yeni_kayit()
+	yeni.yukle()
+	dogrula(yeni.get("ses_acik") == false, "ses kapalı okunmalı")
+	dogrula(is_equal_approx(yeni.get("ses_duzeyi"), 0.4), "ses düzeyi 0,4 okunmalı")
+	dogrula(yeni.get("ok_sesi") == "savurma", "ok sesi savurma okunmalı")
+	yeni.free()
+	_dosyayi_sil()
+
+
+func test_bozuk_ses_ayarlari_varsayilana_doner() -> void:
+	_dosyayi_sil()
+	var dosya := ConfigFile.new()
+	dosya.set_value("ayarlar", "ses_acik", "evet")
+	dosya.set_value("ayarlar", "ses_duzeyi", 7.5)
+	dosya.set_value("ayarlar", "ok_sesi", "kus")
+	dosya.save(TEST_YOLU)
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	kayit.yukle()
+	dogrula(kayit.get("ses_acik") == true, "bozuk ses_acik → açık")
+	dogrula(kayit.get("ses_duzeyi") == 1.0, "aralık dışı ses düzeyi → 1")
+	dogrula(kayit.get("ok_sesi") == "ruzgar", "bilinmeyen ok sesi → rüzgar")
+	kayit.free()
+	_dosyayi_sil()

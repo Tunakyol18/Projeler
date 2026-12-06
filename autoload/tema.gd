@@ -61,6 +61,13 @@ func efekt(anahtar: String) -> float:
 	return float(EFEKTLER[aktif][anahtar])
 
 
+func sec(ad: String) -> void:
+	if not TEMALAR.has(ad) or ad == aktif:
+		return
+	aktif = ad
+	degisti.emit()
+
+
 func sonraki() -> void:
 	aktif = SIRA[(SIRA.find(aktif) + 1) % SIRA.size()]
 	degisti.emit()

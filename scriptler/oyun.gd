@@ -41,6 +41,7 @@ var _son_geri_tusu_ms := -100000
 @onready var bolumler_ekrani: Control = $Arayuz/BolumlerEkrani
 @onready var pause_ekrani: Control = $Arayuz/PauseEkrani
 @onready var bitis_ekrani: Control = $Arayuz/BitisEkrani
+@onready var ayarlar_ekrani: Control = $Arayuz/AyarlarEkrani
 var efektler: Node2D  # Blok kıvılcımları ve ok parçaları (kalkanın üstünde çizilir).
 
 
@@ -69,6 +70,9 @@ func _ready() -> void:
 	ana_menu.bolumler_istendi.connect(bolumler_ekranini_ac)
 	bolumler_ekrani.bolum_secildi.connect(bolumu_baslat)
 	bolumler_ekrani.geri_istendi.connect(ana_menuye_don)
+	ana_menu.ayarlar_istendi.connect(ayarlari_ac)
+	pause_ekrani.ayarlar_istendi.connect(ayarlari_ac)
+	ayarlar_ekrani.geri_istendi.connect(ayarlari_kapat)
 	ana_menuye_don()
 
 
@@ -90,6 +94,7 @@ func _ekranlari_kapat() -> void:
 	bolumler_ekrani.gizle()
 	pause_ekrani.gizle()
 	bitis_ekrani.gizle()
+	ayarlar_ekrani.gizle()
 
 
 func ana_menuye_don() -> void:
@@ -97,6 +102,20 @@ func ana_menuye_don() -> void:
 	bolum_adi = ""
 	ana_menu.goster(Kayit.rekor)
 	durum_degistir(Durum.MENU)
+
+
+# Ayarlar açıldığı ekranın (ana menü / duraklat) üstünde açılır; oyunun durumu değişmez.
+func ayarlari_ac() -> void:
+	ayarlar_ekrani.goster()
+
+
+# Altta kalan ekran, ayarlarda değişmiş olabilecek tema ve dille yeniden çizilir.
+func ayarlari_kapat() -> void:
+	ayarlar_ekrani.gizle()
+	if ana_menu.visible:
+		ana_menu.goster(Kayit.rekor)
+	if pause_ekrani.visible:
+		pause_ekrani.goster()
 
 
 func bolumler_ekranini_ac() -> void:
@@ -305,7 +324,11 @@ func _notification(bildirim: int) -> void:
 
 # Android geri tuşu: oyundayken duraklatır; pause ekranını kapatıp devam eder (geri sayım
 # sırasındaysa yeniden duraklatır); Game Over'da menüye döner; menüde uygulamadan çıkar.
+# Ayarlar açıksa önce yalnızca ayarları kapatır.
 func _geri_tusu() -> void:
+	if ayarlar_ekrani.visible:
+		ayarlari_kapat()
+		return
 	match durum:
 		Durum.OYUN:
 			duraklat()
@@ -441,7 +464,7 @@ func _unhandled_input(olay: InputEvent) -> void:
 
 
 func _yon_girdisi(yon: int) -> void:
-	if yon == Yon.YOK:
+	if yon == Yon.YOK or ayarlar_ekrani.visible:  # Ayarlarda kaydırıcı sürüklemek oyunu başlatmasın.
 		return
 	match durum:
 		Durum.OYUN:

@@ -68,3 +68,21 @@ func test_neon_parlak_siyah_beyaz_sade() -> void:
 	dogrula(neon[2] > tema.efekt("kivilcim"), "neonda daha çok kıvılcım olmalı")
 	tema.free()
 
+
+func test_tema_secilir() -> void:
+	var tema = ornek_olustur("res://autoload/tema.gd")
+	if tema == null:
+		return
+	if not tema.has_method("sec"):
+		dogrula(false, "Tema.sec() yok")
+		tema.free()
+		return
+	var sinyal := [0]
+	tema.degisti.connect(func(): sinyal[0] += 1)
+	tema.sec("siyah_beyaz")
+	dogrula(tema.aktif == "siyah_beyaz" and sinyal[0] == 1, "seçilen tema etkin olmalı ve haber vermeli")
+	tema.sec("siyah_beyaz")
+	dogrula(sinyal[0] == 1, "aynı tema yeniden seçilince haber vermemeli")
+	tema.sec("yok_boyle_tema")
+	dogrula(tema.aktif == "siyah_beyaz", "bilinmeyen tema yok sayılmalı")
+	tema.free()
