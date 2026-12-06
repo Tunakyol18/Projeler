@@ -10,7 +10,7 @@ const KALINLIK_ORANI := 0.008
 const UC_ORANI := 0.022
 const DOGUS_SURESI := 0.15     # Ok bu sürede küçükten tam boya büyür.
 const DOGUS_BASLANGIC := 0.3   # Doğarkenki boyu (tam boyun oranı).
-const IZ_NOKTA_SAYISI := 32
+const IZ_NOKTA_SAYISI := 16
 const ISIMA_KATMANI := 2.6     # Işımalı temada okun altındaki saydam kalın katman (kalınlık katı).
 
 var yon: int = Yon.YUKARI  # Vuruş yönü: çarpışma ve adillik buna bakar.
@@ -31,6 +31,11 @@ var siradaki_mi := false:  # Kalbe ilk varacak ok sarı çizilir.
 var _kisa_kenar := 0.0
 var _yas := 0.0
 var _arena: Arena
+# Her karede yeniden dizi ayırmamak için okun kendi tampon dizileri (PLAN.md §17.4 / Görev 8).
+var _bas := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+var _iz_noktalar := PackedVector2Array()
+var _iz_renkler := PackedColorArray()
+var _iz_haleler := PackedColorArray()
 
 
 func ilerle(delta: float) -> void:
@@ -129,7 +134,9 @@ func _draw() -> void:
 	var kuyruk := Vector2(-_kisa_kenar * UZUNLUK_ORANI * k, 0)
 	if _arena != null:
 		_iz_ciz(renk, kalinlik, isima, kuyruk)
-	var bas := PackedVector2Array([Vector2.ZERO, Vector2(-uc * 1.4, -uc * 0.8), Vector2(-uc * 1.4, uc * 0.8)])
+	_bas[0] = Vector2.ZERO
+	_bas[1] = Vector2(-uc * 1.4, -uc * 0.8)
+	_bas[2] = Vector2(-uc * 1.4, uc * 0.8)
 	if isima > 0.0:
 		var hale := renk
 		hale.a = 0.45 * isima
@@ -137,32 +144,56 @@ func _draw() -> void:
 		hale.a = 0.4 * isima
 		Isima.parilti(self, Vector2(-uc * 0.7, 0), uc * 2.4, hale)
 	draw_line(kuyruk, Vector2(-uc, 0), renk, kalinlik * k, true)
-	draw_colored_polygon(bas, renk)
+	draw_colored_polygon(_bas, renk)
 
 
 # İz: oktan geriye incelip solan parçalar. Noktalar ekran (üst düğüm) koordinatından okun
-# kendi koordinatına çevrilir.
-# İz okun ucundan başlar; düz yolda ilk kısmı gövdenin altında kalır, kıvrık yolda okun gerçek
-# yolunu gösterir. Ekrandaki uzunluğu sabittir (gövde + temanın "iz"i, kısa kenar oranı); hızlı
-# dönen sarmal oklarda da uzamasın diye yol boyunca ölçülüp kesilir.
+# kendi koordinatına çevrilir. Üye diziler tekrar kullanılır (her karede yeni dizi ayrılmaz).
 func _iz_ciz(renk: Color, kalinlik: float, isima: float, kuyruk: Vector2) -> void:
 	var boy := Tema.efekt("iz") * _kisa_kenar - kuyruk.x
-	var noktalar := yolu_kirp(iz_noktalari(_arena, boy / _arena.dogma_yaricapi, IZ_NOKTA_SAYISI), boy)
-	if noktalar.size() < 2:
-		return
+	var uzunluk := boy / _arena.dogma_yaricapi
 	var ters := transform.affine_inverse()
-	for i in noktalar.size():
-		noktalar[i] = ters * noktalar[i]
-	# Tek parça çizgi (parça parça çizilince birleşim yerlerinde düğüm oluşuyor); uca doğru solar.
-	var renkler := PackedColorArray()
-	var haleler := PackedColorArray()
-	for i in noktalar.size():
-		var kalan := 1.0 - float(i) / (noktalar.size() - 1)  # Oka yakın 1, uçta 0.
+	var taban_aci := Yon.aci(yon)
+	var toplam := 0.0
+	var onceki := Vector2.ZERO
+	var sayi := 0
+	_iz_noktalar.resize(IZ_NOKTA_SAYISI)
+	for i in IZ_NOKTA_SAYISI:
+		var o := minf(oran + uzunluk * i / float(IZ_NOKTA_SAYISI - 1), 1.0)
+		var a := taban_aci + OkYolu.kayma(yol, sapma, o)
+		var nokta := _arena.merkez + Vector2.from_angle(a) * o * _arena.dogma_yaricapi
+		if i == 0:
+			_iz_noktalar[0] = ters * nokta
+			onceki = nokta
+			sayi = 1
+			continue
+		var parca := onceki.distance_to(nokta)
+		if toplam + parca >= boy:
+			var kesik := onceki.lerp(nokta, (boy - toplam) / maxf(parca, 0.0001))
+			_iz_noktalar[sayi] = ters * kesik
+			sayi += 1
+			break
+		toplam += parca
+		_iz_noktalar[sayi] = ters * nokta
+		onceki = nokta
+		sayi += 1
+	if sayi < 2:
+		return
+	_iz_noktalar.resize(sayi)
+	_iz_renkler.resize(sayi)
+	var hale_var := isima > 0.0
+	if hale_var:
+		_iz_haleler.resize(sayi)
+	var ok_olcegi := olcek()
+	var bolen := float(sayi - 1)
+	for i in sayi:
+		var kalan := 1.0 - float(i) / bolen  # Oka yakın 1, uçta 0.
 		var c := renk
-		c.a = 0.6 * kalan * olcek()
-		renkler.append(c)
-		c.a *= 0.55 * isima
-		haleler.append(c)
-	if isima > 0.0:
-		Isima.serit(self, noktalar, haleler, kalinlik * ISIMA_KATMANI * 2.0)
-	draw_polyline_colors(noktalar, renkler, kalinlik * 0.9, true)
+		c.a = 0.6 * kalan * ok_olcegi
+		_iz_renkler[i] = c
+		if hale_var:
+			c.a *= 0.55 * isima
+			_iz_haleler[i] = c
+	if hale_var:
+		Isima.serit(self, _iz_noktalar, _iz_haleler, kalinlik * ISIMA_KATMANI * 2.0)
+	draw_polyline_colors(_iz_noktalar, _iz_renkler, kalinlik * 0.9, true)

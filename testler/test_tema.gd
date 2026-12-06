@@ -51,7 +51,7 @@ func test_her_temada_tum_efektler() -> void:
 	tema.free()
 
 
-# Neon parlak (ışıma, uzun iz, bol kıvılcım); siyah-beyaz sade ve keskin.
+# Neon parlak (daha güçlü ışıma, uzun iz, bol kıvılcım); siyah-beyazda beyaz parlama daha yumuşak.
 func test_neon_parlak_siyah_beyaz_sade() -> void:
 	var tema = ornek_olustur("res://autoload/tema.gd")
 	if tema == null:
@@ -62,10 +62,62 @@ func test_neon_parlak_siyah_beyaz_sade() -> void:
 		return
 	var neon := [tema.efekt("isima"), tema.efekt("iz"), tema.efekt("kivilcim")]
 	tema.sonraki()
-	dogrula(tema.efekt("isima") == 0.0, "siyah-beyazda ışıma olmamalı")
+	dogrula(tema.efekt("isima") > 0.0 and tema.efekt("isima") < neon[0], "siyah-beyazda ışıma neondan biraz yumuşak olmalı")
 	dogrula(neon[0] > 0.0, "neonda ışıma olmalı")
 	dogrula(tema.efekt("iz") >= 0.08, "siyah-beyazda da okların arkasında görünür bir iz olmalı")
 	dogrula(neon[2] > tema.efekt("kivilcim"), "neonda daha çok kıvılcım olmalı")
+	tema.free()
+
+
+func test_siyah_beyazda_parlama_var() -> void:
+	var tema = ornek_olustur("res://autoload/tema.gd")
+	if tema == null:
+		return
+	dogrula(tema.EFEKTLER["siyah_beyaz"]["isima"] > 0.0, "siyah-beyaz temada parlama olmalı (0'dan büyük)")
+	tema.free()
+
+
+func test_parlama_kapaliyken_isima_sifir() -> void:
+	var tema = ornek_olustur("res://autoload/tema.gd")
+	if tema == null:
+		return
+	if not tema.has_method("parlama_ayarla"):
+		dogrula(false, "Tema.parlama_ayarla() yok")
+		tema.free()
+		return
+	var dongu := Engine.get_main_loop()
+	var kayit = dongu.root.get_node_or_null("Kayit") if dongu is SceneTree else null
+	var eski_yol := ""
+	var eski_parlama := true
+	var test_yolu := "user://test_tema_parlama.cfg"
+	if kayit != null:
+		eski_yol = kayit.dosya_yolu
+		eski_parlama = kayit.get("parlama") if kayit.get("parlama") != null else true
+		kayit.dosya_yolu = test_yolu
+	var sinyal := [0]
+	tema.degisti.connect(func(): sinyal[0] += 1)
+	for ad in tema.SIRA:
+		tema.sec(ad)
+		var beklenen_isima: float = tema.EFEKTLER[ad]["isima"]
+		var beklenen_iz: float = tema.efekt("iz")
+		var beklenen_kivilcim: float = tema.efekt("kivilcim")
+		var onceki_sinyal: int = sinyal[0]
+		tema.parlama_ayarla(false)
+		dogrula(tema.efekt("isima") == 0.0, "%s: parlama kapalıyken ışıma 0 olmalı" % ad)
+		dogrula(is_equal_approx(tema.efekt("iz"), beklenen_iz), "%s: parlama kapalıyken iz değişmemeli" % ad)
+		dogrula(is_equal_approx(tema.efekt("kivilcim"), beklenen_kivilcim), "%s: parlama kapalıyken kıvılcım değişmemeli" % ad)
+		dogrula(sinyal[0] > onceki_sinyal, "%s: parlama_ayarla degisti yaymalı" % ad)
+		if kayit != null:
+			dogrula(kayit.get("parlama") == false, "%s: Kayit.parlama false olmalı" % ad)
+		tema.parlama_ayarla(true)
+		dogrula(is_equal_approx(tema.efekt("isima"), beklenen_isima), "%s: parlama açılınca ışıma geri gelmeli" % ad)
+		if kayit != null:
+			dogrula(kayit.get("parlama") == true, "%s: Kayit.parlama true olmalı" % ad)
+	if kayit != null:
+		kayit.dosya_yolu = eski_yol
+		kayit.set("parlama", eski_parlama)
+	if FileAccess.file_exists(test_yolu):
+		DirAccess.remove_absolute(test_yolu)
 	tema.free()
 
 

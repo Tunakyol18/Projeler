@@ -10,6 +10,10 @@ const DURAK_SAYISI := 12
 
 static var _serit: GradientTexture2D
 static var _parilti: GradientTexture2D
+# Her segmentte yeniden dizi ayırmamak için paylaşılan sabit/tamponlar.
+static var _serit_uv := PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
+static var _dortgen := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+static var _dortgen_renk := PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE])
 
 
 # 0 → 1 uzaklıkta Gauss sönmesi; uç değeri sıfır olacak biçimde kaydırılır.
@@ -87,11 +91,15 @@ static func serit(ci: CanvasItem, noktalar: PackedVector2Array, renkler: PackedC
 	var sag: PackedVector2Array = kenarlar[1]
 	var doku := serit_dokusu()
 	for i in noktalar.size() - 1:
-		ci.draw_primitive(
-			PackedVector2Array([sol[i], sol[i + 1], sag[i + 1], sag[i]]),
-			PackedColorArray([renkler[i], renkler[i + 1], renkler[i + 1], renkler[i]]),
-			PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]),
-			doku)
+		_dortgen[0] = sol[i]
+		_dortgen[1] = sol[i + 1]
+		_dortgen[2] = sag[i + 1]
+		_dortgen[3] = sag[i]
+		_dortgen_renk[0] = renkler[i]
+		_dortgen_renk[1] = renkler[i + 1]
+		_dortgen_renk[2] = renkler[i + 1]
+		_dortgen_renk[3] = renkler[i]
+		ci.draw_primitive(_dortgen, _dortgen_renk, _serit_uv, doku)
 
 
 static func cizgi(ci: CanvasItem, a: Vector2, b: Vector2, renk: Color, kalinlik: float) -> void:

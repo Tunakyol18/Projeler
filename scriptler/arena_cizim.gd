@@ -10,8 +10,9 @@ var arena: Arena
 var halka_var := false
 var kalp_gorunur := true:  # Kaybetme canlandırması kalbi devralırken gizlenir.
 	set(deger):
-		kalp_gorunur = deger
-		queue_redraw()
+		if deger != kalp_gorunur:
+			kalp_gorunur = deger
+			queue_redraw()
 var _halka_belirme := 1.0   # 0→1: halka yeni kazanılınca büyüyerek belirir
 var _kirilma := 1.0         # 0→1: halka kırılınca genişleyip kaybolur (1 = efekt yok)
 var _halka_tween: Tween

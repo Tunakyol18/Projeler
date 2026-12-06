@@ -58,6 +58,8 @@ func blok(nokta: Vector2, aci: float, adet: int, kisa_kenar: float, renk := "ok"
 
 
 func temizle() -> void:
+	if kivilcimlar.is_empty() and parcalar.is_empty():
+		return
 	kivilcimlar.clear()
 	parcalar.clear()
 	queue_redraw()

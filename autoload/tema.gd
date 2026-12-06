@@ -40,17 +40,20 @@ const TEMALAR := {
 #   kivilcim: blokta saçılan kıvılcım sayısı.
 const EFEKTLER := {
 	"neon": { "isima": 1.0, "iz": 0.11, "kivilcim": 10 },
-	"siyah_beyaz": { "isima": 0.0, "iz": 0.10, "kivilcim": 4 },
+	"siyah_beyaz": { "isima": 0.8, "iz": 0.10, "kivilcim": 4 },
 }
 
 var aktif: String = SIRA[0]
+var parlama := true
 
 
 func _ready() -> void:
-	# Kayıtlı temayı uygula (Kayit autoload'u Tema'dan önce yüklenir).
-	var kayit := get_node_or_null("/root/Kayit")
-	if kayit != null and TEMALAR.has(kayit.tema):
-		aktif = kayit.tema
+	# Kayıtlı temayı ve parlamayı uygula (Kayit autoload'u Tema'dan önce yüklenir).
+	var kayit := _kayit()
+	if kayit != null:
+		if TEMALAR.has(kayit.tema):
+			aktif = kayit.tema
+		parlama = kayit.parlama
 
 
 func renk(anahtar: String) -> Color:
@@ -58,7 +61,25 @@ func renk(anahtar: String) -> Color:
 
 
 func efekt(anahtar: String) -> float:
+	if anahtar == "isima" and not parlama:
+		return 0.0
 	return float(EFEKTLER[aktif][anahtar])
+
+
+func parlama_ayarla(acik: bool) -> void:
+	parlama = acik
+	var kayit := _kayit()
+	if kayit != null:
+		kayit.parlama = acik
+		kayit.kaydet()
+	degisti.emit()
+
+
+func _kayit() -> Node:
+	if is_inside_tree():
+		return get_node_or_null("/root/Kayit")
+	var dongu := Engine.get_main_loop()
+	return dongu.root.get_node_or_null("Kayit") if dongu is SceneTree else null
 
 
 func sec(ad: String) -> void:

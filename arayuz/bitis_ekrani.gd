@@ -1,19 +1,26 @@
 extends Control
 
-# Oyun bitince skoru, rekoru ve (varsa) yeni rekor uyarısını gösterir. Bölümde (PLAN.md §14)
-# saldırının adını, ulaşılan kademeyi ve "Bu hızdan" / "Bölümler" butonlarını gösterir.
+# Oyun Bitti ve bölüm sonu ekranı — C düzeni (PLAN.md §14, §17.4):
+# Sütun/panelde skor, rekor (ya da saldırı/ulaşılan hız), Tekrar ve Menü butonları;
+# solda/üstte demo yeniden oynar.
 
 signal tekrar_istendi
 signal menu_istendi
 
-@onready var arkaplan: ColorRect = $Arkaplan
-@onready var baslik: Label = $Kutu/Baslik
-@onready var skor_basligi: Label = $Kutu/SkorBasligi
-@onready var skor_degeri: Label = $Kutu/SkorDegeri
-@onready var rekor: Label = $Kutu/Rekor
-@onready var yeni_rekor: Label = $Kutu/YeniRekor
-@onready var tekrar_butonu: Button = $Kutu/Butonlar/Tekrar
-@onready var menu_butonu: Button = $Kutu/Butonlar/Menu
+@onready var sutun: PanelContainer = $Sutun
+@onready var kutu: VBoxContainer = $Sutun/Kutu
+@onready var baslik: Label = $Sutun/Kutu/Baslik
+@onready var skor_basligi: Label = $Sutun/Kutu/SkorBasligi
+@onready var skor_degeri: Label = $Sutun/Kutu/SkorDegeri
+@onready var rekor: Label = $Sutun/Kutu/Rekor
+@onready var yeni_rekor: Label = $Sutun/Kutu/YeniRekor
+@onready var bosluk: Control = $Sutun/Kutu/Bosluk
+@onready var butonlar: HBoxContainer = $Sutun/Kutu/Butonlar
+@onready var tekrar_butonu: Button = $Sutun/Kutu/Butonlar/Tekrar
+@onready var menu_butonu: Button = $Sutun/Kutu/Butonlar/Menu
+
+var _temel_sutun := Rect2()
+var _yatay := true
 
 
 func _ready() -> void:
@@ -23,7 +30,7 @@ func _ready() -> void:
 
 
 func goster(skor: int, en_yuksek: int, yeni_mi: bool) -> void:
-	_stil_uygula()
+	yerlesimi_uygula(get_viewport_rect().size)
 	baslik.text = tr("OYUN_BITTI")
 	skor_basligi.text = tr("SKOR")
 	skor_degeri.text = str(skor)
@@ -38,7 +45,7 @@ func goster(skor: int, en_yuksek: int, yeni_mi: bool) -> void:
 
 # kademe: 0 tabanlı, ulaşılan kademe; tamam: son kademe de geçildi.
 func bolum_goster(saldiri_metni: String, kademe: int, tamam: bool) -> void:
-	_stil_uygula()
+	yerlesimi_uygula(get_viewport_rect().size)
 	baslik.text = saldiri_metni
 	skor_basligi.text = tr("ULASILAN_HIZ")
 	skor_degeri.text = "%d/%d" % [kademe + 1, BolumAkisi.KADEMELER.size()]
@@ -50,21 +57,39 @@ func bolum_goster(saldiri_metni: String, kademe: int, tamam: bool) -> void:
 	_ac()
 
 
+func yerlesimi_uygula(ekran: Vector2) -> void:
+	var m := Yerlesim.menu(ekran)
+	_temel_sutun = m["sutun"]
+	_yatay = m["yatay"]
+	sutun.position = _temel_sutun.position
+	sutun.size = _temel_sutun.size
+	_stil_uygula()
+
+
 func _stil_uygula() -> void:
-	arkaplan.color = Color(Tema.renk("arka_plan"), 0.85)
-	ArayuzStil.yazi(baslik, 64, true)
-	ArayuzStil.yazi(skor_basligi, 28)
-	ArayuzStil.yazi(skor_degeri, 120, true)
-	ArayuzStil.yazi(rekor, 32)
-	ArayuzStil.yazi(yeni_rekor, 36, true, "vurgu")
-	ArayuzStil.buton(tekrar_butonu, 36)
-	ArayuzStil.buton(menu_butonu, 36)
+	var olcu := maxf(minf(_temel_sutun.size.x, _temel_sutun.size.y), 200.0)
+	ArayuzStil.sutun_stili(sutun, _yatay, _temel_sutun.size, 0.88, 0.09 if _yatay else 0.12, 0.05)
+	kutu.add_theme_constant_override("separation", int(olcu * (0.022 if _yatay else 0.014)))
+	butonlar.add_theme_constant_override("separation", int(olcu * 0.032))
+	bosluk.custom_minimum_size = Vector2(0.0, olcu * (0.035 if _yatay else 0.015))
+
+	ArayuzStil.yazi(baslik, int(clampf(olcu * (0.105 if _yatay else 0.085), 24.0, 54.0)), true)
+	ArayuzStil.yazi(skor_basligi, int(clampf(olcu * 0.05, 15.0, 26.0)))
+	ArayuzStil.yazi(skor_degeri, int(clampf(olcu * (0.21 if _yatay else 0.165), 44.0, 108.0)), true)
+	ArayuzStil.yazi(rekor, int(clampf(olcu * 0.054, 16.0, 28.0)))
+	ArayuzStil.yazi(yeni_rekor, int(clampf(olcu * 0.062, 18.0, 32.0)), true, "vurgu")
+
+	var dugme_boy := int(clampf(olcu * (0.056 if _yatay else 0.048), 16.0, 28.0))
+	var dugme_min := Vector2(0.0, olcu * (0.13 if _yatay else 0.115))
+	tekrar_butonu.custom_minimum_size = dugme_min
+	menu_butonu.custom_minimum_size = dugme_min
+	ArayuzStil.vurgulu_buton(tekrar_butonu, dugme_boy)
+	ArayuzStil.buton(menu_butonu, dugme_boy)
 
 
 func _ac() -> void:
-	modulate.a = 0.0
 	visible = true
-	create_tween().tween_property(self, "modulate:a", 1.0, 0.25)
+	ArayuzStil.sutun_kaydir(sutun, _temel_sutun.position, _yatay)
 
 
 func gizle() -> void:

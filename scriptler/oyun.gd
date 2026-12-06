@@ -32,6 +32,9 @@ var _son_guvenli_alan := Rect2()
 var _son_ekran_boyutu := Vector2()
 var _guvenli_alan_sayaci := 0.0
 var _son_geri_tusu_ms := -100000
+var _geciste := false
+var _gecis_suresi := 0.0
+var _bitis_demosu := false
 
 @onready var arena_cizim: Node2D = $ArenaCizim
 @onready var uretici: Node2D = $OkUretici
@@ -43,6 +46,7 @@ var _son_geri_tusu_ms := -100000
 @onready var pause_ekrani: Control = $Arayuz/PauseEkrani
 @onready var bitis_ekrani: Control = $Arayuz/BitisEkrani
 @onready var ayarlar_ekrani: Control = $Arayuz/AyarlarEkrani
+@onready var fps_gostergesi: Label = $Arayuz/FpsGostergesi  # Son çocuk: tüm ekranların üstünde.
 var efektler: Node2D  # Blok kıvılcımları ve ok parçaları (kalkanın üstünde çizilir).
 var kaybetme: Kaybetme  # Kaybetme canlandırması (en üstte çizilir).
 
@@ -61,7 +65,10 @@ func _ready() -> void:
 	_ekran_degisti()
 	uretici.ok_dogdu.connect(_ok_dogdu)
 	_bolum_rng.randomize()
-	uretici.saldiri_basladi.connect(func(ad: String): hud.saldiri_karti_goster(tr("SALDIRI_" + ad)))
+	uretici.saldiri_basladi.connect(func(ad: String):
+		if durum == Durum.OYUN:
+			hud.saldiri_karti_goster(tr("SALDIRI_" + ad))
+	)
 	uretici.kademe_basladi.connect(_kademe_basladi)
 	uretici.hak_verildi.connect(_hak_ver)
 	uretici.bolum_tamamlandi.connect(func(): _bolum_bitir(true))
@@ -72,6 +79,7 @@ func _ready() -> void:
 	pause_ekrani.menu_istendi.connect(_menuye_don)
 	bitis_ekrani.tekrar_istendi.connect(_tekrar)
 	bitis_ekrani.menu_istendi.connect(_menuye_don)
+	ana_menu.oyna_istendi.connect(gecisi_baslat)
 	ana_menu.kisayol_istendi.connect(func(): oyunu_baslat(KISAYOL_SANIYESI))
 	ana_menu.bolumler_istendi.connect(bolumler_ekranini_ac)
 	bolumler_ekrani.bolum_secildi.connect(bolumu_baslat)
@@ -93,6 +101,9 @@ func durum_degistir(yeni: int) -> void:
 # Her ekran geçişinin ortak hazırlığı: yarıda kalan koşu kaydedilir, bekleyen geri sayım ve
 # bitiş ekranı iptal olur, sahne ve tüm ekranlar temizlenir.
 func _ekranlari_kapat() -> void:
+	_geciste = false
+	_gecis_suresi = 0.0
+	_bitis_demosu = false
 	_yarim_kosuyu_kaydet()
 	_geri_sayim_no += 1
 	_sahneyi_temizle()
@@ -106,13 +117,29 @@ func _ekranlari_kapat() -> void:
 func ana_menuye_don() -> void:
 	_ekranlari_kapat()
 	bolum_adi = ""
-	ana_menu.goster(Kayit.rekor)
 	durum_degistir(Durum.MENU)
+	ana_menu.goster(Kayit.rekor)
+	_menu_yerlesimini_uygula()
+	uretici.baslat()  # Arkada demo (PLAN.md §17.4).
+
+
+# Ana menüden oyuna geçiş: demo okları silinir, arena büyüyüp merkeze kayar, sütun solarak çıkar.
+func gecisi_baslat() -> void:
+	if durum != Durum.MENU or _geciste or ayarlar_ekrani.visible:
+		return
+	_geciste = true
+	_gecis_suresi = 0.0
+	uretici.durdur()
+	_oklari_temizle()
+	kalkan.sifirla()
+	ana_menu.etkilesim(false)
 
 
 # Ayarlar açıldığı ekranın (ana menü / duraklat) üstünde açılır; oyunun durumu değişmez.
 func ayarlari_ac() -> void:
 	ayarlar_ekrani.goster()
+	if durum == Durum.MENU:
+		_menu_yerlesimini_uygula()
 
 
 # Altta kalan ekran, ayarlarda değişmiş olabilecek tema ve dille yeniden çizilir.
@@ -120,6 +147,7 @@ func ayarlari_kapat() -> void:
 	ayarlar_ekrani.gizle()
 	if ana_menu.visible:
 		ana_menu.goster(Kayit.rekor)
+		_menu_yerlesimini_uygula()
 	if pause_ekrani.visible:
 		pause_ekrani.goster()
 
@@ -127,8 +155,10 @@ func ayarlari_kapat() -> void:
 func bolumler_ekranini_ac() -> void:
 	_ekranlari_kapat()
 	bolum_adi = ""
-	bolumler_ekrani.goster()
 	durum_degistir(Durum.BOLUMLER)
+	bolumler_ekrani.goster()
+	_menu_yerlesimini_uygula()
+	uretici.baslat()  # Geniş sütunun yanında arkada demo sürer.
 
 
 # baslangic: zorluk ve saldırı havuzu için oyun saniyesi (test kısayolu dışında 0).
@@ -226,7 +256,7 @@ func oyunu_bitir() -> void:
 	var no := _geri_sayim_no
 	await get_tree().create_timer(Kaybetme.TOPLAM + KAYBETME_SONRASI).timeout
 	if no == _geri_sayim_no and durum == Durum.BITTI:
-		_goruntuyu_duzelt()
+		_bitis_demosunu_baslat()
 		bitis_ekrani.goster(skor, Kayit.rekor, yeni_rekor)
 
 
@@ -241,8 +271,19 @@ func _bolum_bitir(tamam: bool) -> void:
 	var no := _geri_sayim_no
 	await get_tree().create_timer(BITIS_GECIKMESI if tamam else Kaybetme.TOPLAM + KAYBETME_SONRASI).timeout
 	if no == _geri_sayim_no and durum == Durum.BITTI:
-		_goruntuyu_duzelt()
+		_bitis_demosunu_baslat()
 		bitis_ekrani.bolum_goster(tr("SALDIRI_" + bolum_adi), bolum_kademe, tamam)
+
+
+# Kaybetme canlandırması bitince dünya menü dönüşümüne döner ve arkada demo yeniden başlar.
+func _bitis_demosunu_baslat() -> void:
+	_goruntuyu_duzelt()
+	arena_cizim.kalp_gorunur = true
+	kalkan.sifirla()
+	arena_cizim.halka_sifirla()
+	_bitis_demosu = true
+	_menu_yerlesimini_uygula()
+	uretici.baslat()
 
 
 # Kalbe ok değdi: kalp canlandırmaya geçer, sarsıntı ve TV kapanması _process'te uygulanır.
@@ -256,6 +297,25 @@ func _kaybetmeyi_baslat() -> void:
 func _donusum_uygula(donusum: Transform2D) -> void:
 	get_viewport().canvas_transform = donusum
 	$Arayuz.transform = donusum
+
+
+# Menü/geçiş dünya dönüşümü: yalnızca oyun dünyası ölçeklenir/kayar, $Arayuz etkilenmez.
+func _menu_donusumu_uygula(merkez: Vector2, olcek: float) -> void:
+	get_viewport().canvas_transform = Yerlesim.dunya_donusumu(get_viewport_rect().size, merkez, olcek)
+
+
+func _menu_yerlesimini_uygula() -> void:
+	var ekran := get_viewport_rect().size
+	for ekran_dugumu in [ana_menu, bolumler_ekrani, ayarlar_ekrani, pause_ekrani, bitis_ekrani]:
+		ekran_dugumu.yerlesimi_uygula(ekran)
+	if _geciste:
+		return
+	if durum == Durum.BOLUMLER or (durum == Durum.MENU and ayarlar_ekrani.visible):
+		var m := Yerlesim.menu(ekran, true)
+		_menu_donusumu_uygula(m["arena_merkez"], m["arena_olcek"])
+	elif durum == Durum.MENU or (durum == Durum.BITTI and _bitis_demosu):
+		var m := Yerlesim.menu(ekran, false)
+		_menu_donusumu_uygula(m["arena_merkez"], m["arena_olcek"])
 
 
 # Bitiş ekranından önce ve sahne temizlenirken: görüntü eski haline döner. Kapanmış TV, bitiş
@@ -308,6 +368,13 @@ func _ekran_degisti() -> void:
 	for ok in oklar.get_children():
 		ok.guncelle(arena)
 	_guvenli_alani_uygula(olcek)
+	if _geciste:
+		ana_menu.yerlesimi_uygula(boyut)
+		var g := Yerlesim.gecis(minf(_gecis_suresi / Yerlesim.GECIS_SURESI, 1.0), boyut)
+		_menu_donusumu_uygula(g["merkez"], g["olcek"])
+		ana_menu.gecis_uygula(g["sutun_alfa"], g["sutun_kayma"])
+	else:
+		_menu_yerlesimini_uygula()
 	# Oyun sırasında (veya devam geri sayımında) ekran dönerse oyuncu hazırlıksız kalmasın.
 	if durum == Durum.OYUN or durum == Durum.DURAKLADI:
 		duraklat()
@@ -316,11 +383,15 @@ func _ekran_degisti() -> void:
 # Tüm çizimler renklerini Tema'dan çizim anında okur; yeniden çizdirmek yeterli.
 func _tema_degisti() -> void:
 	RenderingServer.set_default_clear_color(Tema.renk("arka_plan"))
-	for dugum in [arena_cizim, kalkan, uretici]:
+	for dugum in [arena_cizim, kalkan, uretici, efektler, kaybetme]:
 		dugum.queue_redraw()
 	for ok in oklar.get_children():
 		ok.queue_redraw()
 	hud.stil_uygula()
+	var boyut := get_viewport_rect().size
+	for ekran_dugumu in [ana_menu, bolumler_ekrani, pause_ekrani, bitis_ekrani]:
+		if ekran_dugumu.visible:
+			ekran_dugumu.yerlesimi_uygula(boyut)
 
 
 func _guvenli_alani_uygula(olcek: float) -> void:
@@ -345,12 +416,20 @@ func _guvenli_alani_kontrol_et(guvenli: Rect2, ekran: Vector2, olcek: float) -> 
 		(ekran.x - guvenli.end.x) / olcek,
 		(ekran.y - guvenli.end.y) / olcek
 	)
+	fps_gostergesi.guvenli_alan_uygula(
+		guvenli.position.x / olcek,
+		guvenli.position.y / olcek,
+		(ekran.x - guvenli.end.x) / olcek,
+		(ekran.y - guvenli.end.y) / olcek
+	)
 
 
 func _notification(bildirim: int) -> void:
 	match bildirim:
 		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED:
-			if durum == Durum.OYUN or durum == Durum.DURAKLADI:
+			if _geciste:
+				ana_menuye_don()  # Geçiş yarıda kalmasın.
+			elif durum == Durum.OYUN or durum == Durum.DURAKLADI:
 				duraklat()
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 			# Android tek basışta ~20 ms arayla iki istek gönderiyor; ikincisini yok say.
@@ -366,6 +445,9 @@ func _notification(bildirim: int) -> void:
 func _geri_tusu() -> void:
 	if ayarlar_ekrani.visible:
 		ayarlari_kapat()
+		return
+	if _geciste:
+		ana_menuye_don()  # Geçişte yarım dönüşüm kalmasın, uygulamadan çıkmasın.
 		return
 	match durum:
 		Durum.OYUN:
@@ -393,6 +475,19 @@ func _process(delta: float) -> void:
 	if kaybetme.calisiyor:
 		kaybetme.ilerle(delta)
 		_donusum_uygula(kaybetme.donusum())
+	if _geciste:
+		_gecis_suresi += delta
+		var p := minf(_gecis_suresi / Yerlesim.GECIS_SURESI, 1.0)
+		var g := Yerlesim.gecis(p, get_viewport_rect().size)
+		_menu_donusumu_uygula(g["merkez"], g["olcek"])
+		ana_menu.gecis_uygula(g["sutun_alfa"], g["sutun_kayma"])
+		if p >= 1.0:
+			_geciste = false
+			oyunu_baslat()
+		return
+	if durum == Durum.MENU or durum == Durum.BOLUMLER or (durum == Durum.BITTI and _bitis_demosu):
+		_demo_ilerle(delta)
+		return
 	if durum != Durum.OYUN:
 		return
 	var onceki_sure := gecen_sure
@@ -438,6 +533,30 @@ func _process(delta: float) -> void:
 				ok.guncelle(arena)
 	uretici.varis_suresi = Zorluk.varis_suresi(t)
 	uretici.ilerle(delta, t)
+	_siradaki_oku_isaretle()
+
+
+# Menüde arkada kendi kendine oynayan demo: skora/rekora/hakka sayılmaz, ölüm yok.
+func _demo_ilerle(delta: float) -> void:
+	var yoldakiler: Array = []
+	for ok: Ok in oklar.get_children():
+		if not ok.is_queued_for_deletion():
+			yoldakiler.append(ok)
+	var hedef := Demo.kalkan_yonu(yoldakiler)
+	if hedef != Yon.YOK:
+		kalkan.cevir(hedef)
+	for ok: Ok in yoldakiler:
+		ok.ilerle(delta)
+		match Carpisma.ok_kontrol(ok, ok.mesafe(arena), kalkan.yon, arena, false):
+			Carpisma.Sonuc.BLOK:
+				_blok_efekti(ok)
+				ok.queue_free()
+			Carpisma.Sonuc.VURUS:
+				ok.queue_free()
+			_:
+				ok.guncelle(arena)
+	uretici.varis_suresi = Zorluk.varis_suresi(Demo.HIZ_SANIYESI)
+	uretici.ilerle(delta, Demo.HIZ_SANIYESI)
 	_siradaki_oku_isaretle()
 
 
@@ -522,4 +641,4 @@ func _yon_girdisi(yon: int) -> void:
 		Durum.OYUN:
 			kalkan.cevir(yon)
 		Durum.MENU:
-			oyunu_baslat()
+			gecisi_baslat()

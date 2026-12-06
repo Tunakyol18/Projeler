@@ -34,3 +34,7 @@ OK_SESI_RUZGAR,Wind,Rüzgar
 OK_SESI_SAVURMA,Swoosh,Savurma
 ACIK,On,Açık
 KAPALI,Off,Kapalı
+FPS_SAYACI,FPS counter,FPS sayacı
+FPS_GOSTERGE,%d FPS · %d ms,%d FPS · %d ms
+PARLAMA,Glow,Parlama
+OYNA,Play,Oyna

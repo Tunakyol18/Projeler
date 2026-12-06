@@ -709,3 +709,195 @@ geri tuşu → duraklat ekranı, ayar değişince kaydedilmesi.
 - [x] Ayarlar menüsü, çark, Bölümler sağ altta, duraklat menüsünde Ayarlar — tablette
   onaylandı (2026-12-06). Seçili seçenek vurgu rengiyle dolu (`ArayuzStil.secenek`); fiyuv artık
   ayardaki tek sesi çalar (`Ses.ok_sesi_adi`).
+
+## 17. Arayüz, logo ve optimizasyon (tasarım, 2026-12-06)
+
+### 17.1 Amaç ve neden
+Kullanıcı: menüler sade ama "çok çekmiyor", oyunun bir kimliği ve logosu yok; ayrıca oyun başka
+telefonlarda da takılmadan çalışmalı. Refleks oyununda oyun alanı ana karakterdir: menü ayrı bir
+sayfa değil, arenanın üstünde durmalı. Kullanıcının fikri: ana menüdeyken arkada kalbin etrafına
+yavaş oklar gelir, kalkan kendi kendine savuşturur; görüntü uzaktan ve bulanıktır; kaydırınca
+**netleşir ve yakınlaşır**, oyun oradan başlar.
+
+### 17.2 Hedefler, hedef olmayanlar, anti-hedefler
+**Hedefler**
+- Arkada kendi kendine oynayan bulanık demo; kaydırınca netleşip yakınlaşan geçiş.
+- Tüm menü ekranlarında tek görsel dil (C düzeni, neon çizgi, Archivo Black, buton tepkisi).
+- Logo (işaret + yazı) ve uygulama ikonu.
+- Parlama iki temada da; Ayarlar'da **Parlama: Açık / Kapalı**.
+- Ölçerek optimizasyon: ekranda FPS sayacı; Poco Pad ve web sürümüyle Apple cihazlarda test.
+
+**Hedef olmayanlar (bu aşamada)**
+- Ortada kalp yerine savaşçı/2B karakter, skinler (kullanıcı: "çok sonranın işi"; belki ayrı oyun).
+- Oyun içi HUD'un (skor, duraklat butonu) yeniden tasarımı; sesler; yerel iOS sürümü (Mac+Xcode
+  ister, sonra konuşulur).
+
+**Anti-hedefler**
+- Menü oyunu geciktirmesin: ekranda herhangi bir yerde kaydırmak her zaman hemen başlatır.
+- Bulanıklık ya da demo zayıf cihazda takılma yaratmasın (gerekirse kendiliğinden kapanır).
+- Demo skora, rekora, blokla hak kazanmaya sayılmaz; demoda ölüm yok.
+- Mevcut kurallar bozulmaz: sabit piksel yok, renk yalnızca temadan, metin `tr()`, çizim kodla.
+
+### 17.3 Değerlendirilen yaklaşımlar
+**Menü yerleşimi** (taslaklarla gösterildi, kullanıcı **C**'yi seçti): A) logo üstte, butonlar
+köşelerde; B) demonun kalbi logonun parçası; **C) sağda menü sütunu** — yatay tablete uygun,
+büyük butonlar. Bedeli: arena solda durur, geçişte merkeze kayar.
+
+**Logo** (kullanıcı **A**'yı seçti): yay+kalp, arma kalkanı, kuşatılmış kalp denendi; kullanıcı
+"okun kalkana değip kırıldığı an"ı istedi. Üç hal: **A) çaprazdan gelen ok kalkana çarpar, gövde
+ikiye kırılıp savrulur**, kıvılcım; B) uç kıymıklara ayrılır; C) çarpışma ışığı.
+
+**Bulanıklık** (kullanıcı **2**'yi seçti): 1) iki geçişli gerçek bulanıklık — en güzel, en
+pahalı; **2) ekran dokusunun küçültülmüş kopyalarından okuma (mipmap)** — ucuz, miktarı kademeli
+değişir; risk: GL Compatibility'de çalıştığı önce küçük bir denemeyle doğrulanacak; çalışmazsa
+3) düşük çözünürlükte çizip büyütme + çapraz geçiş (kullanıcıya söylenir).
+
+### 17.4 Kararlar
+**Ana menü (C düzeni).**
+- Yatay ekranda menü sağda bir sütun (ekran genişliğinin ~%38'i); arena sol bölgenin ortasında,
+  küçük (~%72) ve bulanık. Dikey ekranda (en < boy) sütun alt panele dönüşür, arena üst yarıda.
+  *(Claude'un kararı.)*
+- Sütun: logo (işaret + yazı), Rekor, **Oyna** (tek dolu, vurgulu buton), **Bölümler**,
+  **Ayarlar**. Çark ve köşedeki Bölümler butonu kalkar. Test kısayolu yayına kadar kalır.
+- Kaydırma (ana menüde, ekranın her yerinde) ve Oyna aynı işi yapar; Bölümler/Ayarlar açıkken
+  kaydırma oyunu başlatmaz. Android geri tuşu bugünkü gibi çalışır. Geçiş ~0,6 sn: sütun dışarı kayar ve solar,
+  bulanıklık 0'a iner, arena büyüyüp merkeze kayar; demo okları bu sırada silinir, oyun temiz
+  başlar. *(süre ve oranlar Claude'un, tablette ayarlanır)*
+
+**Demo.** Gerçek oyun kodunu kullanır: yavaş okların (ilk saniyelerin hızı) geldiği bir akış ve
+sıradaki oka dönen otomatik kalkan. Skora, rekora, hakka sayılmaz; kalbe ok değmez (kalkan hep
+yetişir; yetişmezse ok sessizce silinir).
+
+**Diğer ekranlar** (aynı sütun, arkada bulanık arena) *(Claude'un kararı, kullanıcıya sunuldu)*:
+- Bölümler ve Ayarlar: sütunun içeriği kayarak değişir (Geri ile döner). Bölümler listesi (7
+  saldırı × 4 hız) sığmazsa sütun bu ekranda genişler. *(Claude'un kararı)*
+- Duraklat: oyun olduğu yerde donar ve bulanıklaşır, sütun kayarak gelir (Devam / Tekrar /
+  Ayarlar / Menü).
+- Oyun Bitti: kaybetme canlandırması (TV kapanması) biter, ardından arena uzaklaşıp bulanık demo
+  olarak geri gelir; sütunda skor, rekor, Tekrar / Menü. Bölüm sonu ekranları da aynı sütunda.
+- Butonlar her yerde aynı neon çerçeve; dokununca kısa parlama + hafif büyüme.
+
+**Logo.** İşaret A kodla çizilir (`_draw()`), menüde Archivo Black yazıyla ("THE" beyaz, "SHIELD"
+vurgu rengi). **Uygulama ikonu bir dosya olmak zorunda** (Android başlatıcı ikonu): aynı çizim
+kodundan bir araç betiğiyle üretilen SVG olur — elle çizilmiş PNG değil. *(kural istisnası;
+kullanıcı onayına sunuldu)*
+
+**Parlama.** `Tema.efekt("isima")` artık temaya bağlı değil: siyah-beyaz temada da parlama var
+(beyaz). Ayarlar'a **Parlama: Açık / Kapalı** satırı; `Kayit`'ta saklanır (varsayılan açık).
+Kapalıyken tüm ışıma katmanları çizilmez — performans anahtarı da budur.
+
+**Optimizasyon.**
+- FPS sayacı (kare hızı + kare süresi), Ayarlar'dan açılır; yayında da kalabilir. *(Claude'un kararı)*
+- Web sürümü (Godot web dışa aktarımı, tek iş parçacıklı): bilgisayardan yerel ağda yayınlanır,
+  iPhone/iPad'de Safari'den açılır. Tarayıcı daha yavaştır: web'de akıcıysa telefonda rahattır.
+- Ölçüm senaryosu: ana menü (demo + bulanıklık) ve en kalabalık saldırı (Kuşatma 3. hal, Hız 4/4).
+- Bulanıklık kendiliğinden kapanma: menüde ilk ~2 sn ortalama FPS 45'in altındaysa bulanıklık
+  yerine koyu bir örtü kullanılır. *(eşik Claude'un)*
+- Ölçüm darboğaz gösterirse sırayla: kare hızını 60'ta sabitlemek, ok izinin nokta sayısını
+  azaltmak, parlamayı zayıf cihazda varsayılan kapalı yapmak.
+
+### 17.5 Sıra (her adım tablette ayrı test edilir)
+1. FPS sayacı + web dışa aktarımı ve yerel yayın → Poco Pad ve iPhone'da **ilk ölçüm**.
+2. Parlama iki temada + Ayarlar'da Parlama düğmesi.
+3. Bulanıklık denemesi (mipmap, Compatibility) + arkadaki demo.
+4. Ana menü C düzeni, Oyna, netleşme/yakınlaşma/kayma geçişi, dikey ekranda alt panel.
+5. Logo (menüde) + uygulama ikonu (SVG).
+6. Diğer ekranlar C düzeninde: Bölümler, Ayarlar, Duraklat, Oyun Bitti / bölüm sonu; buton tepkisi.
+7. Son ölçüm ve gereken düzeltmeler; bulanıklığın kendiliğinden kapanması.
+
+### 17.6 Testler
+Saf hesaplar birim testiyle: yerleşim (yatay/dikey sütun–panel alanları, arena merkezi ve ölçeği),
+geçiş eğrisi (0 → 1: bulanıklık, ölçek, kayma), demo (skor/rekor/hak değişmez, ölüm yok), parlama
+ayarının kaydı ve bozuk değer, FPS ortalaması ve kapanma eşiği, logo geometrisi (ok parçaları
+kalkan yayının dışında). Duman: menü → kaydır → oyun (geçiş biter, demo okları silinir), duraklat
+→ devam, oyun bitti → menü, Ayarlar'da parlama değişince kayıt.
+
+### 17.7 Uygulayıcıya kalanlar
+Sütunun tam oranları ve yazı boyları, geçiş eğrisinin biçimi, bulanıklık yarıçapı (LOD), demo
+akışının hız ayarı, buton tepkisinin süresi, FPS sayacının yeri ve görünümü, SVG üretim betiğinin
+yeri (`araclar/` gibi).
+
+### 17.8 İlerleme
+- [x] Tasarım onaylandı (2026-12-06). Uygulama planı: `docs/superpowers/plans/2026-12-06-arayuz-optimizasyon.md`.
+- Kullanıcı kararı (2026-12-06): **Apple/web sürümü iptal**, ölçüm yalnızca Poco Pad'de; zayıf cihaz
+  ölçülemediği için planın 8. görevi ölçümden bağımsız optimizasyonları içerir. Uygulama başka bir
+  ajana (Antigravity/Gemini) devredildi.
+- [x] **Görev 1 — FPS sayacı** (2026-12-06): `KareOlcer` (son 1 sn'lik kare kuyruğu), alt ortada
+  `FpsGostergesi` ("60 FPS · 17 ms": ortalama + en kötü kare, 0,25 sn'de bir yazılır, gerçek saatle
+  ölçer), Ayarlar'da **FPS sayacı: Açık / Kapalı** (`Kayit.fps_goster`, varsayılan kapalı). Testler
+  + duman (`_fps_sayaci_ayardan_acilir`) geçti. Tablette kapatınca kayboluyor (kullanıcı onayladı).
+  *Ruling:* gösterge plandaki gibi HUD'un içine değil, `Arayuz` katmanının son çocuğu olarak kondu —
+  HUD menüde gizli ve diğer ekranların altında kalıyor; böylece menü/Ayarlar/oyun/duraklatmada
+  hep en üstte. Güvenli alanı `oyun.gd` HUD ile birlikte uygular. Sol üstte skorla çakıştığı için
+  (kullanıcı) **alt ortaya** taşındı; skor yerinde kaldı.
+  - **İlk ölçüm (Poco Pad, 120 Hz ekran):** ana menü ve Kuşatma Hız 4/4 — **sabit 120 FPS**.
+    Darboğaz yok; Görev 8'deki 60 FPS sınırı pil/ısınma için hâlâ anlamlı (120 Hz'de iki kat çizim).
+- [x] **Görev 2 — Parlama iki temada ve Ayarlar'da açma/kapama** (2026-12-07):
+  `Tema.EFEKTLER["siyah_beyaz"]["isima"]` 0 → 0,8 (beyaz parlama neondan biraz yumuşak),
+  `Tema.parlama_ayarla(acik)` (`Kayit.parlama` varsayılan `true`, kaydeder, `degisti` yayar;
+  kapalıyken `Tema.efekt("isima")` iki temada da 0 döner). Ayarlar'da **Parlama: Açık / Kapalı**
+  satırı (`PARLAMA`, TR + EN). `_tema_degisti()` artık `efektler` ve `kaybetme`'yi de yeniden çizer.
+  Testler (174) + duman (`_parlama_ayardan_kapanir`) geçti, tablete yüklendi.
+- [x] **Görev 3 — Arkadaki demo (bulanıklık kullanıcı kararıyla kaldırıldı)** (2026-12-07):
+  - **Spike (yol 2 teknik olarak çalıştı, kullanıcı beğenmedi):** `bulaniklik.gdshader` Poco Pad'de
+    çalıştı ve 120 FPS korundu, ancak kullanıcı görüntüyü beğenmediği için **bulanıklık tamamen
+    kaldırıldı** (kullanıcı kararı 2026-12-07). Demo arkada net çizilir; Görev 4/6/7'de bulanıklık
+    ve bulanıklığın kendiliğinden kapanması uygulanmayacak.
+  - `Demo` (`scriptler/demo.gd`): `HIZ_SANIYESI = 0.0`, `kalkan_yonu(oklar)` kalbe en önce varacak
+    okun yönünü seçer. `oyun.gd` MENU durumunda demoyu yürütür (blok yalnızca görsel efekt, skor/rekor/hak
+    sayılmaz, vuruş sessizce silinir, oyuna geçince oklar temizlenir).
+  - Testler (177) + duman (`_menude_demo_oynar`) geçti, tablete yüklendi.
+  - **Menü ölçümü (Poco Pad, demo + parlama açık):** **120 FPS · 9 ms** (sabit 120 FPS).
+- [x] **Görev 4 — Ana menü C düzeni ve yakınlaşma/kayma geçişi** (2026-12-07):
+  - `Yerlesim` (`scriptler/yerlesim.gd`): yatayda sağ sütun (%38), dikeyde alt panel (%40),
+    arena kalan alanın merkezinde (≤ %72 ölçek, dar/geniş oranlarda çakışmasız); `gecis(p, ekran)`
+    kübik yavaşlayan eğriyle arena büyüyüp merkeze kayar, sütun dışarı kayıp solar (`GECIS_SURESI = 0,6 sn`);
+    `dunya_donusumu()` yalnızca oyun dünyasını dönüştürür (`$Arayuz` etkilenmez).
+  - `ArayuzStil.vurgulu_buton()` eklendi; `AnaMenu` C düzeninde yeniden kuruldu (başlık, Rekor,
+    vurgulu **Oyna**, **Bölümler**, **Ayarlar**, kaydırma ipucu; çark `ayarlar_butonu.gd` ve köşe
+    Bölümler kaldırıldı, test kısayolu kaldı). `OYNA` çevirisi (TR + EN) eklendi.
+  - `oyun.gd`: Oyna ve ana menüde kaydırma `gecisi_baslat()` çağırır; geçişte geri tuşu ve odak
+    kaybı temizce menüye döner, ekran dönüşünde yerleşim güncellenir (yarım dönüşüm kalmaz).
+  - Testler (182) + duman (`_oyna_gecisle_baslar`, `_kaydirma_gecisle_baslar`, `_dikeyde_alt_panel`,
+    `_geciste_geri_tusu`, `duman_oyun.gd` geçişle başlar) geçti; Poco Pad'e yüklendi (**120 FPS · 9 ms**).
+- [x] **Görev 5 — Logo ve uygulama ikonu** (2026-12-07):
+  - `Logo` (`scriptler/logo.gd`): İşaret A saf geometrisi (`Logo.isaret(k)` — kalp, kalkan yayı,
+    ikiye kırılıp savrulmuş ok parçaları, ok ucu, 4 kıvılcım) + `_draw()` Tema renkleriyle ve
+    yanında Archivo Black `"THE"` (`yazi`) + `"SHIELD"` (`kalkan`). Parlama kapalıyken ışıma çizilmez.
+  - `araclar/ikon_uret.gd`: aynı `Logo.isaret(432)` geometrisi ve `Tema.TEMALAR["neon"]`
+    renkleriyle `res://ikon.svg` üretir (`project.godot` → `config/icon` ve `export_presets.cfg`
+    Android başlatıcı ikonlarına bağlandı; "No project icon" uyarısı kalktı).
+  - `AnaMenu` sütununda başlık yazısı `Logo` ile değiştirildi. Testler (186) + duman testleri geçti.
+- [x] **Görev 6 — Diğer ekranlar C düzeninde** (2026-12-07):
+  - `Yerlesim.menu(ekran, genis := false)`: Bölümler ve Ayarlar için geniş sütun (%56 yatay / %62
+    dikey), arena yine kalan alana sığar.
+  - `ArayuzStil.tepki(buton)` (basınca kısa parlama + %5 büyüme, tüm butonlara bağlı), ortak
+    `ArayuzStil.sutun_stili()` ve `ArayuzStil.sutun_kaydir()` kayarak açılma geçişi.
+  - `BolumlerEkrani`, `AyarlarEkrani`, `PauseEkrani`, `BitisEkrani` C düzenine taşındı: Bölümler
+    ve Ayarlar geniş sütunda (arkada demo), Duraklat'ta oyun olduğu yerde donar (hafif karartma +
+    sütun kayar), Oyun Bitti / bölüm sonu canlandırması bitince dünya menü dönüşümüne döner ve demo
+    yeniden başlar.
+  - Testler (187) + duman (`_duraklatinca_sutun_acilir`, `_oyun_bitince_demoya_doner`) geçti;
+    kablosuz ADB (`192.168.1.177:39317`) ile Poco Pad'e yüklendi.
+- [x] **Görev 7 — Son ölçüm ve bulanıklık kapanması (kısmen iptal)** (2026-12-07):
+  - Bulanıklık kullanıcı kararıyla kaldırıldığı için `KareOlcer.bulaniklik_acilsin_mi` ve koyu örtü
+    düşüşü atlandı.
+  - Görev 8 öncesi ölçüm (Poco Pad, 120 Hz sınırsız): ana menü + demo + parlama açık **120 FPS · 9 ms**;
+    darboğaz yok.
+- [x] **Görev 8 — Zayıf cihaz için ek optimizasyonlar** (2026-12-07):
+  - **60 FPS sınırı + VSync:** `project.godot` → `application/run/max_fps=60`, `window/vsync/vsync_mode=1`
+    (120 Hz ekranlarda boşa iki kat çizim yok; pil ve ısınma düşer).
+  - **Gereksiz redraw denetimi:** `arena_cizim.gd` (`kalp_gorunur` setter'ı değer değişmeden çizmez),
+    `efektler.gd` (`temizle()` boşken çizmez); `kalkan.gd`, `ok_uretici.gd`, `kaybetme.gd`, `logo.gd`
+    zaten yalnızca değişiklikte `queue_redraw()` çağırır.
+  - **Ok izi:** `Ok.IZ_NOKTA_SAYISI` 32 → 16 (sarmal Girdap'ta kırıklık olmadan iz/ışıma çizimi yarıya indi).
+  - **Işıma dokuları ve bellek ayırmaları:** `Isima` dokularının tek sefer kurulduğu birim testle
+    (`test_dokular_bir_kez_kurulur`) doğrulandı; `Isima.serit()` paylaşılan UV/dörtgen tamponları
+    kullanır; `Ok._iz_ciz()` ve `_draw()` her karede yeni `PackedVector2Array`/`PackedColorArray`
+    ayırmaz (üye diziler tekrar kullanılır).
+  - **Düğüm sızıntısı koruması:** `duman_durum.gd`'ye 3 dakikalık (180 oyun sn) koşuda ok/kıvılcım/çocuk
+    düğüm sayısının artmadığını doğrulayan `_uzun_oyunda_dugum_artmaz()` eklendi.
+  - **Android sürüm ayarları doğrulandı:** `export_presets.cfg` yalnızca `arm64-v8a`, `project.godot`
+    `import_etc2_astc=true`.
+  - Tüm testler geçti (188 birim + iki duman); kablosuz ADB ile Poco Pad'e yüklendi.
+    **Son ölçüm (60 FPS sınırı sonrası, Poco Pad):** **sabit 60 FPS · 18 ms** (kullanıcı onayladı).

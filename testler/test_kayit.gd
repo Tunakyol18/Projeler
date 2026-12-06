@@ -115,3 +115,63 @@ func test_bozuk_ses_ayarlari_varsayilana_doner() -> void:
 	dogrula(kayit.get("ok_sesi") == "ruzgar", "bilinmeyen ok sesi → rüzgar")
 	kayit.free()
 	_dosyayi_sil()
+
+
+func test_fps_goster_kaydedilir() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	dogrula(kayit.get("fps_goster") == false, "varsayılan: FPS sayacı kapalı")
+	kayit.set("fps_goster", true)
+	kayit.kaydet()
+	kayit.free()
+	var yeni = _yeni_kayit()
+	yeni.yukle()
+	dogrula(yeni.get("fps_goster") == true, "FPS sayacı açık okunmalı")
+	yeni.free()
+	_dosyayi_sil()
+
+
+func test_bozuk_fps_goster_kapali() -> void:
+	_dosyayi_sil()
+	var dosya := ConfigFile.new()
+	dosya.set_value("ayarlar", "fps_goster", "evet")
+	dosya.save(TEST_YOLU)
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	kayit.yukle()
+	dogrula(kayit.get("fps_goster") == false, "bozuk fps_goster → kapalı")
+	kayit.free()
+	_dosyayi_sil()
+
+
+func test_parlama_kaydedilir() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	dogrula(kayit.get("parlama") == true, "varsayılan: parlama açık")
+	kayit.set("parlama", false)
+	kayit.kaydet()
+	kayit.free()
+	var yeni = _yeni_kayit()
+	yeni.yukle()
+	dogrula(yeni.get("parlama") == false, "parlama kapalı okunmalı")
+	yeni.free()
+	_dosyayi_sil()
+
+
+func test_bozuk_parlama_acik() -> void:
+	_dosyayi_sil()
+	var dosya := ConfigFile.new()
+	dosya.set_value("ayarlar", "parlama", "hayir")
+	dosya.save(TEST_YOLU)
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	kayit.yukle()
+	dogrula(kayit.get("parlama") == true, "bozuk parlama → açık")
+	kayit.free()
+	_dosyayi_sil()

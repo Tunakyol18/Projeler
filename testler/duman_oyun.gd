@@ -9,6 +9,7 @@ const ZAMAN_OLCEGI := 4.0
 const ZAMAN_ASIMI := 180.0  # oyun saniyesi
 
 var sahne: Node
+var baslatildi := false
 var otomatik := true
 var asama := "blok"
 var hatalar: Array[String] = []
@@ -31,8 +32,10 @@ func _process(delta: float) -> bool:
 	if sahne == null or not sahne.is_node_ready():
 		return false
 	if sahne.durum == Durum.MENU and asama == "blok":
-		sahne.uretici.saldiri_basladi.connect(_saldiri_basladi)
-		sahne.oyunu_baslat()
+		if not baslatildi:
+			baslatildi = true
+			sahne.uretici.saldiri_basladi.connect(_saldiri_basladi)
+			sahne.gecisi_baslat()
 		return false
 	if otomatik:
 		var en_yakin = null

@@ -11,8 +11,10 @@ var hatalar: Array[String] = []
 
 func _initialize() -> void:
 	kayit = root.get_node_or_null("Kayit")
-	if kayit != null:  # Gerçek rekor dosyasına dokunma.
+	if kayit != null:  # Gerçek rekor dosyasına dokunma; önceki koşunun dosyasını temizle.
 		kayit.dosya_yolu = "user://duman_durum_ayarlar.cfg"
+		if FileAccess.file_exists(kayit.dosya_yolu):
+			DirAccess.remove_absolute(kayit.dosya_yolu)
 		kayit.rekor = 0
 	sahne = load("res://sahneler/oyun.tscn").instantiate()
 	root.add_child(sahne)
@@ -47,8 +49,18 @@ func _calistir() -> void:
 		_ayarlar_duraklatmadan_acilir_geri_tusu_duraklatmaya_doner()
 		_ayar_degisince_uygulanir_ve_kaydedilir()
 		_bolumler_butonu_ana_menude()
+		await _fps_sayaci_ayardan_acilir()
+		_parlama_ayardan_kapanir()
 	else:
 		_dogrula(false, "oyunda ayarlar yok (ayarlari_ac)")
+	await _menude_demo_oynar()
+	await _oyna_gecisle_baslar()
+	await _kaydirma_gecisle_baslar()
+	_dikeyde_alt_panel()
+	await _geciste_geri_tusu()
+	_duraklatinca_sutun_acilir()
+	await _oyun_bitince_demoya_doner()
+	await _uzun_oyunda_dugum_artmaz()
 	await create_timer(0.7).timeout  # Bekleyen await'ler bitsin, çıkışta sızıntı kalmasın.
 	for h in hatalar:
 		print("  - " + h)
@@ -332,6 +344,225 @@ func _bolumler_butonu_ana_menude() -> void:
 	sahne.ana_menuye_don()
 
 
+# FPS sayacı (PLAN.md §17.4): Ayarlar'da Açık → gösterge görünür ve kaydedilir; Kapalı → gizli.
+func _fps_sayaci_ayardan_acilir() -> void:
+	var ekran = sahne.ayarlar_ekrani
+	var gosterge = sahne.fps_gostergesi
+	sahne.ana_menuye_don()
+	sahne.ayarlari_ac()
+	ekran.fps_butonu(true).pressed.emit()
+	await process_frame
+	await process_frame
+	_dogrula(kayit.fps_goster == true, "Ayarlar'da Açık → Kayit.fps_goster true olmalı")
+	_dogrula(gosterge.visible, "FPS açılınca gösterge görünmeli")
+	await create_timer(0.4).timeout
+	_dogrula(gosterge.text.contains("FPS"), "gösterge FPS yazmalı, '%s' geldi" % gosterge.text)
+	var ekran_boyu: float = sahne.get_viewport_rect().size.y
+	var alan: Rect2 = gosterge.get_global_rect()
+	_dogrula(alan.position.y > ekran_boyu / 2.0 and alan.end.y <= ekran_boyu + 0.5,
+		"FPS göstergesi ekranın alt kenarında olmalı, %s (ekran boyu %s)" % [alan, ekran_boyu])
+	_dogrula(not alan.intersects(sahne.hud.skor_etiketi.get_global_rect()), "FPS göstergesi skorla çakışmamalı")
+	sahne.ayarlar_ekrani.geri_butonu.pressed.emit()
+	sahne.oyunu_baslat()
+	await process_frame
+	_dogrula(gosterge.visible, "FPS göstergesi oyunda da görünmeli")
+	sahne.duraklat()
+	await process_frame
+	_dogrula(gosterge.visible, "FPS göstergesi duraklatmada da görünmeli")
+	sahne.ana_menuye_don()
+	sahne.ayarlari_ac()
+	ekran.fps_butonu(false).pressed.emit()
+	await process_frame
+	await process_frame  # process_frame, düğümlerin _process'inden önce gelir.
+	_dogrula(kayit.fps_goster == false, "Ayarlar'da Kapalı → Kayit.fps_goster false olmalı")
+	_dogrula(not gosterge.visible, "FPS kapatılınca gösterge gizlenmeli")
+	sahne.ayarlar_ekrani.geri_butonu.pressed.emit()
+
+
+# Parlama ayarı (PLAN.md §17.4): Ayarlar'da Kapalı → iki temada da ışıma 0 ve Kayit.parlama false;
+# Açık → siyah-beyazda da ışıma var.
+func _parlama_ayardan_kapanir() -> void:
+	var ekran = sahne.ayarlar_ekrani
+	var tema = root.get_node("Tema")
+	sahne.ana_menuye_don()
+	sahne.ayarlari_ac()
+	ekran.parlama_butonu(false).pressed.emit()
+	_dogrula(tema.efekt("isima") == 0.0 and kayit.parlama == false, "parlama kapatılınca neon ışıması 0 ve kayıtlı olmalı")
+	ekran.tema_butonu("siyah_beyaz").pressed.emit()
+	_dogrula(tema.efekt("isima") == 0.0, "parlama kapalı + siyah-beyazda ışıma 0 olmalı")
+	ekran.parlama_butonu(true).pressed.emit()
+	_dogrula(tema.efekt("isima") > 0.0 and kayit.parlama == true, "siyah-beyazda parlama açılınca ışıma > 0 ve kayıtlı olmalı")
+	ekran.tema_butonu("neon").pressed.emit()
+	_dogrula(tema.efekt("isima") > 0.0, "neonda parlama açıkken ışıma > 0 olmalı")
+	sahne.ayarlar_ekrani.geri_butonu.pressed.emit()
+
+
+# Menü demosu (PLAN.md §17.4): 6 sn demo → ok doğar, skor/rekor/hak sayılmaz,
+# durum MENU; oyuna başlayınca demo okları silinir.
+func _menude_demo_oynar() -> void:
+	sahne.oyunu_baslat()
+	sahne.ana_menuye_don()
+	var onceki_rekor: int = kayit.rekor if kayit != null else 0
+	var dogan := [0]
+	var say := func(_ok): dogan[0] += 1
+	sahne.uretici.ok_dogdu.connect(say)
+	Engine.time_scale = 4.0
+	await create_timer(6.0).timeout
+	Engine.time_scale = 1.0
+	sahne.uretici.ok_dogdu.disconnect(say)
+	_dogrula(dogan[0] >= 1, "menüde 6 sn içinde en az bir demo oku doğmalı, %d doğdu" % dogan[0])
+	_dogrula(sahne.skor == 0, "demo skora sayılmamalı, %d geldi" % sahne.skor)
+	_dogrula(kayit == null or kayit.rekor == onceki_rekor, "demo rekora sayılmamalı")
+	_dogrula(sahne.cifte.sayac == 0 and not sahne.cifte.hak_var, "demo çifte kalkan sayacına sayılmamalı")
+	_dogrula(sahne.durum == Durum.MENU, "demoda ölüm olmamalı, durum MENU kalmalı (%d)" % sahne.durum)
+	sahne.oyunu_baslat()
+	await process_frame
+	_dogrula(sahne.oklar.get_child_count() == 0, "oyuna başlayınca demo oku kalmamalı, %d kaldı" % sahne.oklar.get_child_count())
+	sahne.ana_menuye_don()
+
+
+# Ana menü C düzeni ve geçiş (PLAN.md §17.4).
+func _oyna_gecisle_baslar() -> void:
+	sahne.ana_menuye_don()
+	Engine.time_scale = 4.0
+	await create_timer(2.0).timeout  # Demo oku doğsun.
+	Engine.time_scale = 1.0
+	sahne.ana_menu.oyna_butonu.pressed.emit()
+	_dogrula(sahne._geciste, "Oyna geçişi başlatmalı")
+	await process_frame
+	_dogrula(sahne.oklar.get_child_count() == 0, "geçiş başlarken demo okları silinmeli")
+	await create_timer(0.7).timeout
+	_dogrula(sahne.durum == Durum.OYUN, "Oyna → 0,7 sn sonra durum OYUN olmalı, %d geldi" % sahne.durum)
+	_dogrula(not sahne._geciste, "geçiş bitmiş olmalı")
+	_dogrula(sahne.get_viewport().canvas_transform == Transform2D.IDENTITY, "oyunda dönüşüm birim olmalı")
+	_dogrula(sahne.skor == 0, "oyun 0 skorla başlamalı")
+	sahne.ana_menuye_don()
+
+
+func _kaydirma_gecisle_baslar() -> void:
+	sahne.ana_menuye_don()
+	sahne._yon_girdisi(Yon.YUKARI)
+	_dogrula(sahne._geciste, "menüde kaydırma geçişi başlatmalı")
+	await create_timer(0.7).timeout
+	_dogrula(sahne.durum == Durum.OYUN, "kaydırma → 0,7 sn sonra durum OYUN olmalı, %d geldi" % sahne.durum)
+	_dogrula(sahne.get_viewport().canvas_transform == Transform2D.IDENTITY, "kaydırma sonrası dönüşüm birim olmalı")
+	_dogrula(sahne.skor == 0, "kaydırma sonrası skor 0 olmalı")
+	sahne.ana_menuye_don()
+
+
+func _dikeyde_alt_panel() -> void:
+	sahne.ana_menuye_don()
+	var dikey := Vector2(800, 1280)
+	sahne.ana_menu.yerlesimi_uygula(dikey)
+	var kutu: Rect2 = sahne.ana_menu.sutun.get_rect()
+	_dogrula(kutu.position.y > dikey.y * 0.5 and is_equal_approx(kutu.end.y, dikey.y),
+		"dikey ekranda menü sütunu alt kenarda olmalı, %s" % kutu)
+	sahne.ana_menu.yerlesimi_uygula(sahne.get_viewport_rect().size)
+
+
+func _geciste_geri_tusu() -> void:
+	sahne.ana_menuye_don()
+	var ekran: Vector2 = sahne.get_viewport_rect().size
+	var m: Dictionary = Yerlesim.menu(ekran)
+	var beklenen: Transform2D = Yerlesim.dunya_donusumu(ekran, m["arena_merkez"], m["arena_olcek"])
+	sahne.gecisi_baslat()
+	await create_timer(0.25).timeout
+	sahne._geri_tusu()
+	_dogrula(not sahne._geciste and sahne.durum == Durum.MENU, "geçişte geri tuşu menüye dönmeli")
+	_dogrula(sahne.ana_menu.visible and is_equal_approx(sahne.ana_menu.sutun.modulate.a, 1.0),
+		"geçiş iptalinde sütun tam görünür olmalı")
+	_dogrula(sahne.get_viewport().canvas_transform.is_equal_approx(beklenen),
+		"geçiş iptalinde yarım dönüşüm kalmamalı")
+	# Odak kaybında da yarım dönüşüm kalmamalı.
+	sahne.gecisi_baslat()
+	await create_timer(0.25).timeout
+	sahne._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	_dogrula(not sahne._geciste and sahne.durum == Durum.MENU and sahne.get_viewport().canvas_transform.is_equal_approx(beklenen),
+		"geçişte odak kaybında yarım dönüşüm kalmamalı")
+
+
+# Görev 6 (PLAN.md §17.4): Duraklatma sütunu açılır, oyun olduğu yerde donar.
+func _duraklatinca_sutun_acilir() -> void:
+	sahne.oyunu_baslat()
+	sahne.duraklat()
+	var ekran: Vector2 = sahne.get_viewport_rect().size
+	var beklenen_sutun: Rect2 = Yerlesim.menu(ekran)["sutun"]
+	_dogrula(sahne.pause_ekrani.visible, "duraklatınca pause ekranı görünmeli")
+	_dogrula(sahne.pause_ekrani.sutun.size.is_equal_approx(beklenen_sutun.size), "pause sütunu C düzeni boyutunda olmalı")
+	_dogrula(sahne.get_viewport().canvas_transform == Transform2D.IDENTITY, "duraklatınca oyun olduğu yerde donmalı")
+	sahne.ana_menuye_don()
+
+
+# Görev 6 (PLAN.md §17.4): Oyun bitince dünya menü dönüşümüne döner, demo yeniden başlar,
+# skor rekora yazılır; Tekrar demo oklarını siler ve dönüşümü birim yapar.
+func _oyun_bitince_demoya_doner() -> void:
+	var onceki_rekor: int = kayit.rekor if kayit != null else 0
+	var hedef_skor := onceki_rekor + 15
+	sahne.oyunu_baslat()
+	sahne.skor = hedef_skor
+	var dogan := [0]
+	var say := func(_ok): dogan[0] += 1
+	sahne.uretici.ok_dogdu.connect(say)
+	sahne.oyunu_bitir()
+	await create_timer(1.2).timeout  # Kaybetme canlandırması bitsin, bitiş ekranı + demo başlasın.
+	var ekran: Vector2 = sahne.get_viewport_rect().size
+	var m: Dictionary = Yerlesim.menu(ekran)
+	var beklenen: Transform2D = Yerlesim.dunya_donusumu(ekran, m["arena_merkez"], m["arena_olcek"])
+	_dogrula(sahne.bitis_ekrani.visible, "bitiş ekranı açılmalı")
+	_dogrula(sahne.get_viewport().canvas_transform.is_equal_approx(beklenen), "bitiş ekranında dünya menü dönüşümünde olmalı")
+	_dogrula(kayit == null or kayit.rekor == hedef_skor, "bitişte skor rekora yazılmalı")
+	Engine.time_scale = 4.0
+	await create_timer(3.0).timeout
+	Engine.time_scale = 1.0
+	sahne.uretici.ok_dogdu.disconnect(say)
+	_dogrula(dogan[0] >= 1, "bitiş ekranında arkada demo oku doğmalı, %d doğdu" % dogan[0])
+	sahne.bitis_ekrani.tekrar_istendi.emit()
+	await process_frame
+	_dogrula(sahne.durum == Durum.OYUN and sahne.get_viewport().canvas_transform == Transform2D.IDENTITY,
+		"Tekrar oyunu birim dönüşümle başlatmalı")
+	_dogrula(sahne.oklar.get_child_count() == 0, "Tekrar başlarken bitiş demo okları temizlenmeli")
+	sahne.ana_menuye_don()
+
+
+# Görev 8: 3 dakikalık (180 oyun sn) koşuda ok/kıvılcım düğümleri temizlenir, birikme olmaz.
+func _uzun_oyunda_dugum_artmaz() -> void:
+	sahne.oyunu_baslat()
+	await process_frame
+	var bas_cocuk: int = sahne.get_child_count()
+	var dogan := [0]
+	var say := func(_ok): dogan[0] += 1
+	sahne.uretici.ok_dogdu.connect(say)
+	var en_cok_ok := 0
+	var en_cok_kivilcim := 0
+	var dt := 1.0 / 30.0
+	for sn in 180:
+		for adim in 30:
+			if sahne.durum != Durum.OYUN:
+				sahne.oyunu_baslat()
+			var yoldakiler: Array = []
+			for ok in sahne.oklar.get_children():
+				if not ok.is_queued_for_deletion():
+					yoldakiler.append(ok)
+			var hedef := Demo.kalkan_yonu(yoldakiler)
+			if hedef != Yon.YOK:
+				sahne.kalkan.cevir(hedef)
+			if sahne.cifte.hak_var:
+				sahne.cifte_kalkan_ac()
+			sahne._process(dt)
+			sahne.efektler._process(dt)
+		await process_frame  # queue_free() temizlensin.
+		en_cok_ok = maxi(en_cok_ok, sahne.oklar.get_child_count())
+		en_cok_kivilcim = maxi(en_cok_kivilcim, sahne.efektler.kivilcimlar.size())
+	sahne.uretici.ok_dogdu.disconnect(say)
+	_dogrula(dogan[0] >= 100, "3 dk koşuda en az 100 ok doğmalı, %d doğdu" % dogan[0])
+	_dogrula(sahne.get_child_count() == bas_cocuk, "3 dk koşuda sahne çocuk sayısı artmamalı (%d → %d)" % [bas_cocuk, sahne.get_child_count()])
+	_dogrula(en_cok_ok <= 40, "3 dk koşuda ok sayısı sınırlı kalmalı, en çok %d oldu" % en_cok_ok)
+	_dogrula(en_cok_kivilcim <= 200, "3 dk koşuda kıvılcım sayısı sınırlı kalmalı, en çok %d oldu" % en_cok_kivilcim)
+	sahne.ana_menuye_don()
+	await process_frame
+	_dogrula(sahne.oklar.get_child_count() == 0, "menüye dönünce eski ok kalmamalı")
+
+
 func _dogrula(kosul: bool, mesaj: String) -> void:
 	if not kosul:
 		hatalar.append(mesaj)
@@ -350,7 +581,10 @@ func _kaybedince_tv_kapanir_sonra_sifirlanir() -> void:
 	_dogrula(sahne.get_viewport().canvas_transform.get_scale().y < 0.9, "görüntü TV gibi ezilmeli")
 	await create_timer(0.8).timeout
 	_dogrula(sahne.bitis_ekrani.visible, "canlandırma bitince bitiş ekranı görünmeli")
-	_dogrula(sahne.get_viewport().canvas_transform == Transform2D.IDENTITY, "bitiş ekranında görüntü düzelmeli")
+	var ekran: Vector2 = sahne.get_viewport_rect().size
+	var m: Dictionary = Yerlesim.menu(ekran)
+	var beklenen: Transform2D = Yerlesim.dunya_donusumu(ekran, m["arena_merkez"], m["arena_olcek"])
+	_dogrula(sahne.get_viewport().canvas_transform.is_equal_approx(beklenen), "bitiş ekranında dünya menü dönüşümüne dönmeli")
 	_dogrula(sahne.get_node("Arayuz").transform == Transform2D.IDENTITY, "arayüz katmanı düzelmeli")
 	sahne.bitis_ekrani.tekrar_istendi.emit()
 	_dogrula(sahne.arena_cizim.kalp_gorunur, "tekrar başlayınca kalp görünmeli")
@@ -358,8 +592,9 @@ func _kaybedince_tv_kapanir_sonra_sifirlanir() -> void:
 	sahne.oyunu_bitir()
 	await create_timer(0.45).timeout
 	sahne.ana_menuye_don()
-	_dogrula(not sahne.kaybetme.calisiyor and sahne.get_viewport().canvas_transform == Transform2D.IDENTITY,
-		"menüye dönünce canlandırma durmalı ve görüntü düzelmeli")
+	_dogrula(not sahne.kaybetme.calisiyor and sahne.get_viewport().canvas_transform.is_equal_approx(beklenen),
+		"menüye dönünce canlandırma durmalı ve menü dönüşümü uygulanmalı")
+	_dogrula(sahne.get_node("Arayuz").transform == Transform2D.IDENTITY, "menüye dönünce arayüz katmanı düzelmeli")
 	_dogrula(sahne.arena_cizim.kalp_gorunur, "menüye dönünce kalp görünmeli")
 
 

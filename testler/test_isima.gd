@@ -57,3 +57,9 @@ func test_kapali_halkada_ek_yeri_yok() -> void:
 	var kenarlar: Array = b.serit_kenarlari(noktalar, 2.0, true)
 	dogrula(kenarlar[0][0].is_equal_approx(kenarlar[0][8]) and kenarlar[1][0].is_equal_approx(kenarlar[1][8]),
 		"kapalı halkanın başı ve sonu aynı kenarı paylaşmalı")
+
+
+func test_dokular_bir_kez_kurulur() -> void:
+	var b = load(BETIK)
+	dogrula(b.serit_dokusu() == b.serit_dokusu(), "şerit dokusu her çağrıda aynı örnek olmalı")
+	dogrula(b.parilti_dokusu() == b.parilti_dokusu(), "parıltı dokusu her çağrıda aynı örnek olmalı")
