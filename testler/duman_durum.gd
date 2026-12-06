@@ -25,6 +25,7 @@ func _calistir() -> void:
 	await _geri_tusu_pause_ekraninda_devam_eder()
 	await _geri_sayimda_geri_tusu_tekrar_duraklatir()
 	await _saldiri_ortasinda_pause_kaldigi_yerden_surer()
+	await _cifte_kalkan_duraklamada_durur_tekrarda_sifirlanir()
 	_tekrar_yeni_akis_baslatir()
 	_yarida_birakilan_kosu_rekora_sayilir()
 	_guvenli_alan_boyut_degismeden_guncellenir()
@@ -95,6 +96,24 @@ func _saldiri_ortasinda_pause_kaldigi_yerden_surer() -> void:
 	var kalan: int = akis.kalan_adim()
 	await create_timer(1.0).timeout
 	_dogrula(akis.asama == akis.Asama.SALDIRI and akis.aktif_ad == ad and akis.kalan_adim() == kalan, "duraklamada saldırı ilerlememeli")
+
+
+# Çifte kalkan: hak yokken açılmaz; açıkken duraklamada süre akmaz; Tekrar her şeyi sıfırlar.
+func _cifte_kalkan_duraklamada_durur_tekrarda_sifirlanir() -> void:
+	sahne.oyunu_baslat()
+	sahne.cifte_kalkan_ac()
+	_dogrula(not sahne.cifte.acik, "hak yokken çifte kalkan açılmamalı")
+	sahne.cifte.hak_var = true
+	sahne.cifte_kalkan_ac()
+	_dogrula(sahne.cifte.acik and sahne.kalkan.karsi_oran > 0.0, "hak varken çifte kalkan açılmalı ve çizilmeli")
+	sahne.duraklat()
+	var kalan: float = sahne.cifte.kalan_sure
+	await create_timer(2.0).timeout
+	_dogrula(is_equal_approx(sahne.cifte.kalan_sure, kalan), "duraklamada çifte kalkan süresi akmamalı")
+	sahne.oyunu_baslat()
+	_dogrula(not sahne.cifte.acik and not sahne.cifte.hak_var and sahne.cifte.sayac == 0, "Tekrar çifte kalkanı sıfırlamalı")
+	_dogrula(sahne.kalkan.karsi_oran == 0.0, "Tekrar karşı kalkanı kaldırmalı")
+	_dogrula(not sahne.hud.cifte_kalkan_butonu.hazir, "Tekrar butonu söndürmeli")
 
 
 func _tekrar_yeni_akis_baslatir() -> void:

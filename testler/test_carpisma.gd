@@ -50,3 +50,25 @@ func test_son_an_kurtarisi() -> void:
 		return
 	var arena := Arena.new(Vector2(720, 720))
 	dogrula(c.kontrol(50.0, Yon.SAG, Yon.SAG, arena) == c.Sonuc.BLOK, "kalkan ile kalp arasında kalkan dönerse BLOK olmalı")
+
+
+func test_karsi_kalkan_sadece_karsi() -> void:
+	var c = _carpisma()
+	if c == null:
+		return
+	var arena := Arena.new(Vector2(720, 720))
+	dogrula(c.kontrol(79.0, Yon.SOL, Yon.SAG, arena, true) == c.Sonuc.get("KARSI_BLOK", -99), "karşı kalkan açıkken karşıdan gelen ok KARSI_BLOK olmalı")
+	dogrula(c.kontrol(79.0, Yon.SOL, Yon.SAG, arena, false) == c.Sonuc.DEVAM, "karşı kalkan kapalıyken karşıdan gelen ok DEVAM olmalı")
+	dogrula(c.kontrol(35.0, Yon.YUKARI, Yon.SAG, arena, true) == c.Sonuc.VURUS, "karşı kalkan açıkken yandan gelen ok VURUS olmalı")
+	dogrula(c.kontrol(79.0, Yon.SAG, Yon.SAG, arena, true) == c.Sonuc.BLOK, "karşı kalkan açıkken asıl kalkan BLOK vermeli")
+
+
+func test_ters_yon() -> void:
+	var y = load("res://scriptler/yon.gd")
+	if not "ters" in y.get_script_method_list().map(func(m): return m["name"]):
+		dogrula(false, "Yon.ters yok")
+		return
+	dogrula(y.ters(Yon.YUKARI) == Yon.ASAGI, "yukarının tersi aşağı")
+	dogrula(y.ters(Yon.SAG) == Yon.SOL, "sağın tersi sol")
+	dogrula(y.ters(Yon.ASAGI) == Yon.YUKARI, "aşağının tersi yukarı")
+	dogrula(y.ters(Yon.SOL) == Yon.SAG, "solun tersi sağ")

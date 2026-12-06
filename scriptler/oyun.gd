@@ -20,7 +20,7 @@ var kaydirma: KaydirmaAlgilayici
 var durum: int = Durum.MENU
 var skor := 0
 var gecen_sure := 0.0  # Yalnızca OYUN durumunda artar; zorluk buna bağlı.
-var halka := HalkaSayaci.new()
+var cifte := CifteKalkan.new()
 var _geri_sayim_no := 0  # Değişince süren geri sayım iptal olur.
 var _son_guvenli_alan := Rect2()
 var _son_ekran_boyutu := Vector2()
@@ -46,6 +46,7 @@ func _ready() -> void:
 	uretici.ok_dogdu.connect(_ok_dogdu)
 	uretici.saldiri_basladi.connect(func(ad: String): hud.saldiri_karti_goster(tr("SALDIRI_" + ad)))
 	hud.duraklat_istendi.connect(duraklat)
+	hud.cifte_kalkan_istendi.connect(cifte_kalkan_ac)
 	pause_ekrani.devam_istendi.connect(devam_et)
 	pause_ekrani.tekrar_istendi.connect(oyunu_baslat)
 	pause_ekrani.menu_istendi.connect(ana_menuye_don)
@@ -78,7 +79,7 @@ func oyunu_baslat() -> void:
 	_sahneyi_temizle()
 	skor = 0
 	gecen_sure = 0.0
-	halka = HalkaSayaci.new()
+	cifte = CifteKalkan.new()
 	hud.skor_goster(skor)
 	ana_menu.gizle()
 	pause_ekrani.gizle()
@@ -132,6 +133,7 @@ func _sahneyi_temizle() -> void:
 	_oklari_temizle()
 	kalkan.sifirla()
 	arena_cizim.halka_sifirla()
+	hud.cifte_kalkan_hazir(false)
 	hud.temizle()
 
 
@@ -236,24 +238,26 @@ func _process(delta: float) -> void:
 	gecen_sure += delta
 	if Zorluk.esik_gecildi_mi(onceki_sure, gecen_sure):
 		hud.bildirim_goster(tr("DAHA_HIZLI"))
+	cifte.ilerle(delta)
+	_karsi_kalkani_guncelle()
 	for ok: Ok in oklar.get_children():
 		if ok.is_queued_for_deletion():
 			continue
 		ok.ilerle(delta)
-		match Carpisma.kontrol(ok.mesafe(arena), ok.yon, kalkan.yon, arena):
+		match Carpisma.kontrol(ok.mesafe(arena), ok.yon, kalkan.yon, arena, cifte.acik):
 			Carpisma.Sonuc.BLOK:
 				ok.queue_free()
-				skor += 1
-				hud.skor_goster(skor)
-				if halka.blok_kaydet():
-					arena_cizim.halka_kazanildi()
-					Ses.cal("halka_kazan")
-				else:
-					Ses.cal("blok")
+				_blok_say()
+			Carpisma.Sonuc.KARSI_BLOK:
+				ok.queue_free()
+				cifte.karsi_blok()
+				_karsi_kalkani_guncelle()
+				_blok_say()
 			Carpisma.Sonuc.VURUS:
 				ok.queue_free()
-				if halka.halkayi_kullan():
+				if cifte.hakki_kullan():
 					arena_cizim.halka_kirildi()
+					hud.cifte_kalkan_hazir(false)
 					Ses.cal("halka")
 				else:
 					oyunu_bitir()
@@ -263,6 +267,31 @@ func _process(delta: float) -> void:
 	uretici.varis_suresi = Zorluk.varis_suresi(gecen_sure)
 	uretici.ilerle(delta, gecen_sure)
 	_siradaki_oku_isaretle()
+
+
+func _blok_say() -> void:
+	skor += 1
+	hud.skor_goster(skor)
+	if cifte.blok_kaydet():
+		arena_cizim.halka_kazanildi()
+		hud.cifte_kalkan_hazir(true)
+		Ses.cal("halka_kazan")
+	else:
+		Ses.cal("blok")
+
+
+# Hak varsa çifte kalkanı açar (buton veya Boşluk tuşu); yalnızca oyun sırasında.
+func cifte_kalkan_ac() -> void:
+	if durum != Durum.OYUN or not cifte.ac():
+		return
+	arena_cizim.halka_sifirla()
+	hud.cifte_kalkan_hazir(false)
+	_karsi_kalkani_guncelle()
+	Ses.cal("cifte_ac")
+
+
+func _karsi_kalkani_guncelle() -> void:
+	kalkan.karsi_goster(cifte.kalan_sure / CifteKalkan.SURE if cifte.acik else 0.0)
 
 
 # Kalbe ilk varacak ok sarı çizilir; oyuncu kalabalıkta hangisinin önce geleceğini görür.
@@ -296,6 +325,8 @@ func _unhandled_input(olay: InputEvent) -> void:
 	elif olay is InputEventKey and olay.pressed and not olay.echo:
 		if olay.keycode == KEY_ESCAPE:
 			duraklat()
+		elif olay.keycode == KEY_SPACE:
+			cifte_kalkan_ac()
 		else:
 			_yon_girdisi(TUS_YONLERI.get(olay.keycode, Yon.YOK))
 

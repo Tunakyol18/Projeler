@@ -32,3 +32,8 @@ static func vektorden(v: Vector2) -> int:
 	if absf(v.x) > absf(v.y):
 		return SAG if v.x > 0 else SOL
 	return ASAGI if v.y > 0 else YUKARI
+
+
+# Karşı taraf (yukarı ↔ aşağı, sağ ↔ sol).
+static func ters(y: int) -> int:
+	return (y + 2) % 4

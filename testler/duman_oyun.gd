@@ -1,12 +1,12 @@
 extends SceneTree
 
 # Uçtan uca duman testi: gerçek oyun sahnesini başsız çalıştırır, kalkanı otomatik çevirerek
-# 25 blok yapar (halka kazanılmalı), sonra okları kaçırır (ilk kaçış halkayı kırmalı, ikincisi
-# oyunu bitirmeli).
+# 40 blok yapar (çifte kalkan hakkı kazanılmalı), sonra okları kaçırır (ilk kaçış hakkı yemeli,
+# ikincisi oyunu bitirmeli).
 #   godot --headless --path . --script res://testler/duman_oyun.gd
 
 const ZAMAN_OLCEGI := 4.0
-const ZAMAN_ASIMI := 120.0  # oyun saniyesi
+const ZAMAN_ASIMI := 180.0  # oyun saniyesi
 
 var sahne: Node
 var otomatik := true
@@ -43,14 +43,16 @@ func _process(delta: float) -> bool:
 			sahne.kalkan.cevir(en_yakin.yon)
 	match asama:
 		"blok":
-			if sahne.skor >= HalkaSayaci.GEREKEN:
-				_dogrula(sahne.halka.halka_var, "25 blokta halka kazanılmalı")
-				_dogrula(sahne.arena_cizim.halka_var, "halka çizimde görünmeli")
+			if sahne.skor >= CifteKalkan.GEREKEN_BLOK:
+				_dogrula(sahne.cifte.hak_var, "40 blokta çifte kalkan hakkı kazanılmalı")
+				_dogrula(sahne.arena_cizim.halka_var, "hak varken halka çizimde görünmeli")
+				_dogrula(sahne.hud.cifte_kalkan_butonu.hazir, "hak varken buton hazır olmalı")
 				otomatik = false
 				asama = "ilk_kacis"
 		"ilk_kacis":
-			if not sahne.halka.halka_var:
-				_dogrula(sahne.durum == Durum.OYUN, "ilk kaçışta halka kırılmalı, oyun sürmeli")
+			if not sahne.cifte.hak_var:
+				_dogrula(sahne.durum == Durum.OYUN, "ilk kaçışta hak vuruşu yutmalı, oyun sürmeli")
+				_dogrula(not sahne.hud.cifte_kalkan_butonu.hazir, "hak gidince buton sönmeli")
 				asama = "ikinci_kacis"
 		"ikinci_kacis":
 			if sahne.durum == Durum.BITTI:
@@ -58,7 +60,7 @@ func _process(delta: float) -> bool:
 	if asama == "bitti" or gecen > ZAMAN_ASIMI:
 		_dogrula(asama == "bitti", "zaman aşımı, kalan aşama: " + asama)
 		var kayit := root.get_node_or_null("Kayit")
-		_dogrula(kayit != null and kayit.rekor >= HalkaSayaci.GEREKEN, "rekor kaydedilmeli")
+		_dogrula(kayit != null and kayit.rekor >= CifteKalkan.GEREKEN_BLOK, "rekor kaydedilmeli")
 		_dogrula(saldiri_sayisi >= 1, "en az bir saldırı görülmeli")
 		print("DUMAN: skor=%d asama=%s saldiri=%d" % [sahne.skor, asama, saldiri_sayisi])
 		for h in hatalar:

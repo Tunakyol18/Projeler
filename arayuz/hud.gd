@@ -1,11 +1,14 @@
 extends Control
 
-# Oyun sırasındaki gösterge: sol üstte skor, sağ üstte duraklat butonu, ortada geri sayım.
+# Oyun sırasındaki gösterge: sol üstte skor, sağ üstte duraklat butonu, sağ altta çifte kalkan
+# butonu, ortada geri sayım.
 
 signal duraklat_istendi
+signal cifte_kalkan_istendi
 
 @onready var skor_etiketi: Label = $Skor
 @onready var duraklat_butonu: Button = $DuraklatButonu
+@onready var cifte_kalkan_butonu: Button = $CifteKalkanButonu
 @onready var geri_sayim: Label = $GeriSayim
 @onready var bildirim: Label = $Bildirim
 @onready var saldiri_karti: Label = $SaldiriKarti
@@ -20,6 +23,7 @@ func _ready() -> void:
 	bildirim.visible = false
 	saldiri_karti.visible = false
 	duraklat_butonu.pressed.connect(duraklat_istendi.emit)
+	cifte_kalkan_butonu.pressed.connect(cifte_kalkan_istendi.emit)
 
 
 func stil_uygula() -> void:
@@ -28,6 +32,7 @@ func stil_uygula() -> void:
 	ArayuzStil.yazi(bildirim, 48, true, "vurgu")
 	ArayuzStil.yazi(saldiri_karti, 72, true, "kalkan")
 	duraklat_butonu.queue_redraw()
+	cifte_kalkan_butonu.queue_redraw()
 
 
 func skor_goster(skor: int) -> void:
@@ -36,6 +41,11 @@ func skor_goster(skor: int) -> void:
 
 func duraklat_butonu_goster(goster: bool) -> void:
 	duraklat_butonu.visible = goster
+	cifte_kalkan_butonu.visible = goster
+
+
+func cifte_kalkan_hazir(hazir: bool) -> void:
+	cifte_kalkan_butonu.hazir = hazir
 
 
 func geri_sayim_goster(sayi: int) -> void:

@@ -432,7 +432,7 @@ hangi taraf çiftlerinin seçileceği.
 Ayrıntılı adımlar: [UYGULAMA_PLANI_3.md](UYGULAMA_PLANI_3.md). Her adım tablette test edilip
 onaylanınca işaretlenir.
 
-- [ ] Adım 1 — Çifte kalkan + hak
+- [x] Adım 1 — Çifte kalkan + hak — 2026-12-06
 - [ ] Adım 2 — Ok yolları
 - [ ] Adım 3 — Uyarı türleri
 - [ ] Adım 4 — Kıskaç, Kuşatma, Fırtına
