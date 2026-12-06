@@ -36,16 +36,52 @@ func _yonler(ad: String, a: int, saat_yonu: bool) -> Array:
 	return s.ac(tanim, a, saat_yonu, _rng()).map(func(adim): return adim["yon"])
 
 
-func test_kiskac_saat_yonu() -> void:
-	var beklenen := [Yon.SAG, Yon.SAG, Yon.SAG, Yon.ASAGI, Yon.YUKARI, Yon.ASAGI, Yon.YUKARI, Yon.ASAGI, Yon.YUKARI]
-	var gelen := _yonler("KISKAC", Yon.SAG, true)
-	dogrula(gelen == beklenen, "Kıskaç (sağ, saat yönü) %s olmalı, %s geldi" % [beklenen, gelen])
+# Kıskaç (kullanıcı, 2026-12-06): yalnızca ayna kalkanı hakkı varken gelir; yalnızca karşılıklı,
+# aynı anda varan ok çiftlerinden (ısırık) oluşur; ayna kalkanı bitince biter.
+func test_kiskac_isiriklari() -> void:
+	var s = _betik(SALDIRI)
+	var tanim := _tanim("KISKAC")
+	if s == null or tanim.is_empty():
+		return
+	dogrula(tanim.get("isirik", false), "Kıskaç ısırıklı saldırı olmalı")
+	dogrula(tanim.get("ayna_sart", false), "Kıskaç ayna kalkanı hakkı şartlı olmalı")
+	dogrula(not tanim.get("cifte_kalkan", false), "Kıskaç'ta kademe hakkı yerine her tekrarda hak verilir")
+	var adimlar: Array = s.ac(tanim, Yon.SAG, true, _rng())
+	dogrula(adimlar.size() >= 6, "ayna kalkanı 6 bloğa kadar dayanır; Kıskaç en az 6 ısırık sunmalı, %d" % adimlar.size())
+	for adim in adimlar:
+		dogrula(adim.get("isirik", false), "her adım ısırık olmalı")
+		dogrula(adim.get("karsi", -1) == (adim["yon"] + 2) % 4, "ısırığın eşi karşıdan gelmeli")
 
 
-func test_kiskac_saat_yonu_tersi() -> void:
-	var beklenen := [Yon.SAG, Yon.SAG, Yon.SAG, Yon.YUKARI, Yon.ASAGI, Yon.YUKARI, Yon.ASAGI, Yon.YUKARI, Yon.ASAGI]
-	var gelen := _yonler("KISKAC", Yon.SAG, false)
-	dogrula(gelen == beklenen, "Kıskaç (sağ, ters) %s olmalı, %s geldi" % [beklenen, gelen])
+# Ayna şartlı saldırı (Kıskaç) yalnızca ayna kalkanı hakkı varken havuzdadır.
+func test_kiskac_yalniz_ayna_hakkiyla() -> void:
+	var s = _betik(SALDIRI)
+	if s == null:
+		return
+	for t in [0.0, 60.0, 200.0]:
+		var haksiz: Array = s.havuz(t).map(func(tanim): return tanim["ad"])
+		var hakli: Array = s.havuz(t, true).map(func(tanim): return tanim["ad"])
+		dogrula(not haksiz.has("KISKAC"), "%.0f. sn: hak yokken Kıskaç havuzda olmamalı" % t)
+		dogrula(hakli.has("KISKAC"), "%.0f. sn: hak varken Kıskaç havuzda olmalı" % t)
+	var rng := _rng()
+	var gelen := 0
+	for i in 400:
+		dogrula(s.sec(200.0, "", rng)["ad"] != "KISKAC", "hak yokken Kıskaç seçilmemeli")
+		if s.sec(200.0, "", rng, true)["ad"] == "KISKAC":
+			gelen += 1
+	dogrula(gelen > 20, "hak varken Kıskaç kendi şansıyla gelmeli (%d/400)" % gelen)
+
+
+# Diğer saldırılar ısırıklı değil.
+func test_isirik_yalniz_kiskacta() -> void:
+	var s = _betik(SALDIRI)
+	if s == null:
+		return
+	for tanim in Saldirilar.LISTE:
+		if tanim["ad"] == "KISKAC":
+			continue
+		for adim in s.ac(tanim, Yon.YUKARI, true, _rng()):
+			dogrula(not adim.get("isirik", false), "%s ısırıklı olmamalı" % tanim["ad"])
 
 
 func _yol_betigi() -> Script:
@@ -252,11 +288,12 @@ func test_havuz_kademeleri() -> void:
 			sonuc.append(tanim["ad"])
 		sonuc.sort()
 		return sonuc
-	dogrula(adlar.call(0.0) == ["KISKAC", "YAGMUR"], "0. sn havuzu Kıskaç+Yağmur olmalı, %s geldi" % [adlar.call(0.0)])
-	dogrula(adlar.call(45.0).size() == 4, "45. sn havuzu 4 saldırı olmalı")
-	dogrula(adlar.call(60.0).size() == 6, "60. sn havuzu 6 saldırı olmalı (Kuşatma ve Aldatmaca dahil)")
-	dogrula(adlar.call(90.0).size() == 7, "90. sn havuzu 7 saldırı olmalı (Fırtına dahil)")
-	dogrula(adlar.call(150.0).size() == 7, "150. sn'de yeni saldırı yok")
+	# Kıskaç ayna şartlı: hak yokken havuzda değil (test_kiskac_yalniz_ayna_hakkiyla).
+	dogrula(adlar.call(0.0) == ["YAGMUR"], "0. sn havuzu (haksız) Yağmur olmalı, %s geldi" % [adlar.call(0.0)])
+	dogrula(adlar.call(45.0).size() == 3, "45. sn havuzu 3 saldırı olmalı")
+	dogrula(adlar.call(60.0).size() == 5, "60. sn havuzu 5 saldırı olmalı (Kuşatma ve Aldatmaca dahil)")
+	dogrula(adlar.call(90.0).size() == 6, "90. sn havuzu 6 saldırı olmalı (Fırtına dahil)")
+	dogrula(adlar.call(150.0).size() == 6, "150. sn'de yeni saldırı yok")
 
 
 func test_agirliklar_tanimli() -> void:
@@ -284,10 +321,10 @@ func test_secim_agirliga_uyar() -> void:
 		var secilen: Dictionary = s.sec(200.0, onceki, rng)
 		onceki = secilen["ad"]
 		sayim[onceki] = sayim.get(onceki, 0) + 1
-	var oran := float(sayim.get("KUSATMA", 0)) / float(sayim.get("KISKAC", 1))
-	var beklenen: float = agirlik["KUSATMA"] / agirlik["KISKAC"]
+	var oran := float(sayim.get("KUSATMA", 0)) / float(sayim.get("YAGMUR", 1))
+	var beklenen: float = agirlik["KUSATMA"] / agirlik["YAGMUR"]
 	dogrula(absf(oran - beklenen) < 0.15,
-		"Kuşatma/Kıskaç oranı ~%.2f olmalı, %.2f geldi" % [beklenen, oran])
+		"Kuşatma/Yağmur oranı ~%.2f olmalı, %.2f geldi" % [beklenen, oran])
 
 
 func test_art_arda_ayni_saldiri_yok() -> void:

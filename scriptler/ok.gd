@@ -20,6 +20,9 @@ var oran: float = 1.0
 var varis_suresi: float = 1.6
 var yalanci := false      # Aldatmaca'nın yavaş oku: yoldayken sarı hep onda (sarı yalan söyler).
 var aldatmaca := false    # Aldatmaca'nın oklarından biri (yalan yalnızca bunları kapsar).
+var isirik := false       # Kıskaç ısırığının oku (Carpisma.ok_kontrol).
+var cift := -1            # Isırığın numarası; eşi aynı numarayı taşır.
+var esi_bloklandi := false  # Eşini asıl kalkan durdurdu: bunu artık yalnızca ayna durdurur.
 var siradaki_mi := false:  # Kalbe ilk varacak ok sarı çizilir.
 	set(deger):
 		if deger != siradaki_mi:

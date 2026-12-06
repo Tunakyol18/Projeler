@@ -124,6 +124,21 @@ func test_hak_cifte_saldirilarda() -> void:
 				dogrula(olay["hak"] == beklenen, "%s kademesinde hak %s olmalı" % [ad, beklenen])
 
 
+# Kıskaç bölümünde her tekrarın isim kartından hemen önce bir ayna kalkanı hakkı verilir.
+func test_kiskacta_her_tekrarda_hak() -> void:
+	var kart := 0
+	var hak := 0
+	var son_tur := ""
+	for olay in _calistir("KISKAC"):
+		if olay["tur"] == "kart":
+			kart += 1
+			dogrula(son_tur == "hak", "Kıskaç kartından hemen önce hak verilmeli, önce %s geldi" % son_tur)
+		elif olay["tur"] == "hak":
+			hak += 1
+		son_tur = olay["tur"]
+	dogrula(kart == 8 and hak == 8, "4 kademe x 2 tekrar = 8 kart ve 8 hak olmalı (%d kart, %d hak)" % [kart, hak])
+
+
 func test_bolumler_adil() -> void:
 	for tanim in load("res://scriptler/saldirilar.gd").LISTE:
 		var varislar := []

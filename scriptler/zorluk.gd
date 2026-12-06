@@ -17,6 +17,11 @@ static func _ilerleme(t: float) -> float:
 	return smoothstep(0.0, 1.0, clampf(t / TABAN_SURESI, 0.0, 1.0))
 
 
+# 0 (başlangıç) → 1 (TABAN_SURESI ve sonrası).
+static func ilerleme(t: float) -> float:
+	return _ilerleme(t)
+
+
 static func varis_suresi(t: float) -> float:
 	return lerpf(VARIS_BASLANGIC, VARIS_TABAN, _ilerleme(t))
 

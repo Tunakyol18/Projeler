@@ -6,6 +6,8 @@ extends RefCounted
 # hiç çalıştırmaz. Ok üreticiye SaldiriAkisi ile aynı arayüzü sunar: ilerle(delta, t) -> olaylar
 # (t yok sayılır, hız kademeden gelir). Ek olaylar:
 #   { "tur": "kademe", "kademe": int, "hak": bool }  — kademe başladı (hak: çifte kalkan verilsin)
+#   { "tur": "hak" }                                 — ayna şartlı saldırının (Kıskaç) her tekrarı
+#                                                      öncesi: ayna kalkanı hakkı verilsin
 #   { "tur": "tamamlandi" }                          — son kademe geçildi
 # Kademe, son tekrarın son oku kalbe vardıktan TEKRAR_ARASI sonra geçilmiş sayılır.
 
@@ -31,6 +33,10 @@ func _init(rng: RandomNumberGenerator, tanim_: Dictionary, baslangic_kademe: int
 	tanim = tanim_
 	kademe = clampi(baslangic_kademe, 0, KADEMELER.size() - 1)
 	_akis = SaldiriAkisi.new(rng)
+
+
+func ayna_bagla(ayna: CifteKalkan) -> void:
+	_akis.ayna_bagla(ayna)
 
 
 func hiz_saniyesi() -> float:
@@ -80,4 +86,6 @@ func _kademe_baslat(olaylar: Array) -> void:
 
 func _saldiriyi_kur(olaylar: Array) -> void:
 	_asama = Asama.SALDIRI
+	if tanim.get("ayna_sart", false):
+		olaylar.append({ "tur": "hak" })
 	olaylar.append_array(_akis.saldiri_kur(tanim, hiz_saniyesi()))

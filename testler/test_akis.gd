@@ -273,3 +273,199 @@ func test_serbest_oklar_acili() -> void:
 				dogrula(absf(olay["sapma"]) <= OkYolu.ACILI_HAFIF + 0.0001, "serbest ok ±10° içinde olmalı")
 			t += ADIM
 	dogrula(sayi > 0, "serbest ok gelmeli")
+
+
+# Kıskaç'ı oynatır (isteğe bağlı ayna durumuyla); aynı karede doğan uyarıları çift olarak döner:
+# [{ "saat", "yonler": [a, b], "varislar": [va, vb] }, ...]. Tek başına doğan ok hatadır.
+func _kiskac_ciftleri(t: float, ayna: Object = null, tohum := 3) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = tohum
+	var akis = load(BETIK).new(rng)
+	if ayna != null:
+		if not akis.has_method("ayna_bagla"):
+			dogrula(false, "SaldiriAkisi.ayna_bagla yok")
+			return []
+		akis.ayna_bagla(ayna)
+	var uyarilar := _saldiriyi_oynat(akis, "KISKAC", t).filter(func(o): return o["tur"] == "uyari")
+	var ciftler := []
+	var i := 0
+	while i < uyarilar.size():
+		var a: Dictionary = uyarilar[i]
+		var b: Dictionary = uyarilar[i + 1] if i + 1 < uyarilar.size() else {}
+		if b.is_empty() or b["saat"] != a["saat"]:
+			dogrula(false, "ısırığın iki oku aynı anda doğmalı (%.2f)" % a["saat"])
+			return ciftler
+		var varis := func(o: Dictionary) -> float:
+			return o["saat"] + SaldiriAkisi.UYARI_SURESI + Zorluk.varis_suresi(t) * o["sure"] * Arena.KALP_YOL_ORANI
+		ciftler.append({
+			"saat": a["saat"], "yonler": [a["yon"], b["yon"]], "varislar": [varis.call(a), varis.call(b)],
+			"yollar": [a["yol"], b["yol"]], "sapmalar": [a["sapma"], b["sapma"]],
+		})
+		i += 2
+	return ciftler
+
+
+func _karsilikli_ayni_anda(ciftler: Array) -> void:
+	for cift in ciftler:
+		dogrula((cift["yonler"][0] + 2) % 4 == cift["yonler"][1], "ısırık karşılıklı olmalı, %s" % [cift["yonler"]])
+		dogrula(absf(cift["varislar"][0] - cift["varislar"][1]) < 0.001, "ısırığın iki oku aynı anda varmalı")
+		# Açı = vuruş açısı + sapma; aynı sapma karşı taraftan tam 180° karşı, aynı doğru üzerinde.
+		dogrula(cift["yollar"][0] == cift["yollar"][1] and is_equal_approx(cift["sapmalar"][0], cift["sapmalar"][1]),
+			"ısırığın okları tam simetrik (180°) gelmeli, sapmalar %s" % [cift["sapmalar"]])
+
+
+# Kullanıcı (2026-12-06): Kıskaç kartından sonra oyuncuya aynayı açması için yarım saniye pay.
+# İlk ısırık kart bittikten 0,5 sn sonra gelir; diğer saldırılar kart biter bitmez başlar.
+func test_kiskac_kart_sonrasi_pay() -> void:
+	var ayna := CifteKalkan.new()
+	ayna.acik = true
+	ayna.kalan_sure = 30.0
+	ayna.kalan_blok = 6
+	var ciftler := _kiskac_ciftleri(60.0, ayna)
+	dogrula(not ciftler.is_empty(), "Kıskaç ısırık göndermeli")
+	if not ciftler.is_empty():
+		var beklenen: float = SaldiriAkisi.KART_SURESI + 0.5
+		dogrula(absf(ciftler[0]["saat"] - beklenen) <= ADIM * 1.5,
+			"ilk ısırık kart sonrası 0,5 sn payla (%.2f) gelmeli, %.2f geldi" % [beklenen, ciftler[0]["saat"]])
+	var yagmur := _saldiriyi_oynat(_akis(), "YAGMUR", 60.0).filter(func(o): return o["tur"] == "uyari")
+	dogrula(not yagmur.is_empty() and yagmur[0]["saat"] <= SaldiriAkisi.KART_SURESI + ADIM * 1.5,
+		"diğer saldırılar kart biter bitmez başlamalı")
+
+
+# Ayna kalkanı bağlı değilse (yalnızca testler) Kıskaç hiç ok göndermeden biter.
+func test_kiskac_aynasiz_ok_yok() -> void:
+	dogrula(_kiskac_ciftleri(0.0).is_empty(), "ayna kalkanı bağlı değilken Kıskaç ok göndermemeli")
+
+
+# Kıskaç'ı gerçek ayna gibi işleyen bir aynayla oynatır: ayna süresi akar, çift kalkana değince
+# ayna açıksa bloklar (karsi_blok), kapalıysa korunmasız sayılır ve açılmamış hak onu yutar
+# (sonrakiler ölüm).
+# acma_ani >= 0 ise ayna o anda açılır (ac). kisa_sure > 0 ise açılınca süresi bu olur.
+func _kiskac_ayna_benzet(t: float, ayna: CifteKalkan, acma_ani := -1.0, kisa_sure := 0.0, tohum := 11) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = tohum
+	var akis = load(BETIK).new(rng)
+	akis.ayna_bagla(ayna)
+	akis.saldiri_kur(_tanim("KISKAC"), t)
+	var kalkana := Zorluk.varis_suresi(t) * (1.0 - Arena.KALKAN_VARIS_ORANI)
+	var bloklar := []  # Çiftlerin kalkana değme anları
+	var sonuc := { "cift": 0, "korunmasiz": 0, "bitti": false }
+	var saat := 0.0
+	var guvenlik := 0
+	while (akis.asama != akis.Asama.SERBEST or not bloklar.is_empty()) and guvenlik < 2000:
+		guvenlik += 1
+		if acma_ani >= 0.0 and saat >= acma_ani and ayna.ac():
+			acma_ani = -1.0
+			if kisa_sure > 0.0:
+				ayna.kalan_sure = kisa_sure
+		var saldirida: bool = akis.asama != akis.Asama.SERBEST
+		var olaylar: Array = akis.ilerle(ADIM, t)
+		if saldirida and _say(olaylar, "uyari") > 0:
+			sonuc["cift"] += 1
+			bloklar.append(saat + SaldiriAkisi.UYARI_SURESI + kalkana)
+		saat += ADIM
+		ayna.ilerle(ADIM)
+		for an in bloklar.duplicate():
+			if an <= saat:
+				bloklar.erase(an)
+				if ayna.acik:
+					ayna.karsi_blok()
+				else:
+					sonuc["korunmasiz"] += 1
+					ayna.hakki_kullan()  # Kalbe değen oku açılmamış hak yutar (bir kez).
+	sonuc["bitti"] = akis.asama == akis.Asama.SERBEST
+	return sonuc
+
+
+# Kullanıcı (2026-12-06): Kıskaç'ta aynayı kullanmazsan ölürsün. Açılmayan aynada ısırıklar
+# beklemeden ardı ardına gelir; hepsi korunmasız.
+func test_kiskac_ayna_acilmazsa_isiriklar_surer() -> void:
+	var ayna := CifteKalkan.new()
+	ayna.hak_var = true
+	var sonuc := _kiskac_ayna_benzet(60.0, ayna)
+	var adim: int = _tanim("KISKAC")["adimlar"].size()
+	dogrula(sonuc["cift"] == adim, "aynasız Kıskaç'ın %d ısırığı da gelmeli, %d geldi" % [adim, sonuc["cift"]])
+	dogrula(sonuc["korunmasiz"] == adim, "açılmayan aynada her ısırık korunmasız olmalı, %d" % sonuc["korunmasiz"])
+
+
+# Açık ve yeten ayna: ısırıklar ardı ardına, hepsi karşılıklı; aralarında adillik korunur.
+func test_kiskac_acik_aynada_karsilikli() -> void:
+	var ayna := CifteKalkan.new()
+	ayna.acik = true
+	ayna.kalan_sure = 30.0
+	ayna.kalan_blok = 6
+	for t in [0.0, 180.0]:
+		var ciftler := _kiskac_ciftleri(t, ayna)
+		dogrula(ciftler.size() >= 6, "%.0f. sn: açık aynada en az 6 ısırık gelmeli, %d" % [t, ciftler.size()])
+		_karsilikli_ayni_anda(ciftler)
+		for k in range(1, ciftler.size()):
+			var ayni_eksen: bool = ciftler[k]["yonler"].has(ciftler[k - 1]["yonler"][0])
+			var ara: float = ciftler[k]["varislar"][0] - ciftler[k - 1]["varislar"][0]
+			dogrula(ara >= (0.12 if ayni_eksen else 0.25) - 0.001, "%.0f. sn: ısırıklar arası adil olmalı, %.3f" % [t, ara])
+
+
+# Kartta açılan ayna 6 bloğunun hepsini kullanır: tam 6 ısırık gelir, hepsi bloklanır, ayna dolunca
+# Kıskaç biter (yedinci çift kapanmış aynaya gelmez).
+func test_kiskac_aynanin_tum_bloklarini_kullanir() -> void:
+	for t in [0.0, 60.0, 120.0, 180.0]:
+		var ayna := CifteKalkan.new()
+		ayna.hak_var = true
+		var sonuc := _kiskac_ayna_benzet(t, ayna, 0.0)
+		dogrula(sonuc["cift"] == CifteKalkan.AZAMI_BLOK, "%.0f. sn: ayna %d ısırık karşılamalı, %d geldi" % [t, CifteKalkan.AZAMI_BLOK, sonuc["cift"]])
+		dogrula(sonuc["korunmasiz"] == 0, "%.0f. sn: kapanmış aynaya %d çift geldi" % [t, sonuc["korunmasiz"]])
+		dogrula(sonuc["bitti"], "%.0f. sn: ayna dolunca Kıskaç bitmeli" % t)
+
+
+# Aynanın süresi dolunca (bloğu kalsa da) Kıskaç biter; süresine yetmeyen çift gönderilmez.
+func test_kiskac_ayna_suresi_bitince_biter() -> void:
+	var ayna := CifteKalkan.new()
+	ayna.hak_var = true
+	var sonuc := _kiskac_ayna_benzet(60.0, ayna, 0.0, 3.0)
+	dogrula(sonuc["cift"] >= 1 and sonuc["cift"] < CifteKalkan.AZAMI_BLOK, "kısa aynada birkaç ısırık gelmeli, %d" % sonuc["cift"])
+	dogrula(sonuc["korunmasiz"] == 0, "süresi yetmeyen çift gönderilmemeli, %d korunmasız" % sonuc["korunmasiz"])
+	dogrula(sonuc["bitti"], "ayna bitince Kıskaç bitmeli")
+
+
+# Ayna bitmek üzere ama yeni hak var: oyuncu eskisi kapanınca yenisini açabilsin diye Kıskaç bekler.
+func test_kiskac_eski_ayna_kapanirken_bekler() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var akis = load(BETIK).new(rng)
+	var ayna := CifteKalkan.new()
+	ayna.acik = true
+	ayna.kalan_sure = 0.5
+	ayna.kalan_blok = 6
+	ayna.hak_var = true
+	akis.ayna_bagla(ayna)
+	akis.saldiri_kur(_tanim("KISKAC"), 60.0)
+	var uyari := 0
+	for i in 60:
+		uyari += _say(akis.ilerle(ADIM, 60.0), "uyari")
+	dogrula(uyari == 0 and akis.asama == akis.Asama.SALDIRI, "eski ayna kapanırken ısırık gelmemeli ama saldırı sürmeli")
+	ayna.acik = false
+	ayna.kalan_sure = 0.0
+	for i in 10:
+		uyari += _say(akis.ilerle(ADIM, 60.0), "uyari")
+	dogrula(uyari == 2, "ayna kapanınca hakla ilk ısırık gelmeli, %d ok" % uyari)
+
+
+# Serbest bölüm Kıskaç'ı yalnızca ayna kalkanı hakkı varken seçer.
+func test_serbest_kiskaci_hakla_secer() -> void:
+	for hak in [false, true]:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 9
+		var akis = load(BETIK).new(rng)
+		var ayna := CifteKalkan.new()
+		ayna.hak_var = hak
+		akis.ayna_bagla(ayna)
+		var kiskac := 0
+		var saat := 0.0
+		while saat < 400.0:
+			for olay in akis.ilerle(ADIM, saat):
+				if olay["tur"] == "kart" and olay["ad"] == "KISKAC":
+					kiskac += 1
+			saat += ADIM
+		if hak:
+			dogrula(kiskac > 0, "hak varken Kıskaç gelmeli")
+		else:
+			dogrula(kiskac == 0, "hak yokken Kıskaç hiç gelmemeli, %d kez geldi" % kiskac)

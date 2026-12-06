@@ -15,6 +15,7 @@ static func ac(tanim: Dictionary, a_tarafi: int, saat_yonu: bool, rng: RandomNum
 	if tanim.has("adet"):
 		adimlar = adimlar.slice(0, rng.randi_range(tanim["adet"][0], tanim["adet"][1]))
 	var yalanci_sari: bool = tanim.get("yalanci_sari", false)
+	var isirik: bool = tanim.get("isirik", false)
 	for i in adimlar.size():
 		var adim: Array = adimlar[i]
 		var goreli: int = adim[0]
@@ -31,8 +32,10 @@ static func ac(tanim: Dictionary, a_tarafi: int, saat_yonu: bool, rng: RandomNum
 		sonuc.append({
 			"yon": yon, "carpan": float(adim[1]), "sure": sure, "yol": yol_sapma[0],
 			"sapma": yol_sapma[1], "yalanci": yalanci_sari and sure > 1.0, "aldatmaca": yalanci_sari,
-			"capa": adim[3] if adim.size() > 3 else null,
+			"capa": adim[3] if adim.size() > 3 else null, "isirik": isirik,
 		})
+		if isirik:  # Eş ok karşıdan, aynı sapmayla: iki ok tam 180° karşı, aynı doğru üzerinde.
+			sonuc[-1]["karsi"] = (yon + 2) % 4
 	return sonuc
 
 
@@ -80,14 +83,17 @@ static func bekleme(carpan: float, aralik: float, onceki_yon: int, yeni_yon: int
 	return maxf(carpan * aralik, sinir)
 
 
-static func havuz(t: float) -> Array:
-	return Saldirilar.LISTE.filter(func(tanim): return tanim["giris"] <= t)
+# t. saniyede gelebilecek saldırılar. Ayna şartlı olanlar (Kıskaç) yalnızca ayna kalkanı hakkı
+# varken.
+static func havuz(t: float, ayna_var := false) -> Array:
+	return Saldirilar.LISTE.filter(func(tanim):
+		return tanim["giris"] <= t and (ayna_var or not tanim.get("ayna_sart", false)))
 
 
 # Havuzdan ağırlığına göre rastgele bir saldırı; birden fazla aday varsa bir öncekiyle
 # aynısını seçmez.
-static func sec(t: float, onceki_ad: String, rng: RandomNumberGenerator) -> Dictionary:
-	var adaylar := havuz(t)
+static func sec(t: float, onceki_ad: String, rng: RandomNumberGenerator, ayna_var := false) -> Dictionary:
+	var adaylar := havuz(t, ayna_var)
 	if adaylar.size() > 1:
 		adaylar = adaylar.filter(func(tanim): return tanim["ad"] != onceki_ad)
 	var toplam := 0.0

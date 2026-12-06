@@ -45,8 +45,9 @@ func test_ac() -> void:
 	dogrula(c.acik == true, "açılınca açık olmalı")
 	dogrula(c.hak_var == false, "açılınca hak gitmeli")
 	dogrula(c.sayac == 0, "açılınca sayaç 0 olmalı")
-	dogrula(is_equal_approx(c.kalan_sure, 5.0), "açılınca kalan süre 5 sn olmalı")
-	dogrula(c.kalan_blok == 3, "açılınca 3 blok hakkı olmalı")
+	# Kullanıcı (2026-12-06, tablet): ayna kalkanının ok toleransı uzatıldı (3 → 6 ok, 5 → 8 sn).
+	dogrula(is_equal_approx(c.kalan_sure, 8.0), "açılınca kalan süre 8 sn olmalı")
+	dogrula(c.kalan_blok == 6, "açılınca 6 blok hakkı olmalı")
 	dogrula(c.ac() == false, "açıkken tekrar açılmamalı")
 
 
@@ -56,23 +57,23 @@ func test_sure_dolunca_kapanir() -> void:
 		return
 	_hak_kazandir(c)
 	c.ac()
-	dogrula(c.ilerle(4.9) == false, "4,9 sn'de kapanmamalı")
-	dogrula(c.acik == true, "4,9 sn'de açık kalmalı")
-	dogrula(c.ilerle(0.2) == true, "5 sn dolunca kapandı bildirmeli")
-	dogrula(c.acik == false, "5 sn dolunca kapanmalı")
+	dogrula(c.ilerle(7.9) == false, "7,9 sn'de kapanmamalı")
+	dogrula(c.acik == true, "7,9 sn'de açık kalmalı")
+	dogrula(c.ilerle(0.2) == true, "8 sn dolunca kapandı bildirmeli")
+	dogrula(c.acik == false, "8 sn dolunca kapanmalı")
 	dogrula(c.ilerle(1.0) == false, "kapalıyken tekrar kapandı bildirmemeli")
 
 
-func test_uc_karsi_blokta_kapanir() -> void:
+func test_alti_karsi_blokta_kapanir() -> void:
 	var c = _kalkan()
 	if c == null:
 		return
 	_hak_kazandir(c)
 	c.ac()
-	dogrula(c.karsi_blok() == false, "1. karşı blokta kapanmamalı")
-	dogrula(c.karsi_blok() == false, "2. karşı blokta kapanmamalı")
-	dogrula(c.karsi_blok() == true, "3. karşı blokta kapanmalı")
-	dogrula(c.acik == false, "3 karşı bloktan sonra kapalı olmalı")
+	for i in 5:
+		dogrula(c.karsi_blok() == false, "%d. karşı blokta kapanmamalı" % (i + 1))
+	dogrula(c.karsi_blok() == true, "6. karşı blokta kapanmalı")
+	dogrula(c.acik == false, "6 karşı bloktan sonra kapalı olmalı")
 
 
 func test_acikken_hak_yok() -> void:

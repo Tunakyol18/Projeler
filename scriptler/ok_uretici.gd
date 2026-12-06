@@ -7,6 +7,7 @@ extends Node2D
 signal ok_dogdu(ok: Ok)
 signal saldiri_basladi(ad: String)
 signal kademe_basladi(kademe: int, hak: bool)  # Yalnızca bölümde (BolumAkisi).
+signal hak_verildi  # Bölümde ayna şartlı saldırı (Kıskaç) tekrarı öncesi.
 signal bolum_tamamlandi
 
 const UYARI_SURESI := SaldiriAkisi.UYARI_SURESI
@@ -68,6 +69,7 @@ func ilerle(delta: float, t: float) -> void:
 					"yon": olay["yon"], "kalan": UYARI_SURESI, "varis": varis_suresi * olay["sure"],
 					"yol": olay.get("yol", OkYolu.DUZ), "sapma": olay.get("sapma", 0.0),
 					"yalanci": olay.get("yalanci", false), "aldatmaca": olay.get("aldatmaca", false),
+					"isirik": olay.get("isirik", false), "cift": olay.get("cift", -1),
 				})
 				cizim_gerekli = true
 			"duyuru":
@@ -78,6 +80,8 @@ func ilerle(delta: float, t: float) -> void:
 				saldiri_basladi.emit(olay["ad"])
 			"kademe":
 				kademe_basladi.emit(olay["kademe"], olay["hak"])
+			"hak":
+				hak_verildi.emit()
 			"tamamlandi":
 				bolum_tamamlandi.emit()
 	if cizim_gerekli:
@@ -91,6 +95,8 @@ func _ok_olustur(uyari: Dictionary, gecen_sure: float) -> void:
 	ok.sapma = uyari["sapma"]
 	ok.yalanci = uyari["yalanci"]
 	ok.aldatmaca = uyari["aldatmaca"]
+	ok.isirik = uyari["isirik"]
+	ok.cift = uyari["cift"]
 	ok.varis_suresi = uyari["varis"]
 	ok.ilerle(gecen_sure)
 	Ses.cal("fiyuv_girdap" if ok.yol == OkYolu.SARMAL else Ses.ok_sesi_adi())

@@ -116,3 +116,41 @@ func test_esik_dpi_ile_6mm() -> void:
 		return
 	var esik: float = load(BETIK).esik_hesapla(254, 2.0, 720.0)
 	dogrula(is_equal_approx(esik, 30.0), "254 dpi, ölçek 2 → 6 mm = 30 birim olmalı, %s geldi" % esik)
+
+
+# Çift dokunuş (ayna kalkanını açar): kaydırma olmayan iki dokunuş, kısa arayla ve yakın yerde.
+func _dokun(k: Object, konum: Vector2, zaman: float) -> bool:
+	k.basla(0, konum)
+	return k.bitir(0, konum, zaman)
+
+
+func test_cift_dokunus() -> void:
+	var k = _algilayici()
+	if k == null:
+		return
+	dogrula(not _dokun(k, BAS, 1.0), "tek dokunuş çift sayılmamalı")
+	dogrula(_dokun(k, BAS + Vector2(10, 5), 1.2), "0,2 sn sonra yakın ikinci dokunuş çift dokunuş olmalı")
+	dogrula(not _dokun(k, BAS, 1.35), "çift dokunuştan hemen sonraki üçüncü dokunuş yeni çift sayılmamalı")
+
+
+func test_yavas_ya_da_uzak_dokunus_cift_degil() -> void:
+	var k = _algilayici()
+	if k == null:
+		return
+	_dokun(k, BAS, 1.0)
+	dogrula(not _dokun(k, BAS, 1.0 + k.CIFT_DOKUNUS_SURESI + 0.1), "yavaş iki dokunuş çift sayılmamalı")
+	_dokun(k, BAS, 3.0)
+	dogrula(not _dokun(k, BAS + Vector2(ESIK * 10.0, 0), 3.1), "uzak iki dokunuş çift sayılmamalı")
+
+
+func test_kaydirma_dokunus_sayilmaz() -> void:
+	var k = _algilayici()
+	if k == null:
+		return
+	k.basla(0, BAS)
+	k.hareket(0, BAS + Vector2(60, 0))
+	dogrula(not k.bitir(0, BAS + Vector2(60, 0), 1.0), "kaydırma dokunuş sayılmamalı")
+	dogrula(not _dokun(k, BAS + Vector2(60, 0), 1.1), "kaydırmadan sonraki tek dokunuş çift sayılmamalı")
+	k.basla(0, BAS + Vector2(60, 0))
+	k.hareket(0, BAS + Vector2(60, 80))
+	dogrula(not k.bitir(0, BAS + Vector2(60, 80), 1.2), "dokunuştan sonraki kaydırma çift dokunuş olmamalı")

@@ -14,7 +14,15 @@ class_name Saldirilar
 #   "giris": saldırının havuza katıldığı oyun saniyesi.
 #   "duyuru": true → isim kartından sonra ışıklar sesle sırayı duyurur, oklar sonra gelir (Ping-Pong).
 #   "adet": [en_az, en_cok] → adımların yalnızca ilk (rastgele) N tanesi kullanılır.
-#   "cifte_kalkan": true → çifte kalkanın "yeri" olan saldırı; bölümde her kademe başında hak verilir.
+#   "cifte_kalkan": true → ayna kalkanının (kodda CifteKalkan) "yeri" olan saldırı; bölümde her
+#                   kademe başında hak verilir.
+#   "isirik": true → Kıskaç ısırıkları: her adım bir ısırık; iki ok karşılıklı taraflardan tam 180°
+#             simetrik, aynı anda doğup aynı anda varır. Ayna açılmazsa ısırıklar sürer (oyuncu
+#             ölür); açılan ayna bitince saldırı biter (SaldiriAkisi.ayna_durumu).
+#   "kart_sonrasi": isim kartı bittikten sonra ilk oka kadar ek pay (sn); yazılmazsa 0 (Kıskaç'ta
+#                   oyuncu aynayı açabilsin diye).
+#   "ayna_sart": true → saldırı yalnızca ayna kalkanı hakkı varken havuza girer; bölümde her
+#                tekrarın başında hak verilir (Kıskaç).
 #   "yol": okların yolu (OkYolu.ACILI / SARMAL); yazılmazsa her ok aynı kenardan 0 ile
 #          ±OkYolu.ACILI_HAFIF arası rastgele açıyla gelir. Serbest oklar da öyle.
 #   "yalanci_sari": true → sarı yalan söyler: yavaş (süre > 1) ok yoldayken sarı hep ondadır,
@@ -28,8 +36,10 @@ const EKSEN := -2  # Saldırının A tarafı ya da karşısı, her adımda rastg
 
 const LISTE := [
 	{
-		"ad": "KISKAC", "giris": 0.0, "agirlik": 1.0,
-		"adimlar": [[0, 0.6], [0, 0.6], [0, 0.7], [1, 0.7], [3, 0.7], [1, 0.7], [3, 0.7], [1, 0.7], [3, 0.7]],
+		# Ayna kalkanı en çok AZAMI_BLOK (6) ısırık karşılar; adım sayısı bundan fazla ki saldırıyı
+		# ayna bitirsin.
+		"ad": "KISKAC", "giris": 0.0, "agirlik": 1.0, "isirik": true, "ayna_sart": true, "kart_sonrasi": 0.5,
+		"adimlar": [[R, 0.8], [R, 0.8], [R, 0.8], [R, 0.8], [R, 0.8], [R, 0.8], [R, 0.8], [R, 0.8], [R, 0.8], [R, 0.8]],
 	},
 	{
 		"ad": "YAGMUR", "giris": 0.0, "agirlik": 1.0, "yol": OkYolu.ACILI,

@@ -163,7 +163,7 @@ boşluk tuşu hilesi, tüm PNG arayüz ve rakam görselleri, kullanılmayan font
 - Play Store hazırlığı (paket adı şu an varsayılan `com.example.theshield`, değişmeli).
   **Unutma (kullanıcı):** ana menüdeki "Test: 130 sn" kısayolunu ve Bölümler ekranındaki
   "Test: tümü açık" düğmesini kaldır (release'te zaten gizli, ama kod da temizlensin).
-- Çifte kalkan yükseltmeleri (daha uzun süre, daha çok ok) — §13.
+- Ayna kalkan yükseltmeleri (daha uzun süre, daha çok ok) — §13.
 - **İki kişilik mod (asimetrik)** — oyun mekanikleri tamamlandıktan sonra (kullanıcı kararı,
   2026-12-06). Bir telefon saldırır (saldırı/taraf/zaman seçer), öteki kalkanı tutar. İlk
   fikirler: aynı Wi‑Fi'de ENet; oklar ve çarpışma savunanın cihazında, saldıran yalnızca kısa
@@ -321,7 +321,7 @@ tekli okların saldırıyla çakışmasını ve rastgele yönleri yakalayamaz.
 - Varış sırası okunabilsin diye kalbe **ilk varacak ok** temadaki `siradaki_ok` rengiyle
   (sarı) çizilir.
 
-## 13. 3. aşama — Saldırı kimlikleri ve çifte kalkan (tasarım, 2026-12-06)
+## 13. 3. aşama — Saldırı kimlikleri ve ayna kalkan (tasarım, 2026-12-06)
 
 ### 13.1 Amaç ve neden
 Saldırılar şu an yalnızca yön sırası ve ritimle ayrışıyor; Kuşatma dışında hepsi tekli oklarla
@@ -329,16 +329,17 @@ aynı hızda ve düz geliyor. Ekranda birbirine benziyorlar, adlarının bir anl
 (kullanıcı: "diğer oklar kadar yavaş ve sıradan geliyorlar"). Ayrıca oyuncunun kendi
 kararıyla kullandığı bir koz yok; halka kendiliğinden oluşup kendiliğinden kırılıyor.
 Bu aşama her saldırıya **görünce tanınan bir kimlik** ve oyuncunun **ne zaman harcayacağına
-kendisinin karar verdiği** bir güç (çifte kalkan) getirir.
+kendisinin karar verdiği** bir güç (ayna kalkan) getirir.
 
 ### 13.2 Hedefler, hedef olmayanlar, anti-hedefler
 **Hedefler**
 - Her saldırı adını ekrandaki davranışından hak eder (aşağıdaki tablo).
-- Çifte kalkan: kazanılır, oyuncu istediği an açar; açmazsa hak bir kez ölümden kurtarır.
-- Kuşatma ve hakla gelen Kıskaç, çifte kalkanın "yeri" olan saldırılardır (Çifte Girdap çıkarıldı).
+- Ayna kalkan: kazanılır, oyuncu istediği an açar; açmazsa hak bir kez ölümden kurtarır.
+- Kuşatma ve Kıskaç ayna kalkanın "yeri" olan saldırılardır (Çifte Girdap çıkarıldı). Kıskaç
+  yalnızca hak varken gelir ve ayna bitince biter.
 
 **Hedef olmayanlar (bu aşamada)**
-- Çifte kalkan yükseltmeleri (süre, ok sayısı) — §8'e not edildi.
+- Ayna kalkan yükseltmeleri (süre, ok sayısı) — §8'e not edildi.
 - Kalkana çapraz yön eklemek; kalkan yine 4 yönlü.
 - İki kişilik mod (§8).
 
@@ -354,7 +355,7 @@ kendisinin karar verdiği** bir güç (çifte kalkan) getirir.
   (düz / açılı / sarmal).
 - §11.2 "havada yön değiştiren ok yok": sarmal oklar kalbin etrafında döner, ama hep kalbe bakar
   ve vuracağı taraf doğduğu anda bellidir.
-- §5.2 Koruma halkası: kendiliğinden halka kalkar; yerini **çifte kalkan hakkı** alır (13.5).
+- §5.2 Koruma halkası: kendiliğinden halka kalkar; yerini **ayna kalkan hakkı** alır (13.5).
 
 ### 13.4 Değerlendirilen yaklaşımlar
 | Yaklaşım | Artı | Eksi |
@@ -368,21 +369,30 @@ buna bakar (§7 aynen geçerli). Yol yalnızca **çizimi** değiştirir: ok `ora
 açısı `vuruş açısı + kayma(oran)` olur ve hep merkeze bakar. Varış süresi oran üzerinden
 tanımlı kaldığı için tüm yollarda aynıdır.
 
-### 13.5 Çifte kalkan
+### 13.5 Ayna kalkanı
+- **Ad (kullanıcı, 2026-12-06):** eski adı "çifte kalkan"; plan ve ekranda **Ayna kalkanı**.
+  Kodda sınıf adı `CifteKalkan` olarak kaldı (gereksiz büyük yeniden adlandırma olmasın).
 - **Hak:** Her **40 blokta** 1 hak (en fazla 1). Hak varken blok sayacı durur; hak harcanınca
   sıfırdan sayılır. Hak varken kalbin etrafındaki halka görünür (bugünkü halka çizimi "hak var"
   göstergesi olur) ve buton parlar.
 - **Açma:** Ekranın alt köşesinde (güvenli alan içinde, başparmağın yetiştiği yerde) kodla
   çizilmiş bir buton; masaüstünde **Boşluk** tuşu. Butona dokunmak kaydırma sayılmaz.
+  **Çift dokunuş (2026-12-06):** ekranın herhangi bir yerine kaydırmasız iki hızlı dokunuş
+  (bitişleri arası ≤ 0,3 sn, aralarında ≤ 4 kaydırma eşiği) da açar (`KaydirmaAlgilayici.bitir`);
+  buton hak göstergesi olarak kalır.
   Hak yokken buton sönük ve işlevsizdir.
 - **Açıkken:** Kalkanın tam karşısında ikinci bir kalkan belirir, asıl kalkanla birlikte döner.
-  **5 sn** dolunca ya da karşı taraf **3 ok** blokladığında (hangisi önce) kapanır. Yalnızca
+  **8 sn** dolunca ya da karşı taraf **6 ok** blokladığında (hangisi önce) kapanır. Yalnızca
   karşı tarafın blokları sayılır. Kalan süre karşı kalkanın incelmesi/solmasıyla görünür.
-  Açılınca hak harcanmış olur: çifte kalkan açıkken üçüncü bir taraftan gelen ok öldürür.
+  Açılınca hak harcanmış olur: ayna kalkan açıkken üçüncü bir taraftan gelen ok öldürür.
 - **Açılmazsa:** Hak, eski halka gibi kalbe değen **bir oku yutar** ve gider (mevcut kırılma
   efekti ve sesi).
 - Karşı kalkanın blokları da skora ve yeni hakkın 40'lık sayacına sayılır.
-- Sayılar (40, 5 sn, 3 ok) tek yerde durur ve tablette ayarlanır.
+- Sayılar (40, 8 sn, 6 ok) tek yerde durur (`CifteKalkan`) ve tablette ayarlanır. Tablet
+  geri bildirimi (2026-12-06, Kıskaç): 3 okluk ayna yüksek hızda ~1,2 sn'de doluyordu (arkadan
+  gelen yan ısırık okları da sayılıyor), "ok toleransını uzat" → 3 → 6 ok, süre 5 → 8 sn.
+  Ardından Kıskaç aynaya bağlandı (§13.7): yalnızca hak varken gelir, açmayan ölür, ayna bitince
+  biter.
 
 ### 13.6 Ok yolları
 - **Düz:** bugünkü gibi (kayma 0).
@@ -404,49 +414,63 @@ tanımlı kaldığı için tüm yollarda aynıdır.
 ### 13.7 Saldırıların yeni halleri
 | # | Saldırı | Yeni hali | Havuz |
 |---|---|---|---|
-| 1 | **Kıskaç** | "Isırıklar": her ısırıkta **iki ok aynı anda doğar**, ~3–4 ısırık (~8 ok). Hak yoksa ve çifte kalkan kapalıysa oklar arka arkaya varır (aralık 0,4 sn'den zorluk eğrisiyle 180. sn'de 0,25 sn'ye); sarı ok sırayı gösterir. Hak varsa ya da çifte kalkan açıksa ısırık **karşılıklı iki taraftan aynı anda** varır: ya çifte kalkan açılır ya da hak bir oku yutar. Hak durumu **her ısırığın doğuşunda** yeniden bakılır; açık çifte kalkan ancak kalan süresi çiftin varışına yetiyorsa ve kalan blok hakkı yoldaki karşılıklı çiftlerden fazlaysa "açık" sayılır. | 0. sn |
+| 1 | **Kıskaç** | Ayna kalkanının saldırısı (kullanıcı kararı, 2026-12-06). **Yalnızca ayna kalkanı hakkı varken** havuza girer (ağırlığı 1,0); hak yoksa hiç gelmez. Oyuncu "Kıskaç" kartını görünce aynayı açar (kart bittikten sonra ilk ısırığa **0,5 sn pay**, `"kart_sonrasi"`); **açmazsa ölür** (ısırıklar beklemeden sürer; hak bir oku yutar, sonraki öldürür). Yalnızca **ısırıklardan** oluşur: iki ok karşılıklı taraflardan **tam 180° simetrik** (aynı sapma, aynı doğru), aynı anda doğar ve varır; başka ok yok. Asıl kalkan bir ısırığın **yalnızca bir okunu** durdurur (birini bloklayıp karşıya dönmek kurtarmaz); eşini ancak ayna durdurur. Açık ayna yalnızca kendisinin karşılayabileceği ısırığı gönderir (süresi varışa yetiyor, bloğu kalkana değmemiş çiftlerden fazla). **Bu saldırıda açılan ayna bitince** (6 blok ya da 8 sn) Kıskaç biter. Önceki saldırıdan kalan ayna hâlâ açıksa kapanana kadar bekler. | 0. sn (hakla) |
 | 2 | **Yağmur** | Seçilen tek taraftan, **açılı** yollarla (±30°, her ok rastgele açı) 8–10 ok (bekleme ~0,35); uyarılar o tarafa serpilir. Hepsi aynı vuruş yönünde (aralık sınırı 0,12 sn). | 0. sn |
 | 3 | **Girdap** | ~6 **sarmal** ok (1,5 kat yavaş); doğuş tarafları sırayla döner (üst, sağ, alt, sol…), her ok doğduğu yerin karşısından vurur. | 45. sn |
 | 4 | **Ping-Pong** | Oyun bir **eksen** seçer (yatay/dikey). **Duyuru:** o eksenin iki tarafında uyarı ışıkları sırayla, her biri bir sesle yanar; sırayı ve sayıyı (3–5, rastgele; tablet testinden sonra 5–8'den indirildi) bildirir. Duyuru bitince oklar **aynı sırayla** gelir. Duyuru sırasında yeni ok doğmaz. (Tablet testinden sonra, 2026-12-06) Duyuru ışıkları normal uyarının iki katı büyüklükte, hemen parlak yanıp sönen flaşlar; iki tarafın sesi perde 0,8 / 1,6. Sıra bilindiği için oklar hızlı: süre çarpanı 0,65 (~1,5 kat hızlı), bekleme çarpanı 0,45 → 0,25. | 45. sn |
 | 5 | **Kuşatma** | 60. sn'den **kolay hali**: 5 yavaş ok, daha geniş aralık (Claude'un kararı: bekleme 0,6, süre 2,0). **120. sn'den** sonra bugünkü tam hali (8 ok). İkisi aynı adla görünür. | 60 / 120 sn |
 | 6 | **Aldatmaca** (yeni) | Eskisi çıkarıldı ("sevmedim"). **Yenisi (2026-12-06, §15), iki tur:** A tarafından ~3 kat yavaş bir ok (süre 3,2); o yolun **1/4'ündeyken** onu sollayan normal hızda 3 ok (ilki aynı taraftan). Hızlılar bitince karşıdan 2. yavaş ok çıkar; zamanı öyle ki 1. yavaş ok kalbe vardığında 2. yavaş ok yolun 1/4'ündedir ve o an 2. turun 3 hızlısı çıkar. Adımlara "çapa" eklendi: `[j, oran]` = j. ok yolun o kadarını alınca çık. **Sarı yalan söyler:** yavaş ok yoldayken sarı (önce varacak) yavaş oktadır (`"yalanci_sari"`), beyazlar önce çarpar ve beyaz kırılır. Yalan yalnızca Aldatmaca'nın kendi oklarını kapsar (`Ok.aldatmaca`). Her hızda zincir ve adillik testli. İlk sürüm (2,5 kat yavaş + 0,6 süreli 3–4 ok tek tur) tablette "çok zor" bulundu. | 60. sn |
 | 7 | **Fırtına** | Rastgele taraflardan düz oklar, tekli oklardan **~%20 hızlı** (süre çarpanı ~0,83). | 90. sn |
-| 8 | ~~**Çifte Girdap**~~ | **Çıkarıldı** (kullanıcı, 2026-12-06: "sevmedim"; zorluğu ayarlansa da beğenilmedi). Çifte kalkanın yeri artık Kuşatma ve (Görev 4'ten sonra) Kıskaç. | - |
+| 8 | ~~**Çifte Girdap**~~ | **Çıkarıldı** (kullanıcı, 2026-12-06: "sevmedim"; zorluğu ayarlansa da beğenilmedi). Ayna kalkanın yeri artık Kuşatma ve (Görev 4'ten sonra) Kıskaç. | - |
 
 Ağırlıklar (§11.6) korunur; yeni haller tablette denenip yeniden ayarlanır.
 
 ### 13.8 Adillik (§12'ye ek)
 - Varışa göre adillik **vuruş yönüne** bakar (doğuş tarafına değil).
-- Tek istisna: hak/çifte kalkan varken Kıskaç'ın **karşılıklı eş zamanlı çifti**. Çiftin iki oku
+- Tek istisna: Kıskaç'ın **karşılıklı eş zamanlı çifti** (ısırık). Çiftin iki oku
   birbirine karşı sınır denetiminden muaftır; diğer oklara karşı ikisi de denetlenir. Çiftin
   biri ertelenmesi gerekirse ikisi birlikte ertelenir.
 - Ping-Pong duyurusu ve isim kartı sırasında yeni uyarı başlamaz (§11.9 ile aynı kural).
 
 ### 13.9 Görünüm ve ses
-- Çifte kalkan butonu, karşı kalkan ve hak göstergesi kodla çizilir; renkler temadan
+- Ayna kalkan butonu, karşı kalkan ve hak göstergesi kodla çizilir; renkler temadan
   (gerekirse yeni tema anahtarları her temaya eklenir, `test_tema` denetler).
-- Duyuru sesi ve çifte kalkan açılma sesi mevcut `.wav`'ların farklı perdeleriyle (`Ses.SESLER`).
+- Duyuru sesi ve ayna kalkan açılma sesi mevcut `.wav`'ların farklı perdeleriyle (`Ses.SESLER`).
 - Yeni ekran metni gerekirse `tr()` ile (TR + EN).
 
 ### 13.10 Sıra (her adım tablette ayrı test edilir)
-1. Çifte kalkan + hak (halkanın yerini alır).
+1. Ayna kalkan + hak (halkanın yerini alır).
 2. Ok yolları: açılı (Yağmur), sarmal (Girdap).
 3. Uyarı türleri: Ping-Pong'un duyurusu (Aldatmaca çıkarıldı).
 4. Kıskaç ısırıkları (hakka göre), Kuşatma'nın kolay/tam hali, Fırtına'nın hızı.
 
 ### 13.11 Uygulayıcıya kalanlar
 Veri biçiminin tam hali (yeni alan adları, Kuşatma'nın iki halinin nasıl yazılacağı), butonun
-tam yeri ve çizimi, duyuru temposu, karşı kalkanın solma animasyonu, Kıskaç ısırıklarında
-hangi taraf çiftlerinin seçileceği.
+tam yeri ve çizimi, duyuru temposu, karşı kalkanın solma animasyonu. Kıskaç'ta tablette
+ayarlanabilecekler: ısırık arası çarpan (0,8), adım sayısı (10, aynanın 6 bloğundan fazla),
+`SaldiriAkisi.AYNA_YOKLAMA` / `AYNA_PAYI`.
 
 ### 13.12 İlerleme
 Ayrıntılı adımlar: [UYGULAMA_PLANI_3.md](UYGULAMA_PLANI_3.md). Her adım tablette test edilip
 onaylanınca işaretlenir.
 
-- [x] Adım 1 — Çifte kalkan + hak — 2026-12-06
+- [x] Adım 1 — Ayna kalkan + hak — 2026-12-06
 - [x] Adım 2 — Ok yolları — 2026-12-06 (kullanıcı: Girdap hissi ileride daha iyileştirilebilir)
 - [ ] Adım 3 — Uyarı türleri
 - [ ] Adım 4 — Kıskaç, Kuşatma, Fırtına (kullanıcı kararı: §14 Bölümler'den sonra)
+  - Kıskaç ısırıkları + çift dokunuşla ayna kalkanı — kodlandı, tablet testi bekliyor (2026-12-06).
+    Kullanıcının yeniden tanımı: Kıskaç **ayna şartlı** (`"ayna_sart": true`): `Saldiri.havuz/sec`
+    hak yoksa onu dışarıda bırakır. 10 adımlı (`R`) ısırık listesi; her ısırık karşılıklı, aynı
+    anda, aynı sapmayla (180°). `SaldiriAkisi.ayna_durumu` her ısırıkta GONDER / BEKLE / BITIR
+    der: ayna açılmadıysa GONDER (açmayan ölür), bu saldırıda açılan ayna yetmiyorsa BITIR.
+    Yoldaki çiftler kalkana değme anına (+ `AYNA_PAYI`) kadar sayılır ki ayna 6 bloğun hepsini
+    kullansın. `Carpisma.ok_kontrol`: eşi asıl kalkanla durdurulan ısırık okunu asıl kalkan
+    durduramaz (ok `cift` numarası taşır). Bölümde Kıskaç'ın **her tekrarından önce** `"hak"`
+    olayı → `OkUretici.hak_verildi` → oyuncuya hak. Benzetim: aynayı açan otomatik oyuncu 4 hızı
+    da tamamlıyor (her tekrarda tam 6 ısırık); açmayan her hızda ölüyor.
+    Kart sonrası 0,5 sn pay (kullanıcı, 2026-12-06): `"kart_sonrasi"` alanı, yalnızca Kıskaç'ta.
+    Test çalıştırıcı artık dosya süzebilir: `calistir.gd -- test_akis test_saldiri`.
+  - Kuşatma kolay/tam ve Fırtına hızı — bekliyor.
 
 ## 14. 4. aşama — Bölümler (tasarım, 2026-12-06)
 
@@ -472,14 +496,14 @@ bölümler oyuncuya bir ödül gibi de gelir.
 
 **Anti-hedefler**
 - Ana oyunun kurallarından **ayrışan** bir bölüm oyunu: kalkan, çarpışma, adillik, ok yolları,
-  uyarılar ve çifte kalkan ana oyundakiyle **aynı kodla** çalışır.
+  uyarılar ve ayna kalkan ana oyundakiyle **aynı kodla** çalışır.
 - Ana oyunu bozma riski: bölüm mantığı ana oyunun saldırı akışına dallanma olarak girmez.
 - Test etmeyi yoran akış (her denemede baştan başlamak) — bu yüzden ulaşılan kademeden başlanır.
 
 ### 14.3 Değerlendirilen yaklaşımlar
 | Yaklaşım | Artı | Eksi |
 |---|---|---|
-| **A) Ayrı `BolumAkisi` sınıfı + mevcut oyun sahnesi** ✅ (kullanıcı seçti) | Kalkan, çarpışma, çifte kalkan, pause, geri tuşu aynen çalışır; yeni mantık tek, testli bir sınıfta | Oyun sahnesine bir "bölüm modu" eklenir |
+| **A) Ayrı `BolumAkisi` sınıfı + mevcut oyun sahnesi** ✅ (kullanıcı seçti) | Kalkan, çarpışma, ayna kalkan, pause, geri tuşu aynen çalışır; yeni mantık tek, testli bir sınıfta | Oyun sahnesine bir "bölüm modu" eklenir |
 | B) `SaldiriAkisi`'na bölüm bayrağı | Daha az dosya | Ana oyunun kalbine "bölüm müyüz?" dalları girer; ana oyunu bozma riski |
 | C) Bölüm için ayrı oyun sahnesi | Tam bağımsız | Oyun döngüsü kopyalanır; her kalkan değişikliği iki yerde yapılır |
 
@@ -490,12 +514,12 @@ bölümler oyuncuya bir ödül gibi de gelir.
   oynar (her seferinde isim kartı + yeni rastgele taraf/dönüş). İkinci tekrarın son oku kalbe
   vardıktan kısa bir süre sonra kademe geçilmiş sayılır. *(2 tekrar ve süreler Claude'un önerisi;
   tablette ayarlanır.)*
-- **Bitiş:** Ok değerse ve çifte kalkan hakkı yoksa bölüm biter → bölüm sonu ekranı:
+- **Bitiş:** Ok değerse ve ayna kalkan hakkı yoksa bölüm biter → bölüm sonu ekranı:
   "Hız 3/4'e ulaştın", butonlar **Bu hızdan tekrar** ve **Bölümler**. 4. kademe geçilirse
   "Tamamlandı" ekranı, butonlar **Tekrar** ve **Bölümler**.
-- **Çifte kalkan:** Çifte kalkanın "yeri" olan saldırılarda (Kuşatma; Görev 4'ten
-  sonra Kıskaç) **her kademe başında hak hazır verilir** (önceki kademeden kalan hak da
-  yenilenmiş olur). Diğer saldırılarda hak hiç verilmez. Bölümde bloklarla hak **kazanılmaz**;
+- **Ayna kalkan:** Kuşatma'da **her kademe başında hak hazır verilir** (önceki kademeden kalan
+  hak da yenilenmiş olur); Kıskaç'ta (2026-12-06) **her tekrarın başında**, isim kartından
+  hemen önce. Diğer saldırılarda hak hiç verilmez. Bölümde bloklarla hak **kazanılmaz**;
   saldırı saf haliyle denenir. Hangi saldırının hak alacağı saldırı tanımında bir alanla
   belirtilir. *(Claude'un kararı.)*
 - Kıskaç ve Kuşatma'nın kolay/tam halleri (Görev 4) zaten oyun saniyesine bakar; kademe
@@ -542,7 +566,7 @@ bölümler oyuncuya bir ödül gibi de gelir.
 - **Ok üretici** akışı kendisi kurmak yerine dışarıdan alabilir (ana oyun: `SaldiriAkisi`,
   bölüm: `BolumAkisi`).
 - **Oyun** (`oyun.gd`): bölüm modu (hangi saldırı, hangi kademe). Vuruşta oyun sonu yerine
-  bölüm sonu; çifte kalkanın blokla kazanılması bölümde kapalı; isim kartı olayında ana oyunda
+  bölüm sonu; ayna kalkanın blokla kazanılması bölümde kapalı; isim kartı olayında ana oyunda
   "görüldü" kaydı.
 - **Durum:** Bölümler ekranı için yeni bir durum (geri tuşu buna göre davranır).
 - **Arayüz:** yeni `bolumler_ekrani` (liste), bölüm sonu için mevcut bitiş ekranının bölüm

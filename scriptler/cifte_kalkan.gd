@@ -1,14 +1,14 @@
 class_name CifteKalkan
 extends RefCounted
 
-# Çifte kalkan hakkı (PLAN.md §13.5): her GEREKEN_BLOK blokta bir hak kazanılır (en fazla 1;
+# Ayna kalkanı (eski adı çifte kalkan) hakkı (PLAN.md §13.5): her GEREKEN_BLOK blokta bir hak kazanılır (en fazla 1;
 # hak varken sayaç durur). Oyuncu hakkı açarsa kalkanın karşısında ikinci bir kalkan belirir;
 # SURE dolunca ya da karşı taraf AZAMI_BLOK ok blokladığında kapanır. Açılmayan hak, eski
 # koruma halkası gibi kalbe değen bir oku yutar.
 
 const GEREKEN_BLOK := 40
-const SURE := 5.0
-const AZAMI_BLOK := 3
+const SURE := 8.0         # Kullanıcı (2026-12-06): ok toleransı uzatıldı (5 → 8 sn, 3 → 6 ok).
+const AZAMI_BLOK := 6
 
 var sayac := 0
 var hak_var := false

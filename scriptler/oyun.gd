@@ -63,6 +63,7 @@ func _ready() -> void:
 	_bolum_rng.randomize()
 	uretici.saldiri_basladi.connect(func(ad: String): hud.saldiri_karti_goster(tr("SALDIRI_" + ad)))
 	uretici.kademe_basladi.connect(_kademe_basladi)
+	uretici.hak_verildi.connect(_hak_ver)
 	uretici.bolum_tamamlandi.connect(func(): _bolum_bitir(true))
 	hud.duraklat_istendi.connect(duraklat)
 	hud.cifte_kalkan_istendi.connect(cifte_kalkan_ac)
@@ -140,6 +141,7 @@ func oyunu_baslat(baslangic := 0.0) -> void:
 	cifte = CifteKalkan.new()
 	hud.skor_goster(skor)
 	uretici.baslat()
+	uretici.akis.ayna_bagla(cifte)
 	durum_degistir(Durum.OYUN)
 
 
@@ -154,6 +156,7 @@ func bolumu_baslat(ad: String, kademe: int) -> void:
 	bolum_akisi = BolumAkisi.new(_bolum_rng, Saldirilar.bul(ad), kademe)
 	hud.bolum_goster(_bolum_yazisi())
 	uretici.baslat(bolum_akisi)
+	bolum_akisi.ayna_bagla(cifte)
 	durum_degistir(Durum.OYUN)
 
 
@@ -181,9 +184,14 @@ func _kademe_basladi(kademe: int, hak: bool) -> void:
 	bolum_kademe = kademe
 	hud.bolum_goster(_bolum_yazisi())
 	hud.bildirim_goster(tr("HIZ") % [kademe + 1, BolumAkisi.KADEMELER.size()])
-	if hak:  # Açık karşı kalkana dokunulmaz; yalnızca hak tazelenir.
-		cifte.hak_var = true
-		hud.cifte_kalkan_hazir(true)
+	if hak:
+		_hak_ver()
+
+
+# Bölümün verdiği ayna kalkanı hakkı. Açık aynaya dokunulmaz; yalnızca hak tazelenir.
+func _hak_ver() -> void:
+	cifte.hak_var = true
+	hud.cifte_kalkan_hazir(true)
 
 
 func duraklat() -> void:
@@ -401,11 +409,13 @@ func _process(delta: float) -> void:
 		if ok.is_queued_for_deletion():
 			continue
 		ok.ilerle(delta)
-		match Carpisma.kontrol(ok.mesafe(arena), ok.yon, kalkan.yon, arena, cifte.acik):
+		match Carpisma.ok_kontrol(ok, ok.mesafe(arena), kalkan.yon, arena, cifte.acik):
 			Carpisma.Sonuc.BLOK:
 				_blok_efekti(ok)
 				ok.queue_free()
 				_blok_say()
+				if ok.isirik:
+					_esini_isaretle(ok)
 			Carpisma.Sonuc.KARSI_BLOK:
 				_blok_efekti(ok)
 				ok.queue_free()
@@ -431,6 +441,13 @@ func _process(delta: float) -> void:
 	_siradaki_oku_isaretle()
 
 
+# Asıl kalkan bir ısırık okunu durdurdu: eşini artık yalnızca ayna durdurabilir.
+func _esini_isaretle(ok: Ok) -> void:
+	for diger: Ok in oklar.get_children():
+		if diger != ok and diger.isirik and diger.cift == ok.cift:
+			diger.esi_bloklandi = true
+
+
 func _blok_say() -> void:
 	if bolum_adi != "":  # Bölümde skor ve blokla hak kazanma yok (PLAN.md §14.4).
 		Ses.cal("blok")
@@ -445,7 +462,8 @@ func _blok_say() -> void:
 		Ses.cal("blok")
 
 
-# Hak varsa çifte kalkanı açar (buton veya Boşluk tuşu); yalnızca oyun sırasında.
+# Hak varsa ayna kalkanını (kodda çifte kalkan) açar: buton, çift dokunuş ya da Boşluk tuşu;
+# yalnızca oyun sırasında.
 func cifte_kalkan_ac() -> void:
 	if durum != Durum.OYUN or not cifte.ac():
 		return
@@ -484,7 +502,8 @@ func _unhandled_input(olay: InputEvent) -> void:
 		if olay.pressed:
 			kaydirma.basla(olay.index, olay.position)
 		else:
-			kaydirma.bitir(olay.index)
+			if kaydirma.bitir(olay.index, olay.position, Time.get_ticks_msec() / 1000.0):
+				cifte_kalkan_ac()  # Çift dokunuş ayna kalkanını açar.
 	elif olay is InputEventScreenDrag:
 		_yon_girdisi(kaydirma.hareket(olay.index, olay.position))
 	elif olay is InputEventKey and olay.pressed and not olay.echo:

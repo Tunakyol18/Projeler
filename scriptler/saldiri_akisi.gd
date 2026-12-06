@@ -10,6 +10,7 @@ extends RefCounted
 # (farklı yön 0,25 / aynı yön 0,12 sn) o okun doğuşu gerektiği kadar ertelenir.
 
 enum Asama { SERBEST, KART, SALDIRI, DUYURU }
+enum Ayna { GONDER, BEKLE, BITIR }  # Kıskaç ısırığı için ayna kalkanının durumu.
 
 const ILK_SERBEST := 10.0
 const SERBEST_BASLANGIC := 8.0
@@ -19,6 +20,9 @@ const ILK_TEKLI_GECIKME := 0.6
 const UYARI_SURESI := 0.3  # Uyarı parıltısından okun doğuşuna kadar geçen süre.
 const DUYURU_ARALIGI := 0.4  # Ping-Pong duyurusunda ışıklar arası.
 const DUYURU_SONRASI := 0.6  # Son duyuru ışığından ilk oka kadar.
+const AYNA_YOKLAMA := 0.1    # Kıskaç aynayı beklerken ne sıklıkla yeniden bakar.
+const AYNA_PAYI := 0.1       # Çift kalkana değdikten sonra bu kadar daha yolda sayılır (blok o karede
+                             # sayılmamış olabilir; payın yokluğu kapanacak aynaya fazladan çift yollardı).
 
 var asama: int = Asama.SERBEST
 var aktif_ad := ""
@@ -36,6 +40,10 @@ var _saat := 0.0           # Akışın kendi saati (yalnızca ilerle() ile akar)
 var _varislar: Array = []  # Yoldaki okların kalbe varışları: { "an": float, "yon": int }
 var _bekleyen_tekli_yon := Yon.YOK  # Ertelenen tekli okun yönü (yeniden çekilmesin)
 var _bekleyen_tekli_yol := [OkYolu.DUZ, 0.0]  # ve yolu/sapması
+var _ayna: CifteKalkan = null  # Oyunun ayna kalkanı (Kıskaç ısırıkları ona göre gelir).
+var _cift_no := 0          # Isırık numarası (iki ok eşini bununla bulur).
+var _ayna_kullanildi := false  # Bu Kıskaç'ta açık ayna ısırık karşıladı mı (bitince saldırı biter).
+var _ayna_ciftleri: Array = []  # Yoldaki ısırıklar: { "kalkan": kalkana değme anı + AYNA_PAYI, "kalp": varış }
 var _dogumlar := {}        # Saldırıda çıkan oklar: adım no → { "an": uyarı anı, "yol": kalbe varış süresi }
 
 
@@ -57,6 +65,30 @@ func kalan_varis() -> float:
 	return en_gec
 
 
+func ayna_bagla(ayna: CifteKalkan) -> void:
+	_ayna = ayna
+
+
+# Kıskaç ısırığı (varışı varis_suresi_ sonra olacak karşılıklı çift) için ayna durumu.
+# Kullanıcı (2026-12-06): Kıskaç'ta aynayı kullanmazsan ölürsün; ayna bitince Kıskaç biter.
+#   GONDER: açık ayna bu çiftin varışına kadar açık kalıyor ve henüz kalkana değmemiş çiftlere ek
+#           bir bloğu daha var; ya da bu saldırıda ayna hiç açılmadı (ısırıklar sürer).
+#   BITIR:  bu saldırıda açılan ayna doldu / süresi yetmiyor.
+#   BEKLE:  önceki saldırıdan kalan ayna hâlâ açık ama yetmiyor; kapanınca ısırıklar başlar.
+func ayna_durumu(varis_suresi_: float) -> int:
+	if _ayna == null:
+		return Ayna.BITIR
+	var bloklanmamis := _ayna_ciftleri.filter(func(cift): return cift["kalkan"] >= _saat).size()
+	if _ayna.acik and _ayna.kalan_sure > varis_suresi_ and _ayna.kalan_blok > bloklanmamis:
+		_ayna_kullanildi = true
+		return Ayna.GONDER
+	if _ayna_kullanildi:
+		return Ayna.BITIR
+	if _ayna.acik:
+		return Ayna.BEKLE
+	return Ayna.GONDER
+
+
 # Ok üretmeden saati ilerletir (bölümde saldırılar arası bekleme); varışlar gerçek zamanla
 # uyumlu kalır.
 func bekle(delta: float) -> void:
@@ -69,6 +101,7 @@ func kalan_adim() -> int:
 
 func ilerle(delta: float, t: float) -> Array:
 	_varislar = _varislar.filter(func(v): return v["an"] >= _saat)
+	_ayna_ciftleri = _ayna_ciftleri.filter(func(cift): return cift["kalp"] >= _saat)
 	var olaylar := []
 	match asama:
 		Asama.SERBEST:
@@ -105,6 +138,30 @@ func _uyari_dene(yon: int, sure: float, t: float, olaylar: Array, yol := OkYolu.
 	return 0.0
 
 
+# Kıskaç ısırığı: iki ok karşılıklı taraflardan, aynı sapmayla (tam 180° simetrik) aynı anda doğar
+# ve aynı anda varır (birbirine karşı adillikten muaf; ayna karşılar). İkisi de diğer oklara karşı denetlenir; biri ertelenmeliyse
+# ikisi birlikte ertelenir.
+func _isirik_dene(adim: Dictionary, t: float, olaylar: Array) -> float:
+	var varis := _saat + UYARI_SURESI + Zorluk.varis_suresi(t) * Arena.KALP_YOL_ORANI
+	var gecikme := maxf(Saldiri.gereken_gecikme(varis, adim["yon"], _varislar),
+		Saldiri.gereken_gecikme(varis, adim["karsi"], _varislar))
+	if gecikme > 0.0:
+		return gecikme
+	_varislar.append({ "an": varis, "yon": adim["yon"] })
+	_varislar.append({ "an": varis, "yon": adim["karsi"] })
+	_cift_no += 1
+	_ayna_ciftleri.append({
+		"kalkan": _saat + UYARI_SURESI + Zorluk.varis_suresi(t) * (1.0 - Arena.KALKAN_VARIS_ORANI) + AYNA_PAYI,
+		"kalp": varis,
+	})
+	for yon in [adim["yon"], adim["karsi"]]:
+		olaylar.append({
+			"tur": "uyari", "yon": yon, "sure": 1.0, "yol": adim["yol"], "sapma": adim["sapma"],
+			"yalanci": false, "aldatmaca": false, "isirik": true, "cift": _cift_no,
+		})
+	return 0.0
+
+
 func _serbest_ilerle(delta: float, t: float, olaylar: Array) -> void:
 	_serbest_kalan -= delta
 	_tekli_sayac -= delta
@@ -119,7 +176,8 @@ func _serbest_ilerle(delta: float, t: float, olaylar: Array) -> void:
 		_bekleyen_tekli_yon = Yon.YOK
 		_tekli_sayac += Zorluk.aralik(t)
 	if _serbest_kalan <= 0.0:
-		olaylar.append_array(saldiri_kur(Saldiri.sec(t, aktif_ad, _rng), t))
+		var ayna_var := _ayna != null and _ayna.hak_var
+		olaylar.append_array(saldiri_kur(Saldiri.sec(t, aktif_ad, _rng, ayna_var), t))
 
 
 # Verilen saldırıyı başlatır (isim kartı aşamasına geçer) ve "kart" olayını döner. Serbest bölüm
@@ -131,10 +189,11 @@ func saldiri_kur(tanim: Dictionary, _t: float) -> Array:
 	_adimlar = Saldiri.ac(tanim, _a_tarafi, _rng.randi_range(0, 1) == 0, _rng)
 	_adim_no = 0
 	_dogumlar.clear()
+	_ayna_kullanildi = false
 	_duyurulu = tanim.get("duyuru", false)
 	_duyuru_no = 0
 	_bekleyen_tekli_yon = Yon.YOK
-	_sayac = KART_SURESI
+	_sayac = KART_SURESI + tanim.get("kart_sonrasi", 0.0)
 	asama = Asama.KART
 	return [{ "tur": "kart", "ad": aktif_ad }]
 
@@ -157,7 +216,16 @@ func _saldiri_ilerle(delta: float, t: float, olaylar: Array) -> void:
 	_sayac -= delta
 	while _sayac <= 0.0 and _adim_no < _adimlar.size():
 		var adim: Dictionary = _adimlar[_adim_no]
-		var gecikme := _uyari_dene(adim["yon"], adim["sure"], t, olaylar, adim["yol"], adim["sapma"], adim["yalanci"], adim["aldatmaca"])
+		if adim["isirik"]:
+			match ayna_durumu(UYARI_SURESI + Zorluk.varis_suresi(t) * Arena.KALP_YOL_ORANI):
+				Ayna.BITIR:
+					_adim_no = _adimlar.size()
+					break
+				Ayna.BEKLE:
+					_sayac = AYNA_YOKLAMA
+					break
+		var gecikme := _isirik_dene(adim, t, olaylar) if adim["isirik"] \
+			else _uyari_dene(adim["yon"], adim["sure"], t, olaylar, adim["yol"], adim["sapma"], adim["yalanci"], adim["aldatmaca"])
 		if gecikme > 0.0:
 			_sayac = gecikme
 			break

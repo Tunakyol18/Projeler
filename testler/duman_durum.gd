@@ -38,10 +38,10 @@ func _calistir() -> void:
 		await _kademede_hak_verilir()
 		_bolumden_sonra_ana_oyun_temiz()
 		await _bolum_bitince_geri_tusu()
-	if sahne.has_method("oyunu_bitir"):
-		await _kaybedince_tv_kapanir_sonra_sifirlanir()
 	else:
 		_dogrula(false, "oyunda bölüm modu yok (bolumu_baslat)")
+	await _kaybedince_tv_kapanir_sonra_sifirlanir()
+	_cift_dokunus_ayna_kalkanini_acar()
 	if sahne.has_method("ayarlari_ac"):
 		_ayarlar_ana_menuden_acilir_ve_geri_doner()
 		_ayarlar_duraklatmadan_acilir_geri_tusu_duraklatmaya_doner()
@@ -361,3 +361,26 @@ func _kaybedince_tv_kapanir_sonra_sifirlanir() -> void:
 	_dogrula(not sahne.kaybetme.calisiyor and sahne.get_viewport().canvas_transform == Transform2D.IDENTITY,
 		"menüye dönünce canlandırma durmalı ve görüntü düzelmeli")
 	_dogrula(sahne.arena_cizim.kalp_gorunur, "menüye dönünce kalp görünmeli")
+
+
+func _dokunus(konum: Vector2, basili: bool) -> void:
+	var olay := InputEventScreenTouch.new()
+	olay.index = 0
+	olay.position = konum
+	olay.pressed = basili
+	sahne._unhandled_input(olay)
+
+
+# Çift dokunuş (kaydırmasız iki hızlı dokunuş) hak varken ayna kalkanını açar; tek dokunuş açmaz.
+func _cift_dokunus_ayna_kalkanini_acar() -> void:
+	sahne.oyunu_baslat()
+	_dogrula(sahne.durum == Durum.OYUN, "oyun başlamalı")
+	sahne.cifte.hak_var = true
+	var nokta: Vector2 = sahne.arena.merkez + Vector2(sahne.arena.kisa_kenar * 0.3, 0)
+	_dokunus(nokta, true)
+	_dokunus(nokta, false)
+	_dogrula(not sahne.cifte.acik, "tek dokunuş ayna kalkanını açmamalı")
+	_dokunus(nokta, true)
+	_dokunus(nokta, false)
+	_dogrula(sahne.cifte.acik, "çift dokunuş ayna kalkanını açmalı")
+	sahne.ana_menuye_don()

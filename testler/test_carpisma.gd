@@ -72,3 +72,50 @@ func test_ters_yon() -> void:
 	dogrula(y.ters(Yon.SAG) == Yon.SOL, "sağın tersi sol")
 	dogrula(y.ters(Yon.ASAGI) == Yon.YUKARI, "aşağının tersi yukarı")
 	dogrula(y.ters(Yon.SOL) == Yon.SAG, "solun tersi sağ")
+
+
+# Kullanıcı (2026-12-06): Kıskaç'ta aynayı kullanmazsan ölürsün. Asıl kalkan bir ısırığın yalnızca
+# bir okunu durdurabilir: eşi bloklandıysa bu oku asıl kalkan (son anda dönse de) durduramaz.
+func test_esi_bloklanan_isirik_oku_asil_kalkanla_durmaz() -> void:
+	var c = _carpisma()
+	if c == null or not c.has_method("ok_kontrol"):
+		dogrula(false, "Carpisma.ok_kontrol yok")
+		return
+	var arena := Arena.new(Vector2(720, 720))
+	var ok := Ok.new()
+	ok.yon = Yon.SAG
+	ok.isirik = true
+	ok.esi_bloklandi = true
+	dogrula(c.ok_kontrol(ok, 50.0, Yon.SAG, arena) == c.Sonuc.DEVAM, "eşi bloklanan ısırık oku asıl kalkanla durmamalı")
+	dogrula(c.ok_kontrol(ok, 35.0, Yon.SAG, arena) == c.Sonuc.VURUS, "eşi bloklanan ısırık oku kalbe vurmalı")
+	dogrula(c.ok_kontrol(ok, 50.0, Yon.SOL, arena, true) == c.Sonuc.KARSI_BLOK, "ayna (son anda açılsa da) onu durdurmalı")
+	ok.free()
+
+
+# Eşi henüz bloklanmamış ısırık okunda son an kurtarışı geçerli (kalkan geç döndüyse).
+func test_isirik_okunda_son_an_kurtarisi() -> void:
+	var c = _carpisma()
+	if c == null or not c.has_method("ok_kontrol"):
+		dogrula(false, "Carpisma.ok_kontrol yok")
+		return
+	var arena := Arena.new(Vector2(720, 720))
+	var ok := Ok.new()
+	ok.yon = Yon.SAG
+	ok.isirik = true
+	dogrula(c.ok_kontrol(ok, 79.0, Yon.SOL, arena) == c.Sonuc.DEVAM, "kalkan çizgisinde ters kalkan DEVAM")
+	dogrula(c.ok_kontrol(ok, 50.0, Yon.SAG, arena) == c.Sonuc.BLOK, "eşi bloklanmamış ısırık oku son anda bloklanmalı")
+	ok.free()
+
+
+# Isırık olmayan oklar eş kuralından etkilenmez.
+func test_normal_oka_es_kurali_islemez() -> void:
+	var c = _carpisma()
+	if c == null or not c.has_method("ok_kontrol"):
+		dogrula(false, "Carpisma.ok_kontrol yok")
+		return
+	var arena := Arena.new(Vector2(720, 720))
+	var ok := Ok.new()
+	ok.yon = Yon.SAG
+	ok.esi_bloklandi = true
+	dogrula(c.ok_kontrol(ok, 50.0, Yon.SAG, arena) == c.Sonuc.BLOK, "normal ok son anda dönen kalkanla bloklanmalı")
+	ok.free()
