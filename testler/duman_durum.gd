@@ -164,7 +164,7 @@ func _tekrar_yeni_akis_baslatir() -> void:
 func _adim_sayisi(ad: String) -> int:
 	for tanim in Saldirilar.LISTE:
 		if tanim["ad"] == ad:
-			return tanim["adimlar"].size()
+			return tanim.get("adimlar", []).size()  # Sağanaklı saldırıda adım sayısı rastgele.
 	return 999
 
 

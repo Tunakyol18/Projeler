@@ -261,11 +261,35 @@ func test_duz_varsayilan() -> void:
 	dogrula(eksi > sapmalar.size() * 0.3 and eksi < sapmalar.size() * 0.7, "iki yana da eğik gelmeli")
 
 
-func test_rastgele_adim_gecerli_yon() -> void:
-	var gelen := _yonler("FIRTINA", Yon.YUKARI, true)
-	dogrula(gelen.size() == 6, "Fırtına 6 adım olmalı, %d geldi" % gelen.size())
-	for yon in gelen:
-		dogrula(yon in Yon.HEPSI, "geçersiz yön: %s" % yon)
+# Kullanıcı (2026-12-06): Fırtına karışık taraflardan Yağmur'umsu sağanaklar: her sağanakta 2, 3
+# ya da 4 ok aynı taraftan hızlı hızlı gelir; taraf her sağanakta değişir; biraz uzun saldırı.
+func test_firtina_saganaklari() -> void:
+	var s = _betik(SALDIRI)
+	var tanim := _tanim("FIRTINA")
+	if s == null or tanim.is_empty():
+		return
+	var gorulen_boyutlar := {}
+	for tohum in 30:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = tohum
+		var adimlar: Array = s.ac(tanim, Yon.YUKARI, true, rng)
+		var saganaklar := []  # Her biri: aynı yönden ardışık adımlar
+		for adim in adimlar:
+			dogrula(adim["yon"] in Yon.HEPSI, "geçersiz yön: %s" % adim["yon"])
+			dogrula(adim["yol"] == OkYolu.ACILI, "Fırtına okları Yağmur gibi açılı gelmeli")
+			if saganaklar.is_empty() or saganaklar[-1][0]["yon"] != adim["yon"]:
+				saganaklar.append([])
+			saganaklar[-1].append(adim)
+		dogrula(saganaklar.size() == 6, "Fırtına 6 sağanak olmalı, %d geldi" % saganaklar.size())
+		dogrula(adimlar.size() >= 12, "Fırtına biraz uzun olmalı (en az 12 ok), %d" % adimlar.size())
+		for k in saganaklar.size():
+			var saganak: Array = saganaklar[k]
+			gorulen_boyutlar[saganak.size()] = true
+			dogrula(saganak.size() >= 2 and saganak.size() <= 4, "sağanak 2–4 ok olmalı, %d" % saganak.size())
+			for n in saganak.size() - 1:
+				dogrula(saganak[n]["carpan"] < saganak[-1]["carpan"] or k == saganaklar.size() - 1,
+					"sağanak içi oklar sağanaklar arasından sık gelmeli")
+	dogrula(gorulen_boyutlar.keys().size() == 3, "2, 3 ve 4 okluk sağanakların hepsi görülmeli, %s" % [gorulen_boyutlar.keys()])
 
 
 func test_bekleme_sinirlari() -> void:
@@ -366,17 +390,6 @@ func test_sure_varsayilan_1() -> void:
 		dogrula(adim.get("sure", -1.0) == 1.0, "süre çarpanı yazılmamış adımda 1.0 olmalı, %s geldi" % adim.get("sure"))
 
 
-func test_kusatma_yavas() -> void:
-	var s = _betik(SALDIRI)
-	var tanim := _tanim("KUSATMA")
-	if s == null or tanim.is_empty():
-		return
-	var adimlar: Array = s.ac(tanim, Yon.YUKARI, true, _rng())
-	dogrula(adimlar.size() == 8, "Kuşatma 8 adım olmalı, %d geldi" % adimlar.size())
-	for adim in adimlar:
-		dogrula(adim.get("sure", -1.0) == 2.0, "Kuşatma okları 2 kat yavaş olmalı")
-
-
 func test_gereken_gecikme() -> void:
 	var s = _betik(SALDIRI)
 	if s == null:
@@ -387,3 +400,35 @@ func test_gereken_gecikme() -> void:
 	dogrula(is_equal_approx(s.gereken_gecikme(6.0, Yon.SOL, tek), 0.0), "uzak varışta erteleme olmamalı")
 	var zincir := [{ "an": 5.0, "yon": Yon.SAG }, { "an": 5.25, "yon": Yon.ASAGI }]
 	dogrula(is_equal_approx(s.gereken_gecikme(5.1, Yon.SOL, zincir), 0.4), "iki okun da arkasına (5.5) itilmeli (0.4)")
+
+
+# Kullanıcı (2026-12-06): Kuşatma üç halde zorlaşır. Önce 1,5 kat yavaş ve az ok; sonra 2 kat yavaş
+# ve daha çok ok; en son daha da yavaş ama daha sık. Hal oyun saniyesine göre seçilir.
+func test_kusatma_halleri() -> void:
+	var s = _betik(SALDIRI)
+	var tanim := _tanim("KUSATMA")
+	if s == null or tanim.is_empty():
+		return
+	if not s.has_method("hal"):
+		dogrula(false, "Saldiri.hal yok")
+		return
+	var anlar := [60.0, 120.0, 180.0]
+	var onceki := { "adet": 0, "sure": 0.0, "yoldaki": 0.0 }
+	for i in anlar.size():
+		var t: float = anlar[i]
+		var adimlar: Array = s.hal(tanim, t)["adimlar"]
+		var sure: float = adimlar[0][2]
+		var bekleme: float = maxf(adimlar[0][1] * Zorluk.aralik(t), s.ASGARI_FARKLI_YON)
+		var yoldaki: float = Zorluk.varis_suresi(t) * sure * Arena.KALP_YOL_ORANI / bekleme
+		for adim in adimlar:
+			dogrula(is_equal_approx(adim[2], sure), "%.0f. sn: halin bütün okları aynı yavaşlıkta olmalı" % t)
+		if i == 0:
+			dogrula(is_equal_approx(sure, 1.5), "ilk hal 1,5 kat yavaş olmalı, %.2f" % sure)
+		elif i == 1:
+			dogrula(is_equal_approx(sure, 2.0), "ikinci hal 2 kat yavaş olmalı, %.2f" % sure)
+		dogrula(adimlar.size() > onceki["adet"], "%.0f. sn: ok sayısı artmalı (%d)" % [t, adimlar.size()])
+		dogrula(sure > onceki["sure"], "%.0f. sn: oklar daha yavaş olmalı (%.2f)" % [t, sure])
+		dogrula(yoldaki > onceki["yoldaki"], "%.0f. sn: aynı anda yoldaki ok artmalı (%.1f)" % [t, yoldaki])
+		onceki = { "adet": adimlar.size(), "sure": sure, "yoldaki": yoldaki }
+	dogrula(s.hal(tanim, 119.0)["adimlar"].size() == s.hal(tanim, 60.0)["adimlar"].size(), "119. sn'de hâlâ ilk hal")
+	dogrula(s.hal(_tanim("YAGMUR"), 200.0)["adimlar"] == _tanim("YAGMUR")["adimlar"], "halsiz saldırı değişmemeli")

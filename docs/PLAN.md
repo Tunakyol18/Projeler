@@ -418,9 +418,9 @@ tanımlı kaldığı için tüm yollarda aynıdır.
 | 2 | **Yağmur** | Seçilen tek taraftan, **açılı** yollarla (±30°, her ok rastgele açı) 8–10 ok (bekleme ~0,35); uyarılar o tarafa serpilir. Hepsi aynı vuruş yönünde (aralık sınırı 0,12 sn). | 0. sn |
 | 3 | **Girdap** | ~6 **sarmal** ok (1,5 kat yavaş); doğuş tarafları sırayla döner (üst, sağ, alt, sol…), her ok doğduğu yerin karşısından vurur. | 45. sn |
 | 4 | **Ping-Pong** | Oyun bir **eksen** seçer (yatay/dikey). **Duyuru:** o eksenin iki tarafında uyarı ışıkları sırayla, her biri bir sesle yanar; sırayı ve sayıyı (3–5, rastgele; tablet testinden sonra 5–8'den indirildi) bildirir. Duyuru bitince oklar **aynı sırayla** gelir. Duyuru sırasında yeni ok doğmaz. (Tablet testinden sonra, 2026-12-06) Duyuru ışıkları normal uyarının iki katı büyüklükte, hemen parlak yanıp sönen flaşlar; iki tarafın sesi perde 0,8 / 1,6. Sıra bilindiği için oklar hızlı: süre çarpanı 0,65 (~1,5 kat hızlı), bekleme çarpanı 0,45 → 0,25. | 45. sn |
-| 5 | **Kuşatma** | 60. sn'den **kolay hali**: 5 yavaş ok, daha geniş aralık (Claude'un kararı: bekleme 0,6, süre 2,0). **120. sn'den** sonra bugünkü tam hali (8 ok). İkisi aynı adla görünür. | 60 / 120 sn |
+| 5 | **Kuşatma** | Üç halde zorlaşır (kullanıcı, 2026-12-06; sayılar Claude'un): **60. sn** 5 ok, 1,5 kat yavaş, bekleme 0,65; **120. sn** 8 ok, 2 kat yavaş, bekleme 0,6; **180. sn** 12 ok, 3 kat yavaş, bekleme 0,6 (adillik sınırı 0,25 sn'ye iner). Aynı anda yoldaki ok ~3 → ~5 → ~7-8. Hepsi aynı adla görünür; tanımda `"haller"`, seçim `Saldiri.hal(tanim, t)`. | 60 / 120 / 180 sn |
 | 6 | **Aldatmaca** (yeni) | Eskisi çıkarıldı ("sevmedim"). **Yenisi (2026-12-06, §15), iki tur:** A tarafından ~3 kat yavaş bir ok (süre 3,2); o yolun **1/4'ündeyken** onu sollayan normal hızda 3 ok (ilki aynı taraftan). Hızlılar bitince karşıdan 2. yavaş ok çıkar; zamanı öyle ki 1. yavaş ok kalbe vardığında 2. yavaş ok yolun 1/4'ündedir ve o an 2. turun 3 hızlısı çıkar. Adımlara "çapa" eklendi: `[j, oran]` = j. ok yolun o kadarını alınca çık. **Sarı yalan söyler:** yavaş ok yoldayken sarı (önce varacak) yavaş oktadır (`"yalanci_sari"`), beyazlar önce çarpar ve beyaz kırılır. Yalan yalnızca Aldatmaca'nın kendi oklarını kapsar (`Ok.aldatmaca`). Her hızda zincir ve adillik testli. İlk sürüm (2,5 kat yavaş + 0,6 süreli 3–4 ok tek tur) tablette "çok zor" bulundu. | 60. sn |
-| 7 | **Fırtına** | Rastgele taraflardan düz oklar, tekli oklardan **~%20 hızlı** (süre çarpanı ~0,83). | 90. sn |
+| 7 | **Fırtına** | Karışık taraflardan **Yağmur'umsu sağanaklar** (kullanıcı, 2026-12-06; sayılar Claude'un): 6 sağanak, her biri **2, 3 ya da 4 ok** aynı taraftan hızlı hızlı (bekleme 0,35, Yağmur gibi ±30° açılı); taraf her sağanakta değişir, sağanaklar arası 0,9. Toplam 12–24 ok (biraz uzun). Tanımda `"saganak"`. Eski "~%20 hızlı oklar" fikri bunun yerine bırakıldı. | 90. sn |
 | 8 | ~~**Çifte Girdap**~~ | **Çıkarıldı** (kullanıcı, 2026-12-06: "sevmedim"; zorluğu ayarlansa da beğenilmedi). Ayna kalkanın yeri artık Kuşatma ve (Görev 4'ten sonra) Kıskaç. | - |
 
 Ağırlıklar (§11.6) korunur; yeni haller tablette denenip yeniden ayarlanır.
@@ -470,7 +470,9 @@ onaylanınca işaretlenir.
     da tamamlıyor (her tekrarda tam 6 ısırık); açmayan her hızda ölüyor.
     Kart sonrası 0,5 sn pay (kullanıcı, 2026-12-06): `"kart_sonrasi"` alanı, yalnızca Kıskaç'ta.
     Test çalıştırıcı artık dosya süzebilir: `calistir.gd -- test_akis test_saldiri`.
-  - Kuşatma kolay/tam ve Fırtına hızı — bekliyor.
+  - Kuşatma üç hali — kodlandı, tablet testi bekliyor (2026-12-06). Bölümde 1–2. hız ilk hal,
+    3. hız ikinci, 4. hız üçüncü (kademe saniyesi 0/60/120/180).
+  - Fırtına sağanakları — kodlandı, tablet testi bekliyor (2026-12-06).
 
 ## 14. 4. aşama — Bölümler (tasarım, 2026-12-06)
 

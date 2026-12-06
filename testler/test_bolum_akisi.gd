@@ -124,6 +124,20 @@ func test_hak_cifte_saldirilarda() -> void:
 				dogrula(olay["hak"] == beklenen, "%s kademesinde hak %s olmalı" % [ad, beklenen])
 
 
+# Kuşatma bölümü kademe saniyesine göre hal seçer: 1–2. hızda ilk hal, 3. hızda ikinci, 4. hızda
+# üçüncü (ok sayıları 5 / 8 / 12, her kademede 2 tekrar).
+func test_kusatma_kademeye_gore_hal() -> void:
+	var sayilar := {}
+	var kademe := -1
+	for olay in _calistir("KUSATMA"):
+		if olay["tur"] == "kademe":
+			kademe = olay["kademe"]
+			sayilar[kademe] = 0
+		elif olay["tur"] == "uyari":
+			sayilar[kademe] += 1
+	dogrula(sayilar.values() == [10, 10, 16, 24], "kademe başına ok sayısı [10, 10, 16, 24] olmalı, %s geldi" % [sayilar.values()])
+
+
 # Kıskaç bölümünde her tekrarın isim kartından hemen önce bir ayna kalkanı hakkı verilir.
 func test_kiskacta_her_tekrarda_hak() -> void:
 	var kart := 0

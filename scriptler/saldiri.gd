@@ -7,11 +7,20 @@ const ASGARI_FARKLI_YON := 0.25
 const ASGARI_AYNI_YON := 0.12
 
 
+# Saldırının t. saniyedeki hali: "haller"den t'ye ulaşılmış en sonuncusu tanımın üstüne yazılır.
+static func hal(tanim: Dictionary, t: float) -> Dictionary:
+	var sonuc := tanim
+	for h in tanim.get("haller", []):
+		if t >= h["den"]:
+			sonuc = tanim.merged(h, true)
+	return sonuc
+
+
 # Göreli yönleri A tarafı ve dönüş yönüne göre gerçek yönlere çevirir.
 # Yon değerleri saat yönünde sıralı olduğundan (üst, sağ, alt, sol) "bir sonraki" = +1.
 static func ac(tanim: Dictionary, a_tarafi: int, saat_yonu: bool, rng: RandomNumberGenerator) -> Array:
 	var sonuc := []
-	var adimlar: Array = tanim["adimlar"]
+	var adimlar: Array = _saganaklar(tanim["saganak"], rng) if tanim.has("saganak") else tanim["adimlar"]
 	if tanim.has("adet"):
 		adimlar = adimlar.slice(0, rng.randi_range(tanim["adet"][0], tanim["adet"][1]))
 	var yalanci_sari: bool = tanim.get("yalanci_sari", false)
@@ -37,6 +46,22 @@ static func ac(tanim: Dictionary, a_tarafi: int, saat_yonu: bool, rng: RandomNum
 		if isirik:  # Eş ok karşıdan, aynı sapmayla: iki ok tam 180° karşı, aynı doğru üzerinde.
 			sonuc[-1]["karsi"] = (yon + 2) % 4
 	return sonuc
+
+
+# Sağanaklı saldırının adımları: her sağanak bir öncekinden farklı rastgele bir taraftan
+# boyut[0]–boyut[1] ok; sağanak içi "ici", sağanağın son okundan sonra "arasi" bekleme çarpanı.
+static func _saganaklar(saganak: Dictionary, rng: RandomNumberGenerator) -> Array:
+	var adimlar := []
+	var onceki := -1
+	for i in saganak["sayi"]:
+		var taraf := rng.randi_range(0, 3)
+		while taraf == onceki:
+			taraf = rng.randi_range(0, 3)
+		onceki = taraf
+		var boyut := rng.randi_range(saganak["boyut"][0], saganak["boyut"][1])
+		for n in boyut:
+			adimlar.append([taraf, saganak["arasi"] if n == boyut - 1 else saganak["ici"]])
+	return adimlar
 
 
 # Yolu yazılmamış ok 0 ile ±ACILI_HAFIF arası rastgele açıyla gelir: aynı kenardan, farklı

@@ -183,7 +183,8 @@ func _serbest_ilerle(delta: float, t: float, olaylar: Array) -> void:
 # Verilen saldırıyı başlatır (isim kartı aşamasına geçer) ve "kart" olayını döner. Serbest bölüm
 # bunu havuzdan seçtiği saldırıyla çağırır; testler (ileride iki kişilik modda saldıran oyuncu)
 # doğrudan çağırabilir.
-func saldiri_kur(tanim: Dictionary, _t: float) -> Array:
+func saldiri_kur(tanim: Dictionary, t: float) -> Array:
+	tanim = Saldiri.hal(tanim, t)
 	aktif_ad = tanim["ad"]
 	_a_tarafi = _rng.randi_range(0, 3)
 	_adimlar = Saldiri.ac(tanim, _a_tarafi, _rng.randi_range(0, 1) == 0, _rng)

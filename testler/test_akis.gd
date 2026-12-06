@@ -16,7 +16,7 @@ func _akis() -> Object:
 func _adim_sayisi(ad: String) -> int:
 	for tanim in load("res://scriptler/saldirilar.gd").LISTE:
 		if tanim["ad"] == ad:
-			return tanim["adimlar"].size()
+			return tanim.get("adimlar", []).size()  # Sağanaklı saldırıda adım sayısı rastgele.
 	return -1
 
 

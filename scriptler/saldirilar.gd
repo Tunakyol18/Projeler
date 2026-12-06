@@ -19,6 +19,11 @@ class_name Saldirilar
 #   "isirik": true → Kıskaç ısırıkları: her adım bir ısırık; iki ok karşılıklı taraflardan tam 180°
 #             simetrik, aynı anda doğup aynı anda varır. Ayna açılmazsa ısırıklar sürer (oyuncu
 #             ölür); açılan ayna bitince saldırı biter (SaldiriAkisi.ayna_durumu).
+#   "saganak": { "sayi", "boyut": [en_az, en_cok], "ici", "arasi" } → "adimlar" yerine: "sayi" sağanak,
+#             her biri boyut kadar ok aynı (bir öncekinden farklı, rastgele) taraftan; sağanak içi
+#             bekleme çarpanı "ici", sağanaklar arası "arasi" (Fırtına).
+#   "haller": [{ "den": sn, ...alanlar }] → oyun saniyesi (bölümde kademe saniyesi) "den"e ulaşınca
+#             saldırının o alanları (ör. "adimlar") bununla değişir; en son ulaşılan hal geçerli.
 #   "kart_sonrasi": isim kartı bittikten sonra ilk oka kadar ek pay (sn); yazılmazsa 0 (Kıskaç'ta
 #                   oyuncu aynayı açabilsin diye).
 #   "ayna_sart": true → saldırı yalnızca ayna kalkanı hakkı varken havuza girer; bölümde her
@@ -57,10 +62,28 @@ const LISTE := [
 		],
 	},
 	{
+		# Kullanıcı (2026-12-06): üç halde zorlaşır, her halde daha yavaş, daha çok ve daha sık ok
+		# (aynı anda yoldaki ok ~3 → ~5 → ~7-8). Sıklık adillik sınırına (0,25 sn) kadar iner.
 		"ad": "KUSATMA", "giris": 60.0, "agirlik": 0.5, "cifte_kalkan": true,
-		"adimlar": [
-			[0, 0.35, 2.0], [2, 0.35, 2.0], [1, 0.35, 2.0], [3, 0.35, 2.0],
-			[0, 0.35, 2.0], [1, 0.35, 2.0], [2, 0.35, 2.0], [3, 0.35, 2.0],
+		"adimlar": [  # 60. sn: 1,5 kat yavaş, az ok, geniş aralık
+			[0, 0.65, 1.5], [2, 0.65, 1.5], [1, 0.65, 1.5], [3, 0.65, 1.5], [0, 0.65, 1.5],
+		],
+		"haller": [
+			{
+				"den": 120.0,  # 2 kat yavaş, daha çok ok
+				"adimlar": [
+					[0, 0.6, 2.0], [2, 0.6, 2.0], [1, 0.6, 2.0], [3, 0.6, 2.0],
+					[0, 0.6, 2.0], [1, 0.6, 2.0], [2, 0.6, 2.0], [3, 0.6, 2.0],
+				],
+			},
+			{
+				"den": 180.0,  # 3 kat yavaş ama en sık (0,25 sn) ve en çok ok
+				"adimlar": [
+					[0, 0.6, 3.0], [2, 0.6, 3.0], [1, 0.6, 3.0], [3, 0.6, 3.0],
+					[0, 0.6, 3.0], [1, 0.6, 3.0], [2, 0.6, 3.0], [3, 0.6, 3.0],
+					[0, 0.6, 3.0], [2, 0.6, 3.0], [3, 0.6, 3.0], [1, 0.6, 3.0],
+				],
+			},
 		],
 	},
 	{
@@ -75,8 +98,10 @@ const LISTE := [
 		],
 	},
 	{
-		"ad": "FIRTINA", "giris": 90.0, "agirlik": 1.0,
-		"adimlar": [[R, 0.5], [R, 0.5], [R, 0.5], [R, 0.5], [R, 0.5], [R, 0.5]],
+		# Kullanıcı (2026-12-06): karışık taraflardan Yağmur'umsu sağanaklar; 2, 3 ya da 4 ok aynı
+		# taraftan hızlı hızlı; biraz uzun (12–24 ok).
+		"ad": "FIRTINA", "giris": 90.0, "agirlik": 1.0, "yol": OkYolu.ACILI,
+		"saganak": { "sayi": 6, "boyut": [2, 4], "ici": 0.35, "arasi": 0.9 },
 	},
 ]
 
