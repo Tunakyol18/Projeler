@@ -23,7 +23,7 @@ Halka sayacının yerini saf `CifteKalkan` alır; oyun ona göre karşı kalkan�
 - Çarpışma mesafe + **vuruş yönü** (§7). Yol yalnızca çizimi değiştirir; varış süresi tüm yollarda aynı.
 - Adillik varışa ve vuruş yönüne göre: farklı yön ≥ **0,25 sn**, aynı yön ≥ **0,12 sn**. Tek istisna: hakla gelen Kıskaç'ın karşılıklı eş zamanlı çifti (§13.8).
 - Çifte kalkan: **40 blokta 1 hak** (en fazla 1, hak varken sayaç durur), açıkken **5 sn** veya karşı tarafta **3 blok** (önce olan), açılmazsa hak bir vuruşu yutar.
-- Açılı sapma en fazla **±30°**; sarmal **yarım tur**, kalkan yarıçapında tamamlanır.
+- Açılı sapma en fazla **±30°**; sarmal **yarım tur**, yolun yarısında (`SARMAL_BITIS_ORANI = 0.5`) tamamlanır; sarmal saldırıların süre çarpanı **1,5**.
 - Fırtına süre çarpanı **0,83**; Kuşatma kolay hali **5 ok, bekleme 0,6, süre 2,0**, tam hali **120. sn**'den; Kıskaç haksız aralığı **0,4 → 0,25 sn** (zorluk eğrisiyle, 180. sn'de taban).
 - Ayar sayıları kendi sınıfının başında `const` olarak durur (tek yer kuralı).
 - Adlar ve yorumlar Türkçe. Komutlar [CLAUDE.md](../CLAUDE.md)'deki gibi; her görev sonunda `calistir.gd` → `TUMU GECTI`, `duman_oyun.gd` → `DUMAN GECTI`, `duman_durum.gd` → `DUMAN DURUM GECTI`.

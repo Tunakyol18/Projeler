@@ -48,15 +48,76 @@ func test_kiskac_saat_yonu_tersi() -> void:
 	dogrula(gelen == beklenen, "Kıskaç (sağ, ters) %s olmalı, %s geldi" % [beklenen, gelen])
 
 
-func test_girdap_doner_ve_tersine_doner() -> void:
-	var beklenen := [Yon.YUKARI, Yon.SAG, Yon.ASAGI, Yon.SOL, Yon.YUKARI, Yon.SAG, Yon.YUKARI, Yon.SOL, Yon.ASAGI, Yon.SAG]
-	var gelen := _yonler("GIRDAP", Yon.YUKARI, true)
-	dogrula(gelen == beklenen, "Girdap (üst, saat yönü) %s olmalı, %s geldi" % [beklenen, gelen])
+func _yol_betigi() -> Script:
+	return load("res://scriptler/ok_yolu.gd") if ResourceLoader.exists("res://scriptler/ok_yolu.gd") else null
 
 
-func test_yagmur_tek_taraf() -> void:
-	var gelen := _yonler("YAGMUR", Yon.SOL, true)
-	dogrula(gelen == [Yon.SOL, Yon.SOL, Yon.SOL, Yon.SOL, Yon.SOL, Yon.SOL], "Yağmur soldan 6 ok olmalı, %s geldi" % [gelen])
+func test_yagmur_acili() -> void:
+	var s = _betik(SALDIRI)
+	var y = _yol_betigi()
+	var tanim := _tanim("YAGMUR")
+	if s == null or tanim.is_empty():
+		return
+	if y == null:
+		dogrula(false, "OkYolu yok")
+		return
+	var adimlar: Array = s.ac(tanim, Yon.SOL, true, _rng())
+	dogrula(adimlar.size() == 9, "Yağmur 9 ok olmalı, %d geldi" % adimlar.size())
+	var sapmalar := {}
+	for adim in adimlar:
+		dogrula(adim["yon"] == Yon.SOL, "Yağmur okları hep soldan vurmalı")
+		dogrula(adim.get("yol", -1) == y.ACILI, "Yağmur okları açılı yoldan gelmeli")
+		dogrula(absf(adim.get("sapma", 99.0)) <= y.ACILI_AZAMI + 0.0001, "Yağmur sapması ±30° içinde olmalı, %s" % adim.get("sapma"))
+		sapmalar[snappedf(adim.get("sapma", 0.0), 0.001)] = true
+	dogrula(sapmalar.size() >= 2, "Yağmur okları farklı açılardan gelmeli")
+
+
+func test_girdap_sarmal() -> void:
+	var s = _betik(SALDIRI)
+	var y = _yol_betigi()
+	var tanim := _tanim("GIRDAP")
+	if s == null or tanim.is_empty():
+		return
+	if y == null:
+		dogrula(false, "OkYolu yok")
+		return
+	var saat: Array = s.ac(tanim, Yon.YUKARI, true, _rng())
+	var yonler := saat.map(func(adim): return adim["yon"])
+	var beklenen := [Yon.YUKARI, Yon.SAG, Yon.ASAGI, Yon.SOL, Yon.YUKARI, Yon.SAG]
+	dogrula(yonler == beklenen, "Girdap (üst, saat yönü) %s olmalı, %s geldi" % [beklenen, yonler])
+	for adim in saat:
+		dogrula(adim.get("yol", -1) == y.SARMAL, "Girdap okları sarmal olmalı")
+		dogrula(is_equal_approx(adim.get("sure", -1.0), 1.5), "Girdap okları 1,5 kat yavaş olmalı, %s geldi" % adim.get("sure"))
+		dogrula(is_equal_approx(adim.get("sapma", 0.0), -PI), "saat yönünde sapma -PI olmalı")
+	for adim in s.ac(tanim, Yon.YUKARI, false, _rng()):
+		dogrula(is_equal_approx(adim.get("sapma", 0.0), PI), "saat yönü tersinde sapma PI olmalı")
+
+
+func test_cifte_girdap_sarmal_yavas() -> void:
+	var s = _betik(SALDIRI)
+	var y = _yol_betigi()
+	var tanim := _tanim("CIFTE_GIRDAP")
+	if s == null or tanim.is_empty() or y == null:
+		return
+	var adimlar: Array = s.ac(tanim, Yon.SAG, true, _rng())
+	var yonler := adimlar.map(func(adim): return adim["yon"])
+	dogrula(yonler == [Yon.SAG, Yon.SOL, Yon.SAG, Yon.SOL, Yon.SAG, Yon.SOL, Yon.SAG, Yon.SOL], "Çifte Girdap karşılıklı iki taraftan sırayla gelmeli, %s geldi" % [yonler])
+	for adim in adimlar:
+		dogrula(adim.get("yol", -1) == y.SARMAL, "Çifte Girdap okları sarmal olmalı")
+		dogrula(is_equal_approx(adim.get("sure", -1.0), 1.5), "Çifte Girdap okları 1,5 kat yavaş olmalı")
+
+
+func test_duz_varsayilan() -> void:
+	var s = _betik(SALDIRI)
+	var y = _yol_betigi()
+	var tanim := _tanim("KUSATMA")
+	if s == null or tanim.is_empty():
+		return
+	if y == null:
+		dogrula(false, "OkYolu yok")
+		return
+	for adim in s.ac(tanim, Yon.YUKARI, true, _rng()):
+		dogrula(adim.get("yol", -1) == y.DUZ and adim.get("sapma", 99.0) == 0.0, "yol yazılmamış saldırıda oklar düz olmalı")
 
 
 func test_rastgele_adim_gecerli_yon() -> void:

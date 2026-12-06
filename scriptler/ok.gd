@@ -9,7 +9,9 @@ const UZUNLUK_ORANI := 0.07
 const KALINLIK_ORANI := 0.008
 const UC_ORANI := 0.022
 
-var yon: int = Yon.YUKARI
+var yon: int = Yon.YUKARI  # Vuruş yönü: çarpışma ve adillik buna bakar.
+var yol: int = OkYolu.DUZ
+var sapma := 0.0           # Yolun açı farkı (radyan), bkz. OkYolu.
 var oran: float = 1.0
 var varis_suresi: float = 1.6
 var siradaki_mi := false:  # Kalbe ilk varacak ok sarı çizilir.
@@ -42,14 +44,19 @@ func mesafe(arena: Arena) -> float:
 	return oran * arena.dogma_yaricapi
 
 
+# Ekrandaki açısı: vuruş yönü + yolun o andaki kayması.
+func aci() -> float:
+	return Yon.aci(yon) + OkYolu.kayma(yol, sapma, oran)
+
+
 func konum(arena: Arena) -> Vector2:
-	return arena.merkez + Yon.vektor(yon) * mesafe(arena)
+	return arena.merkez + Vector2.from_angle(aci()) * mesafe(arena)
 
 
 # Ekrandaki yerini ve boyutunu arenaya göre günceller. Ucu (0,0) noktasıdır ve merkeze bakar.
 func guncelle(arena: Arena) -> void:
 	position = konum(arena)
-	rotation = Yon.aci(yon) + PI
+	rotation = aci() + PI
 	if not is_equal_approx(_kisa_kenar, arena.kisa_kenar):
 		_kisa_kenar = arena.kisa_kenar
 		queue_redraw()

@@ -2,7 +2,7 @@ class_name SaldiriAkisi
 extends RefCounted
 
 # Oyunun ok akışını zamanlar: serbest bölüm (rastgele tekli oklar) → isim kartı → saldırı → ...
-# Olay üretir, ok üretmez: { "tur": "uyari", "yon": int, "sure": float } ve
+# Olay üretir, ok üretmez: { "tur": "uyari", "yon": int, "sure": float, "yol": int, "sapma": float } ve
 # { "tur": "kart", "ad": String }. Zaman yalnızca ilerle() ile akar; oyun duraklayınca akış da durur.
 # Adillik varışa göre: bir okun kalbe varışı yoldaki bir okun varışına sınır altında yakınsa
 # (farklı yön 0,25 / aynı yön 0,12 sn) o okun doğuşu gerektiği kadar ertelenir.
@@ -62,13 +62,13 @@ func ilerle(delta: float, t: float) -> Array:
 
 # Oku şimdi doğurmayı dener. Varışı adilse olayı ekler ve 0 döner; değilse gereken
 # ertelemeyi döner (olay eklenmez).
-func _uyari_dene(yon: int, sure: float, t: float, olaylar: Array) -> float:
+func _uyari_dene(yon: int, sure: float, t: float, olaylar: Array, yol := OkYolu.DUZ, sapma := 0.0) -> float:
 	var varis := _saat + UYARI_SURESI + Zorluk.varis_suresi(t) * sure * Arena.KALP_YOL_ORANI
 	var gecikme := Saldiri.gereken_gecikme(varis, yon, _varislar)
 	if gecikme > 0.0:
 		return gecikme
 	_varislar.append({ "an": varis, "yon": yon })
-	olaylar.append({ "tur": "uyari", "yon": yon, "sure": sure })
+	olaylar.append({ "tur": "uyari", "yon": yon, "sure": sure, "yol": yol, "sapma": sapma })
 	return 0.0
 
 
@@ -99,7 +99,7 @@ func _saldiri_ilerle(delta: float, t: float, olaylar: Array) -> void:
 	_sayac -= delta
 	while _sayac <= 0.0 and _adim_no < _adimlar.size():
 		var adim: Dictionary = _adimlar[_adim_no]
-		var gecikme := _uyari_dene(adim["yon"], adim["sure"], t, olaylar)
+		var gecikme := _uyari_dene(adim["yon"], adim["sure"], t, olaylar, adim["yol"], adim["sapma"])
 		if gecikme > 0.0:
 			_sayac = gecikme
 			break

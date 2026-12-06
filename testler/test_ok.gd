@@ -87,3 +87,33 @@ func test_kalan_sure() -> void:
 	ok.oran = Arena.KALP_VARIS_ORANI
 	dogrula(is_equal_approx(ok.kalan_sure(), 0.0), "kalp yarıçapında kalan süre 0 olmalı, %s geldi" % ok.kalan_sure())
 	ok.free()
+
+
+func test_sarmal_karsidan_dogar() -> void:
+	var ok = _ok(Yon.SAG, 1.6)
+	if ok == null:
+		return
+	var arena := Arena.new(Vector2(720, 720))
+	ok.set("yol", load("res://scriptler/ok_yolu.gd").SARMAL)
+	ok.set("sapma", PI)
+	ok.oran = 1.0
+	var konum: Vector2 = ok.konum(arena)
+	dogrula(konum.distance_to(arena.dogma_noktasi(Yon.SOL)) < 0.01, "sarmal ok vuracağı tarafın karşısında doğmalı, %s geldi" % konum)
+	ok.free()
+
+
+func test_acili_ok_merkeze_bakar() -> void:
+	var ok = _ok(Yon.SAG, 1.6)
+	if ok == null:
+		return
+	var arena := Arena.new(Vector2(720, 720))
+	ok.set("yol", load("res://scriptler/ok_yolu.gd").ACILI)
+	ok.set("sapma", 0.4)
+	ok.oran = 0.7
+	ok.guncelle(arena)
+	var beklenen := wrapf(Yon.aci(Yon.SAG) + 0.4 + PI, -PI, PI)
+	dogrula(is_equal_approx(wrapf(ok.rotation, -PI, PI), beklenen), "açılı ok merkeze bakmalı (%.3f), %.3f geldi" % [beklenen, ok.rotation])
+	var konum: Vector2 = ok.konum(arena)
+	var yon_vektoru := (arena.merkez - konum).normalized()
+	dogrula(yon_vektoru.is_equal_approx(Vector2.from_angle(ok.rotation)), "açılı okun ucu merkeze doğrulmalı")
+	ok.free()

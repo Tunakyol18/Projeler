@@ -20,8 +20,20 @@ static func ac(tanim: Dictionary, a_tarafi: int, saat_yonu: bool, rng: RandomNum
 			var kayma := goreli if saat_yonu else (4 - goreli) % 4
 			yon = (a_tarafi + kayma) % 4
 		var sure := float(adim[2]) if adim.size() > 2 else 1.0
-		sonuc.append({ "yon": yon, "carpan": float(adim[1]), "sure": sure })
+		var yol: int = tanim.get("yol", OkYolu.DUZ)
+		sonuc.append({ "yon": yon, "carpan": float(adim[1]), "sure": sure, "yol": yol, "sapma": _sapma(yol, saat_yonu, rng) })
 	return sonuc
+
+
+# Açılı ok her seferinde rastgele bir açıdan; sarmal ok saldırının dönüş yönünde yarım tur
+# (ekranda y aşağı olduğundan artan açı saat yönüdür: -PI → 0).
+static func _sapma(yol: int, saat_yonu: bool, rng: RandomNumberGenerator) -> float:
+	match yol:
+		OkYolu.ACILI:
+			return rng.randf_range(-OkYolu.ACILI_AZAMI, OkYolu.ACILI_AZAMI)
+		OkYolu.SARMAL:
+			return -PI if saat_yonu else PI
+	return 0.0
 
 
 # Yeni okun kalbe varışı, yoldaki okların varışlarından biriyle sınır altında yakınsa

@@ -383,9 +383,10 @@ tanımlı kaldığı için tüm yollarda aynıdır.
 - **Düz:** bugünkü gibi (kayma 0).
 - **Açılı (Yağmur):** ok, vuruş yönünden en fazla **±30°** sapmış bir noktada doğar ve düz bir
   çizgiyle merkeze iner (kayma sabit). Kalkan yayı ±45° olduğu için ok görünür olarak kalkana çarpar.
-- **Sarmal (Girdap, Çifte Girdap):** ok vuruş yönünün **karşısında** doğar ve kalbe yaklaşırken
-  **yarım tur** döner (kayma ±180° → 0). Dönüş yönü saldırının dönüş yönüdür. (Claude'un kararı)
-  Dönüş kalkan yarıçapına varınca tamamlanır; böylece ok kalkana dik çarpar.
+- **Sarmal (Girdap, Çifte Girdap):** ok vuruş yönünün **karşısında** doğar ve **yarım tur**
+  döner (kayma ±180° → 0). Dönüş yönü saldırının dönüş yönüdür. (Tablet testinden sonra,
+  kullanıcı "fazla zor" dedi, 2026-12-06) Dönüş **yolun yarısında** tamamlanır, kalanını düz
+  gelir; sarmal okların süre çarpanı **1,5** (daha yavaş).
 - Uyarı parıltısı okun **gerçekten doğduğu noktada** yanar (Aldatmaca hariç). Doğma çemberi
   kısa kenarın %45'i olduğundan her açıdaki nokta ekranın içindedir.
 - Sarı "sıradaki ok" oran/varış süresine göre çalıştığından tüm yollarda aynen geçerli.
@@ -395,12 +396,12 @@ tanımlı kaldığı için tüm yollarda aynıdır.
 |---|---|---|---|
 | 1 | **Kıskaç** | "Isırıklar": her ısırıkta **iki ok aynı anda doğar**, ~3–4 ısırık (~8 ok). Hak yoksa ve çifte kalkan kapalıysa oklar arka arkaya varır (aralık 0,4 sn'den zorluk eğrisiyle 180. sn'de 0,25 sn'ye); sarı ok sırayı gösterir. Hak varsa ya da çifte kalkan açıksa ısırık **karşılıklı iki taraftan aynı anda** varır: ya çifte kalkan açılır ya da hak bir oku yutar. Hak durumu **her ısırığın doğuşunda** yeniden bakılır; açık çifte kalkan ancak kalan süresi çiftin varışına yetiyorsa ve kalan blok hakkı yoldaki karşılıklı çiftlerden fazlaysa "açık" sayılır. | 0. sn |
 | 2 | **Yağmur** | Seçilen tek taraftan, **açılı** yollarla (±30°, her ok rastgele açı) 8–10 ok (bekleme ~0,35); uyarılar o tarafa serpilir. Hepsi aynı vuruş yönünde (aralık sınırı 0,12 sn). | 0. sn |
-| 3 | **Girdap** | ~6 **sarmal** ok; doğuş tarafları sırayla döner (üst, sağ, alt, sol…), her ok doğduğu yerin karşısından vurur. | 45. sn |
+| 3 | **Girdap** | ~6 **sarmal** ok (1,5 kat yavaş); doğuş tarafları sırayla döner (üst, sağ, alt, sol…), her ok doğduğu yerin karşısından vurur. | 45. sn |
 | 4 | **Ping-Pong** | Oyun bir **eksen** seçer (yatay/dikey). **Duyuru:** o eksenin iki tarafında uyarı ışıkları sırayla, her biri bir sesle yanar; sırayı ve sayıyı (5–8, rastgele) bildirir. Duyuru bitince oklar **aynı sırayla** gelir (bugünkü hızlanan ritimle). Duyuru sırasında yeni ok doğmaz. | 45. sn |
 | 5 | **Kuşatma** | 60. sn'den **kolay hali**: 5 yavaş ok, daha geniş aralık (Claude'un kararı: bekleme 0,6, süre 2,0). **120. sn'den** sonra bugünkü tam hali (8 ok). İkisi aynı adla görünür. | 60 / 120 sn |
 | 6 | **Aldatmaca** | Düz oklar; ama uyarı ışığı okun **tam karşı tarafında** yanar (tüm oklarda). Kural isim kartıyla bildirilir. | 90. sn |
 | 7 | **Fırtına** | Rastgele taraflardan düz oklar, tekli oklardan **~%20 hızlı** (süre çarpanı ~0,83). | 90. sn |
-| 8 | **Çifte Girdap** | **Sarmal** oklar sırayla **karşılıklı iki taraftan** doğar (iki kollu girdap), ~8 ok, giderek hızlanır. | 150. sn |
+| 8 | **Çifte Girdap** | **Sarmal** oklar (1,5 kat yavaş) sırayla **karşılıklı iki taraftan** doğar (iki kollu girdap), ~8 ok, giderek hızlanır. | 150. sn |
 
 Ağırlıklar (§11.6) korunur; yeni haller tablette denenip yeniden ayarlanır.
 
@@ -433,6 +434,6 @@ Ayrıntılı adımlar: [UYGULAMA_PLANI_3.md](UYGULAMA_PLANI_3.md). Her adım tab
 onaylanınca işaretlenir.
 
 - [x] Adım 1 — Çifte kalkan + hak — 2026-12-06
-- [ ] Adım 2 — Ok yolları
+- [x] Adım 2 — Ok yolları — 2026-12-06 (kullanıcı: Girdap hissi ileride daha iyileştirilebilir)
 - [ ] Adım 3 — Uyarı türleri
 - [ ] Adım 4 — Kıskaç, Kuşatma, Fırtına
