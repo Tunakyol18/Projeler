@@ -10,15 +10,24 @@ func _ses_betigi() -> Script:
 	return load(BETIK)
 
 
-func test_tum_sesler_var() -> void:
+# Kullanıcı kararı (2026-12-06): ses efektlerinin hepsi kaldırıldı, daha profesyonel bir çözüm
+# gelecek. Ayarlar ve oyundaki Ses.cal çağrıları yer tutucu olarak kalır; çalacak ses yok.
+func test_ses_efekti_yok() -> void:
 	var s = _ses_betigi()
 	if s == null:
 		return
-	for ad in ["blok", "olum", "halka", "tik"]:
-		dogrula(s.SESLER.has(ad), "'%s' sesi tanımlı olmalı" % ad)
-	for ad in s.SESLER:
-		var yol: String = s.SESLER[ad].get("dosya", "")
-		dogrula(ResourceLoader.exists(yol), "'%s' için dosya yok: %s" % [ad, yol])
+	dogrula(s.SESLER.is_empty(), "tanımlı ses kalmamalı, %d var" % s.SESLER.size())
+	dogrula(not DirAccess.dir_exists_absolute("res://sesler"), "sesler/ klasörü kaldırılmalı")
+
+
+func test_sessiz_cal_hata_vermez() -> void:
+	var ses = ornek_olustur(BETIK)
+	if ses == null:
+		return
+	ses.cal("blok")
+	ses.cal(ses.ok_sesi_adi())
+	dogrula(true, "")
+	ses.free()
 
 
 func test_bos_oynatici_secilir() -> void:
@@ -36,17 +45,12 @@ func test_hepsi_doluysa_en_eskisi() -> void:
 	dogrula(s.oynatici_sec([true, true, true, true], 2) == 2, "hepsi doluysa en eski (2) kesilmeli")
 
 
-# Ok sesi ayarlardan seçilir (rüzgar / savurma); Girdap'ın sesi sabit.
+# Ok sesi ayarı (rüzgar / savurma) yeni sesler gelene kadar yalnızca kaydedilir.
 func test_ok_sesleri_tanimli() -> void:
 	var s = _ses_betigi()
 	if s == null:
 		return
 	dogrula("OK_SESLERI" in s and s.OK_SESLERI == ["ruzgar", "savurma"], "ok sesleri rüzgar ve savurma olmalı")
-	for ad in ["fiyuv_ruzgar", "fiyuv_savurma", "fiyuv_girdap"]:
-		dogrula(s.SESLER.has(ad), "'%s' sesi tanımlı olmalı" % ad)
-		if s.SESLER.has(ad):
-			dogrula(s.SESLER[ad].get("hacim_db", 0.0) < 0.0, "'%s' blok sesinden kısık olmalı" % ad)
-			dogrula(s.SESLER[ad].get("oynama", 0.0) > 0.0, "'%s' perdesi her okta biraz değişmeli" % ad)
 
 
 func test_ok_sesi_secimi() -> void:
@@ -84,10 +88,3 @@ func test_perde_oynamasi() -> void:
 	dogrula(is_equal_approx(s.perde_sec(1.0, 0.1, 0.0), 0.9), "en düşük perde 0,9 olmalı")
 	dogrula(is_equal_approx(s.perde_sec(1.0, 0.1, 1.0), 1.1), "en yüksek perde 1,1 olmalı")
 	dogrula(is_equal_approx(s.perde_sec(1.5, 0.0, 0.7), 1.5), "oynama yoksa perde sabit kalmalı")
-
-
-func test_havuz_fiyuvlara_yeter() -> void:
-	var s = _ses_betigi()
-	if s == null:
-		return
-	dogrula(s.HAVUZ_BOYUTU >= 8, "art arda fiyuvlar blok sesini kesmesin diye havuz en az 8 olmalı")

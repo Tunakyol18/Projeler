@@ -1,29 +1,13 @@
 extends Node
 
-# Ses efektleri. Konumsal olmayan küçük bir oynatıcı havuzu kullanır; böylece art arda
-# gelen sesler birbirini kesmez. Hepsi doluysa en eski çalan kesilir.
-# Ayarlar (PLAN.md §16): açık/kapalı, düzey (0–1) ve ok sesi Kayit'tan okunur.
+# Ses efektleri. Kullanıcı kararı (2026-12-06): tüm ses dosyaları kaldırıldı; sesler daha
+# profesyonel bir çözümle yeniden yapılacak. Oyundaki Ses.cal("...") çağrıları ve ayarlar
+# (açık/kapalı, düzey, ok sesi; PLAN.md §16) yer tutucu olarak kalır: SESLER boşken hiçbir şey
+# çalmaz. Yeni ses eklemek için SESLER'e { "dosya", "perde", (isteğe bağlı) "hacim_db",
+# "oynama" } satırı yazmak yeter. Oynatıcı havuzu art arda gelen seslerin birbirini kesmemesi için.
 
-const HAVUZ_BOYUTU := 8  # Her ok doğarken fiyuv çalar; art arda gelenler blok sesini kesmesin.
-
-# Ayrı halka sesi dosyası yok: blok sesi farklı perdelerle kullanılıyor.
-# İsteğe bağlı alanlar: "hacim_db" (0 = tam ses, eksi = kısık), "oynama" (perde her çalışta
-# ± bu oranda rastgele değişir; art arda çalan ses tekdüze duyulmasın).
-# fiyuv sesleri araclar/ses_uret.py ile kodla üretilir (kullanıcı tablette dinleyip seçti);
-# ok sesi ayarlardan seçilir (OK_SESLERI), Girdap'ınki sabit.
-const SESLER := {
-	"blok": { "dosya": "res://sesler/blok.wav", "perde": 1.0 },
-	"olum": { "dosya": "res://sesler/olum.wav", "perde": 1.0 },
-	"halka": { "dosya": "res://sesler/blok.wav", "perde": 0.6 },
-	"halka_kazan": { "dosya": "res://sesler/blok.wav", "perde": 1.5 },
-	"tik": { "dosya": "res://sesler/tik.wav", "perde": 1.0 },
-	"cifte_ac": { "dosya": "res://sesler/blok.wav", "perde": 1.25 },
-	"duyuru_a": { "dosya": "res://sesler/tik.wav", "perde": 0.8 },
-	"duyuru_b": { "dosya": "res://sesler/tik.wav", "perde": 1.6 },
-	"fiyuv_ruzgar": { "dosya": "res://sesler/fiyuv_ruzgar.wav", "perde": 1.0, "hacim_db": -8.0, "oynama": 0.12 },
-	"fiyuv_savurma": { "dosya": "res://sesler/fiyuv_savurma.wav", "perde": 1.0, "hacim_db": -8.0, "oynama": 0.12 },
-	"fiyuv_girdap": { "dosya": "res://sesler/fiyuv_girdap.wav", "perde": 1.0, "hacim_db": -7.0, "oynama": 0.08 },
-}
+const HAVUZ_BOYUTU := 8
+const SESLER := {}
 
 const OK_SESLERI := ["ruzgar", "savurma"]
 const SESSIZ_DB := -80.0

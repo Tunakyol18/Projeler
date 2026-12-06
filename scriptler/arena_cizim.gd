@@ -8,6 +8,10 @@ const HALKA_NOKTA_SAYISI := 64
 
 var arena: Arena
 var halka_var := false
+var kalp_gorunur := true:  # Kaybetme canlandırması kalbi devralırken gizlenir.
+	set(deger):
+		kalp_gorunur = deger
+		queue_redraw()
 var _halka_belirme := 1.0   # 0→1: halka yeni kazanılınca büyüyerek belirir
 var _kirilma := 1.0         # 0→1: halka kırılınca genişleyip kaybolur (1 = efekt yok)
 var _halka_tween: Tween
@@ -16,13 +20,6 @@ var _halka_tween: Tween
 func ayarla(arena_: Arena) -> void:
 	arena = arena_
 	queue_redraw()
-
-
-# Kalbe ok değdiğinde (ölüm) kısa bir yanıp sönme.
-func yanip_son() -> void:
-	var tween := create_tween()
-	modulate.a = 0.2
-	tween.tween_property(self, "modulate:a", 1.0, 0.3)
 
 
 func halka_kazanildi() -> void:
@@ -65,7 +62,8 @@ func _kirilma_ayarla(deger: float) -> void:
 func _draw() -> void:
 	if arena == null:
 		return
-	draw_colored_polygon(_kalp_noktalari(arena.merkez, arena.kalp_yaricapi), Tema.renk("kalp"))
+	if kalp_gorunur:
+		draw_colored_polygon(kalp_noktalari(arena.merkez, arena.kalp_yaricapi), Tema.renk("kalp"))
 	var kalinlik := arena.kisa_kenar * HALKA_KALINLIK_ORANI
 	var renk := Tema.renk("halka")
 	if halka_var:
@@ -76,7 +74,7 @@ func _draw() -> void:
 
 
 # Klasik parametrik kalp eğrisi; en geniş yeri ~17 birim olduğundan yarıçapa ölçeklenir.
-func _kalp_noktalari(merkez: Vector2, yaricap: float) -> PackedVector2Array:
+func kalp_noktalari(merkez: Vector2, yaricap: float) -> PackedVector2Array:
 	var noktalar := PackedVector2Array()
 	var olcek := yaricap / 17.0
 	for i in KALP_NOKTA_SAYISI:

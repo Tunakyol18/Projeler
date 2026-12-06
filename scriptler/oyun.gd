@@ -10,7 +10,8 @@ const TUS_YONLERI := {
 	KEY_DOWN: Yon.ASAGI, KEY_S: Yon.ASAGI,
 	KEY_LEFT: Yon.SOL, KEY_A: Yon.SOL,
 }
-const BITIS_GECIKMESI := 0.5
+const BITIS_GECIKMESI := 0.5  # Bölüm tamamlanınca bitiş ekranına kadar.
+const KAYBETME_SONRASI := 0.15  # Kaybetme canlandırması (TV kapanması) bittikten sonra bitiş ekranına kadar.
 const GERI_SAYIM_ADIMI := 0.6
 const GUVENLI_ALAN_KONTROL_ARALIGI := 0.5
 const GERI_TUSU_TEKRAR_MS := 250
@@ -43,6 +44,7 @@ var _son_geri_tusu_ms := -100000
 @onready var bitis_ekrani: Control = $Arayuz/BitisEkrani
 @onready var ayarlar_ekrani: Control = $Arayuz/AyarlarEkrani
 var efektler: Node2D  # Blok kıvılcımları ve ok parçaları (kalkanın üstünde çizilir).
+var kaybetme: Kaybetme  # Kaybetme canlandırması (en üstte çizilir).
 
 
 func _ready() -> void:
@@ -50,6 +52,9 @@ func _ready() -> void:
 	efektler = preload("res://scriptler/efektler.gd").new()
 	add_child(efektler)
 	move_child(efektler, kalkan.get_index() + 1)
+	kaybetme = Kaybetme.new()
+	add_child(kaybetme)
+	move_child(kaybetme, efektler.get_index() + 1)
 	RenderingServer.set_default_clear_color(Tema.renk("arka_plan"))
 	Tema.degisti.connect(_tema_degisti)
 	get_viewport().size_changed.connect(_ekran_degisti)
@@ -208,10 +213,12 @@ func oyunu_bitir() -> void:
 	Ses.cal("olum")
 	uretici.durdur()
 	_oklari_temizle()
-	arena_cizim.yanip_son()
+	_kaybetmeyi_baslat()
 	var yeni_rekor: bool = Kayit.rekor_dene(skor)
-	await get_tree().create_timer(BITIS_GECIKMESI).timeout
-	if durum == Durum.BITTI:
+	var no := _geri_sayim_no
+	await get_tree().create_timer(Kaybetme.TOPLAM + KAYBETME_SONRASI).timeout
+	if no == _geri_sayim_no and durum == Durum.BITTI:
+		_goruntuyu_duzelt()
 		bitis_ekrani.goster(skor, Kayit.rekor, yeni_rekor)
 
 
@@ -222,11 +229,32 @@ func _bolum_bitir(tamam: bool) -> void:
 	uretici.durdur()
 	_oklari_temizle()
 	if not tamam:
-		arena_cizim.yanip_son()
+		_kaybetmeyi_baslat()
 	var no := _geri_sayim_no
-	await get_tree().create_timer(BITIS_GECIKMESI).timeout
+	await get_tree().create_timer(BITIS_GECIKMESI if tamam else Kaybetme.TOPLAM + KAYBETME_SONRASI).timeout
 	if no == _geri_sayim_no and durum == Durum.BITTI:
+		_goruntuyu_duzelt()
 		bitis_ekrani.bolum_goster(tr("SALDIRI_" + bolum_adi), bolum_kademe, tamam)
+
+
+# Kalbe ok değdi: kalp canlandırmaya geçer, sarsıntı ve TV kapanması _process'te uygulanır.
+func _kaybetmeyi_baslat() -> void:
+	arena_cizim.kalp_gorunur = false
+	kaybetme.baslat(arena_cizim.kalp_noktalari(arena.merkez, arena.kalp_yaricapi), arena.merkez,
+		arena.kisa_kenar, get_viewport_rect().size / 2.0)
+
+
+# Sarsıntı/ezilme dönüşümü oyun görüntüsüne ve arayüz katmanına (HUD da TV ile kapansın).
+func _donusum_uygula(donusum: Transform2D) -> void:
+	get_viewport().canvas_transform = donusum
+	$Arayuz.transform = donusum
+
+
+# Bitiş ekranından önce ve sahne temizlenirken: görüntü eski haline döner. Kapanmış TV, bitiş
+# ekranı gelene kadar kapalı kalır (canlandırma bitince dönüşüm olduğu gibi bırakılır).
+func _goruntuyu_duzelt() -> void:
+	kaybetme.durdur()
+	_donusum_uygula(Transform2D.IDENTITY)
 
 
 # Yarıda bırakılan koşunun (pause'dan Menü/Tekrar) skoru da rekora sayılır (bölümler sayılmaz).
@@ -236,6 +264,8 @@ func _yarim_kosuyu_kaydet() -> void:
 
 
 func _sahneyi_temizle() -> void:
+	_goruntuyu_duzelt()
+	arena_cizim.kalp_gorunur = true
 	uretici.durdur()
 	_oklari_temizle()
 	kalkan.sifirla()
@@ -352,6 +382,9 @@ func _process(delta: float) -> void:
 	if _guvenli_alan_sayaci >= GUVENLI_ALAN_KONTROL_ARALIGI:
 		_guvenli_alan_sayaci = 0.0
 		_guvenli_alani_uygula(float(get_window().size.y) / get_viewport_rect().size.y)
+	if kaybetme.calisiyor:
+		kaybetme.ilerle(delta)
+		_donusum_uygula(kaybetme.donusum())
 	if durum != Durum.OYUN:
 		return
 	var onceki_sure := gecen_sure

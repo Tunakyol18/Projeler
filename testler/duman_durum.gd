@@ -38,6 +38,8 @@ func _calistir() -> void:
 		await _kademede_hak_verilir()
 		_bolumden_sonra_ana_oyun_temiz()
 		await _bolum_bitince_geri_tusu()
+	if sahne.has_method("oyunu_bitir"):
+		await _kaybedince_tv_kapanir_sonra_sifirlanir()
 	else:
 		_dogrula(false, "oyunda bölüm modu yok (bolumu_baslat)")
 	if sahne.has_method("ayarlari_ac"):
@@ -218,7 +220,7 @@ func _bolum_vurulunca_biter_ve_bu_hizdan_tekrar() -> void:
 		await create_timer(0.1).timeout
 		bekleme += 0.1
 	_dogrula(sahne.durum == Durum.BITTI, "kalkan hiç dönmezse bölüm bitmeli, durum %d" % sahne.durum)
-	await create_timer(0.6).timeout
+	await create_timer(1.2).timeout  # Kaybetme canlandırması (~0,85 sn) bitip bölüm sonu ekranı gelsin.
 	_dogrula(sahne.bitis_ekrani.visible, "bölüm sonu ekranı görünmeli")
 	_dogrula(sahne.bitis_ekrani.tekrar_butonu.text == tr("BU_HIZDAN"), "bölüm sonunda Tekrar butonu 'Bu hızdan' olmalı")
 	_dogrula(sahne.bitis_ekrani.menu_butonu.text == tr("BOLUMLER"), "bölüm sonunda Menü butonu 'Bölümler' olmalı")
@@ -333,3 +335,29 @@ func _bolumler_butonu_ana_menude() -> void:
 func _dogrula(kosul: bool, mesaj: String) -> void:
 	if not kosul:
 		hatalar.append(mesaj)
+
+
+# Kaybetme: sarsıntı + kalp kırılır + TV kapanması, ancak bittikten sonra bitiş ekranı; tekrar
+# başlayınca görüntü ve kalp eski haline döner.
+func _kaybedince_tv_kapanir_sonra_sifirlanir() -> void:
+	sahne.oyunu_baslat()
+	await create_timer(0.1).timeout
+	sahne.oyunu_bitir()
+	_dogrula(sahne.kaybetme.calisiyor, "kaybedince canlandırma başlamalı")
+	_dogrula(not sahne.arena_cizim.kalp_gorunur, "canlandırma kalbi devralmalı")
+	await create_timer(0.5).timeout
+	_dogrula(not sahne.bitis_ekrani.visible, "canlandırma sürerken bitiş ekranı görünmemeli")
+	_dogrula(sahne.get_viewport().canvas_transform.get_scale().y < 0.9, "görüntü TV gibi ezilmeli")
+	await create_timer(0.8).timeout
+	_dogrula(sahne.bitis_ekrani.visible, "canlandırma bitince bitiş ekranı görünmeli")
+	_dogrula(sahne.get_viewport().canvas_transform == Transform2D.IDENTITY, "bitiş ekranında görüntü düzelmeli")
+	_dogrula(sahne.get_node("Arayuz").transform == Transform2D.IDENTITY, "arayüz katmanı düzelmeli")
+	sahne.bitis_ekrani.tekrar_istendi.emit()
+	_dogrula(sahne.arena_cizim.kalp_gorunur, "tekrar başlayınca kalp görünmeli")
+	# Canlandırma ortasında menüye dönülürse de her şey sıfırlanmalı.
+	sahne.oyunu_bitir()
+	await create_timer(0.45).timeout
+	sahne.ana_menuye_don()
+	_dogrula(not sahne.kaybetme.calisiyor and sahne.get_viewport().canvas_transform == Transform2D.IDENTITY,
+		"menüye dönünce canlandırma durmalı ve görüntü düzelmeli")
+	_dogrula(sahne.arena_cizim.kalp_gorunur, "menüye dönünce kalp görünmeli")

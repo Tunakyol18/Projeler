@@ -609,9 +609,10 @@ saydamlıkta üst üste çizilen daha kalın şekillerle taklit edilir.
 5. **Kaybetme:** ekran sarsılır, kalp titreyip parçalanır, sonra görüntü **tüplü televizyon
    kapanır gibi** yatay bir çizgiye ezilir, çizgi bir noktaya küçülüp söner (~0,8 sn), sonra
    bitiş ekranı.
-6. **Sesler:** kodla üretilen `.wav` (indirme yok): tüplü TV kapanma sesi (kısa "pıt", inceden
-   kalına kayan vızıltı, sönen cızırtı) ve bölüm tamamlandı melodisi. Kalkan dönüşüne ses yok.
-   Sesi Claude duyamaz; kullanıcı tablette karar verir.
+6. ~~**Sesler**~~ — **iptal (kullanıcı, 2026-12-06):** "ses işine şimdi girmeyelim"; tüm ses
+   efektleri (dosyalar ve `araclar/` üreticileri) kaldırıldı, sesler için daha profesyonel bir
+   çözüm aranacak. `Ses.cal` çağrıları ve ayarlardaki ses satırları yer tutucu olarak kaldı
+   (`Ses.SESLER` boş).
 
 **Ek istekler (kullanıcı, 2026-12-06, 1. adımın tablet testinden sonra):**
 - **"Fiyuv" sesi:** ok doğarken kısa, kısık bir hava yarma sesi; perdesi her okta biraz değişir
@@ -641,7 +642,12 @@ yeni Aldatmaca ve açılı oklar (oynanış değiştiği için ayrı adım).
   "dosyalar" ile rastgele dosya, fiyuv -8 dB, perde ±%12. Ses havuzu 8.
   Aynı turda: ok hangi renkteyse (sarı/beyaz) o renkte kırılır (yeni Aldatmaca'da beyaz);
   siyah-beyaz temada da iz belirgin (ışımasız).
-- [ ] Adım 4 — Kaybetme (sarsıntı, kalp, TV kapanması) ve TV sesi, bölüm tamamlandı melodisi
+- [ ] Adım 4 — Kaybetme (sarsıntı, kalp, TV kapanması) — kodlandı, tablet testi bekliyor.
+  `scriptler/kaybetme.gd`: 0–0,3 sn sönen sarsıntı; kalp 0,18 sn titreyip 8 dilime ayrılıp
+  savrulur; 0,35–0,55 sn görüntü (HUD dahil) dikeyde çizgiye ezilir, 0,7 sn'de noktaya küçülür,
+  0,85 sn'de söner; 0,15 sn sonra bitiş ekranı. Ezilme `viewport.canvas_transform` + arayüz
+  katmanına uygulanır, çizgi ekran koordinatında çizilir. Bölümde vurulunca da aynı.
+  TV sesi ve melodi iptal (parça 6).
 - [ ] Adım 5 — Yeni Aldatmaca (yalancı sarı) ve açılı oklar — kodlandı, tablet testi bekliyor.
   Aldatmaca 60. sn'den havuzda ve Bölümler'de; yalancı ok `Ok.yalanci`, `Ok.siradaki` onu seçer.
   Tablet geri bildirimi ("çok zor, hızlılar fazla hızlı"): iki turlu zincir haline getirildi
