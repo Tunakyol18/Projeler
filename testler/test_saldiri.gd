@@ -93,11 +93,51 @@ func test_girdap_sarmal() -> void:
 		dogrula(is_equal_approx(adim.get("sapma", 0.0), PI), "saat yönü tersinde sapma PI olmalı")
 
 
-# Kullanıcı kararı (2026-12-06): Aldatmaca ve Çifte Girdap sevilmedi, oyundan çıkarıldı.
+# Kullanıcı kararı (2026-12-06): Çifte Girdap sevilmedi, oyundan çıkarıldı. Eski Aldatmaca da
+# çıkarıldı; yerine yavaş ok + sollayan hızlı oklar olan yeni Aldatmaca geldi.
 func test_cikarilan_saldirilar_yok() -> void:
 	var adlar := Saldirilar.LISTE.map(func(tanim): return tanim["ad"])
-	dogrula(not adlar.has("ALDATMACA"), "Aldatmaca listede olmamalı")
 	dogrula(not adlar.has("CIFTE_GIRDAP"), "Çifte Girdap listede olmamalı")
+
+
+# Yeni Aldatmaca (tablet sonrası, 2026-12-06): iki tur. Her turda çok yavaş bir ok (sarı onda),
+# o yolun dörtte birindeyken normal hızda 3 ok; ikinci yavaş ok, ilki kalbe vardığında yolun
+# dörtte birinde olacak anda çıkar.
+func test_aldatmaca_iki_tur() -> void:
+	var s = _betik(SALDIRI)
+	var tanim := _tanim("ALDATMACA")
+	if s == null or tanim.is_empty():
+		return
+	var adimlar: Array = s.ac(tanim, Yon.SAG, true, _rng())
+	dogrula(adimlar.size() == 8, "Aldatmaca 2 x (1 yavaş + 3 hızlı) = 8 ok olmalı, %d geldi" % adimlar.size())
+	if adimlar.size() != 8:
+		return
+	for i in 8:
+		var adim: Dictionary = adimlar[i]
+		var yavas := i == 0 or i == 4
+		dogrula(adim.get("aldatmaca", false), "Aldatmaca'nın her oku aldatmaca grubunda olmalı")
+		dogrula(adim.get("yalanci", false) == yavas, "yalnızca yavaş oklar (0 ve 4) yalancı olmalı (adım %d)" % i)
+		if yavas:
+			dogrula(adim["sure"] >= 3.0, "yavaş ok en az 3 kat yavaş olmalı, %s geldi" % adim["sure"])
+		else:
+			dogrula(is_equal_approx(adim["sure"], 1.0), "hızlı oklar normal hızda olmalı, %s geldi" % adim["sure"])
+	dogrula(adimlar[1].get("capa") == [0, 0.25], "ilk hızlı ok 1. yavaş ok yolun 1/4'ündeyken çıkmalı, %s" % [adimlar[1].get("capa")])
+	dogrula(adimlar[4].get("capa") == [0, 0.75], "2. yavaş ok, 1. yavaş ok yolun 3/4'ündeyken çıkmalı, %s" % [adimlar[4].get("capa")])
+	dogrula(adimlar[5].get("capa") == [4, 0.25], "2. turun hızlıları 2. yavaş ok yolun 1/4'ündeyken çıkmalı, %s" % [adimlar[5].get("capa")])
+	dogrula(adimlar[2].get("capa") == null, "çapası yazılmamış adımda capa null olmalı")
+
+
+# Sarı yalnızca Aldatmaca'da yalan söyler.
+func test_yalanci_yalniz_aldatmacada() -> void:
+	var s = _betik(SALDIRI)
+	if s == null:
+		return
+	for tanim in Saldirilar.LISTE:
+		if tanim["ad"] == "ALDATMACA":
+			continue
+		for adim in s.ac(tanim, Yon.YUKARI, true, _rng()):
+			dogrula(not adim.get("yalanci", false), "%s'ta yalancı ok olmamalı" % tanim["ad"])
+			dogrula(not adim.get("aldatmaca", false), "%s okları aldatmaca grubunda olmamalı" % tanim["ad"])
 
 
 func test_sahte_isik_yok() -> void:
@@ -167,8 +207,22 @@ func test_duz_varsayilan() -> void:
 	if y == null:
 		dogrula(false, "OkYolu yok")
 		return
-	for adim in s.ac(tanim, Yon.YUKARI, true, _rng()):
-		dogrula(adim.get("yol", -1) == y.DUZ and adim.get("sapma", 99.0) == 0.0, "yol yazılmamış saldırıda oklar düz olmalı")
+	# Yol yazılmamış saldırıda her ok aynı kenardan, 0 ile ±10° arası rastgele açıyla gelir
+	# (kullanıcı, 2026-12-06: oran sınırı yok, hepsi açılı).
+	dogrula(is_equal_approx(y.ACILI_HAFIF, deg_to_rad(10.0)), "hafif açı sınırı 10° olmalı")
+	var sapmalar := []
+	for tohum in 60:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = tohum
+		for adim in s.ac(tanim, Yon.YUKARI, true, rng):
+			dogrula(adim.get("yol", -1) == y.ACILI, "yol yazılmamış saldırıda her ok açılı olmalı")
+			var sapma: float = adim.get("sapma", 99.0)
+			dogrula(absf(sapma) <= y.ACILI_HAFIF + 0.0001, "açı ±10° içinde olmalı, %s" % sapma)
+			sapmalar.append(sapma)
+	var kucuk := sapmalar.filter(func(a): return absf(a) < deg_to_rad(2.0)).size()
+	var eksi := sapmalar.filter(func(a): return a < 0.0).size()
+	dogrula(kucuk > 0, "0°'ye yakın açılar da gelmeli (alt sınır yok)")
+	dogrula(eksi > sapmalar.size() * 0.3 and eksi < sapmalar.size() * 0.7, "iki yana da eğik gelmeli")
 
 
 func test_rastgele_adim_gecerli_yon() -> void:
@@ -200,9 +254,9 @@ func test_havuz_kademeleri() -> void:
 		return sonuc
 	dogrula(adlar.call(0.0) == ["KISKAC", "YAGMUR"], "0. sn havuzu Kıskaç+Yağmur olmalı, %s geldi" % [adlar.call(0.0)])
 	dogrula(adlar.call(45.0).size() == 4, "45. sn havuzu 4 saldırı olmalı")
-	dogrula(adlar.call(60.0).size() == 5, "60. sn havuzu 5 saldırı olmalı (Kuşatma dahil)")
-	dogrula(adlar.call(90.0).size() == 6, "90. sn havuzu 6 saldırı olmalı (Fırtına dahil)")
-	dogrula(adlar.call(150.0).size() == 6, "150. sn'de yeni saldırı yok (Aldatmaca ve Çifte Girdap çıkarıldı)")
+	dogrula(adlar.call(60.0).size() == 6, "60. sn havuzu 6 saldırı olmalı (Kuşatma ve Aldatmaca dahil)")
+	dogrula(adlar.call(90.0).size() == 7, "90. sn havuzu 7 saldırı olmalı (Fırtına dahil)")
+	dogrula(adlar.call(150.0).size() == 7, "150. sn'de yeni saldırı yok")
 
 
 func test_agirliklar_tanimli() -> void:

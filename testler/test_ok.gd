@@ -63,6 +63,73 @@ func test_siradaki_en_kisa_kalan_sure() -> void:
 		ok.free()
 
 
+# Aldatmaca'da sarı yalan söyler: yalancı ok yoldayken sarı ondadır, önce Aldatmaca'nın hızlı
+# oku varsa bile.
+func test_siradaki_yalanci_oncelikli() -> void:
+	var yalanci = _ok(Yon.SAG, 4.0)
+	var hizli = _ok(Yon.SOL, 0.8)
+	if yalanci == null:
+		return
+	if not "yalanci" in yalanci or not "aldatmaca" in yalanci:
+		dogrula(false, "Ok.yalanci / Ok.aldatmaca yok")
+		yalanci.free()
+		hizli.free()
+		return
+	yalanci.yalanci = true
+	yalanci.aldatmaca = true
+	hizli.aldatmaca = true
+	yalanci.oran = 0.9  # kalan ~3,3 sn
+	hizli.oran = 0.5    # kalan ~0,3 sn
+	var betik = load(BETIK)
+	dogrula(betik.siradaki([hizli, yalanci]) == yalanci, "yalancı ok yoldayken sarı onda kalmalı")
+	yalanci.free()
+	hizli.free()
+
+
+# Yalan yalnızca Aldatmaca'nın kendi oklarını kapsar: başka bir ok (ör. ardından gelen serbest ok)
+# önce varacaksa sarı ondadır.
+func test_yalanci_baska_oku_saklamaz() -> void:
+	var yalanci = _ok(Yon.SAG, 4.0)
+	var serbest = _ok(Yon.SOL, 0.8)
+	if yalanci == null:
+		return
+	if not "aldatmaca" in yalanci:
+		dogrula(false, "Ok.aldatmaca yok")
+		yalanci.free()
+		serbest.free()
+		return
+	yalanci.yalanci = true
+	yalanci.aldatmaca = true
+	yalanci.oran = 0.9
+	serbest.oran = 0.5
+	var betik = load(BETIK)
+	dogrula(betik.siradaki([yalanci, serbest]) == serbest, "Aldatmaca dışı ok önce varacaksa sarı onda olmalı")
+	yalanci.free()
+	serbest.free()
+
+
+# Aldatmaca'nın iki yavaş oku aynı anda yoldaysa sarı önce varacak yalancıdadır.
+func test_iki_yalancidan_once_varan_sari() -> void:
+	var ilk = _ok(Yon.SAG, 4.0)
+	var ikinci = _ok(Yon.SOL, 4.0)
+	var hizli = _ok(Yon.YUKARI, 1.0)
+	if ilk == null or not "aldatmaca" in ilk:
+		dogrula(false, "Ok.aldatmaca yok")
+		return
+	for ok in [ilk, ikinci, hizli]:
+		ok.aldatmaca = true
+	ilk.yalanci = true
+	ikinci.yalanci = true
+	ilk.oran = 0.4
+	ikinci.oran = 0.9
+	hizli.oran = 0.5
+	var betik = load(BETIK)
+	dogrula(betik.siradaki([ikinci, hizli, ilk]) == ilk, "önce varacak yalancı sarı olmalı")
+	dogrula(betik.siradaki([ilk, hizli, ikinci]) == ilk, "sıra değişse de önce varacak yalancı sarı olmalı")
+	for ok in [ilk, ikinci, hizli]:
+		ok.free()
+
+
 func test_siradaki_kalbe_gore_secilir() -> void:
 	# Yavaş ok kalbe daha erken varırken (0.378 sn), hızlı ok merkeze daha erken varır (0.56 vs 0.60 sn).
 	var yakin_yavas = _ok(Yon.SAG, 2.0)

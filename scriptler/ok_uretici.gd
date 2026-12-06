@@ -23,7 +23,7 @@ var akis  # Ana oyunda SaldiriAkisi, bölümde BolumAkisi; ikisi de ilerle(delta
 
 var _calisiyor := false
 var _rng := RandomNumberGenerator.new()
-var _uyarilar: Array[Dictionary] = []  # { "yon", "kalan", "varis", "yol", "sapma" }
+var _uyarilar: Array[Dictionary] = []  # { "yon", "kalan", "varis", "yol", "sapma", "yalanci", "aldatmaca" }
 var _duyurular: Array[Dictionary] = []  # Ping-Pong duyuru ışıkları: { "yon", "kalan" } (ok doğurmaz)
 
 
@@ -67,6 +67,7 @@ func ilerle(delta: float, t: float) -> void:
 				_uyarilar.append({
 					"yon": olay["yon"], "kalan": UYARI_SURESI, "varis": varis_suresi * olay["sure"],
 					"yol": olay.get("yol", OkYolu.DUZ), "sapma": olay.get("sapma", 0.0),
+					"yalanci": olay.get("yalanci", false), "aldatmaca": olay.get("aldatmaca", false),
 				})
 				cizim_gerekli = true
 			"duyuru":
@@ -88,6 +89,8 @@ func _ok_olustur(uyari: Dictionary, gecen_sure: float) -> void:
 	ok.yon = uyari["yon"]
 	ok.yol = uyari["yol"]
 	ok.sapma = uyari["sapma"]
+	ok.yalanci = uyari["yalanci"]
+	ok.aldatmaca = uyari["aldatmaca"]
 	ok.varis_suresi = uyari["varis"]
 	ok.ilerle(gecen_sure)
 	Ses.cal("fiyuv_girdap" if ok.yol == OkYolu.SARMAL else Ses.ok_sesi_adi())

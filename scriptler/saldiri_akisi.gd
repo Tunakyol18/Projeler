@@ -2,7 +2,8 @@ class_name SaldiriAkisi
 extends RefCounted
 
 # Oyunun ok akışını zamanlar: serbest bölüm (rastgele tekli oklar) → isim kartı → saldırı → ...
-# Olay üretir, ok üretmez: { "tur": "uyari", "yon": int, "sure": float, "yol": int, "sapma": float },
+# Olay üretir, ok üretmez: { "tur": "uyari", "yon": int, "sure": float, "yol": int, "sapma": float,
+# "yalanci": bool, "aldatmaca": bool },
 # { "tur": "kart", "ad": String } ve duyurulu saldırılarda { "tur": "duyuru",
 # "yon": int, "a": bool }. Zaman yalnızca ilerle() ile akar; oyun duraklayınca akış da durur.
 # Adillik varışa göre: bir okun kalbe varışı yoldaki bir okun varışına sınır altında yakınsa
@@ -34,6 +35,8 @@ var _duyuru_no := 0
 var _saat := 0.0           # Akışın kendi saati (yalnızca ilerle() ile akar)
 var _varislar: Array = []  # Yoldaki okların kalbe varışları: { "an": float, "yon": int }
 var _bekleyen_tekli_yon := Yon.YOK  # Ertelenen tekli okun yönü (yeniden çekilmesin)
+var _bekleyen_tekli_yol := [OkYolu.DUZ, 0.0]  # ve yolu/sapması
+var _dogumlar := {}        # Saldırıda çıkan oklar: adım no → { "an": uyarı anı, "yol": kalbe varış süresi }
 
 
 func _init(rng: RandomNumberGenerator) -> void:
@@ -89,14 +92,15 @@ func ilerle(delta: float, t: float) -> Array:
 
 # Oku şimdi doğurmayı dener. Varışı adilse olayı ekler ve 0 döner; değilse gereken
 # ertelemeyi döner (olay eklenmez).
-func _uyari_dene(yon: int, sure: float, t: float, olaylar: Array, yol := OkYolu.DUZ, sapma := 0.0) -> float:
+func _uyari_dene(yon: int, sure: float, t: float, olaylar: Array, yol := OkYolu.DUZ, sapma := 0.0, yalanci := false, aldatmaca := false) -> float:
 	var varis := _saat + UYARI_SURESI + Zorluk.varis_suresi(t) * sure * Arena.KALP_YOL_ORANI
 	var gecikme := Saldiri.gereken_gecikme(varis, yon, _varislar)
 	if gecikme > 0.0:
 		return gecikme
 	_varislar.append({ "an": varis, "yon": yon })
 	olaylar.append({
-		"tur": "uyari", "yon": yon, "sure": sure, "yol": yol, "sapma": sapma,
+		"tur": "uyari", "yon": yon, "sure": sure, "yol": yol, "sapma": sapma, "yalanci": yalanci,
+		"aldatmaca": aldatmaca,
 	})
 	return 0.0
 
@@ -107,7 +111,8 @@ func _serbest_ilerle(delta: float, t: float, olaylar: Array) -> void:
 	while _tekli_sayac <= 0.0 and _serbest_kalan > 0.0:
 		if _bekleyen_tekli_yon == Yon.YOK:
 			_bekleyen_tekli_yon = Yon.HEPSI[_rng.randi_range(0, 3)]
-		var gecikme := _uyari_dene(_bekleyen_tekli_yon, 1.0, t, olaylar)
+			_bekleyen_tekli_yol = Saldiri.hafif_acili(_rng)
+		var gecikme := _uyari_dene(_bekleyen_tekli_yon, 1.0, t, olaylar, _bekleyen_tekli_yol[0], _bekleyen_tekli_yol[1])
 		if gecikme > 0.0:
 			_tekli_sayac = gecikme
 			break
@@ -125,6 +130,7 @@ func saldiri_kur(tanim: Dictionary, _t: float) -> Array:
 	_a_tarafi = _rng.randi_range(0, 3)
 	_adimlar = Saldiri.ac(tanim, _a_tarafi, _rng.randi_range(0, 1) == 0, _rng)
 	_adim_no = 0
+	_dogumlar.clear()
 	_duyurulu = tanim.get("duyuru", false)
 	_duyuru_no = 0
 	_bekleyen_tekli_yon = Yon.YOK
@@ -151,14 +157,20 @@ func _saldiri_ilerle(delta: float, t: float, olaylar: Array) -> void:
 	_sayac -= delta
 	while _sayac <= 0.0 and _adim_no < _adimlar.size():
 		var adim: Dictionary = _adimlar[_adim_no]
-		var gecikme := _uyari_dene(adim["yon"], adim["sure"], t, olaylar, adim["yol"], adim["sapma"])
+		var gecikme := _uyari_dene(adim["yon"], adim["sure"], t, olaylar, adim["yol"], adim["sapma"], adim["yalanci"], adim["aldatmaca"])
 		if gecikme > 0.0:
 			_sayac = gecikme
 			break
+		_dogumlar[_adim_no] = { "an": _saat, "yol": Zorluk.varis_suresi(t) * adim["sure"] * Arena.KALP_YOL_ORANI }
 		_adim_no += 1
 		if _adim_no < _adimlar.size():
 			var sonraki: Dictionary = _adimlar[_adim_no]
-			_sayac += Saldiri.bekleme(adim["carpan"], Zorluk.aralik(t), adim["yon"], sonraki["yon"])
+			if sonraki["capa"] != null and _dogumlar.has(sonraki["capa"][0]):
+				# Çapalı ok: j. ok yolunun "oran" kadarını aldığında çıkar.
+				var capa: Dictionary = _dogumlar[sonraki["capa"][0]]
+				_sayac = maxf(capa["an"] + sonraki["capa"][1] * capa["yol"] - _saat, 0.0)
+			else:
+				_sayac += Saldiri.bekleme(adim["carpan"], Zorluk.aralik(t), adim["yon"], sonraki["yon"])
 	if _adim_no >= _adimlar.size():
 		asama = Asama.SERBEST
 		_serbest_kalan = serbest_suresi(t)

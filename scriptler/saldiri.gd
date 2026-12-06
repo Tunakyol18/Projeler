@@ -14,7 +14,9 @@ static func ac(tanim: Dictionary, a_tarafi: int, saat_yonu: bool, rng: RandomNum
 	var adimlar: Array = tanim["adimlar"]
 	if tanim.has("adet"):
 		adimlar = adimlar.slice(0, rng.randi_range(tanim["adet"][0], tanim["adet"][1]))
-	for adim in adimlar:
+	var yalanci_sari: bool = tanim.get("yalanci_sari", false)
+	for i in adimlar.size():
+		var adim: Array = adimlar[i]
 		var goreli: int = adim[0]
 		var yon: int
 		if goreli == Saldirilar.RASTGELE:
@@ -25,12 +27,25 @@ static func ac(tanim: Dictionary, a_tarafi: int, saat_yonu: bool, rng: RandomNum
 			var kayma := goreli if saat_yonu else (4 - goreli) % 4
 			yon = (a_tarafi + kayma) % 4
 		var sure := float(adim[2]) if adim.size() > 2 else 1.0
-		var yol: int = tanim.get("yol", OkYolu.DUZ)
+		var yol_sapma := _yol_ve_sapma(tanim.get("yol", OkYolu.DUZ), saat_yonu, rng)
 		sonuc.append({
-			"yon": yon, "carpan": float(adim[1]), "sure": sure, "yol": yol,
-			"sapma": _sapma(yol, saat_yonu, rng),
+			"yon": yon, "carpan": float(adim[1]), "sure": sure, "yol": yol_sapma[0],
+			"sapma": yol_sapma[1], "yalanci": yalanci_sari and sure > 1.0, "aldatmaca": yalanci_sari,
+			"capa": adim[3] if adim.size() > 3 else null,
 		})
 	return sonuc
+
+
+# Yolu yazılmamış ok 0 ile ±ACILI_HAFIF arası rastgele açıyla gelir: aynı kenardan, farklı
+# doğrultudan. [yol, sapma] döner. Serbest oklar da bunu kullanır.
+static func hafif_acili(rng: RandomNumberGenerator) -> Array:
+	return [OkYolu.ACILI, rng.randf_range(-OkYolu.ACILI_HAFIF, OkYolu.ACILI_HAFIF)]
+
+
+static func _yol_ve_sapma(yol: int, saat_yonu: bool, rng: RandomNumberGenerator) -> Array:
+	if yol == OkYolu.DUZ:
+		return hafif_acili(rng)
+	return [yol, _sapma(yol, saat_yonu, rng)]
 
 
 # Açılı ok her seferinde rastgele bir açıdan; sarmal ok saldırının dönüş yönünde yarım tur

@@ -395,6 +395,11 @@ tanımlı kaldığı için tüm yollarda aynıdır.
 - Uyarı parıltısı okun **gerçekten doğduğu noktada** yanar. Doğma çemberi
   kısa kenarın %45'i olduğundan her açıdaki nokta ekranın içindedir.
 - Sarı "sıradaki ok" oran/varış süresine göre çalıştığından tüm yollarda aynen geçerli.
+- **Hafif açılı (2026-12-06):** serbest oklar ve yolu yazılmamış saldırıların (Kıskaç, Ping-Pong,
+  Kuşatma, Aldatmaca, Fırtına) **her** oku aynı kenardan 0 ile ±10° arası rastgele açıyla gelir
+  (`OkYolu.ACILI_HAFIF`). İlk sürüm (okların %25'i, 3–15°) yerine kullanıcı kararı: oran sınırı
+  yok, açı 10°; tablette denenip daraltılabilir ya da kaldırılabilir. Vuruş yönü değişmez;
+  Yağmur ±30°, Girdap sarmal kalır.
 
 ### 13.7 Saldırıların yeni halleri
 | # | Saldırı | Yeni hali | Havuz |
@@ -404,7 +409,7 @@ tanımlı kaldığı için tüm yollarda aynıdır.
 | 3 | **Girdap** | ~6 **sarmal** ok (1,5 kat yavaş); doğuş tarafları sırayla döner (üst, sağ, alt, sol…), her ok doğduğu yerin karşısından vurur. | 45. sn |
 | 4 | **Ping-Pong** | Oyun bir **eksen** seçer (yatay/dikey). **Duyuru:** o eksenin iki tarafında uyarı ışıkları sırayla, her biri bir sesle yanar; sırayı ve sayıyı (3–5, rastgele; tablet testinden sonra 5–8'den indirildi) bildirir. Duyuru bitince oklar **aynı sırayla** gelir. Duyuru sırasında yeni ok doğmaz. (Tablet testinden sonra, 2026-12-06) Duyuru ışıkları normal uyarının iki katı büyüklükte, hemen parlak yanıp sönen flaşlar; iki tarafın sesi perde 0,8 / 1,6. Sıra bilindiği için oklar hızlı: süre çarpanı 0,65 (~1,5 kat hızlı), bekleme çarpanı 0,45 → 0,25. | 45. sn |
 | 5 | **Kuşatma** | 60. sn'den **kolay hali**: 5 yavaş ok, daha geniş aralık (Claude'un kararı: bekleme 0,6, süre 2,0). **120. sn'den** sonra bugünkü tam hali (8 ok). İkisi aynı adla görünür. | 60 / 120 sn |
-| 6 | ~~**Aldatmaca**~~ | **Çıkarıldı** (kullanıcı, 2026-12-06: "sevmedim"; önce "hep karşıdan", sonra "ışık zıplar" denendi). Sahte ışık kodu da kaldırıldı. | - |
+| 6 | **Aldatmaca** (yeni) | Eskisi çıkarıldı ("sevmedim"). **Yenisi (2026-12-06, §15), iki tur:** A tarafından ~3 kat yavaş bir ok (süre 3,2); o yolun **1/4'ündeyken** onu sollayan normal hızda 3 ok (ilki aynı taraftan). Hızlılar bitince karşıdan 2. yavaş ok çıkar; zamanı öyle ki 1. yavaş ok kalbe vardığında 2. yavaş ok yolun 1/4'ündedir ve o an 2. turun 3 hızlısı çıkar. Adımlara "çapa" eklendi: `[j, oran]` = j. ok yolun o kadarını alınca çık. **Sarı yalan söyler:** yavaş ok yoldayken sarı (önce varacak) yavaş oktadır (`"yalanci_sari"`), beyazlar önce çarpar ve beyaz kırılır. Yalan yalnızca Aldatmaca'nın kendi oklarını kapsar (`Ok.aldatmaca`). Her hızda zincir ve adillik testli. İlk sürüm (2,5 kat yavaş + 0,6 süreli 3–4 ok tek tur) tablette "çok zor" bulundu. | 60. sn |
 | 7 | **Fırtına** | Rastgele taraflardan düz oklar, tekli oklardan **~%20 hızlı** (süre çarpanı ~0,83). | 90. sn |
 | 8 | ~~**Çifte Girdap**~~ | **Çıkarıldı** (kullanıcı, 2026-12-06: "sevmedim"; zorluğu ayarlansa da beğenilmedi). Çifte kalkanın yeri artık Kuşatma ve (Görev 4'ten sonra) Kıskaç. | - |
 
@@ -623,13 +628,13 @@ yeni Aldatmaca ve açılı oklar (oynanış değiştiği için ayrı adım).
 **Uygulayıcıya kalanlar:** süreler, parça sayıları, ışıma katman sayısı, eğriler.
 
 ### 15.1 İlerleme
-- [ ] Adım 1 — Uyarı halkası, ok doğuşu ve izi — kodlandı, tablet testi bekliyor. Efekt ayarları
+- [x] Adım 1 — Uyarı halkası, ok doğuşu ve izi — tablette onaylandı (2026-12-06). Efekt ayarları
   `Tema.EFEKTLER` (ışıma, iz, kıvılcım); iz okun ucundan yol boyunca çizilir.
-- [ ] Adım 2 — Blok efekti ve kalkan dönüşü — kodlandı, tablet testi bekliyor. Dönüş 0,08 sn
+- [x] Adım 2 — Blok efekti ve kalkan dönüşü — tablette onaylandı (2026-12-06). Dönüş 0,08 sn
   (`Kalkan.DONUS_SURESI`), efektler `scriptler/efektler.gd`.
   Tablet geri bildirimi: neon ışıma "pixel pixel" → kodla üretilen Gauss geçiş dokularıyla
   yumuşak ışıma (`scriptler/isima.gd`); iz ekranda sabit uzunlukta (Girdap'ta uzamıyor).
-- [ ] Adım 3 — Fiyuv sesleri — kodlandı, tablet testi bekliyor. İlk deneme (inceden kalına
+- [x] Adım 3 — Fiyuv sesleri — tablette onaylandı (2026-12-06). İlk deneme (inceden kalına
   kayan tiz fiyuv, hızlı dalgalanan Girdap) beğenilmedi; 8 çeşit tablette dinlendi
   (`araclar/ses_denemeleri.py`). **Seçim:** ok için yumuşak rüzgar + savurma (her okta biri
   rastgele), Girdap için dönen rüzgar. Üretim `araclar/ses_uret.py`; `Ses.SESLER`'de
@@ -637,7 +642,11 @@ yeni Aldatmaca ve açılı oklar (oynanış değiştiği için ayrı adım).
   Aynı turda: ok hangi renkteyse (sarı/beyaz) o renkte kırılır (yeni Aldatmaca'da beyaz);
   siyah-beyaz temada da iz belirgin (ışımasız).
 - [ ] Adım 4 — Kaybetme (sarsıntı, kalp, TV kapanması) ve TV sesi, bölüm tamamlandı melodisi
-- [ ] Adım 5 — Yeni Aldatmaca (yalancı sarı) ve açılı oklar
+- [ ] Adım 5 — Yeni Aldatmaca (yalancı sarı) ve açılı oklar — kodlandı, tablet testi bekliyor.
+  Aldatmaca 60. sn'den havuzda ve Bölümler'de; yalancı ok `Ok.yalanci`, `Ok.siradaki` onu seçer.
+  Tablet geri bildirimi ("çok zor, hızlılar fazla hızlı"): iki turlu zincir haline getirildi
+  (§13.7 satır 6); yavaş ok 3,2, hızlılar normal hız (1,0).
+  Serbest ve yolu yazılmamış saldırı oklarının hepsi 0–±10° arası açılı. (Adım 4 sonraya kaldı.)
 
 ## 16. Ayarlar menüsü (kısa tasarım, 2026-12-06)
 
@@ -665,6 +674,6 @@ seçimi; `Tema.sec`; çeviri anahtarları; duman: ana menü → ayarlar → geri
 geri tuşu → duraklat ekranı, ayar değişince kaydedilmesi.
 
 ### 16.1 İlerleme
-- [ ] Ayarlar menüsü, çark, Bölümler sağ altta, duraklat menüsünde Ayarlar — kodlandı, tablet
-  testi bekliyor. Seçili seçenek vurgu rengiyle dolu (`ArayuzStil.secenek`); fiyuv artık
+- [x] Ayarlar menüsü, çark, Bölümler sağ altta, duraklat menüsünde Ayarlar — tablette
+  onaylandı (2026-12-06). Seçili seçenek vurgu rengiyle dolu (`ArayuzStil.secenek`); fiyuv artık
   ayardaki tek sesi çalar (`Ses.ok_sesi_adi`).

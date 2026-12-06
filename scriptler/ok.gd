@@ -18,6 +18,8 @@ var yol: int = OkYolu.DUZ
 var sapma := 0.0           # Yolun açı farkı (radyan), bkz. OkYolu.
 var oran: float = 1.0
 var varis_suresi: float = 1.6
+var yalanci := false      # Aldatmaca'nın yavaş oku: yoldayken sarı hep onda (sarı yalan söyler).
+var aldatmaca := false    # Aldatmaca'nın oklarından biri (yalan yalnızca bunları kapsar).
 var siradaki_mi := false:  # Kalbe ilk varacak ok sarı çizilir.
 	set(deger):
 		if deger != siradaki_mi:
@@ -73,11 +75,18 @@ func kalan_sure() -> float:
 
 
 # Kalbe en kısa sürede varacak ok (yakın ama yavaş bir ok, uzak ama hızlı bir oktan sonra varabilir).
+# Aldatmaca: gerçekte ilk varacak ok saldırının kendi oklarındansa ve yolda yalancı ok varsa
+# sarı (önce varacak) yalancıdadır; başka bir ok önce varacaksa sarı dürüsttür.
 static func siradaki(oklar: Array) -> Ok:
 	var en_yakin: Ok = null
+	var yalanci_ok: Ok = null
 	for ok: Ok in oklar:
 		if en_yakin == null or ok.kalan_sure() < en_yakin.kalan_sure():
 			en_yakin = ok
+		if ok.yalanci and (yalanci_ok == null or ok.kalan_sure() < yalanci_ok.kalan_sure()):
+			yalanci_ok = ok
+	if en_yakin != null and en_yakin.aldatmaca and yalanci_ok != null:
+		return yalanci_ok
 	return en_yakin
 
 

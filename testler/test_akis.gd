@@ -214,3 +214,62 @@ func test_duyuru_sirasi_oklarla_ayni() -> void:
 	for o in duyurular:
 		dogrula(o.get("a") == a_yonleri[o["yon"]], "aynı taraf hep aynı sesle duyurulmalı")
 
+
+
+# Aldatmaca zinciri: hızlılar yavaş ok yolun 1/4'ündeyken çıkar, 2. yavaş ok hızlılardan sonra ve
+# 1. yavaş ok kalbe vardığında yolun 1/4'ünde olacak anda çıkar; o an 2. turun hızlıları başlar.
+# Her turun hızlıları kendi yavaş okundan önce varır. Her hızda.
+func test_aldatmaca_zinciri() -> void:
+	for t in [0.0, 60.0, 120.0, 180.0, 400.0]:
+		for tohum in 6:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = tohum
+			var akis = load(BETIK).new(rng)
+			var u := _saldiriyi_oynat(akis, "ALDATMACA", t).filter(func(o): return o["tur"] == "uyari")
+			dogrula(u.size() == 8, "Aldatmaca 8 ok olmalı, %d geldi" % u.size())
+			if u.size() != 8:
+				return
+			for o in u:
+				dogrula(o.get("aldatmaca", false), "Aldatmaca uyarıları aldatmaca grubunda olmalı")
+			var yol := func(o: Dictionary) -> float:
+				return Zorluk.varis_suresi(t) * o["sure"] * Arena.KALP_YOL_ORANI
+			var varis := func(o: Dictionary) -> float:
+				return o["saat"] + SaldiriAkisi.UYARI_SURESI + yol.call(o)
+			var yakin := func(a: float, b: float) -> bool:
+				return absf(a - b) <= ADIM * 1.5
+			var ys1: Dictionary = u[0]
+			var ys2: Dictionary = u[4]
+			dogrula(ys1.get("yalanci", false) and ys2.get("yalanci", false), "0. ve 4. oklar yalancı olmalı")
+			dogrula(yakin.call(u[1]["saat"], ys1["saat"] + 0.25 * yol.call(ys1)),
+				"%.0f. sn: hızlılar 1. yavaş ok yolun 1/4'ündeyken çıkmalı" % t)
+			dogrula(yakin.call(ys2["saat"], ys1["saat"] + 0.75 * yol.call(ys1)),
+				"%.0f. sn: 2. yavaş ok, 1. yavaş ok varırken yolun 1/4'ünde olmalı" % t)
+			dogrula(u[3]["saat"] < ys2["saat"], "%.0f. sn: 2. yavaş ok 1. turun hızlılarından sonra çıkmalı" % t)
+			dogrula(yakin.call(u[5]["saat"], ys2["saat"] + 0.25 * yol.call(ys2)),
+				"%.0f. sn: 2. turun hızlıları 2. yavaş ok yolun 1/4'ündeyken çıkmalı" % t)
+			for i in [1, 2, 3]:
+				dogrula(varis.call(u[i]) <= varis.call(ys1) - 0.25 + 0.001,
+					"%.0f. sn: 1. turun %d. hızlısı 1. yavaş oktan önce varmalı" % [t, i])
+			for i in [5, 6, 7]:
+				dogrula(varis.call(u[i]) <= varis.call(ys2) - 0.25 + 0.001,
+					"%.0f. sn: 2. turun %d. hızlısı 2. yavaş oktan önce varmalı" % [t, i])
+
+
+# Serbest oklar da aynı kenardan 0 ile ±10° arası rastgele açıyla gelir.
+func test_serbest_oklar_acili() -> void:
+	var sayi := 0
+	for tohum in 6:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = tohum
+		var akis = load(BETIK).new(rng)
+		var t := 0.0
+		while t < 9.9:
+			for olay in akis.ilerle(ADIM, t):
+				if olay["tur"] != "uyari":
+					continue
+				sayi += 1
+				dogrula(not olay.get("aldatmaca", false), "serbest ok aldatmaca grubunda olmamalı")
+				dogrula(olay["yol"] == OkYolu.ACILI, "serbest ok açılı gelmeli")
+				dogrula(absf(olay["sapma"]) <= OkYolu.ACILI_HAFIF + 0.0001, "serbest ok ±10° içinde olmalı")
+			t += ADIM
+	dogrula(sayi > 0, "serbest ok gelmeli")
