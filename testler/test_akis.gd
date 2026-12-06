@@ -112,3 +112,29 @@ func test_ilerlemeden_durum_degismez() -> void:
 	# 2 sn boyunca ilerle() çağrılmıyor (oyun duraklamış).
 	dogrula(akis.asama == asama and akis.aktif_ad == ad and akis.kalan_adim() == kalan, "ilerlemeden durum değişmemeli")
 	dogrula(_say(akis.ilerle(ADIM, t), "uyari") <= 1, "devamdaki ilk kare en fazla 1 uyarı üretmeli")
+
+
+# Farklı hızlı oklar dahil, kalbe varış sırasına göre hiçbir iki ok sınır altında yakın gelmemeli.
+func test_varislar_adil() -> void:
+	var akis = _akis()
+	if akis == null:
+		return
+	var varislar := []
+	var saat := 0.0
+	while saat < 400.0:
+		for olay in akis.ilerle(ADIM, saat):
+			if olay["tur"] == "uyari":
+				var an: float = saat + SaldiriAkisi.UYARI_SURESI + Zorluk.varis_suresi(saat) * olay.get("sure", 1.0) * Arena.KALP_YOL_ORANI
+				varislar.append({ "an": an, "yon": olay["yon"] })
+		saat += ADIM
+	varislar.sort_custom(func(a, b): return a["an"] < b["an"])
+	var ihlal := 0
+	for i in varislar.size() - 1:
+		var once: Dictionary = varislar[i]
+		var sonra: Dictionary = varislar[i + 1]
+		var sinir := 0.12 if once["yon"] == sonra["yon"] else 0.25
+		if sonra["an"] - once["an"] < sinir - 0.001:
+			ihlal += 1
+			if ihlal <= 3:
+				dogrula(false, "%.2f ve %.2f varışları çok yakın (%.3f < %.2f)" % [once["an"], sonra["an"], sonra["an"] - once["an"], sinir])
+	dogrula(ihlal == 0, "toplam %d adillik ihlali" % ihlal)

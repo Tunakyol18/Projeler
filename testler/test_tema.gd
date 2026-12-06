@@ -1,6 +1,6 @@
 extends TestTemel
 
-const ANAHTARLAR := ["arka_plan", "kilavuz", "kalp", "kalkan", "ok", "uyari", "halka", "yazi", "vurgu"]
+const ANAHTARLAR := ["arka_plan", "kilavuz", "kalp", "kalkan", "ok", "siradaki_ok", "uyari", "halka", "yazi", "vurgu"]
 
 
 func test_her_temada_tum_anahtarlar() -> void:

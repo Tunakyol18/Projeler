@@ -158,6 +158,14 @@ boşluk tuşu hilesi, tüm PNG arayüz ve rakam görselleri, kullanılmayan font
 - Ek temalar (ör. açık pastel), skorla açılan temalar.
 - Müzik.
 - Play Store hazırlığı (paket adı şu an varsayılan `com.example.theshield`, değişmeli).
+- Çifte kalkan yükseltmeleri (daha uzun süre, daha çok ok) — §13.
+- **İki kişilik mod (asimetrik)** — oyun mekanikleri tamamlandıktan sonra (kullanıcı kararı,
+  2026-12-06). Bir telefon saldırır (saldırı/taraf/zaman seçer), öteki kalkanı tutar. İlk
+  fikirler: aynı Wi‑Fi'de ENet; oklar ve çarpışma savunanın cihazında, saldıran yalnızca kısa
+  komut yollar (gecikme uyarı + uçuş süresine gömülür); §12'deki varışa göre adillik
+  karşılanamaz dizileri zaten engeller; saldırana enerji barı, kazanma koşulu ve rol
+  değişimli turlar gerekir. Ayrıntılar o aşamanın tasarımında netleşecek.
+  Kullanıcı: oyunda **hem tek kişilik hem iki kişilik mod** mutlaka olmalı (ana menüde seçim).
 
 ## 9. Açık konular
 - Sayısal değerler (varış süresi, aralık, eşik, yarıçaplar) test edilerek ayarlanacak.
@@ -238,6 +246,9 @@ ve testli). Saldırılar duraklatmaya uyar: yalnızca OYUN durumunda ilerler.
 - **Adillik sınırı:** gerçek bekleme, yön değişiyorsa en az **0,25 sn** (1. aşamanın
   `ASGARI_BOSLUK`'u), aynı yön tekrarlanıyorsa (Claude'un kararı) en az **0,12 sn**.
 - Aynı saldırı art arda iki kez seçilmez (havuzda tek saldırı varken hariç).
+- Her saldırının **ağırlığı** (`agirlik`) var; havuzdan ağırlığa göre seçilir (1,0 = normal).
+  (Claude'un kararı, 2026-12-06 — Kuşatma çok sık geliyordu) Kuşatma 0,5, Çifte Girdap 0,7,
+  diğerleri 1,0. Sıklık ayarı yalnızca `saldirilar.gd`'den yapılır.
 
 ### 11.7 Başlangıç saldırıları
 Sayılar başlangıç değeri; tablette oynayarak ayarlanır. Gösterim: `yönler (çarpan)`.
@@ -280,3 +291,148 @@ onaylanınca işaretlenir.
 
 - [x] Görev 1 — Saldırı mantığı ve oyuna bağlanması (seriler görünür, isim yok) — 2026-11-29
 - [x] Görev 2 — İsim kartı, çeviriler, duman testleri — 2026-11-29
+- [x] Görev 3 — Ok başına hız, varışa göre adillik ve Kuşatma saldırısı (§12) — 2026-12-06
+- [x] Saldırı ağırlıkları (sıklık ayarı) — 2026-12-06
+
+## 12. Ok başına hız ve varışa göre adillik (kısa tasarım)
+
+**Neden:** Undyne tarzı saldırılar için ekranda aynı anda çok sayıda yavaş ok olmalı; oyuncu
+kalkanı okların **kalbe varış sırasına** göre çevirmeli. Bunun için oklar farklı hızlarda
+gelebilmeli, ama "karşılanamaz" anlar oluşmamalı.
+
+**Yaklaşımlar:** (✅) Akış her oku doğurmadan önce kalbe varış anını hesaplar ve yoldaki bir
+okun varışına çok yakınsa doğuşu erteler — tekli okları, saldırıları, rastgele yönleri ve
+ileride birleşik saldırıları birlikte kapsar. (✗) Yalnızca saldırı verisini testle denetlemek —
+tekli okların saldırıyla çakışmasını ve rastgele yönleri yakalayamaz.
+
+**Kararlar (kullanıcı onayladı):**
+- Saldırı adımına isteğe bağlı üçüncü değer: **süre çarpanı** `[yön, bekleme, süre]`;
+  okun varış süresi × çarpan (2,0 = iki kat yavaş). Yazılmazsa 1,0; mevcut 7 saldırı aynı kalır.
+- Varış anı = doğuş anı + 0,3 sn uyarı + varış süresi × çarpan.
+- Yoldaki okların varışlarıyla çakışan yeni okun doğuşu, çakışma kalmayana kadar ertelenir:
+  farklı yönde en az **0,25 sn**, aynı yönde en az **0,12 sn** (adillik artık varışa göre).
+- İlk kullanan saldırı **Kuşatma / Siege**: `0 2 1 3 0 1 2 3`, bekleme 0,35, süre 2,0;
+  havuza **60. saniyede** katılır; ekranda aynı anda ~5–8 ok.
+- Varış sırası okunabilsin diye kalbe **ilk varacak ok** temadaki `siradaki_ok` rengiyle
+  (sarı) çizilir.
+
+## 13. 3. aşama — Saldırı kimlikleri ve çifte kalkan (tasarım, 2026-12-06)
+
+### 13.1 Amaç ve neden
+Saldırılar şu an yalnızca yön sırası ve ritimle ayrışıyor; Kuşatma dışında hepsi tekli oklarla
+aynı hızda ve düz geliyor. Ekranda birbirine benziyorlar, adlarının bir anlamı kalmıyor
+(kullanıcı: "diğer oklar kadar yavaş ve sıradan geliyorlar"). Ayrıca oyuncunun kendi
+kararıyla kullandığı bir koz yok; halka kendiliğinden oluşup kendiliğinden kırılıyor.
+Bu aşama her saldırıya **görünce tanınan bir kimlik** ve oyuncunun **ne zaman harcayacağına
+kendisinin karar verdiği** bir güç (çifte kalkan) getirir.
+
+### 13.2 Hedefler, hedef olmayanlar, anti-hedefler
+**Hedefler**
+- Her saldırı adını ekrandaki davranışından hak eder (aşağıdaki tablo).
+- Çifte kalkan: kazanılır, oyuncu istediği an açar; açmazsa hak bir kez ölümden kurtarır.
+- Kuşatma, Çifte Girdap ve hakla gelen Kıskaç, çifte kalkanın "yeri" olan saldırılardır.
+
+**Hedef olmayanlar (bu aşamada)**
+- Çifte kalkan yükseltmeleri (süre, ok sayısı) — §8'e not edildi.
+- Kalkana çapraz yön eklemek; kalkan yine 4 yönlü.
+- İki kişilik mod (§8).
+
+**Anti-hedefler**
+- Oyuncunun **elinde olmayan bir güç olmadan** karşılanamayacak bir an (hakkı yokken eş zamanlı
+  karşılıklı oklar).
+- Okun **nereden vuracağının** uçuş sırasında belirsiz olması. Her okun vuracağı taraf
+  doğduğu anda bellidir ve görünür bir kurala bağlıdır.
+- Gerçek fizikle uçan, cihaza göre farklı süren oklar.
+
+### 13.3 Bilinçli olarak değişen eski kararlar
+- §5.1 "Tek tip ok": okun **görünüşü** tek tip kalır; artık **yolu** farklı olabilir
+  (düz / açılı / sarmal).
+- §11.2 "havada yön değiştiren ok yok": sarmal oklar kalbin etrafında döner, ama hep kalbe bakar
+  ve vuracağı taraf doğduğu anda bellidir.
+- §5.2 Koruma halkası: kendiliğinden halka kalkar; yerini **çifte kalkan hakkı** alır (13.5).
+
+### 13.4 Değerlendirilen yaklaşımlar
+| Yaklaşım | Artı | Eksi |
+|---|---|---|
+| **A) Saldırı verisini genişletmek** ✅ (Claude'un seçimi; kullanıcı "nasıl"ı bıraktı) | §11.4'teki veri yaklaşımıyla aynı; çarpışma ve adillik değişmez, açılım testle denetlenir | Akış ve ok birkaç yeni alan öğrenir |
+| B) Her saldırıya kendi kodu | Sınırsız esneklik | Adillik kuralları saldırıdan saldırıya kayar; §11.4'te reddedildi |
+| C) Okları gerçek fizikle eğri yolda uçurmak | Serbest yörüngeler | Vuruş tarafı belirsizleşir, "her cihazda aynı varış süresi" bozulur |
+
+**Temel fikir:** Her okun bir **vuruş yönü** (4 yönden biri) vardır; çarpışma ve adillik yalnızca
+buna bakar (§7 aynen geçerli). Yol yalnızca **çizimi** değiştirir: ok `oran` ile kalbe yaklaşırken
+açısı `vuruş açısı + kayma(oran)` olur ve hep merkeze bakar. Varış süresi oran üzerinden
+tanımlı kaldığı için tüm yollarda aynıdır.
+
+### 13.5 Çifte kalkan
+- **Hak:** Her **40 blokta** 1 hak (en fazla 1). Hak varken blok sayacı durur; hak harcanınca
+  sıfırdan sayılır. Hak varken kalbin etrafındaki halka görünür (bugünkü halka çizimi "hak var"
+  göstergesi olur) ve buton parlar.
+- **Açma:** Ekranın alt köşesinde (güvenli alan içinde, başparmağın yetiştiği yerde) kodla
+  çizilmiş bir buton; masaüstünde **Boşluk** tuşu. Butona dokunmak kaydırma sayılmaz.
+  Hak yokken buton sönük ve işlevsizdir.
+- **Açıkken:** Kalkanın tam karşısında ikinci bir kalkan belirir, asıl kalkanla birlikte döner.
+  **5 sn** dolunca ya da karşı taraf **3 ok** blokladığında (hangisi önce) kapanır. Yalnızca
+  karşı tarafın blokları sayılır. Kalan süre karşı kalkanın incelmesi/solmasıyla görünür.
+  Açılınca hak harcanmış olur: çifte kalkan açıkken üçüncü bir taraftan gelen ok öldürür.
+- **Açılmazsa:** Hak, eski halka gibi kalbe değen **bir oku yutar** ve gider (mevcut kırılma
+  efekti ve sesi).
+- Karşı kalkanın blokları da skora ve yeni hakkın 40'lık sayacına sayılır.
+- Sayılar (40, 5 sn, 3 ok) tek yerde durur ve tablette ayarlanır.
+
+### 13.6 Ok yolları
+- **Düz:** bugünkü gibi (kayma 0).
+- **Açılı (Yağmur):** ok, vuruş yönünden en fazla **±30°** sapmış bir noktada doğar ve düz bir
+  çizgiyle merkeze iner (kayma sabit). Kalkan yayı ±45° olduğu için ok görünür olarak kalkana çarpar.
+- **Sarmal (Girdap, Çifte Girdap):** ok vuruş yönünün **karşısında** doğar ve kalbe yaklaşırken
+  **yarım tur** döner (kayma ±180° → 0). Dönüş yönü saldırının dönüş yönüdür. (Claude'un kararı)
+  Dönüş kalkan yarıçapına varınca tamamlanır; böylece ok kalkana dik çarpar.
+- Uyarı parıltısı okun **gerçekten doğduğu noktada** yanar (Aldatmaca hariç). Doğma çemberi
+  kısa kenarın %45'i olduğundan her açıdaki nokta ekranın içindedir.
+- Sarı "sıradaki ok" oran/varış süresine göre çalıştığından tüm yollarda aynen geçerli.
+
+### 13.7 Saldırıların yeni halleri
+| # | Saldırı | Yeni hali | Havuz |
+|---|---|---|---|
+| 1 | **Kıskaç** | "Isırıklar": her ısırıkta **iki ok aynı anda doğar**, ~3–4 ısırık (~8 ok). Hak yoksa ve çifte kalkan kapalıysa oklar arka arkaya varır (aralık 0,4 sn'den zorluk eğrisiyle 180. sn'de 0,25 sn'ye); sarı ok sırayı gösterir. Hak varsa ya da çifte kalkan açıksa ısırık **karşılıklı iki taraftan aynı anda** varır: ya çifte kalkan açılır ya da hak bir oku yutar. Hak durumu **her ısırığın doğuşunda** yeniden bakılır; açık çifte kalkan ancak kalan süresi çiftin varışına yetiyorsa ve kalan blok hakkı yoldaki karşılıklı çiftlerden fazlaysa "açık" sayılır. | 0. sn |
+| 2 | **Yağmur** | Seçilen tek taraftan, **açılı** yollarla (±30°, her ok rastgele açı) 8–10 ok (bekleme ~0,35); uyarılar o tarafa serpilir. Hepsi aynı vuruş yönünde (aralık sınırı 0,12 sn). | 0. sn |
+| 3 | **Girdap** | ~6 **sarmal** ok; doğuş tarafları sırayla döner (üst, sağ, alt, sol…), her ok doğduğu yerin karşısından vurur. | 45. sn |
+| 4 | **Ping-Pong** | Oyun bir **eksen** seçer (yatay/dikey). **Duyuru:** o eksenin iki tarafında uyarı ışıkları sırayla, her biri bir sesle yanar; sırayı ve sayıyı (5–8, rastgele) bildirir. Duyuru bitince oklar **aynı sırayla** gelir (bugünkü hızlanan ritimle). Duyuru sırasında yeni ok doğmaz. | 45. sn |
+| 5 | **Kuşatma** | 60. sn'den **kolay hali**: 5 yavaş ok, daha geniş aralık (Claude'un kararı: bekleme 0,6, süre 2,0). **120. sn'den** sonra bugünkü tam hali (8 ok). İkisi aynı adla görünür. | 60 / 120 sn |
+| 6 | **Aldatmaca** | Düz oklar; ama uyarı ışığı okun **tam karşı tarafında** yanar (tüm oklarda). Kural isim kartıyla bildirilir. | 90. sn |
+| 7 | **Fırtına** | Rastgele taraflardan düz oklar, tekli oklardan **~%20 hızlı** (süre çarpanı ~0,83). | 90. sn |
+| 8 | **Çifte Girdap** | **Sarmal** oklar sırayla **karşılıklı iki taraftan** doğar (iki kollu girdap), ~8 ok, giderek hızlanır. | 150. sn |
+
+Ağırlıklar (§11.6) korunur; yeni haller tablette denenip yeniden ayarlanır.
+
+### 13.8 Adillik (§12'ye ek)
+- Varışa göre adillik **vuruş yönüne** bakar (doğuş tarafına değil).
+- Tek istisna: hak/çifte kalkan varken Kıskaç'ın **karşılıklı eş zamanlı çifti**. Çiftin iki oku
+  birbirine karşı sınır denetiminden muaftır; diğer oklara karşı ikisi de denetlenir. Çiftin
+  biri ertelenmesi gerekirse ikisi birlikte ertelenir.
+- Ping-Pong duyurusu ve isim kartı sırasında yeni uyarı başlamaz (§11.9 ile aynı kural).
+
+### 13.9 Görünüm ve ses
+- Çifte kalkan butonu, karşı kalkan ve hak göstergesi kodla çizilir; renkler temadan
+  (gerekirse yeni tema anahtarları her temaya eklenir, `test_tema` denetler).
+- Duyuru sesi ve çifte kalkan açılma sesi mevcut `.wav`'ların farklı perdeleriyle (`Ses.SESLER`).
+- Yeni ekran metni gerekirse `tr()` ile (TR + EN).
+
+### 13.10 Sıra (her adım tablette ayrı test edilir)
+1. Çifte kalkan + hak (halkanın yerini alır).
+2. Ok yolları: açılı (Yağmur), sarmal (Girdap, Çifte Girdap).
+3. Uyarı türleri: Aldatmaca'nın ters ışığı, Ping-Pong'un duyurusu.
+4. Kıskaç ısırıkları (hakka göre), Kuşatma'nın kolay/tam hali, Fırtına'nın hızı.
+
+### 13.11 Uygulayıcıya kalanlar
+Veri biçiminin tam hali (yeni alan adları, Kuşatma'nın iki halinin nasıl yazılacağı), butonun
+tam yeri ve çizimi, duyuru temposu, karşı kalkanın solma animasyonu, Kıskaç ısırıklarında
+hangi taraf çiftlerinin seçileceği.
+
+### 13.12 İlerleme
+Ayrıntılı adımlar: [UYGULAMA_PLANI_3.md](UYGULAMA_PLANI_3.md). Her adım tablette test edilip
+onaylanınca işaretlenir.
+
+- [ ] Adım 1 — Çifte kalkan + hak
+- [ ] Adım 2 — Ok yolları
+- [ ] Adım 3 — Uyarı türleri
+- [ ] Adım 4 — Kıskaç, Kuşatma, Fırtına

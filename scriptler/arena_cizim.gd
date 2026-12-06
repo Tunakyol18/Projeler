@@ -10,6 +10,7 @@ var arena: Arena
 var halka_var := false
 var _halka_belirme := 1.0   # 0→1: halka yeni kazanılınca büyüyerek belirir
 var _kirilma := 1.0         # 0→1: halka kırılınca genişleyip kaybolur (1 = efekt yok)
+var _halka_tween: Tween
 
 
 func ayarla(arena_: Arena) -> void:
@@ -25,19 +26,28 @@ func yanip_son() -> void:
 
 
 func halka_kazanildi() -> void:
+	if _halka_tween:
+		_halka_tween.kill()
 	halka_var = true
 	_halka_belirme = 0.0
-	create_tween().tween_method(_belirme_ayarla, 0.0, 1.0, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_halka_tween = create_tween()
+	_halka_tween.tween_method(_belirme_ayarla, 0.0, 1.0, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func halka_kirildi() -> void:
+	if _halka_tween:
+		_halka_tween.kill()
 	halka_var = false
 	_kirilma = 0.0
-	create_tween().tween_method(_kirilma_ayarla, 0.0, 1.0, 0.4)
+	_halka_tween = create_tween()
+	_halka_tween.tween_method(_kirilma_ayarla, 0.0, 1.0, 0.4)
 
 
 func halka_sifirla() -> void:
+	if _halka_tween:
+		_halka_tween.kill()
 	halka_var = false
+	_halka_belirme = 1.0
 	_kirilma = 1.0
 	queue_redraw()
 

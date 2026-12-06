@@ -7,7 +7,7 @@ extends Node2D
 signal ok_dogdu(ok: Ok)
 signal saldiri_basladi(ad: String)
 
-const UYARI_SURESI := 0.3
+const UYARI_SURESI := SaldiriAkisi.UYARI_SURESI
 const PARILTI_ORANI := 0.03
 
 var arena: Arena
@@ -16,7 +16,7 @@ var akis: SaldiriAkisi
 
 var _calisiyor := false
 var _rng := RandomNumberGenerator.new()
-var _uyarilar: Array[Dictionary] = []  # { "yon": int, "kalan": float }
+var _uyarilar: Array[Dictionary] = []  # { "yon": int, "kalan": float, "varis": float }
 
 
 func _ready() -> void:
@@ -40,24 +40,27 @@ func durdur() -> void:
 func ilerle(delta: float, t: float) -> void:
 	if not _calisiyor:
 		return
-	for olay in akis.ilerle(delta, t):
-		match olay["tur"]:
-			"uyari":
-				_uyarilar.append({ "yon": olay["yon"], "kalan": UYARI_SURESI })
-			"kart":
-				saldiri_basladi.emit(olay["ad"])
+	var cizim_gerekli := not _uyarilar.is_empty()
 	for uyari in _uyarilar.duplicate():
 		uyari["kalan"] -= delta
 		if uyari["kalan"] <= 0.0:
 			_uyarilar.erase(uyari)
-			_ok_olustur(uyari["yon"], -uyari["kalan"])
-	queue_redraw()
+			_ok_olustur(uyari["yon"], uyari["varis"], -uyari["kalan"])
+	for olay in akis.ilerle(delta, t):
+		match olay["tur"]:
+			"uyari":
+				_uyarilar.append({ "yon": olay["yon"], "kalan": UYARI_SURESI, "varis": varis_suresi * olay["sure"] })
+				cizim_gerekli = true
+			"kart":
+				saldiri_basladi.emit(olay["ad"])
+	if cizim_gerekli:
+		queue_redraw()
 
 
-func _ok_olustur(yon: int, gecen_sure: float) -> void:
+func _ok_olustur(yon: int, ok_varis_suresi: float, gecen_sure: float) -> void:
 	var ok := Ok.new()
 	ok.yon = yon
-	ok.varis_suresi = varis_suresi
+	ok.varis_suresi = ok_varis_suresi
 	ok.ilerle(gecen_sure)
 	ok_dogdu.emit(ok)
 

@@ -109,3 +109,25 @@ oklara çevirir; bugünkü kendi zamanlayıcısının yerini `SaldiriAkisi` alı
 - [ ] **Adım 3:** CSV satırları, `SaldiriKarti` etiketi, `oyun.gd`'de `uretici.saldiri_basladi` → `hud.saldiri_karti_goster(tr("SALDIRI_" + ad))`. Tüm test grupları yeşil.
 - [ ] **Tablet testi:** Her seriden hemen önce üstte saldırının adı (ör. "Kıskaç") görünür ve kaybolur; yaklaşık 45. saniyeden sonra "Girdap" (dönüp tersine dönen seri) ve "Ping-Pong", 90'dan sonra "Aldatmaca" ve "Fırtına", 150'den sonra "Çifte Girdap" çıkabilir. Aynı saldırı her seferinde farklı taraftan başlar. Tablet İngilizceyse adlar İngilizce. Saldırı ortasında pause → devam: saldırı kaldığı yerden sürer.
 - [ ] **Adım 4:** PLAN.md §11.11 güncelle; onayla commit. Ardından son bütün-dal gözden geçirmesi (executing-plans).
+
+---
+
+### Görev 3: Ok başına hız, varışa göre adillik ve Kuşatma (PLAN §12)
+
+**Dosyalar:**
+- Değiştir: `scriptler/saldirilar.gd` (Kuşatma), `scriptler/saldiri.gd`, `scriptler/saldiri_akisi.gd`, `scriptler/ok_uretici.gd`, `ceviri/metinler.csv`, `testler/test_saldiri.gd`, `testler/test_akis.gd`
+
+**Arayüzler:**
+- `Saldiri.ac(...)` her adım için artık `{ "yon": int, "carpan": float, "sure": float }` döner (`sure` = adımın 3. değeri, yoksa 1.0).
+- `static func Saldiri.gereken_gecikme(varis: float, yon: int, varislar: Array) -> float` — `varislar` öğeleri `{ "an": float, "yon": int }`; yeni okun varışını yalnızca **ileri** iterek, hiçbir varışla sınır altı (farklı yön 0,25 / aynı yön 0,12) yakınlık kalmayana kadar tekrarlar; toplam ertelemeyi döner.
+- `SaldiriAkisi`: `const UYARI_SURESI := 0.3` (OkUretici bunu kullanır); "uyari" olayına `"sure": float` eklenir; akış kendi saatini ve yoldaki varışları tutar, çakışan doğuşu `gereken_gecikme` kadar erteler.
+- `OkUretici`: okun `varis_suresi = varis_suresi × olay["sure"]`.
+- `Saldirilar.LISTE`'ye `KUSATMA` (giris 60.0): `[[0,0.35,2.0],[2,0.35,2.0],[1,0.35,2.0],[3,0.35,2.0],[0,0.35,2.0],[1,0.35,2.0],[2,0.35,2.0],[3,0.35,2.0]]`. Çeviri `SALDIRI_KUSATMA` (Siege / Kuşatma).
+
+- [ ] **Adım 1: Testleri yaz:**
+  - `test_saldiri.gd`: `test_sure_varsayilan_1` (Kıskaç adımlarında `sure == 1.0`); `test_kusatma_yavas` (8 adım, hepsi `sure == 2.0`); `test_gereken_gecikme`: `[{an 5.0, SAG}]` ile `(5.1, SOL)` → 0.15, `(5.05, SAG)` → 0.07, `(6.0, SOL)` → 0; `[{5.0, SAG}, {5.25, ASAGI}]` ile `(5.1, SOL)` → 0.4; `test_havuz_kademeleri` güncellenir: 45 → 4, 60 → 5, 90 → 7, 150 → 8.
+  - `test_akis.gd`: `test_varislar_adil` — sabit tohum, 0–400 sn `ilerle(0.05, t)`; her "uyari" için varış = akış saati + 0,3 + `Zorluk.varis_suresi(t) × sure`; varışa göre sıralı ardışık çiftler farklı yönde ≥ 0,25, aynı yönde ≥ 0,12 (−0,001 tolerans).
+- [ ] **Adım 2:** Çalıştır → yeni testler KALDI.
+- [ ] **Adım 3:** `Saldiri.ac`/`gereken_gecikme`, akıştaki varış takibi ve erteleme, `OkUretici` süre çarpanı, Kuşatma verisi ve çevirisi. Tüm test grupları yeşil.
+- [ ] **Tablet testi:** 60. saniyeden sonra "Kuşatma" kartı; dört bir yandan yavaş oklar birikir (ekranda 5+ ok), kalkanı varış sırasına göre çevirerek hepsi karşılanabilir; hiçbir anda iki ok "aynı anda" farklı taraftan kalbe değmez. Diğer saldırılar eskisi gibi.
+- [ ] **Adım 4:** PLAN.md §11.11 güncelle; onayla commit.

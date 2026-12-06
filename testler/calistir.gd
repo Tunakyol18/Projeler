@@ -7,7 +7,19 @@ extends SceneTree
 const KLASOR := "res://testler/"
 
 
+# Testin içinde çalışma anı hatası (SCRIPT ERROR) olursa test sessizce yarıda kesilir;
+# bu kaydedici hataları sayar, böylece öyle bir test "geçti" sayılmaz.
+class HataSayaci extends Logger:
+	var sayi := 0
+
+	func _log_error(_fonksiyon: String, _dosya: String, _satir: int, _kod: String, _aciklama: String,
+			_editor: bool, _tur: int, _iz: Array[ScriptBacktrace]) -> void:
+		sayi += 1
+
+
 func _initialize() -> void:
+	var hata_sayaci := HataSayaci.new()
+	OS.add_logger(hata_sayaci)
 	var basarisiz := 0
 	var toplam := 0
 	for dosya in DirAccess.get_files_at(KLASOR):
@@ -26,7 +38,10 @@ func _initialize() -> void:
 				continue
 			toplam += 1
 			ornek.hatalar.clear()
+			var onceki_hata := hata_sayaci.sayi
 			ornek.call(ad)
+			if hata_sayaci.sayi > onceki_hata:
+				ornek.hatalar.append("çalışma anı hatası (yukarıdaki SCRIPT ERROR'a bak)")
 			if ornek.hatalar.is_empty():
 				print("  GECTI  %s :: %s" % [dosya, ad])
 			else:

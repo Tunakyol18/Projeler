@@ -8,6 +8,8 @@ const DOGMA_ORANI := 0.45
 const KALKAN_ORANI := 0.11
 const HALKA_ORANI := 0.075
 const KALP_ORANI := 0.05
+const KALP_VARIS_ORANI := KALP_ORANI / DOGMA_ORANI  # Okun kalbe değdiği oran (~0.111)
+const KALP_YOL_ORANI := 1.0 - KALP_VARIS_ORANI      # Doğma çemberinden kalbe gidilen yol oranı (~0.889)
 
 var merkez: Vector2
 var kisa_kenar: float

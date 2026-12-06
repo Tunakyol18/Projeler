@@ -88,8 +88,40 @@ func test_havuz_kademeleri() -> void:
 		return sonuc
 	dogrula(adlar.call(0.0) == ["KISKAC", "YAGMUR"], "0. sn havuzu Kıskaç+Yağmur olmalı, %s geldi" % [adlar.call(0.0)])
 	dogrula(adlar.call(45.0).size() == 4, "45. sn havuzu 4 saldırı olmalı")
-	dogrula(adlar.call(90.0).size() == 6, "90. sn havuzu 6 saldırı olmalı")
-	dogrula(adlar.call(150.0).size() == 7, "150. sn havuzu 7 saldırı olmalı")
+	dogrula(adlar.call(60.0).size() == 5, "60. sn havuzu 5 saldırı olmalı (Kuşatma dahil)")
+	dogrula(adlar.call(90.0).size() == 7, "90. sn havuzu 7 saldırı olmalı")
+	dogrula(adlar.call(150.0).size() == 8, "150. sn havuzu 8 saldırı olmalı")
+
+
+func test_agirliklar_tanimli() -> void:
+	var liste = _betik(SALDIRILAR)
+	if liste == null:
+		return
+	for tanim in liste.LISTE:
+		dogrula(tanim.has("agirlik"), "%s saldırısının ağırlığı yok" % tanim["ad"])
+		dogrula(tanim.get("agirlik", 0.0) > 0.0, "%s saldırısının ağırlığı pozitif olmalı" % tanim["ad"])
+
+
+# Ağırlık yarısı olan saldırı (Kuşatma 0,5) eşitlerinden belirgin şekilde seyrek gelmeli.
+func test_secim_agirliga_uyar() -> void:
+	var s = _betik(SALDIRI)
+	var liste = _betik(SALDIRILAR)
+	if s == null or liste == null:
+		return
+	var agirlik := {}
+	for tanim in liste.LISTE:
+		agirlik[tanim["ad"]] = tanim.get("agirlik", 1.0)
+	var rng := _rng()
+	var sayim := {}
+	var onceki := ""
+	for i in 8000:
+		var secilen: Dictionary = s.sec(200.0, onceki, rng)
+		onceki = secilen["ad"]
+		sayim[onceki] = sayim.get(onceki, 0) + 1
+	var oran := float(sayim.get("KUSATMA", 0)) / float(sayim.get("KISKAC", 1))
+	var beklenen: float = agirlik["KUSATMA"] / agirlik["KISKAC"]
+	dogrula(absf(oran - beklenen) < 0.15,
+		"Kuşatma/Kıskaç oranı ~%.2f olmalı, %.2f geldi" % [beklenen, oran])
 
 
 func test_art_arda_ayni_saldiri_yok() -> void:
@@ -120,3 +152,35 @@ func test_gec_oyunda_adil() -> void:
 					var bekleme: float = s.bekleme(once["carpan"], aralik, once["yon"], sonra["yon"])
 					var sinir := 0.12 if once["yon"] == sonra["yon"] else 0.25
 					dogrula(bekleme >= sinir - 0.0001, "%s adım %d: %.3f < %.2f" % [tanim["ad"], i, bekleme, sinir])
+
+
+func test_sure_varsayilan_1() -> void:
+	var s = _betik(SALDIRI)
+	var tanim := _tanim("KISKAC")
+	if s == null or tanim.is_empty():
+		return
+	for adim in s.ac(tanim, Yon.SAG, true, _rng()):
+		dogrula(adim.get("sure", -1.0) == 1.0, "süre çarpanı yazılmamış adımda 1.0 olmalı, %s geldi" % adim.get("sure"))
+
+
+func test_kusatma_yavas() -> void:
+	var s = _betik(SALDIRI)
+	var tanim := _tanim("KUSATMA")
+	if s == null or tanim.is_empty():
+		return
+	var adimlar: Array = s.ac(tanim, Yon.YUKARI, true, _rng())
+	dogrula(adimlar.size() == 8, "Kuşatma 8 adım olmalı, %d geldi" % adimlar.size())
+	for adim in adimlar:
+		dogrula(adim.get("sure", -1.0) == 2.0, "Kuşatma okları 2 kat yavaş olmalı")
+
+
+func test_gereken_gecikme() -> void:
+	var s = _betik(SALDIRI)
+	if s == null:
+		return
+	var tek := [{ "an": 5.0, "yon": Yon.SAG }]
+	dogrula(is_equal_approx(s.gereken_gecikme(5.1, Yon.SOL, tek), 0.15), "farklı yönde 5.25'e itilmeli (0.15)")
+	dogrula(is_equal_approx(s.gereken_gecikme(5.05, Yon.SAG, tek), 0.07), "aynı yönde 5.12'ye itilmeli (0.07)")
+	dogrula(is_equal_approx(s.gereken_gecikme(6.0, Yon.SOL, tek), 0.0), "uzak varışta erteleme olmamalı")
+	var zincir := [{ "an": 5.0, "yon": Yon.SAG }, { "an": 5.25, "yon": Yon.ASAGI }]
+	dogrula(is_equal_approx(s.gereken_gecikme(5.1, Yon.SOL, zincir), 0.4), "iki okun da arkasına (5.5) itilmeli (0.4)")

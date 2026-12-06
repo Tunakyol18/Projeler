@@ -19,8 +19,25 @@ static func ac(tanim: Dictionary, a_tarafi: int, saat_yonu: bool, rng: RandomNum
 		else:
 			var kayma := goreli if saat_yonu else (4 - goreli) % 4
 			yon = (a_tarafi + kayma) % 4
-		sonuc.append({ "yon": yon, "carpan": float(adim[1]) })
+		var sure := float(adim[2]) if adim.size() > 2 else 1.0
+		sonuc.append({ "yon": yon, "carpan": float(adim[1]), "sure": sure })
 	return sonuc
+
+
+# Yeni okun kalbe varışı, yoldaki okların varışlarından biriyle sınır altında yakınsa
+# varışı ileri iterek (hiç geri çekmeden) çakışma kalmayana kadar tekrarlar; toplam
+# gereken ertelemeyi döner. varislar: [{ "an": float, "yon": int }, ...]
+static func gereken_gecikme(varis: float, yon: int, varislar: Array) -> float:
+	var yeni := varis
+	var degisti := true
+	while degisti:
+		degisti = false
+		for v in varislar:
+			var sinir := ASGARI_AYNI_YON if v["yon"] == yon else ASGARI_FARKLI_YON
+			if absf(yeni - v["an"]) < sinir - 0.000001:
+				yeni = v["an"] + sinir
+				degisti = true
+	return yeni - varis
 
 
 static func bekleme(carpan: float, aralik: float, onceki_yon: int, yeni_yon: int) -> float:
@@ -32,9 +49,18 @@ static func havuz(t: float) -> Array:
 	return Saldirilar.LISTE.filter(func(tanim): return tanim["giris"] <= t)
 
 
-# Havuzdan rastgele bir saldırı; birden fazla aday varsa bir öncekiyle aynısını seçmez.
+# Havuzdan ağırlığına göre rastgele bir saldırı; birden fazla aday varsa bir öncekiyle
+# aynısını seçmez.
 static func sec(t: float, onceki_ad: String, rng: RandomNumberGenerator) -> Dictionary:
 	var adaylar := havuz(t)
 	if adaylar.size() > 1:
 		adaylar = adaylar.filter(func(tanim): return tanim["ad"] != onceki_ad)
-	return adaylar[rng.randi_range(0, adaylar.size() - 1)]
+	var toplam := 0.0
+	for tanim in adaylar:
+		toplam += tanim.get("agirlik", 1.0)
+	var cekilis := rng.randf() * toplam
+	for tanim in adaylar:
+		cekilis -= tanim.get("agirlik", 1.0)
+		if cekilis < 0.0:
+			return tanim
+	return adaylar[-1]

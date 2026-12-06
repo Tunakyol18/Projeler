@@ -35,10 +35,12 @@ func _process(delta: float) -> bool:
 		sahne.oyunu_baslat()
 		return false
 	if otomatik:
+		var en_yakin = null
 		for ok in sahne.oklar.get_children():
-			if ok.oran < 0.6:
-				sahne.kalkan.cevir(ok.yon)
-				break
+			if en_yakin == null or ok.kalan_sure() < en_yakin.kalan_sure():
+				en_yakin = ok
+		if en_yakin != null and en_yakin.oran < 0.6:
+			sahne.kalkan.cevir(en_yakin.yon)
 	match asama:
 		"blok":
 			if sahne.skor >= HalkaSayaci.GEREKEN:

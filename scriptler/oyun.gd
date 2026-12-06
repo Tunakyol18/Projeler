@@ -132,7 +132,7 @@ func _sahneyi_temizle() -> void:
 	_oklari_temizle()
 	kalkan.sifirla()
 	arena_cizim.halka_sifirla()
-	hud.geri_sayim_gizle()
+	hud.temizle()
 
 
 func _oklari_temizle() -> void:
@@ -236,8 +236,6 @@ func _process(delta: float) -> void:
 	gecen_sure += delta
 	if Zorluk.esik_gecildi_mi(onceki_sure, gecen_sure):
 		hud.bildirim_goster(tr("DAHA_HIZLI"))
-	uretici.varis_suresi = Zorluk.varis_suresi(gecen_sure)
-	uretici.ilerle(delta, gecen_sure)
 	for ok: Ok in oklar.get_children():
 		if ok.is_queued_for_deletion():
 			continue
@@ -262,6 +260,22 @@ func _process(delta: float) -> void:
 					return
 			_:
 				ok.guncelle(arena)
+	uretici.varis_suresi = Zorluk.varis_suresi(gecen_sure)
+	uretici.ilerle(delta, gecen_sure)
+	_siradaki_oku_isaretle()
+
+
+# Kalbe ilk varacak ok sarı çizilir; oyuncu kalabalıkta hangisinin önce geleceğini görür.
+func _siradaki_oku_isaretle() -> void:
+	if oklar.get_child_count() == 0:
+		return
+	var yoldakiler: Array = []
+	for ok: Ok in oklar.get_children():
+		if not ok.is_queued_for_deletion():
+			yoldakiler.append(ok)
+	var siradaki := Ok.siradaki(yoldakiler)
+	for ok: Ok in yoldakiler:
+		ok.siradaki_mi = ok == siradaki
 
 
 func _ok_dogdu(ok: Ok) -> void:

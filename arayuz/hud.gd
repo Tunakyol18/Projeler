@@ -50,6 +50,16 @@ func geri_sayim_gizle() -> void:
 	geri_sayim.visible = false
 
 
+func temizle() -> void:
+	geri_sayim_gizle()
+	if _bildirim_tween:
+		_bildirim_tween.kill()
+	bildirim.visible = false
+	if _kart_tween:
+		_kart_tween.kill()
+	saldiri_karti.visible = false
+
+
 # Kısa süre görünüp kaybolan üst bildirim ("Daha hızlı!" gibi).
 func bildirim_goster(metin: String) -> void:
 	if _bildirim_tween:

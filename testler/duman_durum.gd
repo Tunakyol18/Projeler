@@ -78,10 +78,12 @@ func _saldiri_ortasinda_pause_kaldigi_yerden_surer() -> void:
 	while gecen < 30.0:
 		await process_frame
 		gecen += 1.0 / 60.0
-		for ok in sahne.oklar.get_children():  # Otomatik kalkan: ölmeden saldırıya ulaş.
-			if ok.oran < 0.6:
-				sahne.kalkan.cevir(ok.yon)
-				break
+		var en_yakin = null  # Otomatik kalkan: ölmeden saldırıya ulaş.
+		for ok in sahne.oklar.get_children():
+			if en_yakin == null or ok.kalan_sure() < en_yakin.kalan_sure():
+				en_yakin = ok
+		if en_yakin != null and en_yakin.oran < 0.6:
+			sahne.kalkan.cevir(en_yakin.yon)
 		if akis.asama == akis.Asama.SALDIRI and akis.kalan_adim() <= _adim_sayisi(akis.aktif_ad) - 2:
 			break
 	Engine.time_scale = 1.0
@@ -96,9 +98,12 @@ func _saldiri_ortasinda_pause_kaldigi_yerden_surer() -> void:
 
 
 func _tekrar_yeni_akis_baslatir() -> void:
+	sahne.hud.saldiri_karti_goster("TEST")
+	sahne.hud.bildirim_goster("TEST")
 	sahne.oyunu_baslat()
 	var akis = sahne.uretici.akis
 	_dogrula(akis.asama == akis.Asama.SERBEST and akis.aktif_ad == "", "Tekrar yeni akışla, serbest bölümden başlamalı")
+	_dogrula(not sahne.hud.saldiri_karti.visible and not sahne.hud.bildirim.visible, "Tekrar eski saldırı kartını ve bildirimi temizlemeli")
 
 
 func _adim_sayisi(ad: String) -> int:
