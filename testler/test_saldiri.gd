@@ -93,18 +93,69 @@ func test_girdap_sarmal() -> void:
 		dogrula(is_equal_approx(adim.get("sapma", 0.0), PI), "saat yönü tersinde sapma PI olmalı")
 
 
-func test_cifte_girdap_sarmal_yavas() -> void:
+# Kullanıcı kararı (2026-12-06): Aldatmaca ve Çifte Girdap sevilmedi, oyundan çıkarıldı.
+func test_cikarilan_saldirilar_yok() -> void:
+	var adlar := Saldirilar.LISTE.map(func(tanim): return tanim["ad"])
+	dogrula(not adlar.has("ALDATMACA"), "Aldatmaca listede olmamalı")
+	dogrula(not adlar.has("CIFTE_GIRDAP"), "Çifte Girdap listede olmamalı")
+
+
+func test_sahte_isik_yok() -> void:
 	var s = _betik(SALDIRI)
-	var y = _yol_betigi()
-	var tanim := _tanim("CIFTE_GIRDAP")
-	if s == null or tanim.is_empty() or y == null:
+	if s == null:
 		return
-	var adimlar: Array = s.ac(tanim, Yon.SAG, true, _rng())
-	var yonler := adimlar.map(func(adim): return adim["yon"])
-	dogrula(yonler == [Yon.SAG, Yon.SOL, Yon.SAG, Yon.SOL, Yon.SAG, Yon.SOL, Yon.SAG, Yon.SOL], "Çifte Girdap karşılıklı iki taraftan sırayla gelmeli, %s geldi" % [yonler])
+	for tanim in Saldirilar.LISTE:
+		dogrula(not tanim.has("isik"), "%s tanımında ışık alanı kalmamalı" % tanim["ad"])
+		for adim in s.ac(tanim, Yon.SAG, true, _rng()):
+			dogrula(not adim.has("sahte"), "%s adımında sahte ışık alanı kalmamalı" % tanim["ad"])
+
+
+func test_pingpong_eksen_ve_adet() -> void:
+	var s = _betik(SALDIRI)
+	var tanim := _tanim("PINGPONG")
+	if s == null or tanim.is_empty():
+		return
+	var iki_taraf_goruldu := false
+	var adetler := {}
+	for tohum in 50:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = tohum
+		var adimlar: Array = s.ac(tanim, Yon.SAG, true, rng)
+		adetler[adimlar.size()] = true
+		dogrula(adimlar.size() >= 3 and adimlar.size() <= 5, "Ping-Pong 3–5 ok olmalı, %d geldi" % adimlar.size())
+		var yonler := {}
+		for adim in adimlar:
+			dogrula(adim["yon"] == Yon.SAG or adim["yon"] == Yon.SOL, "Ping-Pong yalnızca seçilen eksenden gelmeli, %s geldi" % adim["yon"])
+			yonler[adim["yon"]] = true
+		if yonler.size() == 2:
+			iki_taraf_goruldu = true
+	dogrula(iki_taraf_goruldu, "Ping-Pong eksenin iki tarafını da kullanmalı")
+	dogrula(adetler.size() >= 3, "Ping-Pong ok sayısı değişmeli, %s" % [adetler.keys()])
+
+
+# Duyurudan sonra sıra bilindiği için Ping-Pong hızlı gelir: oklar ~1,5 kat hızlı (süre 0,65),
+# bekleme çarpanı 0,45'ten 0,25'e iner.
+func test_pingpong_duyurudan_sonra_hizli() -> void:
+	var s = _betik(SALDIRI)
+	var tanim := _tanim("PINGPONG")
+	if s == null or tanim.is_empty():
+		return
+	var rng := RandomNumberGenerator.new()
+	var adimlar: Array = []
+	for tohum in 50:  # 5 adımlı bir açılım bul.
+		rng.seed = tohum
+		adimlar = s.ac(tanim, Yon.SAG, true, rng)
+		if adimlar.size() == 5:
+			break
+	dogrula(adimlar.size() == 5, "5 adımlı Ping-Pong açılımı bulunamadı")
+	if adimlar.size() != 5:
+		return
 	for adim in adimlar:
-		dogrula(adim.get("yol", -1) == y.SARMAL, "Çifte Girdap okları sarmal olmalı")
-		dogrula(is_equal_approx(adim.get("sure", -1.0), 1.5), "Çifte Girdap okları 1,5 kat yavaş olmalı")
+		dogrula(is_equal_approx(adim["sure"], 0.65), "Ping-Pong okları ~1,5 kat hızlı (süre 0,65) olmalı, %s geldi" % adim["sure"])
+	dogrula(is_equal_approx(adimlar[0]["carpan"], 0.45), "Ping-Pong ilk bekleme çarpanı 0,45 olmalı, %s geldi" % adimlar[0]["carpan"])
+	dogrula(is_equal_approx(adimlar[4]["carpan"], 0.25), "Ping-Pong son bekleme çarpanı 0,25 olmalı, %s geldi" % adimlar[4]["carpan"])
+	for i in range(1, 5):
+		dogrula(adimlar[i]["carpan"] <= adimlar[i - 1]["carpan"] + 0.0001, "Ping-Pong giderek hızlanmalı")
 
 
 func test_duz_varsayilan() -> void:
@@ -150,8 +201,8 @@ func test_havuz_kademeleri() -> void:
 	dogrula(adlar.call(0.0) == ["KISKAC", "YAGMUR"], "0. sn havuzu Kıskaç+Yağmur olmalı, %s geldi" % [adlar.call(0.0)])
 	dogrula(adlar.call(45.0).size() == 4, "45. sn havuzu 4 saldırı olmalı")
 	dogrula(adlar.call(60.0).size() == 5, "60. sn havuzu 5 saldırı olmalı (Kuşatma dahil)")
-	dogrula(adlar.call(90.0).size() == 7, "90. sn havuzu 7 saldırı olmalı")
-	dogrula(adlar.call(150.0).size() == 8, "150. sn havuzu 8 saldırı olmalı")
+	dogrula(adlar.call(90.0).size() == 6, "90. sn havuzu 6 saldırı olmalı (Fırtına dahil)")
+	dogrula(adlar.call(150.0).size() == 6, "150. sn'de yeni saldırı yok (Aldatmaca ve Çifte Girdap çıkarıldı)")
 
 
 func test_agirliklar_tanimli() -> void:

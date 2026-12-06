@@ -37,11 +37,38 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -180.0
+offset_left = 8.0
 offset_top = -250.0
-offset_right = 180.0
+offset_right = 328.0
 offset_bottom = -170.0
 grow_horizontal = 2
+grow_vertical = 0
+focus_mode = 0
+
+[node name="BolumlerButonu" type="Button" parent="."]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -328.0
+offset_top = -250.0
+offset_right = -8.0
+offset_bottom = -170.0
+grow_horizontal = 2
+grow_vertical = 0
+focus_mode = 0
+
+[node name="KisayolButonu" type="Button" parent="."]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = -64.0
+offset_right = 224.0
+offset_bottom = -16.0
 grow_vertical = 0
 focus_mode = 0
 

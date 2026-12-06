@@ -27,8 +27,19 @@ func _calistir() -> void:
 	await _saldiri_ortasinda_pause_kaldigi_yerden_surer()
 	await _cifte_kalkan_duraklamada_durur_tekrarda_sifirlanir()
 	_tekrar_yeni_akis_baslatir()
+	_kisayol_130_saniyeden_baslatir()
 	_yarida_birakilan_kosu_rekora_sayilir()
 	_guvenli_alan_boyut_degismeden_guncellenir()
+	if sahne.has_method("bolumu_baslat"):
+		_bolumler_ekrani_ve_geri_tusu()
+		_bolum_dugmesi_bolumu_baslatir()
+		await _bolum_vurulunca_biter_ve_bu_hizdan_tekrar()
+		await _bolumde_pause_menu_bolumlere_doner()
+		await _kademede_hak_verilir()
+		_bolumden_sonra_ana_oyun_temiz()
+		await _bolum_bitince_geri_tusu()
+	else:
+		_dogrula(false, "oyunda bölüm modu yok (bolumu_baslat)")
 	await create_timer(0.7).timeout  # Bekleyen await'ler bitsin, çıkışta sızıntı kalmasın.
 	for h in hatalar:
 		print("  - " + h)
@@ -116,6 +127,22 @@ func _cifte_kalkan_duraklamada_durur_tekrarda_sifirlanir() -> void:
 	_dogrula(not sahne.hud.cifte_kalkan_butonu.hazir, "Tekrar butonu söndürmeli")
 
 
+# Test sürümünde ana menüdeki kısayol oyunu 130. saniyeden (serbest bölümle) başlatır.
+func _kisayol_130_saniyeden_baslatir() -> void:
+	sahne.ana_menuye_don()
+	var buton = sahne.ana_menu.get_node_or_null("KisayolButonu")
+	_dogrula(buton != null and buton.visible, "test sürümünde ana menüde kısayol butonu görünmeli")
+	if buton == null:
+		return
+	buton.pressed.emit()
+	_dogrula(sahne.durum == Durum.OYUN, "kısayol oyunu başlatmalı, durum %d" % sahne.durum)
+	_dogrula(is_equal_approx(sahne.gecen_sure, 130.0), "kısayol 130. saniyeden başlatmalı, %s geldi" % sahne.gecen_sure)
+	var akis = sahne.uretici.akis
+	_dogrula(akis.asama == akis.Asama.SERBEST, "kısayolla da serbest bölümle başlamalı")
+	sahne.oyunu_baslat()
+	_dogrula(is_equal_approx(sahne.gecen_sure, 0.0), "normal Tekrar 0. saniyeden başlamalı")
+
+
 func _tekrar_yeni_akis_baslatir() -> void:
 	sahne.hud.saldiri_karti_goster("TEST")
 	sahne.hud.bildirim_goster("TEST")
@@ -148,6 +175,95 @@ func _guvenli_alan_boyut_degismeden_guncellenir() -> void:
 	sahne._guvenli_alani_kontrol_et(Rect2(0, 0, 3100, 2136), ekran, 2.0)
 	_dogrula(is_equal_approx(sahne.hud.offset_left, 0.0), "çentik sağa geçince sol boşluk 0 olmalı, %s" % sahne.hud.offset_left)
 	_dogrula(is_equal_approx(sahne.hud.offset_right, -50.0), "çentik sağa geçince sağ boşluk 50 olmalı, %s" % sahne.hud.offset_right)
+
+
+# --- Bölümler (PLAN.md §14) ---
+
+func _bolumler_ekrani_ve_geri_tusu() -> void:
+	sahne.ana_menuye_don()
+	sahne.bolumler_ekranini_ac()
+	_dogrula(sahne.durum == Durum.BOLUMLER, "Bölümler ekranı açılınca durum BOLUMLER olmalı, %d" % sahne.durum)
+	_dogrula(sahne.bolumler_ekrani.visible and not sahne.ana_menu.visible, "Bölümler ekranı görünmeli, ana menü gizlenmeli")
+	sahne._yon_girdisi(Yon.YUKARI)
+	_dogrula(sahne.durum == Durum.BOLUMLER, "Bölümler ekranında kaydırma oyunu başlatmamalı")
+	sahne._geri_tusu()
+	_dogrula(sahne.durum == Durum.MENU and sahne.ana_menu.visible, "Bölümler ekranında geri tuşu ana menüye dönmeli")
+	_dogrula(not sahne.bolumler_ekrani.visible, "ana menüye dönünce Bölümler ekranı gizlenmeli")
+
+
+func _bolum_dugmesi_bolumu_baslatir() -> void:
+	sahne.bolumler_ekranini_ac()
+	var buton: Button = sahne.bolumler_ekrani.kademe_butonu("GIRDAP", 2)
+	_dogrula(buton != null, "Girdap'ın 3. kademe butonu olmalı")
+	if buton == null:
+		return
+	buton.pressed.emit()
+	_dogrula(sahne.durum == Durum.OYUN, "kademe butonu bölümü başlatmalı, durum %d" % sahne.durum)
+	_dogrula(sahne.bolum_adi == "GIRDAP" and sahne.bolum_kademe == 2, "Girdap 3. kademeden başlamalı")
+	_dogrula(not sahne.bolumler_ekrani.visible, "bölüm başlayınca Bölümler ekranı gizlenmeli")
+	_dogrula(sahne.uretici.akis is BolumAkisi, "bölümde ok üretici bölüm akışını kullanmalı")
+
+
+func _bolum_vurulunca_biter_ve_bu_hizdan_tekrar() -> void:
+	sahne.bolumu_baslat("FIRTINA", 1)
+	var bekleme := 0.0
+	while sahne.durum == Durum.OYUN and bekleme < 20.0:
+		await create_timer(0.1).timeout
+		bekleme += 0.1
+	_dogrula(sahne.durum == Durum.BITTI, "kalkan hiç dönmezse bölüm bitmeli, durum %d" % sahne.durum)
+	await create_timer(0.6).timeout
+	_dogrula(sahne.bitis_ekrani.visible, "bölüm sonu ekranı görünmeli")
+	_dogrula(sahne.bitis_ekrani.tekrar_butonu.text == tr("BU_HIZDAN"), "bölüm sonunda Tekrar butonu 'Bu hızdan' olmalı")
+	_dogrula(sahne.bitis_ekrani.menu_butonu.text == tr("BOLUMLER"), "bölüm sonunda Menü butonu 'Bölümler' olmalı")
+	sahne.bitis_ekrani.tekrar_istendi.emit()
+	_dogrula(sahne.durum == Durum.OYUN and sahne.bolum_adi == "FIRTINA" and sahne.bolum_kademe == 1, "Bu hızdan tekrar aynı kademeden başlamalı")
+
+
+func _bolumde_pause_menu_bolumlere_doner() -> void:
+	sahne.bolumu_baslat("YAGMUR", 0)
+	await create_timer(0.1).timeout
+	sahne.duraklat()
+	var sayac: float = sahne.bolum_akisi._sayac
+	await create_timer(2.0).timeout
+	_dogrula(sahne.bolum_kademe == 0 and sahne.bolum_akisi.kademe == 0, "duraklamada kademe değişmemeli")
+	_dogrula(is_equal_approx(sahne.bolum_akisi._sayac, sayac), "duraklamada bölüm akışı ilerlememeli")
+	sahne.pause_ekrani.menu_istendi.emit()
+	_dogrula(sahne.durum == Durum.BOLUMLER and sahne.bolumler_ekrani.visible, "bölümde pause → Menü Bölümler ekranına dönmeli")
+
+
+func _kademede_hak_verilir() -> void:
+	sahne.bolumu_baslat("KUSATMA", 0)
+	await create_timer(0.1).timeout
+	_dogrula(sahne.cifte.hak_var and sahne.hud.cifte_kalkan_butonu.hazir, "Kuşatma bölümünde kademe başında hak verilmeli")
+	sahne.cifte_kalkan_ac()
+	_dogrula(sahne.cifte.acik, "verilen hakla çifte kalkan açılmalı")
+	sahne._kademe_basladi(1, true)
+	_dogrula(sahne.cifte.acik and sahne.cifte.hak_var, "yeni kademe açık karşı kalkanı kapatmamalı, hakkı tazelemeli")
+	_dogrula(sahne.bolum_kademe == 1, "kademe olayı bolum_kademe'yi güncellemeli")
+	sahne.bolumu_baslat("GIRDAP", 0)
+	await create_timer(0.1).timeout
+	_dogrula(not sahne.cifte.hak_var, "Girdap bölümünde hak verilmemeli")
+	for i in 60:
+		sahne._blok_say()
+	_dogrula(not sahne.cifte.hak_var, "bölümde bloklarla hak kazanılmamalı")
+
+
+func _bolumden_sonra_ana_oyun_temiz() -> void:
+	sahne.bolumu_baslat("GIRDAP", 1)
+	sahne.ana_menuye_don()
+	sahne.oyunu_baslat()
+	_dogrula(sahne.bolum_adi == "", "ana oyunda bölüm modu kalmamalı")
+	_dogrula(sahne.uretici.akis is SaldiriAkisi, "ana oyunda ok üretici saldırı akışını kullanmalı")
+	_dogrula(sahne.hud.skor_etiketi.text == "0", "ana oyunda skor gösterilmeli, '%s' geldi" % sahne.hud.skor_etiketi.text)
+
+
+func _bolum_bitince_geri_tusu() -> void:
+	sahne.bolumu_baslat("GIRDAP", 0)
+	sahne._bolum_bitir(false)
+	sahne._geri_tusu()
+	_dogrula(sahne.durum == Durum.BOLUMLER, "bölüm biterken geri tuşu Bölümler ekranına dönmeli, durum %d" % sahne.durum)
+	await create_timer(0.7).timeout
+	_dogrula(not sahne.bitis_ekrani.visible, "Bölümler ekranına dönünce bitiş ekranı sonradan açılmamalı")
 
 
 func _dogrula(kosul: bool, mesaj: String) -> void:

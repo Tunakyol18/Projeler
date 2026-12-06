@@ -11,17 +11,25 @@ const ASGARI_AYNI_YON := 0.12
 # Yon değerleri saat yönünde sıralı olduğundan (üst, sağ, alt, sol) "bir sonraki" = +1.
 static func ac(tanim: Dictionary, a_tarafi: int, saat_yonu: bool, rng: RandomNumberGenerator) -> Array:
 	var sonuc := []
-	for adim in tanim["adimlar"]:
+	var adimlar: Array = tanim["adimlar"]
+	if tanim.has("adet"):
+		adimlar = adimlar.slice(0, rng.randi_range(tanim["adet"][0], tanim["adet"][1]))
+	for adim in adimlar:
 		var goreli: int = adim[0]
 		var yon: int
 		if goreli == Saldirilar.RASTGELE:
 			yon = rng.randi_range(0, 3)
+		elif goreli == Saldirilar.EKSEN:
+			yon = (a_tarafi + 2 * rng.randi_range(0, 1)) % 4
 		else:
 			var kayma := goreli if saat_yonu else (4 - goreli) % 4
 			yon = (a_tarafi + kayma) % 4
 		var sure := float(adim[2]) if adim.size() > 2 else 1.0
 		var yol: int = tanim.get("yol", OkYolu.DUZ)
-		sonuc.append({ "yon": yon, "carpan": float(adim[1]), "sure": sure, "yol": yol, "sapma": _sapma(yol, saat_yonu, rng) })
+		sonuc.append({
+			"yon": yon, "carpan": float(adim[1]), "sure": sure, "yol": yol,
+			"sapma": _sapma(yol, saat_yonu, rng),
+		})
 	return sonuc
 
 

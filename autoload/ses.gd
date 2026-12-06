@@ -13,6 +13,8 @@ const SESLER := {
 	"halka_kazan": { "dosya": "res://sesler/blok.wav", "perde": 1.5 },
 	"tik": { "dosya": "res://sesler/tik.wav", "perde": 1.0 },
 	"cifte_ac": { "dosya": "res://sesler/blok.wav", "perde": 1.25 },
+	"duyuru_a": { "dosya": "res://sesler/tik.wav", "perde": 0.8 },
+	"duyuru_b": { "dosya": "res://sesler/tik.wav", "perde": 1.6 },
 }
 
 var _oynaticilar: Array[AudioStreamPlayer] = []

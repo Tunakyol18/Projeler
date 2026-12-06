@@ -14,6 +14,7 @@ const BITIS_GECIKMESI := 0.5
 const GERI_SAYIM_ADIMI := 0.6
 const GUVENLI_ALAN_KONTROL_ARALIGI := 0.5
 const GERI_TUSU_TEKRAR_MS := 250
+const KISAYOL_SANIYESI := 130.0  # Test sürümündeki menü kısayolu oyunu bu saniyeden başlatır.
 
 var arena: Arena
 var kaydirma: KaydirmaAlgilayici
@@ -21,6 +22,10 @@ var durum: int = Durum.MENU
 var skor := 0
 var gecen_sure := 0.0  # Yalnızca OYUN durumunda artar; zorluk buna bağlı.
 var cifte := CifteKalkan.new()
+var bolum_adi := ""        # Boşsa ana oyun; doluysa o saldırının bölümü oynanıyor (PLAN.md §14).
+var bolum_kademe := 0      # Bölümde o an oynanan kademe (0 tabanlı).
+var bolum_akisi: BolumAkisi
+var _bolum_rng := RandomNumberGenerator.new()
 var _geri_sayim_no := 0  # Değişince süren geri sayım iptal olur.
 var _son_guvenli_alan := Rect2()
 var _son_ekran_boyutu := Vector2()
@@ -33,6 +38,7 @@ var _son_geri_tusu_ms := -100000
 @onready var kalkan: Node2D = $Kalkan
 @onready var hud: Control = $Arayuz/Hud
 @onready var ana_menu: Control = $Arayuz/AnaMenu
+@onready var bolumler_ekrani: Control = $Arayuz/BolumlerEkrani
 @onready var pause_ekrani: Control = $Arayuz/PauseEkrani
 @onready var bitis_ekrani: Control = $Arayuz/BitisEkrani
 
@@ -44,14 +50,21 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_ekran_degisti)
 	_ekran_degisti()
 	uretici.ok_dogdu.connect(_ok_dogdu)
+	_bolum_rng.randomize()
 	uretici.saldiri_basladi.connect(func(ad: String): hud.saldiri_karti_goster(tr("SALDIRI_" + ad)))
+	uretici.kademe_basladi.connect(_kademe_basladi)
+	uretici.bolum_tamamlandi.connect(func(): _bolum_bitir(true))
 	hud.duraklat_istendi.connect(duraklat)
 	hud.cifte_kalkan_istendi.connect(cifte_kalkan_ac)
 	pause_ekrani.devam_istendi.connect(devam_et)
-	pause_ekrani.tekrar_istendi.connect(oyunu_baslat)
-	pause_ekrani.menu_istendi.connect(ana_menuye_don)
-	bitis_ekrani.tekrar_istendi.connect(oyunu_baslat)
-	bitis_ekrani.menu_istendi.connect(ana_menuye_don)
+	pause_ekrani.tekrar_istendi.connect(_tekrar)
+	pause_ekrani.menu_istendi.connect(_menuye_don)
+	bitis_ekrani.tekrar_istendi.connect(_tekrar)
+	bitis_ekrani.menu_istendi.connect(_menuye_don)
+	ana_menu.kisayol_istendi.connect(func(): oyunu_baslat(KISAYOL_SANIYESI))
+	ana_menu.bolumler_istendi.connect(bolumler_ekranini_ac)
+	bolumler_ekrani.bolum_secildi.connect(bolumu_baslat)
+	bolumler_ekrani.geri_istendi.connect(ana_menuye_don)
 	ana_menuye_don()
 
 
@@ -63,29 +76,86 @@ func durum_degistir(yeni: int) -> void:
 	hud.duraklat_butonu_goster(durum == Durum.OYUN)
 
 
-func ana_menuye_don() -> void:
+# Her ekran geçişinin ortak hazırlığı: yarıda kalan koşu kaydedilir, bekleyen geri sayım ve
+# bitiş ekranı iptal olur, sahne ve tüm ekranlar temizlenir.
+func _ekranlari_kapat() -> void:
 	_yarim_kosuyu_kaydet()
 	_geri_sayim_no += 1
 	_sahneyi_temizle()
+	ana_menu.gizle()
+	bolumler_ekrani.gizle()
 	pause_ekrani.gizle()
 	bitis_ekrani.gizle()
+
+
+func ana_menuye_don() -> void:
+	_ekranlari_kapat()
+	bolum_adi = ""
 	ana_menu.goster(Kayit.rekor)
 	durum_degistir(Durum.MENU)
 
 
-func oyunu_baslat() -> void:
-	_yarim_kosuyu_kaydet()
-	_geri_sayim_no += 1
-	_sahneyi_temizle()
+func bolumler_ekranini_ac() -> void:
+	_ekranlari_kapat()
+	bolum_adi = ""
+	bolumler_ekrani.goster()
+	durum_degistir(Durum.BOLUMLER)
+
+
+# baslangic: zorluk ve saldırı havuzu için oyun saniyesi (test kısayolu dışında 0).
+func oyunu_baslat(baslangic := 0.0) -> void:
+	_ekranlari_kapat()
+	bolum_adi = ""
+	bolum_akisi = null
+	skor = 0
+	gecen_sure = baslangic
+	cifte = CifteKalkan.new()
+	hud.skor_goster(skor)
+	uretici.baslat()
+	durum_degistir(Durum.OYUN)
+
+
+# Bir saldırının bölümünü verilen kademeden (0 tabanlı) başlatır (PLAN.md §14.4).
+func bolumu_baslat(ad: String, kademe: int) -> void:
+	_ekranlari_kapat()
+	bolum_adi = ad
+	bolum_kademe = kademe
 	skor = 0
 	gecen_sure = 0.0
 	cifte = CifteKalkan.new()
-	hud.skor_goster(skor)
-	ana_menu.gizle()
-	pause_ekrani.gizle()
-	bitis_ekrani.gizle()
-	uretici.baslat()
+	bolum_akisi = BolumAkisi.new(_bolum_rng, Saldirilar.bul(ad), kademe)
+	hud.bolum_goster(_bolum_yazisi())
+	uretici.baslat(bolum_akisi)
 	durum_degistir(Durum.OYUN)
+
+
+# Bitiş/pause ekranındaki Tekrar: bölümde o an bulunulan kademeden (tamamlandıysa baştan).
+func _tekrar() -> void:
+	if bolum_adi == "":
+		oyunu_baslat()
+	else:
+		bolumu_baslat(bolum_adi, 0 if bolum_akisi.tamamlandi else bolum_kademe)
+
+
+# Bitiş/pause ekranındaki Menü: bölümden Bölümler ekranına, ana oyundan ana menüye.
+func _menuye_don() -> void:
+	if bolum_adi == "":
+		ana_menuye_don()
+	else:
+		bolumler_ekranini_ac()
+
+
+func _bolum_yazisi() -> String:
+	return "%s · %s" % [tr("SALDIRI_" + bolum_adi), tr("HIZ") % [bolum_kademe + 1, BolumAkisi.KADEMELER.size()]]
+
+
+func _kademe_basladi(kademe: int, hak: bool) -> void:
+	bolum_kademe = kademe
+	hud.bolum_goster(_bolum_yazisi())
+	hud.bildirim_goster(tr("HIZ") % [kademe + 1, BolumAkisi.KADEMELER.size()])
+	if hak:  # Açık karşı kalkana dokunulmaz; yalnızca hak tazelenir.
+		cifte.hak_var = true
+		hud.cifte_kalkan_hazir(true)
 
 
 func duraklat() -> void:
@@ -122,9 +192,23 @@ func oyunu_bitir() -> void:
 		bitis_ekrani.goster(skor, Kayit.rekor, yeni_rekor)
 
 
-# Yarıda bırakılan koşunun (pause'dan Menü/Tekrar) skoru da rekora sayılır.
+# Bölüm sonu: vurulunca (tamam = false) ya da son kademe geçilince (tamam = true).
+func _bolum_bitir(tamam: bool) -> void:
+	durum_degistir(Durum.BITTI)
+	Ses.cal("halka_kazan" if tamam else "olum")
+	uretici.durdur()
+	_oklari_temizle()
+	if not tamam:
+		arena_cizim.yanip_son()
+	var no := _geri_sayim_no
+	await get_tree().create_timer(BITIS_GECIKMESI).timeout
+	if no == _geri_sayim_no and durum == Durum.BITTI:
+		bitis_ekrani.bolum_goster(tr("SALDIRI_" + bolum_adi), bolum_kademe, tamam)
+
+
+# Yarıda bırakılan koşunun (pause'dan Menü/Tekrar) skoru da rekora sayılır (bölümler sayılmaz).
 func _yarim_kosuyu_kaydet() -> void:
-	if durum == Durum.OYUN or durum == Durum.DURAKLADI:
+	if bolum_adi == "" and (durum == Durum.OYUN or durum == Durum.DURAKLADI):
 		Kayit.rekor_dene(skor)
 
 
@@ -220,6 +304,8 @@ func _geri_tusu() -> void:
 			else:
 				duraklat()
 		Durum.BITTI:
+			_menuye_don()
+		Durum.BOLUMLER:
 			ana_menuye_don()
 		Durum.MENU:
 			get_tree().quit()
@@ -236,8 +322,12 @@ func _process(delta: float) -> void:
 		return
 	var onceki_sure := gecen_sure
 	gecen_sure += delta
-	if Zorluk.esik_gecildi_mi(onceki_sure, gecen_sure):
-		hud.bildirim_goster(tr("DAHA_HIZLI"))
+	var t := gecen_sure  # Zorluk saniyesi: ana oyunda geçen süre, bölümde kademenin saniyesi.
+	if bolum_adi == "":
+		if Zorluk.esik_gecildi_mi(onceki_sure, gecen_sure):
+			hud.bildirim_goster(tr("DAHA_HIZLI"))
+	else:
+		t = bolum_akisi.hiz_saniyesi()
 	cifte.ilerle(delta)
 	_karsi_kalkani_guncelle()
 	for ok: Ok in oklar.get_children():
@@ -259,17 +349,23 @@ func _process(delta: float) -> void:
 					arena_cizim.halka_kirildi()
 					hud.cifte_kalkan_hazir(false)
 					Ses.cal("halka")
+				elif bolum_adi != "":
+					_bolum_bitir(false)
+					return
 				else:
 					oyunu_bitir()
 					return
 			_:
 				ok.guncelle(arena)
-	uretici.varis_suresi = Zorluk.varis_suresi(gecen_sure)
-	uretici.ilerle(delta, gecen_sure)
+	uretici.varis_suresi = Zorluk.varis_suresi(t)
+	uretici.ilerle(delta, t)
 	_siradaki_oku_isaretle()
 
 
 func _blok_say() -> void:
+	if bolum_adi != "":  # Bölümde skor ve blokla hak kazanma yok (PLAN.md §14.4).
+		Ses.cal("blok")
+		return
 	skor += 1
 	hud.skor_goster(skor)
 	if cifte.blok_kaydet():

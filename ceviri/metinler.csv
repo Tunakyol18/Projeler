@@ -12,11 +12,16 @@ DAHA_HIZLI,Faster!,Daha hızlı!
 TEMA,Theme,Tema
 TEMA_NEON,Neon,Neon
 TEMA_SIYAH_BEYAZ,Black & white,Siyah-beyaz
+KISAYOL,Test: 130 s,Test: 130 sn
 SALDIRI_KISKAC,Pincer,Kıskaç
 SALDIRI_YAGMUR,Rain,Yağmur
 SALDIRI_GIRDAP,Whirlpool,Girdap
 SALDIRI_PINGPONG,Ping-Pong,Ping-Pong
-SALDIRI_ALDATMACA,Feint,Aldatmaca
 SALDIRI_FIRTINA,Storm,Fırtına
-SALDIRI_CIFTE_GIRDAP,Double Whirl,Çifte Girdap
 SALDIRI_KUSATMA,Siege,Kuşatma
+BOLUMLER,Levels,Bölümler
+GERI,Back,Geri
+HIZ,Speed %d/%d,Hız %d/%d
+BU_HIZDAN,This speed,Bu hızdan
+TAMAMLANDI,Complete!,Tamamlandı!
+ULASILAN_HIZ,Reached speed,Ulaşılan hız

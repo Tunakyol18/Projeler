@@ -138,3 +138,79 @@ func test_varislar_adil() -> void:
 			if ihlal <= 3:
 				dogrula(false, "%.2f ve %.2f varışları çok yakın (%.3f < %.2f)" % [once["an"], sonra["an"], sonra["an"] - once["an"], sinir])
 	dogrula(ihlal == 0, "toplam %d adillik ihlali" % ihlal)
+
+
+
+func test_kalan_varis() -> void:
+	var akis = _akis()
+	if akis == null:
+		return
+	dogrula(akis.kalan_varis() == 0.0, "yeni akışta yolda ok yok, kalan varış 0 olmalı")
+	var t := 0.0
+	while t < 5.0:
+		if _say(akis.ilerle(ADIM, t), "uyari") > 0:
+			dogrula(akis.kalan_varis() > 0.0, "ok doğunca kalan varış 0'dan büyük olmalı")
+			return
+		t += ADIM
+	dogrula(false, "ilk 5 sn'de ok gelmeliydi")
+
+func _tanim(ad: String) -> Dictionary:
+	for tanim in load("res://scriptler/saldirilar.gd").LISTE:
+		if tanim["ad"] == ad:
+			return tanim
+	dogrula(false, "Saldırı tanımı yok: " + ad)
+	return {}
+
+
+# Saldırıyı doğrudan kurar ve serbest bölüme dönene kadar ilerletir; olayları akış saatiyle döner.
+func _saldiriyi_oynat(akis: Object, ad: String, t: float) -> Array:
+	if not akis.has_method("saldiri_kur"):
+		dogrula(false, "SaldiriAkisi.saldiri_kur yok")
+		return []
+	var kart: Array = akis.saldiri_kur(_tanim(ad), t)
+	dogrula(_say(kart, "kart") == 1, "saldiri_kur bir kart olayı dönmeli")
+	var kayit := []
+	var saat := 0.0
+	var guvenlik := 0
+	while akis.asama != akis.Asama.SERBEST and guvenlik < 2000:
+		for olay in akis.ilerle(ADIM, t):
+			var kopya: Dictionary = olay.duplicate()
+			kopya["saat"] = saat
+			kayit.append(kopya)
+		saat += ADIM
+		guvenlik += 1
+	return kayit
+
+
+func test_duyuru_sirasi_oklarla_ayni() -> void:
+	var akis = _akis()
+	if akis == null:
+		return
+	var kayit := _saldiriyi_oynat(akis, "PINGPONG", 50.0)
+	var duyurular := kayit.filter(func(o): return o["tur"] == "duyuru")
+	var uyarilar := kayit.filter(func(o): return o["tur"] == "uyari")
+	var n := duyurular.size()
+	dogrula(n >= 3 and n <= 5, "Ping-Pong 3–5 duyuru yapmalı, %d geldi" % n)
+	dogrula(uyarilar.size() == n, "duyuru sayısı kadar ok gelmeli (%d duyuru, %d ok)" % [n, uyarilar.size()])
+	if n == 0 or uyarilar.size() != n:
+		return
+	dogrula(duyurular[0]["saat"] >= akis.KART_SURESI - ADIM * 1.5, "duyuru isim kartından sonra başlamalı")
+	for i in range(1, n):
+		var ara: float = duyurular[i]["saat"] - duyurular[i - 1]["saat"]
+		dogrula(absf(ara - 0.4) <= 0.06, "duyuru ışıkları 0,4 sn arayla yanmalı, %.2f geldi" % ara)
+	var son_duyuru: float = duyurular[n - 1]["saat"]
+	dogrula(uyarilar[0]["saat"] >= son_duyuru + 0.6 - 0.06, "oklar son duyurudan ≥0,6 sn sonra başlamalı (%.2f / %.2f)" % [uyarilar[0]["saat"], son_duyuru])
+	var duyuru_yonleri := duyurular.map(func(o): return o["yon"])
+	var ok_yonleri := uyarilar.map(func(o): return o["yon"])
+	dogrula(duyuru_yonleri == ok_yonleri, "oklar duyurudaki sırayla gelmeli: %s / %s" % [duyuru_yonleri, ok_yonleri])
+	# "a" bayrağı (ses perdesi) bir tarafta hep true, karşısında hep false olmalı.
+	var a_yonleri := {}
+	for o in duyurular:
+		dogrula(o.has("a"), "duyuru olayı A tarafı bayrağı taşımalı")
+		a_yonleri[o["yon"]] = o.get("a")
+	for yon in a_yonleri:
+		if a_yonleri.has(Yon.ters(yon)):
+			dogrula(a_yonleri[yon] != a_yonleri[Yon.ters(yon)], "eksenin iki tarafı farklı seslerle duyurulmalı")
+	for o in duyurular:
+		dogrula(o.get("a") == a_yonleri[o["yon"]], "aynı taraf hep aynı sesle duyurulmalı")
+

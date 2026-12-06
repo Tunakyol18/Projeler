@@ -119,6 +119,9 @@ commit olan `eda0342`'ye konur; yeniden yazım mevcut `refactor` dalında yapıl
   yönü değişince otomatik pause. (Claude'un kararı) Devam edince kısa bir 3-2-1 geri
   sayımı olur; klavyede Esc pause yapar. Butonlara dokunmak kaydırma sayılmaz.
 - **Game Over:** skor, rekor (yeni rekorsa vurgulu), yeniden başla, ana menü.
+- (Kullanıcı isteği, 2026-12-06) **Test kısayolu:** yalnızca debug sürümünde ana menüde
+  sol alt köşede küçük "Test: 130 sn" butonu; oyunu 130. saniyenin zorluğu ve saldırı havuzuyla başlatır.
+  Mağaza (release) sürümünde görünmez.
 
 ### 5.7 Görsel stil ve temalar
 - Modern, sade, kodla çizilmiş şekiller. Tüm renkler tek bir tema tanımında toplanır.
@@ -158,6 +161,8 @@ boşluk tuşu hilesi, tüm PNG arayüz ve rakam görselleri, kullanılmayan font
 - Ek temalar (ör. açık pastel), skorla açılan temalar.
 - Müzik.
 - Play Store hazırlığı (paket adı şu an varsayılan `com.example.theshield`, değişmeli).
+  **Unutma (kullanıcı):** ana menüdeki "Test: 130 sn" kısayolunu ve Bölümler ekranındaki
+  "Test: tümü açık" düğmesini kaldır (release'te zaten gizli, ama kod da temizlensin).
 - Çifte kalkan yükseltmeleri (daha uzun süre, daha çok ok) — §13.
 - **İki kişilik mod (asimetrik)** — oyun mekanikleri tamamlandıktan sonra (kullanıcı kararı,
   2026-12-06). Bir telefon saldırır (saldırı/taraf/zaman seçer), öteki kalkanı tutar. İlk
@@ -330,7 +335,7 @@ kendisinin karar verdiği** bir güç (çifte kalkan) getirir.
 **Hedefler**
 - Her saldırı adını ekrandaki davranışından hak eder (aşağıdaki tablo).
 - Çifte kalkan: kazanılır, oyuncu istediği an açar; açmazsa hak bir kez ölümden kurtarır.
-- Kuşatma, Çifte Girdap ve hakla gelen Kıskaç, çifte kalkanın "yeri" olan saldırılardır.
+- Kuşatma ve hakla gelen Kıskaç, çifte kalkanın "yeri" olan saldırılardır (Çifte Girdap çıkarıldı).
 
 **Hedef olmayanlar (bu aşamada)**
 - Çifte kalkan yükseltmeleri (süre, ok sayısı) — §8'e not edildi.
@@ -383,11 +388,11 @@ tanımlı kaldığı için tüm yollarda aynıdır.
 - **Düz:** bugünkü gibi (kayma 0).
 - **Açılı (Yağmur):** ok, vuruş yönünden en fazla **±30°** sapmış bir noktada doğar ve düz bir
   çizgiyle merkeze iner (kayma sabit). Kalkan yayı ±45° olduğu için ok görünür olarak kalkana çarpar.
-- **Sarmal (Girdap, Çifte Girdap):** ok vuruş yönünün **karşısında** doğar ve **yarım tur**
+- **Sarmal (Girdap):** ok vuruş yönünün **karşısında** doğar ve **yarım tur**
   döner (kayma ±180° → 0). Dönüş yönü saldırının dönüş yönüdür. (Tablet testinden sonra,
   kullanıcı "fazla zor" dedi, 2026-12-06) Dönüş **yolun yarısında** tamamlanır, kalanını düz
   gelir; sarmal okların süre çarpanı **1,5** (daha yavaş).
-- Uyarı parıltısı okun **gerçekten doğduğu noktada** yanar (Aldatmaca hariç). Doğma çemberi
+- Uyarı parıltısı okun **gerçekten doğduğu noktada** yanar. Doğma çemberi
   kısa kenarın %45'i olduğundan her açıdaki nokta ekranın içindedir.
 - Sarı "sıradaki ok" oran/varış süresine göre çalıştığından tüm yollarda aynen geçerli.
 
@@ -397,11 +402,11 @@ tanımlı kaldığı için tüm yollarda aynıdır.
 | 1 | **Kıskaç** | "Isırıklar": her ısırıkta **iki ok aynı anda doğar**, ~3–4 ısırık (~8 ok). Hak yoksa ve çifte kalkan kapalıysa oklar arka arkaya varır (aralık 0,4 sn'den zorluk eğrisiyle 180. sn'de 0,25 sn'ye); sarı ok sırayı gösterir. Hak varsa ya da çifte kalkan açıksa ısırık **karşılıklı iki taraftan aynı anda** varır: ya çifte kalkan açılır ya da hak bir oku yutar. Hak durumu **her ısırığın doğuşunda** yeniden bakılır; açık çifte kalkan ancak kalan süresi çiftin varışına yetiyorsa ve kalan blok hakkı yoldaki karşılıklı çiftlerden fazlaysa "açık" sayılır. | 0. sn |
 | 2 | **Yağmur** | Seçilen tek taraftan, **açılı** yollarla (±30°, her ok rastgele açı) 8–10 ok (bekleme ~0,35); uyarılar o tarafa serpilir. Hepsi aynı vuruş yönünde (aralık sınırı 0,12 sn). | 0. sn |
 | 3 | **Girdap** | ~6 **sarmal** ok (1,5 kat yavaş); doğuş tarafları sırayla döner (üst, sağ, alt, sol…), her ok doğduğu yerin karşısından vurur. | 45. sn |
-| 4 | **Ping-Pong** | Oyun bir **eksen** seçer (yatay/dikey). **Duyuru:** o eksenin iki tarafında uyarı ışıkları sırayla, her biri bir sesle yanar; sırayı ve sayıyı (5–8, rastgele) bildirir. Duyuru bitince oklar **aynı sırayla** gelir (bugünkü hızlanan ritimle). Duyuru sırasında yeni ok doğmaz. | 45. sn |
+| 4 | **Ping-Pong** | Oyun bir **eksen** seçer (yatay/dikey). **Duyuru:** o eksenin iki tarafında uyarı ışıkları sırayla, her biri bir sesle yanar; sırayı ve sayıyı (3–5, rastgele; tablet testinden sonra 5–8'den indirildi) bildirir. Duyuru bitince oklar **aynı sırayla** gelir. Duyuru sırasında yeni ok doğmaz. (Tablet testinden sonra, 2026-12-06) Duyuru ışıkları normal uyarının iki katı büyüklükte, hemen parlak yanıp sönen flaşlar; iki tarafın sesi perde 0,8 / 1,6. Sıra bilindiği için oklar hızlı: süre çarpanı 0,65 (~1,5 kat hızlı), bekleme çarpanı 0,45 → 0,25. | 45. sn |
 | 5 | **Kuşatma** | 60. sn'den **kolay hali**: 5 yavaş ok, daha geniş aralık (Claude'un kararı: bekleme 0,6, süre 2,0). **120. sn'den** sonra bugünkü tam hali (8 ok). İkisi aynı adla görünür. | 60 / 120 sn |
-| 6 | **Aldatmaca** | Düz oklar; ama uyarı ışığı okun **tam karşı tarafında** yanar (tüm oklarda). Kural isim kartıyla bildirilir. | 90. sn |
+| 6 | ~~**Aldatmaca**~~ | **Çıkarıldı** (kullanıcı, 2026-12-06: "sevmedim"; önce "hep karşıdan", sonra "ışık zıplar" denendi). Sahte ışık kodu da kaldırıldı. | - |
 | 7 | **Fırtına** | Rastgele taraflardan düz oklar, tekli oklardan **~%20 hızlı** (süre çarpanı ~0,83). | 90. sn |
-| 8 | **Çifte Girdap** | **Sarmal** oklar (1,5 kat yavaş) sırayla **karşılıklı iki taraftan** doğar (iki kollu girdap), ~8 ok, giderek hızlanır. | 150. sn |
+| 8 | ~~**Çifte Girdap**~~ | **Çıkarıldı** (kullanıcı, 2026-12-06: "sevmedim"; zorluğu ayarlansa da beğenilmedi). Çifte kalkanın yeri artık Kuşatma ve (Görev 4'ten sonra) Kıskaç. | - |
 
 Ağırlıklar (§11.6) korunur; yeni haller tablette denenip yeniden ayarlanır.
 
@@ -420,8 +425,8 @@ Ağırlıklar (§11.6) korunur; yeni haller tablette denenip yeniden ayarlanır.
 
 ### 13.10 Sıra (her adım tablette ayrı test edilir)
 1. Çifte kalkan + hak (halkanın yerini alır).
-2. Ok yolları: açılı (Yağmur), sarmal (Girdap, Çifte Girdap).
-3. Uyarı türleri: Aldatmaca'nın ters ışığı, Ping-Pong'un duyurusu.
+2. Ok yolları: açılı (Yağmur), sarmal (Girdap).
+3. Uyarı türleri: Ping-Pong'un duyurusu (Aldatmaca çıkarıldı).
 4. Kıskaç ısırıkları (hakka göre), Kuşatma'nın kolay/tam hali, Fırtına'nın hızı.
 
 ### 13.11 Uygulayıcıya kalanlar
@@ -436,4 +441,138 @@ onaylanınca işaretlenir.
 - [x] Adım 1 — Çifte kalkan + hak — 2026-12-06
 - [x] Adım 2 — Ok yolları — 2026-12-06 (kullanıcı: Girdap hissi ileride daha iyileştirilebilir)
 - [ ] Adım 3 — Uyarı türleri
-- [ ] Adım 4 — Kıskaç, Kuşatma, Fırtına
+- [ ] Adım 4 — Kıskaç, Kuşatma, Fırtına (kullanıcı kararı: §14 Bölümler'den sonra)
+
+## 14. 4. aşama — Bölümler (tasarım, 2026-12-06)
+
+### 14.1 Amaç ve neden
+Her saldırı için kısa, "atıştırmalık" bir bölüm. Ana menüde **Bölümler** ekranı saldırıları
+listeler; birine dokununca o saldırı oyundaki hızlarda art arda gelir. İki amacı var
+(kullanıcı): **kullanıcının saldırıları tek tek, istediği hızda kolayca test etmesi** ve
+**oyuncunun bir saldırının nasıl davrandığını görüp öğrenmesi**. Ana oyunda karşılaşınca açılan
+bölümler oyuncuya bir ödül gibi de gelir.
+
+### 14.2 Hedefler, hedef olmayanlar, anti-hedefler
+**Hedefler**
+- Her saldırı için 4 hız kademesi olan bir bölüm; ulaşılan kademeden devam edilebilir.
+- Bölüm **meydan okumadır**: ok değerse (hak yoksa) bölüm biter (kullanıcı kararı).
+- Bir saldırının bölümü, ana oyunda o saldırıyla **ilk karşılaşınca** açılır (kullanıcı kararı).
+- Test sürümünde her şey açık olabilir; kullanıcı 180 hızını anında deneyebilir.
+
+**Hedef olmayanlar (bu aşamada)**
+- Yıldız/puan sistemi, bölüm skor rekoru. Yalnızca "ulaşılan kademe" ve "tamamlandı".
+- Saldırıların karışık geldiği bölümler; her bölüm tek saldırıdır.
+- Görev 4 değişiklikleri (Kıskaç ısırıkları, Kuşatma kolay/tam, Fırtına hızı) — bölümlerden
+  **sonra** yapılır (kullanıcı kararı, 2026-12-06); bölümler onları test etmeye yarar.
+
+**Anti-hedefler**
+- Ana oyunun kurallarından **ayrışan** bir bölüm oyunu: kalkan, çarpışma, adillik, ok yolları,
+  uyarılar ve çifte kalkan ana oyundakiyle **aynı kodla** çalışır.
+- Ana oyunu bozma riski: bölüm mantığı ana oyunun saldırı akışına dallanma olarak girmez.
+- Test etmeyi yoran akış (her denemede baştan başlamak) — bu yüzden ulaşılan kademeden başlanır.
+
+### 14.3 Değerlendirilen yaklaşımlar
+| Yaklaşım | Artı | Eksi |
+|---|---|---|
+| **A) Ayrı `BolumAkisi` sınıfı + mevcut oyun sahnesi** ✅ (kullanıcı seçti) | Kalkan, çarpışma, çifte kalkan, pause, geri tuşu aynen çalışır; yeni mantık tek, testli bir sınıfta | Oyun sahnesine bir "bölüm modu" eklenir |
+| B) `SaldiriAkisi`'na bölüm bayrağı | Daha az dosya | Ana oyunun kalbine "bölüm müyüz?" dalları girer; ana oyunu bozma riski |
+| C) Bölüm için ayrı oyun sahnesi | Tam bağımsız | Oyun döngüsü kopyalanır; her kalkan değişikliği iki yerde yapılır |
+
+### 14.4 Bölümün akışı
+- **Kademeler:** Hızlar ana oyunun saniyesine göre: **0, 60, 120, 180** (`Zorluk` bu
+  saniyelerdeki varış süresi ve aralığı verir). Bir kademe içinde hız **sabittir**.
+- **Kademe:** Başında üstte "Hız 2/4" bildirimi ve kısa bir nefes; sonra saldırı **2 kez**
+  oynar (her seferinde isim kartı + yeni rastgele taraf/dönüş). İkinci tekrarın son oku kalbe
+  vardıktan kısa bir süre sonra kademe geçilmiş sayılır. *(2 tekrar ve süreler Claude'un önerisi;
+  tablette ayarlanır.)*
+- **Bitiş:** Ok değerse ve çifte kalkan hakkı yoksa bölüm biter → bölüm sonu ekranı:
+  "Hız 3/4'e ulaştın", butonlar **Bu hızdan tekrar** ve **Bölümler**. 4. kademe geçilirse
+  "Tamamlandı" ekranı, butonlar **Tekrar** ve **Bölümler**.
+- **Çifte kalkan:** Çifte kalkanın "yeri" olan saldırılarda (Kuşatma; Görev 4'ten
+  sonra Kıskaç) **her kademe başında hak hazır verilir** (önceki kademeden kalan hak da
+  yenilenmiş olur). Diğer saldırılarda hak hiç verilmez. Bölümde bloklarla hak **kazanılmaz**;
+  saldırı saf haliyle denenir. Hangi saldırının hak alacağı saldırı tanımında bir alanla
+  belirtilir. *(Claude'un kararı.)*
+- Kıskaç ve Kuşatma'nın kolay/tam halleri (Görev 4) zaten oyun saniyesine bakar; kademe
+  saniyesi verildiği için ilk iki kademede kolay, son ikisinde tam hal gelir (kullanıcı onayladı).
+- Bölümde skor rekoru değişmez; HUD'da skor yerine saldırının adı ve kademesi görünür
+  (ör. "Girdap · Hız 2/4"). Süreyle gelen "Daha hızlı!" bildirimi bölümde çıkmaz.
+- "Bu hızdan tekrar" ve pause'daki **Tekrar**, oyuncunun **o an bulunduğu** kademeden başlatır
+  (bölüme hangi kademeden girdiğinden değil).
+- Pause ekranı aynen çalışır: **Devam**, **Tekrar**, **Menü** (Bölümler ekranına döner). Android geri tuşu: bölümdeyken duraklatır; bölüm sonu ekranında ve
+  Bölümler ekranında bir önceki ekrana (Bölümler → ana menü) döner.
+
+### 14.5 Bölümler ekranı
+- Ana menüde yeni **Bölümler** butonu. Bölümler ekranı `Saldirilar.LISTE` sırasıyla her
+  saldırı için bir satır gösterir. Konum/boyutlar kısa kenara göre; tablette yatayda 8 satır
+  sığmazsa liste kaydırılır.
+- **Açık satır:** saldırının adı + 4 kademe butonu (1–4). Ulaşılan kademeye kadar olanlar
+  basılabilir, sonrakiler sönük. Tamamlanan saldırıda "Tamamlandı" işareti (yazı ya da
+  kodla çizilmiş işaret; font'ta olmayabilecek özel karakter kullanılmaz).
+- **Kilitli satır:** ad yerine "?" ve "90. sn'de çıkar" gibi bir ipucu; dokunulmaz.
+- Üstte **Geri** butonu (ana menüye).
+- **Test sürümü:** Bölümler ekranında yalnızca test sürümünde görünen **"Test: tümü açık"**
+  aç/kapa butonu. Açıkken tüm saldırılar ve tüm kademeler oynanabilir (kayda yazılmaz);
+  kapalıyken gerçek kilitler görünür, böylece kilit davranışı da tablette denenebilir.
+  Bu düğme açıkken oynanan bölümler kayda **hiçbir şey yazmaz**; böylece kilit denemesi
+  bozulmaz. Varsayılan: açık. *(Claude'un kararı; §8'deki "kısayolu kaldır" notuna eklenir.)*
+
+### 14.6 Kayıt
+- Her saldırı için tek bir sayı ("ulaşılan"): **0** = görülmedi (kilitli), **1–4** = o
+  kademeye kadar açık, **5** = tamamlandı. `ayarlar.cfg`'de `bolumler` bölümünde, saldırı adı
+  anahtarıyla. Bozuk/eksik değer 0 sayılır (mevcut `Kayit` davranışıyla aynı).
+- Ana oyunda bir saldırının isim kartı çıktığında (test kısayoluyla başlanan oyun dahil)
+  değeri 0 ise 1 olur.
+- Bölümde bir kademe geçilince değer en az bir sonraki kademe olur; 4. kademe geçilince 5.
+  Değer hiç azalmaz.
+
+### 14.7 Kod yapısı (Claude'un kararı, uygulamada netleşir)
+- **`BolumAkisi`** (yeni, `RefCounted`, testli): içeride bir `SaldiriAkisi` kullanır,
+  `saldiri_kur(tanim, kademe_saniyesi)` ile saldırıyı başlatır, serbest bölümü hiç
+  çalıştırmaz. Ok üreticinin tükettiği arayüzün aynısını sunar (`ilerle(delta, t) -> Array`,
+  aynı olay biçimleri) ve iki yeni olay ekler: `{ "tur": "kademe", "no": int }` (kademe
+  başladı) ve `{ "tur": "tamamlandi" }`. Hangi hızda olduğunu oyun döngüsüne bildirir
+  (oyun, `uretici.varis_suresi` ve `t` için ana oyunun `gecen_sure`'si yerine bunu kullanır).
+  "Son ok kalbe vardı" bilgisi `SaldiriAkisi`'nın zaten tuttuğu varış listesinden okunur.
+- **Ok üretici** akışı kendisi kurmak yerine dışarıdan alabilir (ana oyun: `SaldiriAkisi`,
+  bölüm: `BolumAkisi`).
+- **Oyun** (`oyun.gd`): bölüm modu (hangi saldırı, hangi kademe). Vuruşta oyun sonu yerine
+  bölüm sonu; çifte kalkanın blokla kazanılması bölümde kapalı; isim kartı olayında ana oyunda
+  "görüldü" kaydı.
+- **Durum:** Bölümler ekranı için yeni bir durum (geri tuşu buna göre davranır).
+- **Arayüz:** yeni `bolumler_ekrani` (liste), bölüm sonu için mevcut bitiş ekranının bölüm
+  metinleriyle gösterilmesi (ayrı ekran gerekmez). Tüm metinler `tr()` ile TR + EN; renkler
+  temadan; çizimler `_draw()`.
+- **Ayar sayıları** (kademe saniyeleri, tekrar sayısı, nefes süreleri) `BolumAkisi`'nın başında
+  tek yerde.
+
+### 14.8 Sıra (her adım tablette ayrı test edilir)
+1. **Bölüm oynanır:** `BolumAkisi`, oyunun bölüm modu, bölüm sonu/tamamlandı ekranı ve basit
+   Bölümler ekranı — **her şey açık**, kayıt yok. *Tablette:* Bölümler → bir saldırı → istenen
+   kademe; vurulunca bölüm sonu; "Bu hızdan tekrar" aynı kademeden başlar.
+2. **Kilit ve ilerleme:** kayıt (görüldü, ulaşılan kademe, tamamlandı), kilitli satırlar,
+   "Test: tümü açık" düğmesi. *Tablette:* düğme kapalıyken ana oyunda 45 sn'yi geçince Girdap ve
+   Ping-Pong açılır; bölümde 2. kademeyi geçince 3. kademe butonu açılır; uygulama kapanıp
+   açılınca ilerleme durur.
+
+### 14.9 Testler
+- `BolumAkisi`: olay sırası (kademe → kart → oklar → … → sonraki kademe → … → tamamlandı),
+  her kademenin doğru hızda olması, 3. kademeden başlayınca ilk olayın kademe 3 olması, son ok
+  varmadan sonraki kademeye geçilmemesi, serbest bölümün tekli oklarının hiç gelmemesi,
+  ana oyundaki adillik testinin bölüm olaylarında da geçmesi.
+- `Kayit`: bölüm değerleri yaz/oku, bozuk değer 0, değer azalmaz.
+- Duman testi: menü → Bölümler → bölüm başlar → vurulma → bölüm sonu → "Bu hızdan tekrar";
+  pause → Menü Bölümler ekranına döner; geri tuşu zinciri; ana oyunda isim kartı "görüldü"
+  yazar.
+
+### 14.10 Uygulayıcıya kalanlar
+Bölümler ekranının tam yerleşimi ve kademe butonlarının çizimi, nefes süreleri, "son ok vardı"
+sonrası bekleme, `SaldiriAkisi`'nda varış listesini dışarı açan küçük yardımcı, ok üreticiye
+akışın nasıl verileceği, bitiş ekranının bölüm metinleri için nasıl genişleyeceği.
+
+### 14.11 İlerleme
+Ayrıntılı adımlar: [UYGULAMA_PLANI_4.md](UYGULAMA_PLANI_4.md).
+
+- [ ] Adım 1 — Bölüm oynanır (her şey açık) — kodlandı, tablet testi bekliyor. Ana menüde
+  Bölümler ve Tema butonları kalbe binmesin diye yan yana alt satırda.
+- [ ] Adım 2 — Kilit ve ilerleme

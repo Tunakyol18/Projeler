@@ -36,7 +36,14 @@ func stil_uygula() -> void:
 
 
 func skor_goster(skor: int) -> void:
+	ArayuzStil.yazi(skor_etiketi, 56, true)
 	skor_etiketi.text = str(skor)
+
+
+# Bölümde skor yerine saldırının adı ve kademesi ("Girdap · Hız 2/4").
+func bolum_goster(metin: String) -> void:
+	ArayuzStil.yazi(skor_etiketi, 30, true)
+	skor_etiketi.text = metin
 
 
 func duraklat_butonu_goster(goster: bool) -> void:
