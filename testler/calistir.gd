@@ -3,6 +3,7 @@ extends SceneTree
 # Başsız test çalıştırıcı:
 #   godot --headless --path . --script res://testler/calistir.gd
 # res://testler/ altındaki her test_*.gd dosyasındaki test_ ile başlayan metotları çalıştırır.
+# Yalnızca bazı dosyalar için (çalışırken hızlı döngü): ... calistir.gd -- test_akis test_saldiri
 
 const KLASOR := "res://testler/"
 
@@ -22,8 +23,11 @@ func _initialize() -> void:
 	OS.add_logger(hata_sayaci)
 	var basarisiz := 0
 	var toplam := 0
+	var secilenler := OS.get_cmdline_user_args()
 	for dosya in DirAccess.get_files_at(KLASOR):
 		if not dosya.begins_with("test_") or not dosya.ends_with(".gd") or dosya == "test_temel.gd":
+			continue
+		if not secilenler.is_empty() and not secilenler.has(dosya.get_basename()):
 			continue
 		var betik: Script = load(KLASOR + dosya)
 		if betik == null or not betik.can_instantiate():

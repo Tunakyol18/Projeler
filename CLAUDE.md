@@ -26,6 +26,7 @@ Tasarım, kararlar ve ilerleme: **[docs/PLAN.md](docs/PLAN.md)** — işe başla
   `"<godot_console>" --headless --path C:/Users/tunak/Projeler --quit`
 - Testler: `"<godot_console>" --headless --path . --script res://testler/calistir.gd` → `TUMU GECTI`
   (yeni `class_name` eklediysen önce `--headless --path . --import`)
+  Çalışırken yalnızca ilgili dosyalar: `... calistir.gd -- test_akis test_saldiri`; tam koşu adım sonunda bir kez.
 - Uçtan uca duman testleri: `--script res://testler/duman_oyun.gd` → `DUMAN GECTI` (oyun döngüsü),
   `--script res://testler/duman_durum.gd` → `DUMAN DURUM GECTI` (pause/geri tuşu/güvenli alan)
 - Tablete yükleme (Claude yapar; Godot'daki Remote Deploy simgesine gerek yok):
