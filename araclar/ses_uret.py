@@ -55,6 +55,29 @@ BAS_DUZEYI = 0.16
 ARPEJ_GUCU = 0.2
 ARPEJ_SURESI = 0.22
 
+# --- Bitiş ekranı "Ant" melodisi (PLAN.md §22; build/ses_deneme/bitis_melodisi.html aday 3) ---
+ANT_TEMPO = 84
+ANT_VURUS = 60.0 / ANT_TEMPO
+ANT_VURUS_SAYISI = 32
+ANT_DONGU = ANT_VURUS_SAYISI * ANT_VURUS  # 8 ölçü × 4 vuruş ≈ 22,857 sn (tam 1.008.000 örnek).
+ANT_AKOR_SIRASI = ["Am", "G", "F", "E", "Am", "G", "F", "E"]
+ANT_AKORLAR = {
+    "Am": {"kok": 45, "uclu": [57, 60, 64]},
+    "G":  {"kok": 43, "uclu": [55, 59, 62]},
+    "F":  {"kok": 41, "uclu": [53, 57, 60]},
+    "E":  {"kok": 40, "uclu": [56, 59, 64]},
+}
+ANT_MELODI = [
+    (69, 1.5), (69, 0.5), (72, 1), (76, 1),
+    (74, 1.5), (74, 0.5), (71, 1), (67, 1),
+    (72, 1.5), (72, 0.5), (69, 1), (72, 1),
+    (71, 3), (68, 1),
+    (76, 1.5), (76, 0.5), (81, 1), (79, 1),
+    (79, 1.5), (77, 0.5), (74, 1), (71, 1),
+    (77, 1), (76, 1), (74, 1), (72, 1),
+    (71, 2), (71, 1), (68, 1),
+]
+
 
 def midi_hz(m):
     return 440.0 * 2.0 ** ((m - 69) / 12.0)
@@ -429,6 +452,53 @@ def tek_nota(stil, midi):
     return k.bitir()
 
 
+def _ant_pad(k, stil, akor, t, sure):
+    n = int((sure + 0.6) * SR)
+    zarf = Zarf().set(0, 0).lin(0.35, 1).set(sure - 0.1, 1).lin(sure + 0.5, 0).ornekle(n)
+    tur = "sawtooth" if stil == "neon" else "triangle"
+    kesim = 1100 if stil == "neon" else 750
+    for i, m in enumerate(akor["uclu"]):
+        midi = m - 12 if i == 0 else m
+        ses = sum(osilator(tur, midi_hz(midi), n, sapma) for sapma in [-9, 9])
+        ses = suzgec("lowpass", ses, kesim, 1)
+        k.ekle(ses * zarf, t, 0.05, yanki_payi=1.5)
+
+
+def _ant_bas(k, akor, t):
+    uzun = ANT_VURUS * 0.7
+    n = int((uzun + 0.05) * SR)
+    for v in range(4):
+        b = t + v * ANT_VURUS
+        tepe = 0.16 if v % 2 else 0.22
+        ses = suzgec("lowpass", osilator("triangle", midi_hz(akor["kok"]), n), 260, 1)
+        zarf = Zarf().set(0, 0).lin(0.02, tepe).exp(uzun, 0.001).ornekle(n)
+        k.ekle(ses * zarf, b, 1.0, yanki_payi=0.3)
+
+
+def ant_dongusu(stil):
+    """Bitiş ekranındaki Ant melodisi: 3 tur üretilir, ortadaki tur alınır (dikişsiz döngü)."""
+    n_tur = round(ANT_DONGU * SR)
+    k = Karisim(3 * ANT_DONGU)
+    olcu_suresi = 4 * ANT_VURUS
+    for tur in range(3):
+        t_tur = tur * ANT_DONGU
+        for no, akor_adi in enumerate(ANT_AKOR_SIRASI):
+            t_olcu = t_tur + no * olcu_suresi
+            akor = ANT_AKORLAR[akor_adi]
+            _ant_pad(k, stil, akor, t_olcu, olcu_suresi)
+            _ant_bas(k, akor, t_olcu)
+        vurus = 0.0
+        for m, uz in ANT_MELODI:
+            t_nota = t_tur + vurus * ANT_VURUS
+            if stil == "neon":
+                s = min(max(uz * ANT_VURUS * 0.95, 0.35), 1.8)
+                synth(k, m, t_nota, 1.1, s, s * 0.5)
+            else:
+                can(k, m - 12, t_nota, 1.1)
+            vurus += uz
+    return k.bitir()[n_tur : 2 * n_tur]
+
+
 def kirp(x):
     esik = 10 ** (KIRPMA_DB / 20) * max(np.abs(x).max(), 1e-9)
     ust = np.nonzero(np.abs(x) > esik)[0]
@@ -441,10 +511,17 @@ def kirp(x):
 
 def yaz(yol, x, ogg=True):
     os.makedirs(os.path.dirname(yol), exist_ok=True)
+    veri = x.astype(np.float32)
     if ogg:
-        sf.write(yol, x.astype(np.float32), SR, format="OGG", subtype="VORBIS")
+        if len(veri) <= 400000:
+            sf.write(yol, veri, SR, format="OGG", subtype="VORBIS")
+        else:
+            # Çok uzun OGG/Vorbis dosyalarında tek sf.write Windows libsndfile'da çökebiliyor.
+            with sf.SoundFile(yol, "w", SR, 1, format="OGG", subtype="VORBIS") as f:
+                for i in range(0, len(veri), 65536):
+                    f.write(veri[i : i + 65536])
     else:
-        sf.write(yol, x.astype(np.float32), SR, subtype="PCM_16")
+        sf.write(yol, veri, SR, subtype="PCM_16")
 
 
 # --- "Bir koşu" karşılaştırması (sayfadaki desenCal, eşleme 1, pad açık) ---
@@ -577,10 +654,13 @@ def uret():
         for ad in TEKLER:
             tohumla(f"{stil}/{ad}")
             dosyalar[ad] = kirp(tek(stil, ad))
+        tohumla(f"{stil}/kaybetme_dongusu")
+        dosyalar["kaybetme_dongusu"] = ant_dongusu(stil)
         dosyalar = {ad: x * ANA_KAZANC for ad, x in dosyalar.items()}
         for ad, x in dosyalar.items():
             yaz(os.path.join(CIKIS, stil, ad + ".ogg"), x)
             sayi += 1
+        yaz(os.path.join(DENEME, f"kaybetme_{stil}.wav"), np.tile(dosyalar["kaybetme_dongusu"], 2), ogg=False)
         yaz(os.path.join(DENEME, f"kosu_{stil}.wav"), kosu(stil, dosyalar), ogg=False)
         yaz(os.path.join(DENEME, f"girdap_kosu_{stil}.wav"), girdap_kosusu(dosyalar), ogg=False)
         for akor in AKOR_SIRASI:
@@ -596,7 +676,7 @@ def denetle():
         beklenen = [f"nota_{m}" for m in sorted(set(MELODI))]
         beklenen += [f"pad_{a}" for a in AKOR_SIRASI] + [f"{ad}_{a}" for ad in ANLAR for a in AKOR_SIRASI]
         beklenen += [f"pad_{a}_{k}" for a in AKOR_SIRASI for k in PAD_KADEMELERI]
-        beklenen += TEKLER
+        beklenen += TEKLER + ["kaybetme_dongusu"]
         for ad in beklenen:
             yol = os.path.join(CIKIS, stil, ad + ".ogg")
             if not os.path.exists(yol):
@@ -613,6 +693,11 @@ def denetle():
                     hatalar.append(f"pad uzunluğu: {stil}/{ad} {len(x)} örnek")
                 if abs(x[-1] - x[0]) >= 0.02:
                     hatalar.append(f"pad dikişi: {stil}/{ad} sıçrama {abs(x[-1] - x[0]):.4f}")
+            if ad == "kaybetme_dongusu":
+                if abs(len(x) - round(ANT_DONGU * SR)) > 1:
+                    hatalar.append(f"kaybetme uzunluğu: {stil}/{ad} {len(x)} örnek")
+                if abs(x[-1] - x[0]) >= 0.02:
+                    hatalar.append(f"kaybetme dikişi: {stil}/{ad} sıçrama {abs(x[-1] - x[0]):.4f}")
     print(f"{sayi} dosya denetlendi")
     for h in hatalar:
         print("  - " + h)

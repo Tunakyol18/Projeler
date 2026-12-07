@@ -7,6 +7,8 @@ extends RefCounted
 
 const MELODI: Array[int] = [64, 62, 60, 59, 57, 60, 64, 69, 67, 64, 60, 62, 64, 60, 59, 57]
 const AKORLAR: Array[String] = ["am", "f", "c", "g"]
+const KAYBETME_TEMPO := 84.0   # Bitiş ekranı Ant melodisi (PLAN.md §22; ses_uret.py ANT_TEMPO).
+const KAYBETME_VURUS := 32     # 8 ölçü × 4 vuruş.
 
 var akor := 0
 var _nota := 0

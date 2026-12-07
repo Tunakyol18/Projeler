@@ -28,6 +28,20 @@ const YETENEK_ORAN := 26.0 / 60.0
 const AD_ARALIGI := 0.065    # Saldırı adının satırı: kutunun altından.
 const DURAKLAT_BOY := 0.122
 
+# Panelsiz bitiş ekranı (PLAN.md §22): kırık kalbin üstünde başlık/skor, altında butonlar.
+const BITIS_UST_YATAY := 0.16
+const BITIS_UST_DIKEY := 0.20
+const BITIS_ALT_YATAY := 0.18
+const BITIS_ALT_DIKEY := 0.24
+const BITIS_DUGME_YATAY := Vector2(0.30, 0.10)
+const BITIS_DUGME_DIKEY := Vector2(0.60, 0.13)
+const BITIS_ARALIK_YATAY := 0.04
+const BITIS_ARALIK_DIKEY := 0.03
+const BITIS_KENAR := 0.04
+const BITIS_YAZI_BASLIK := 0.075
+const BITIS_YAZI_SKOR := 0.15
+const BITIS_YAZI_KUCUK := 0.04
+
 
 static func menu(ekran: Vector2) -> Dictionary:
 	var yatay := ekran.x >= ekran.y
@@ -97,3 +111,34 @@ static func gecis(p: float, ekran: Vector2) -> Dictionary:
 static func dunya_donusumu(ekran: Vector2, merkez: Vector2, olcek: float) -> Transform2D:
 	var yarim := ekran / 2.0
 	return Transform2D(Vector2(olcek, 0.0), Vector2(0.0, olcek), merkez - yarim * olcek)
+
+
+# Panelsiz bitiş yerleşimi (PLAN.md §22): kırık kalp arena.merkez'de kalır; üstte başlık/skor,
+# altta butonlar (yatayda yan yana, dikeyde alt alta).
+static func bitis(ekran: Vector2) -> Dictionary:
+	var arena := Arena.new(ekran)
+	var s := arena.kisa_kenar
+	var yatay := ekran.x >= ekran.y
+	var kenar := BITIS_KENAR * s
+	var ust_alt := arena.merkez.y - (BITIS_UST_YATAY if yatay else BITIS_UST_DIKEY) * s
+	var ust_en := minf(ekran.x - kenar * 2.0, s * 1.25)
+	var ust := Rect2((ekran.x - ust_en) * 0.5, kenar, ust_en, maxf(ust_alt - kenar, 0.0))
+
+	var dugme := (BITIS_DUGME_YATAY if yatay else BITIS_DUGME_DIKEY) * s
+	var aralik := (BITIS_ARALIK_YATAY if yatay else BITIS_ARALIK_DIKEY) * s
+	var b_en := dugme.x * 2.0 + aralik if yatay else dugme.x
+	var b_boy := dugme.y if yatay else dugme.y * 2.0 + aralik
+	var alt_ust := arena.merkez.y + (BITIS_ALT_YATAY if yatay else BITIS_ALT_DIKEY) * s
+	var butonlar := Rect2((ekran.x - b_en) * 0.5, alt_ust, b_en, minf(b_boy, maxf(ekran.y - alt_ust - kenar, 0.0)))
+	return {
+		"ust": ust,
+		"butonlar": butonlar,
+		"yatay": yatay,
+		"dugme": dugme,
+		"aralik": aralik,
+		"yazi": {
+			"baslik": maxi(int(BITIS_YAZI_BASLIK * s), 20),
+			"skor": maxi(int(BITIS_YAZI_SKOR * s), 32),
+			"kucuk": maxi(int(BITIS_YAZI_KUCUK * s), 14),
+		},
+	}

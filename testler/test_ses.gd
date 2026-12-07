@@ -259,3 +259,60 @@ func test_pad_susukken_kademe_yalnizca_hatirlanir() -> void:
 	ses.pad_baslat()
 	dogrula(calinanlar == ["pad_am_3"], "sonra açılan pad hatırlanan kademede olmalı, %s geldi" % [calinanlar])
 	ses.free()
+
+
+# PLAN.md §22: Ant bitiş döngüsü (84 vuruş/dk, 32 vuruş ≈ 22,857 sn) ve Ses API'si.
+func test_kaybetme_dongusu_uzunlugu() -> void:
+	var muzik = load("res://scriptler/muzik.gd")
+	if not "KAYBETME_TEMPO" in muzik:
+		dogrula(false, "Muzik.KAYBETME_TEMPO yok")
+		return
+	var beklenen: float = 32.0 * 60.0 / muzik.KAYBETME_TEMPO
+	for stil in ["neon", "fiziksel"]:
+		var yol := "res://sesler/%s/kaybetme_dongusu.ogg" % stil
+		if not ResourceLoader.exists(yol):
+			dogrula(false, "kaybetme_dongusu.ogg yok: " + yol)
+			continue
+		var akis: AudioStream = load(yol)
+		dogrula(akis != null and absf(akis.get_length() - beklenen) < 0.01,
+			"%s kaybetme_dongusu uzunluğu %.3f sn olmalı, %.3f geldi" % [stil, beklenen, akis.get_length() if akis else -1.0])
+
+
+func test_kaybetme_calar_ve_susar() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	if not ses.has_method("kaybetme_baslat"):
+		dogrula(false, "Ses.kaybetme_baslat() yok")
+		ses.free()
+		return
+	var calinanlar := _dinle(ses)
+	ses.kaybetme_baslat()
+	dogrula(calinanlar == ["kaybetme_dongusu"] and ses.kaybetme_caliyor(), "kaybetme_baslat döngüyü çalmalı, %s" % [calinanlar])
+	ses.kaybetme_baslat()
+	dogrula(calinanlar == ["kaybetme_dongusu"], "ikinci kaybetme_baslat yeni kayıt eklememeli")
+	ses.arka_tini_ayarla(false)
+	dogrula(ses.kaybetme_caliyor(), "arka_tini kapanınca Ant durmamalı")
+	ses.stil_sec("fiziksel")
+	dogrula(ses.kaybetme_caliyor(), "stil değişince Ant yeni stille sürmeli")
+	ses.kaybetme_sustur(0.0)
+	dogrula(not ses.kaybetme_caliyor(), "kaybetme_sustur(0) hemen durdurmalı")
+	ses.free()
+
+
+func test_kaybetme_ses_kapaliyken() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	if not ses.has_method("kaybetme_baslat"):
+		dogrula(false, "Ses.kaybetme_baslat() yok")
+		ses.free()
+		return
+	var calinanlar := _dinle(ses)
+	ses.acik_ayarla(false)
+	ses.kaybetme_baslat()
+	dogrula(calinanlar.is_empty() and not ses.kaybetme_caliyor(), "ses kapalıyken Ant çalmamalı")
+	ses.acik_ayarla(true)
+	dogrula(calinanlar == ["kaybetme_dongusu"] and ses.kaybetme_caliyor(), "ses açılınca istenmiş Ant geri başlamalı, %s" % [calinanlar])
+	ses.kaybetme_sustur(0.0)
+	ses.free()

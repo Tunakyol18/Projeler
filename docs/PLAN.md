@@ -1377,8 +1377,17 @@ Hız kademesi arttıkça arkadaki pad de sertleşsin; oyuncu hızlandığını k
 - Ekran dönerse kırık kalp ve yazılar yeni yerleşime geçer.
 
 ### 22.3 İlerleme
-- [ ] Ant döngüsü (üretici) ve `Ses` · [ ] Kırık kalp canlandırması · [ ] Yeni bitiş yerleşimi ve
-  oyun akışı · [ ] Tablette deneme (kullanıcı). Plan: `docs/superpowers/plans/2026-12-07-bitis-ekrani.md`.
+- [x] Ant döngüsü (üretici) ve `Ses` (2026-12-07): `ant_dongusu()` (84 BPM, 32 vuruş, 22,86 sn dikişsiz
+  döngü, iki stil, `--denetle` 150 dosya geçti, önizleme WAV'ları kullanıcı onayladı); `Muzik.KAYBETME_TEMPO`,
+  `Ses.kaybetme_baslat()` / `kaybetme_sustur()` / `kaybetme_caliyor()` (1 sn giriş, 0,6 sn sönme,
+  stil değişiminde konum korunur, `arka_tini`'den bağımsız).
+- [x] Kırık kalp canlandırması (2026-12-07): TV kapanması kalktı; `Kaybetme.kalbi_yar()` (sivri alt uçta
+  kenarı kesmemesi için yarı genişlik sınırı + merkez girişi), `atmaya_basla()`, `atis_olcegi()`,
+  `yerlesim_guncelle()`, `gorunur()`.
+- [x] Yeni bitiş yerleşimi ve oyun akışı (2026-12-07): `Yerlesim.bitis()`, panelsiz `BitisEkrani`
+  (0,35 sn belirme), `oyun.gd`'de demo kalktı, ölümde kırık kalp + Ant, bölüm tamamlanınca sağlam
+  kalp + kısık pad. Tüm testler (232) ve iki duman testi geçti; yatay/dikey ekran görüntüleri doğrulandı.
+- [ ] Tablette deneme (kullanıcı). Plan: `docs/superpowers/plans/2026-12-07-bitis-ekrani.md`.
 
 ## 23. Saldırı öğreticileri (tasarım, 2026-12-07)
 

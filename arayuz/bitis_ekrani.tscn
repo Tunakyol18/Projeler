@@ -9,48 +9,55 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
 script = ExtResource("1_bitis")
 
-[node name="Sutun" type="PanelContainer" parent="."]
+[node name="UstKutu" type="VBoxContainer" parent="."]
 layout_mode = 0
+mouse_filter = 2
+alignment = 2
 
-[node name="Kutu" type="VBoxContainer" parent="Sutun"]
+[node name="Baslik" type="Label" parent="UstKutu"]
 layout_mode = 2
+mouse_filter = 2
+horizontal_alignment = 1
+
+[node name="SkorBasligi" type="Label" parent="UstKutu"]
+layout_mode = 2
+mouse_filter = 2
+horizontal_alignment = 1
+
+[node name="SkorSatiri" type="BoxContainer" parent="UstKutu"]
+layout_mode = 2
+mouse_filter = 2
 alignment = 1
 
-[node name="Baslik" type="Label" parent="Sutun/Kutu"]
+[node name="SkorDegeri" type="Label" parent="UstKutu/SkorSatiri"]
 layout_mode = 2
+mouse_filter = 2
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Rekor" type="Label" parent="UstKutu/SkorSatiri"]
+layout_mode = 2
+mouse_filter = 2
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="YeniRekor" type="Label" parent="UstKutu"]
+layout_mode = 2
+mouse_filter = 2
 horizontal_alignment = 1
 
-[node name="SkorBasligi" type="Label" parent="Sutun/Kutu"]
-layout_mode = 2
-horizontal_alignment = 1
-
-[node name="SkorDegeri" type="Label" parent="Sutun/Kutu"]
-layout_mode = 2
-horizontal_alignment = 1
-
-[node name="Rekor" type="Label" parent="Sutun/Kutu"]
-layout_mode = 2
-horizontal_alignment = 1
-
-[node name="YeniRekor" type="Label" parent="Sutun/Kutu"]
-layout_mode = 2
-horizontal_alignment = 1
-
-[node name="Bosluk" type="Control" parent="Sutun/Kutu"]
-layout_mode = 2
-
-[node name="Butonlar" type="HBoxContainer" parent="Sutun/Kutu"]
-layout_mode = 2
+[node name="Butonlar" type="BoxContainer" parent="."]
+layout_mode = 0
+mouse_filter = 2
 alignment = 1
 
-[node name="Tekrar" type="Button" parent="Sutun/Kutu/Butonlar"]
+[node name="Tekrar" type="Button" parent="Butonlar"]
 layout_mode = 2
-size_flags_horizontal = 3
 focus_mode = 0
 
-[node name="Menu" type="Button" parent="Sutun/Kutu/Butonlar"]
+[node name="Menu" type="Button" parent="Butonlar"]
 layout_mode = 2
-size_flags_horizontal = 3
 focus_mode = 0

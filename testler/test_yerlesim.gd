@@ -160,3 +160,23 @@ func test_hud_dogma_cemberine_binmez() -> void:
 			var r: Rect2 = h[ad]
 			var en_yakin := Vector2(clampf(merkez.x, r.position.x, r.end.x), clampf(merkez.y, r.position.y, r.end.y))
 			dogrula(en_yakin.distance_to(merkez) > sinir, "%s ekranda %s doğma çemberine biniyor: %s" % [ekran, ad, r])
+
+
+# Panelsiz bitiş yerleşimi (PLAN.md §22): başlık+skor kalbin üstünde, butonlar altında.
+func test_bitis_kalbin_cevresinde() -> void:
+	var y = _betik()
+	if y == null:
+		return
+	if not y.has_method("bitis"):
+		dogrula(false, "Yerlesim.bitis() yok")
+		return
+	for ekran in [Vector2(1280, 800), Vector2(540, 1200)]:
+		var m := Arena.new(ekran)
+		var b: Dictionary = y.bitis(ekran)
+		var ust: Rect2 = b["ust"]
+		var butonlar: Rect2 = b["butonlar"]
+		dogrula(ust.end.y <= m.merkez.y - m.kalp_yaricapi, "%s üst kutu kalbin üstünde olmalı: %s" % [ekran, ust])
+		dogrula(butonlar.position.y >= m.merkez.y + m.kalp_yaricapi, "%s butonlar kalbin altında olmalı: %s" % [ekran, butonlar])
+		dogrula(Rect2(Vector2.ZERO, ekran).encloses(ust), "%s üst kutu ekranın içinde olmalı: %s" % [ekran, ust])
+		dogrula(Rect2(Vector2.ZERO, ekran).encloses(butonlar), "%s butonlar ekranın içinde olmalı: %s" % [ekran, butonlar])
+		dogrula(b["yatay"] == (ekran.x >= ekran.y), "%s yatay bayrağı yanlış" % ekran)

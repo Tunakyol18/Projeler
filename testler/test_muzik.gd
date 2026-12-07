@@ -60,3 +60,14 @@ func test_melodi_notalari_dosyalarla_ayni() -> void:
 		for stil in ["fiziksel", "neon"]:
 			var yol := "res://sesler/%s/nota_%d.ogg" % [stil, nota]
 			dogrula(ResourceLoader.exists(yol), "melodi notasının dosyası olmalı: " + yol)
+
+
+func test_kaybetme_temposu() -> void:
+	var m = _yeni()
+	if m == null:
+		return
+	if not "KAYBETME_TEMPO" in m or not "KAYBETME_VURUS" in m:
+		dogrula(false, "Muzik.KAYBETME_TEMPO / KAYBETME_VURUS yok")
+		return
+	dogrula(is_equal_approx(m.KAYBETME_TEMPO, 84.0), "KAYBETME_TEMPO 84.0 olmalı, %s geldi" % m.KAYBETME_TEMPO)
+	dogrula(m.KAYBETME_VURUS == 32, "KAYBETME_VURUS 32 olmalı, %s geldi" % m.KAYBETME_VURUS)
