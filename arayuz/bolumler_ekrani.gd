@@ -1,12 +1,13 @@
 extends Control
 
 # Bölümler ekranı (PLAN.md §14.5, §17.9): tam ekran sayfa; her saldırı için bir satır
-# (adı + 4 hız kademesi butonu), liste kısa kenara göre sınırlı enle ortada.
+# (resmi + adı + 4 hız kademesi butonu), liste kısa kenara göre sınırlı enle ortada.
 
 signal bolum_secildi(ad: String, kademe: int)
 signal geri_istendi
 
 const ICERIK_EN := 1.2  # Liste eni / kısa kenar.
+const GORSEL_KAT := 1.4  # Saldırı resminin kenarı / kademe butonu yüksekliği.
 
 @onready var sutun: PanelContainer = $Sutun
 @onready var geri_butonu: Button = $Sutun/Kutu/Ust/GeriButonu
@@ -66,6 +67,10 @@ func _listeyi_kur(en: float) -> void:
 		var ad: String = tanim["ad"]
 		var satir := HBoxContainer.new()
 		satir.add_theme_constant_override("separation", int(clampf(en * 0.012, 6.0, 10.0)))
+		var gorsel := SaldiriGorseli.new()  # Satırın başında saldırının resmi (PLAN.md §19).
+		gorsel.ad = ad
+		gorsel.custom_minimum_size = Vector2.ONE * dugme_min.y * GORSEL_KAT
+		satir.add_child(gorsel)
 		var etiket := Label.new()
 		etiket.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		etiket.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

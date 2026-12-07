@@ -12,7 +12,7 @@ const SURE := 8.0         # Kullanıcı (2026-12-06): ok toleransı uzatıldı (
 const AZAMI_BLOK := 6
 
 var sayac := 0
-var hak_var := false    # Ayna hakkı (buton).
+var hak_var := false    # Ayna hakkı (çift dokunuş / Boşluk).
 var halka_var := false  # Yedek can (kalbin etrafındaki halka).
 var acik := false
 var kalan_sure := 0.0

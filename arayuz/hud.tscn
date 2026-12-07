@@ -1,8 +1,9 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://arayuz/hud.gd" id="1_hud"]
 [ext_resource type="Script" path="res://arayuz/duraklat_butonu.gd" id="2_duraklat"]
-[ext_resource type="Script" path="res://arayuz/cifte_kalkan_butonu.gd" id="3_cifte"]
+[ext_resource type="Script" path="res://arayuz/yetenek_gostergesi.gd" id="3_yetenek"]
+[ext_resource type="Script" path="res://arayuz/skor_kutusu.gd" id="4_kutu"]
 
 [node name="Hud" type="Control"]
 layout_mode = 3
@@ -14,65 +15,24 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("1_hud")
 
-[node name="Skor" type="Label" parent="."]
+[node name="SkorKutusu" type="Control" parent="."]
 layout_mode = 0
-offset_left = 28.0
-offset_top = 16.0
-offset_right = 328.0
-offset_bottom = 96.0
 mouse_filter = 2
-text = "0"
+script = ExtResource("4_kutu")
 
 [node name="DuraklatButonu" type="Button" parent="."]
-layout_mode = 1
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -112.0
-offset_top = 16.0
-offset_right = -24.0
-offset_bottom = 104.0
-grow_horizontal = 0
+layout_mode = 0
 focus_mode = 0
 script = ExtResource("2_duraklat")
 
-[node name="CifteKalkanButonu" type="Button" parent="."]
-layout_mode = 1
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -112.0
-offset_top = -104.0
-offset_right = -24.0
-offset_bottom = -16.0
-grow_horizontal = 0
-grow_vertical = 0
-focus_mode = 0
-script = ExtResource("3_cifte")
-
-[node name="Bildirim" type="Label" parent="."]
-layout_mode = 1
-anchors_preset = 10
-anchor_right = 1.0
-offset_top = 120.0
-offset_bottom = 190.0
-grow_horizontal = 2
+[node name="YetenekGostergesi" type="Control" parent="."]
+layout_mode = 0
 mouse_filter = 2
-horizontal_alignment = 1
-vertical_alignment = 1
+script = ExtResource("3_yetenek")
 
-[node name="SaldiriKarti" type="Label" parent="."]
-layout_mode = 1
-anchors_preset = 10
-anchor_right = 1.0
-offset_top = 196.0
-offset_bottom = 296.0
-grow_horizontal = 2
+[node name="SaldiriAdi" type="Label" parent="."]
+layout_mode = 0
 mouse_filter = 2
-horizontal_alignment = 1
-vertical_alignment = 1
 
 [node name="GeriSayim" type="Label" parent="."]
 layout_mode = 1

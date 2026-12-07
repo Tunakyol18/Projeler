@@ -67,7 +67,7 @@ func _ready() -> void:
 	_bolum_rng.randomize()
 	uretici.saldiri_basladi.connect(func(ad: String):
 		if durum == Durum.OYUN:
-			hud.saldiri_karti_goster(tr("SALDIRI_" + ad))
+			hud.saldiri_adi_goster(tr("SALDIRI_" + ad))
 			Ses.saldiri_degisti()  # Yeni saldırı, yeni akor (PLAN.md §18).
 			Ses.an_cal("kart")
 	)
@@ -76,7 +76,6 @@ func _ready() -> void:
 	uretici.bolum_tamamlandi.connect(func(): _bolum_bitir(true))
 	uretici.duyuru_yandi.connect(func(a: bool): Ses.an_cal("ping" if a else "pong"))
 	hud.duraklat_istendi.connect(duraklat)
-	hud.cifte_kalkan_istendi.connect(cifte_kalkan_ac)
 	pause_ekrani.devam_istendi.connect(devam_et)
 	pause_ekrani.tekrar_istendi.connect(_tekrar)
 	pause_ekrani.menu_istendi.connect(_menuye_don)
@@ -174,6 +173,7 @@ func oyunu_baslat(baslangic := 0.0) -> void:
 	gecen_sure = baslangic
 	cifte = CifteKalkan.new()
 	hud.skor_goster(skor)
+	hud.hiz_kademesi(HizOku.kademe_bul(baslangic), false)
 	uretici.baslat()
 	uretici.akis.ayna_bagla(cifte)
 	durum_degistir(Durum.OYUN)
@@ -190,6 +190,7 @@ func bolumu_baslat(ad: String, kademe: int) -> void:
 	cifte = CifteKalkan.new()
 	bolum_akisi = BolumAkisi.new(_bolum_rng, Saldirilar.bul(ad), kademe)
 	hud.bolum_goster(_bolum_yazisi())
+	hud.hiz_kademesi(kademe + 1, false)
 	uretici.baslat(bolum_akisi)
 	bolum_akisi.ayna_bagla(cifte)
 	durum_degistir(Durum.OYUN)
@@ -213,13 +214,13 @@ func _menuye_don() -> void:
 
 
 func _bolum_yazisi() -> String:
-	return "%s · %s" % [tr("SALDIRI_" + bolum_adi), tr("HIZ") % [bolum_kademe + 1, BolumAkisi.KADEMELER.size()]]
+	return tr("SALDIRI_" + bolum_adi)
 
 
 func _kademe_basladi(kademe: int, hak: bool) -> void:
 	bolum_kademe = kademe
 	hud.bolum_goster(_bolum_yazisi())
-	hud.bildirim_goster(tr("HIZ") % [kademe + 1, BolumAkisi.KADEMELER.size()])
+	hud.hiz_kademesi(kademe + 1, false)  # Ses aşağıda (bölümde kademe sesi buradan).
 	Ses.an_cal("kademe")
 	if hak:
 		_hak_ver()
@@ -228,7 +229,7 @@ func _kademe_basladi(kademe: int, hak: bool) -> void:
 # Bölümün verdiği hak: ayna hakkı ve halka. Açık aynaya dokunulmaz; yalnızca hak tazelenir.
 func _hak_ver() -> void:
 	cifte.hak_ver()
-	hud.cifte_kalkan_hazir(true)
+	_yetenekleri_guncelle()
 	_halkayi_goster()
 
 
@@ -368,7 +369,7 @@ func _sahneyi_temizle() -> void:
 	_oklari_temizle()
 	kalkan.sifirla()
 	arena_cizim.halka_sifirla()
-	hud.cifte_kalkan_hazir(false)
+	hud.yetenekleri_goster("yok", 0.0, false)
 	hud.temizle()
 
 
@@ -520,12 +521,10 @@ func _process(delta: float) -> void:
 		return
 	if durum != Durum.OYUN:
 		return
-	var onceki_sure := gecen_sure
 	gecen_sure += delta
 	var t := gecen_sure  # Zorluk saniyesi: ana oyunda geçen süre, bölümde kademenin saniyesi.
 	if bolum_adi == "":
-		if Zorluk.esik_gecildi_mi(onceki_sure, gecen_sure):
-			hud.bildirim_goster(tr("DAHA_HIZLI"))
+		hud.hiz_kademesi(HizOku.kademe_bul(gecen_sure), true)  # Yükselişte kademe sesi (PLAN.md §19).
 	else:
 		t = bolum_akisi.hiz_saniyesi()
 	cifte.ilerle(delta)
@@ -551,6 +550,7 @@ func _process(delta: float) -> void:
 				ok.queue_free()
 				if cifte.hakki_kullan():
 					arena_cizim.halka_kirildi()
+					_yetenekleri_guncelle()
 					Ses.an_cal("ayna_kir")
 				elif bolum_adi != "":
 					_bolum_bitir(false)
@@ -606,22 +606,28 @@ func _blok_say() -> void:
 	hud.skor_goster(skor)
 	if cifte.blok_kaydet():
 		_halkayi_goster()
-		hud.cifte_kalkan_hazir(true)
+		_yetenekleri_guncelle()
 		Ses.an_cal("hak")
 
 
-# Hak varsa ayna kalkanını (kodda çifte kalkan) açar: buton, çift dokunuş ya da Boşluk tuşu;
-# yalnızca oyun sırasında.
+# Hak varsa ayna kalkanını (kodda çifte kalkan) açar: çift dokunuş ya da Boşluk tuşu;
+# yalnızca oyun sırasında. Halka kalır (kullanıcı, 2026-12-07).
 func cifte_kalkan_ac() -> void:
 	if durum != Durum.OYUN or not cifte.ac():
 		return
-	hud.cifte_kalkan_hazir(false)  # Halka kalır (kullanıcı, 2026-12-07).
 	_karsi_kalkani_guncelle()
 	Ses.an_cal("ayna_ac")
 
 
+# Ayna kalkanının yayları ve sol alttaki yetenekler; oyun sırasında her karede.
 func _karsi_kalkani_guncelle() -> void:
 	kalkan.karsi_goster(cifte.kalan_sure / CifteKalkan.SURE if cifte.acik else 0.0)
+	_yetenekleri_guncelle()
+
+
+func _yetenekleri_guncelle() -> void:
+	hud.yetenekleri_goster(YetenekGostergesi.ayna_durumu(cifte.hak_var, cifte.acik),
+			cifte.kalan_sure / CifteKalkan.SURE, cifte.halka_var)
 
 
 # Kalbe ilk varacak ok sarı çizilir; oyuncu kalabalıkta hangisinin önce geleceğini görür.

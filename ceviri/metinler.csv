@@ -8,7 +8,6 @@ ANA_MENU,Menu,Menü
 BASLA_IPUCU,Swipe to start,Başlamak için kaydır
 DURAKLATILDI,Paused,Duraklatıldı
 DEVAM,Resume,Devam
-DAHA_HIZLI,Faster!,Daha hızlı!
 TEMA,Theme,Tema
 TEMA_NEON,Neon,Neon
 TEMA_SIYAH_BEYAZ,Black & white,Siyah-beyaz
@@ -22,7 +21,6 @@ SALDIRI_KUSATMA,Siege,Kuşatma
 SALDIRI_ALDATMACA,Feint,Aldatmaca
 BOLUMLER,Levels,Bölümler
 GERI,Back,Geri
-HIZ,Speed %d/%d,Hız %d/%d
 BU_HIZDAN,This speed,Bu hızdan
 TAMAMLANDI,Complete!,Tamamlandı!
 ULASILAN_HIZ,Reached speed,Ulaşılan hız

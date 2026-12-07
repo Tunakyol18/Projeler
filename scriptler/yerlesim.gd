@@ -16,6 +16,18 @@ const PENCERE_SINIR := 0.92  # Pencere ekranın bu oranından büyük olmaz.
 const KUCUK_PENCERE_EN := 0.8   # Dikeyde duraklat/bitiş penceresi.
 const KUCUK_PENCERE_BOY := 0.95
 
+# Oyun ekranı göstergeleri (PLAN.md §19.5); hepsi kısa kenar oranı.
+const HUD_KENAR := 0.045
+const TELEFON_ORANI := 1.8   # Uzun kenar / kısa kenar bundan büyükse telefon.
+const TELEFON_UST := 0.05    # Telefonda kutu ve duraklat bu kadar aşağıda (çentik, yuvarlak köşe).
+const TELEFON_ALT := 0.06    # Telefonda yetenekler bu kadar yukarıda.
+const KUTU_EN := 0.36
+const KUTU_ORAN := 0.34      # Kutu boyu / eni.
+const YETENEK_EN := 0.28
+const YETENEK_ORAN := 26.0 / 60.0
+const AD_ARALIGI := 0.065    # Saldırı adının satırı: kutunun altından.
+const DURAKLAT_BOY := 0.122
+
 
 static func menu(ekran: Vector2) -> Dictionary:
 	var yatay := ekran.x >= ekran.y
@@ -36,6 +48,26 @@ static func menu(ekran: Vector2) -> Dictionary:
 		"arena_merkez": kalan.get_center(),
 		"arena_olcek": minf(MENU_OLCEGI, sigan),
 		"yatay": true,
+	}
+
+
+# Oyun ekranında göstergelerin yerleri (ekran = HUD'un güvenli alan içindeki boyutu): sol üstte skor
+# kutusu, sağ üstte duraklat (kutuyla aynı hizada), sol altta yetenekler, kutunun altında saldırı adı.
+static func hud(ekran: Vector2) -> Dictionary:
+	var s := minf(ekran.x, ekran.y)
+	var telefon := maxf(ekran.x, ekran.y) / maxf(s, 1.0) > TELEFON_ORANI
+	var kenar := HUD_KENAR * s
+	var ust := kenar + (TELEFON_UST * s if telefon else 0.0)
+	var alt := kenar + (TELEFON_ALT * s if telefon else 0.0)
+	var kutu := Rect2(kenar, ust, KUTU_EN * s, KUTU_EN * s * KUTU_ORAN)
+	var d := DURAKLAT_BOY * s
+	var yetenek_boyu := Vector2(YETENEK_EN * s, YETENEK_EN * s * YETENEK_ORAN)
+	return {
+		"kutu": kutu,
+		"duraklat": Rect2(ekran.x - kenar - d, ust, d, d),
+		"yetenek": Rect2(Vector2(kenar, ekran.y - alt - yetenek_boyu.y), yetenek_boyu),
+		"ad_y": kutu.end.y + AD_ARALIGI * s,
+		"telefon": telefon,
 	}
 
 

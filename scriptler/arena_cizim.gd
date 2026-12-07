@@ -75,7 +75,7 @@ func _draw() -> void:
 
 
 # Klasik parametrik kalp eğrisi; en geniş yeri ~17 birim olduğundan yarıçapa ölçeklenir.
-func kalp_noktalari(merkez: Vector2, yaricap: float) -> PackedVector2Array:
+static func kalp_noktalari(merkez: Vector2, yaricap: float) -> PackedVector2Array:
 	var noktalar := PackedVector2Array()
 	var olcek := yaricap / 17.0
 	for i in KALP_NOKTA_SAYISI:

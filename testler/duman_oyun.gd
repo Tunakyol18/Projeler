@@ -52,7 +52,7 @@ func _process(delta: float) -> bool:
 			if sahne.skor >= CifteKalkan.GEREKEN_BLOK:
 				_dogrula(sahne.cifte.hak_var, "40 blokta çifte kalkan hakkı kazanılmalı")
 				_dogrula(sahne.arena_cizim.halka_var, "hak varken halka çizimde görünmeli")
-				_dogrula(sahne.hud.cifte_kalkan_butonu.hazir, "hak varken buton hazır olmalı")
+				_dogrula(sahne.hud.yetenekler.ayna == "hazir" and sahne.hud.yetenekler.halka, "hak varken göstergede ayna ve halka yanmalı")
 				otomatik = false
 				asama = "ilk_kacis"
 		"ilk_kacis":
@@ -60,7 +60,8 @@ func _process(delta: float) -> bool:
 				_dogrula(sahne.durum == Durum.OYUN, "ilk kaçışta halka vuruşu yutmalı, oyun sürmeli")
 				_dogrula(not sahne.arena_cizim.halka_var, "halka kırılınca çizimden gitmeli")
 				# Kullanıcı (2026-12-07): halka ile ayna hakkı ayrı; halka kırılınca ayna hakkı kalır.
-				_dogrula(sahne.cifte.hak_var and sahne.hud.cifte_kalkan_butonu.hazir, "halka kırılınca ayna hakkı ve buton kalmalı")
+				_dogrula(sahne.cifte.hak_var and sahne.hud.yetenekler.ayna == "hazir" and not sahne.hud.yetenekler.halka,
+					"halka kırılınca ayna hakkı kalmalı, halka sönmeli")
 				asama = "ikinci_kacis"
 		"ikinci_kacis":
 			if sahne.durum == Durum.BITTI:
@@ -80,13 +81,13 @@ func _process(delta: float) -> bool:
 	return false
 
 
-# Oyunun kendi bağlantısından sonra çalışır: kart o anda görünüyor olmalı.
+# Oyunun kendi bağlantısından sonra çalışır: saldırı adı o anda görünüyor olmalı.
 func _saldiri_basladi(ad: String) -> void:
 	saldiri_sayisi += 1
-	var kart = sahne.hud.get_node_or_null("SaldiriKarti")
-	_dogrula(kart != null and kart.visible, "%s saldırısında isim kartı görünmeli" % ad)
-	if kart != null:
-		_dogrula(kart.text == sahne.tr("SALDIRI_" + ad), "kart metni SALDIRI_%s çevirisi olmalı, '%s' geldi" % [ad, kart.text])
+	var etiket = sahne.hud.get_node_or_null("SaldiriAdi")
+	_dogrula(etiket != null and etiket.visible, "%s saldırısında adı görünmeli" % ad)
+	if etiket != null:
+		_dogrula(etiket.text == sahne.tr("SALDIRI_" + ad), "ad metni SALDIRI_%s çevirisi olmalı, '%s' geldi" % [ad, etiket.text])
 
 
 func _dogrula(kosul: bool, mesaj: String) -> void:

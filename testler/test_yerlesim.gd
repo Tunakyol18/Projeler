@@ -110,3 +110,53 @@ func test_pencere_ortada_ve_ekranda() -> void:
 		dogrula(minf(p.size.x, p.size.y) >= minf(ekran.x, ekran.y) * 0.6, "%s ekranda pencere çok küçük olmamalı" % ekran)
 	var kucuk: Rect2 = y.pencere(Vector2(800, 1280), 0.8, 0.9)
 	dogrula(kucuk.size.x < y.pencere(Vector2(800, 1280)).size.x, "oran küçülünce pencere de küçülmeli")
+
+
+# Oyun ekranı göstergeleri (PLAN.md §19.5): skor kutusu sol üstte, duraklat sağ üstte,
+# yetenekler sol altta; ölçüler kısa kenara göre.
+func test_hud_kutu_sol_ustte() -> void:
+	var y = _betik()
+	if y == null:
+		return
+	var h: Dictionary = y.hud(Vector2(1280, 800))
+	var s := 800.0
+	var kutu: Rect2 = h["kutu"]
+	var yetenek: Rect2 = h["yetenek"]
+	var duraklat: Rect2 = h["duraklat"]
+	dogrula(kutu.position.is_equal_approx(Vector2(0.045 * s, 0.045 * s)), "kutu sol üstte olmalı: %s" % kutu)
+	dogrula(is_equal_approx(kutu.size.x, 0.36 * s), "kutu eni 0,36·S olmalı: %s" % kutu.size.x)
+	dogrula(is_equal_approx(kutu.size.y, kutu.size.x * 0.34), "kutu boyu en × 0,34 olmalı: %s" % kutu.size.y)
+	dogrula(is_equal_approx(duraklat.end.x, 1280.0 - 0.045 * s), "duraklat sağ kenarda olmalı: %s" % duraklat)
+	dogrula(is_equal_approx(duraklat.position.y, kutu.position.y), "duraklat kutuyla aynı üst hizada olmalı")
+	dogrula(is_equal_approx(yetenek.position.x, 0.045 * s), "yetenekler sol kenarda olmalı: %s" % yetenek)
+	dogrula(is_equal_approx(yetenek.end.y, 800.0 - 0.045 * s), "yetenekler alt kenarda olmalı: %s" % yetenek)
+	dogrula(h["ad_y"] > kutu.end.y, "saldırı adı kutunun altında olmalı")
+	dogrula(h["telefon"] == false, "16:10 telefon sayılmamalı")
+
+
+# Telefonda (uzun kenar / kısa kenar > 1,8) kutu biraz aşağıda, yetenekler biraz yukarıda.
+func test_hud_telefon_paylari() -> void:
+	var y = _betik()
+	if y == null:
+		return
+	for ekran in [Vector2(2400, 1080), Vector2(1080, 2400)]:
+		var s := 1080.0
+		var h: Dictionary = y.hud(ekran)
+		dogrula(h["telefon"] == true, "%s telefon sayılmalı" % ekran)
+		dogrula(is_equal_approx(h["kutu"].position.y, (0.045 + 0.05) * s), "%s kutu payla aşağıda olmalı: %s" % [ekran, h["kutu"]])
+		dogrula(is_equal_approx(h["yetenek"].end.y, ekran.y - (0.045 + 0.06) * s), "%s yetenekler payla yukarıda olmalı: %s" % [ekran, h["yetenek"]])
+
+
+# Göstergeler okların doğduğu çemberin (merkez, 0,45·S) içine binmez.
+func test_hud_dogma_cemberine_binmez() -> void:
+	var y = _betik()
+	if y == null:
+		return
+	for ekran in [Vector2(1280, 800), Vector2(800, 1280), Vector2(2400, 1080), Vector2(1080, 2400)]:
+		var h: Dictionary = y.hud(ekran)
+		var merkez: Vector2 = ekran / 2.0
+		var sinir := 0.45 * minf(ekran.x, ekran.y)
+		for ad in ["kutu", "yetenek"]:
+			var r: Rect2 = h[ad]
+			var en_yakin := Vector2(clampf(merkez.x, r.position.x, r.end.x), clampf(merkez.y, r.position.y, r.end.y))
+			dogrula(en_yakin.distance_to(merkez) > sinir, "%s ekranda %s doğma çemberine biniyor: %s" % [ekran, ad, r])

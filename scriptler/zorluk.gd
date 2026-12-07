@@ -10,7 +10,6 @@ const ARALIK_BASLANGIC := 1.1
 const ARALIK_TABAN := 0.4
 const TABAN_SURESI := 180.0
 const ASGARI_BOSLUK := 0.25
-const BILDIRIM_ESIKLERI := [30.0, 75.0, 120.0, 180.0]
 
 
 static func _ilerleme(t: float) -> float:
@@ -28,11 +27,3 @@ static func varis_suresi(t: float) -> float:
 
 static func aralik(t: float) -> float:
 	return maxf(lerpf(ARALIK_BASLANGIC, ARALIK_TABAN, _ilerleme(t)), ASGARI_BOSLUK)
-
-
-# Önceki ve şimdiki süre arasında bir bildirim eşiği geçildiyse true.
-static func esik_gecildi_mi(onceki: float, simdi: float) -> bool:
-	for esik in BILDIRIM_ESIKLERI:
-		if onceki < esik and simdi >= esik:
-			return true
-	return false

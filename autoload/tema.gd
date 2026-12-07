@@ -18,6 +18,7 @@ const TEMALAR := {
 		"halka": "#5DE0E6",
 		"yazi": "#FFFFFF",
 		"vurgu": "#FFD166",
+		"rekor": "#4DA3FF",
 	},
 	"siyah_beyaz": {
 		"arka_plan": "#000000",
@@ -30,6 +31,7 @@ const TEMALAR := {
 		"halka": "#FFFFFF",
 		"yazi": "#FFFFFF",
 		"vurgu": "#E8252B",
+		"rekor": "#9A9A9A",  # Bu temada mavi yok (PLAN.md §19.6).
 	},
 }
 

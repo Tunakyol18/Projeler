@@ -55,12 +55,3 @@ func test_asgari_bosluk() -> void:
 		return
 	for saniye in range(0, 601, 5):
 		dogrula(z.aralik(saniye) >= z.ASGARI_BOSLUK, "%d. saniyede aralık asgari boşluğun altında" % saniye)
-
-
-func test_bildirim_esigi_gecildi() -> void:
-	var z = _zorluk()
-	if z == null:
-		return
-	dogrula(z.esik_gecildi_mi(29.9, 30.1) == true, "30 sn eşiği geçilince true olmalı")
-	dogrula(z.esik_gecildi_mi(30.1, 30.3) == false, "eşik yokken false olmalı")
-	dogrula(z.esik_gecildi_mi(179.0, 181.0) == true, "180 sn eşiği geçilince true olmalı")

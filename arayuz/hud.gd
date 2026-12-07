@@ -1,58 +1,92 @@
 extends Control
 
-# Oyun sırasındaki gösterge: sol üstte skor, sağ üstte duraklat butonu, sağ altta çifte kalkan
-# butonu, ortada geri sayım.
+# Oyun sırasındaki gösterge (PLAN.md §19): sol üstte skor kutusu (skor | rekor, hız oku), sağ üstte
+# duraklat butonu, sol altta yetenekler (ayna, halka; dokunulmaz), kutunun altında kayan saldırı adı,
+# ortada geri sayım. Yerler Yerlesim.hud'dan,
+# HUD'un (güvenli alan içindeki) boyutuna göre; boyut değişince yeniden yerleşir.
 
 signal duraklat_istendi
-signal cifte_kalkan_istendi
 
-@onready var skor_etiketi: Label = $Skor
+# Saldırı adı: sol dışarıdan kutunun sol hizasına gelir, durur, yine sola ekrandan çıkar (sn).
+const AD_GELIS := 0.28
+const AD_DURUS := 1.4
+const AD_GIDIS := 0.35
+const AD_YAZI := 0.046          # Yazı boyu, kısa kenarın oranı.
+const AD_HARF_ARALIGI := 0.14   # Harf aralığı, yazı boyunun oranı.
+const AD_EGIM := 0.22           # Eğik yazı: harfin üstü boyunun bu oranı kadar sağa yatar.
+
+@onready var skor_kutusu: SkorKutusu = $SkorKutusu
 @onready var duraklat_butonu: Button = $DuraklatButonu
-@onready var cifte_kalkan_butonu: Button = $CifteKalkanButonu
+@onready var yetenekler: YetenekGostergesi = $YetenekGostergesi
 @onready var geri_sayim: Label = $GeriSayim
-@onready var bildirim: Label = $Bildirim
-@onready var saldiri_karti: Label = $SaldiriKarti
+@onready var saldiri_adi: Label = $SaldiriAdi
 
-var _bildirim_tween: Tween
-var _kart_tween: Tween
+var _ad_tween: Tween
+var _ad_yazi_boyu := 0
 
 
 func _ready() -> void:
 	stil_uygula()
 	geri_sayim.visible = false
-	bildirim.visible = false
-	saldiri_karti.visible = false
+	saldiri_adi.visible = false
 	duraklat_butonu.pressed.connect(duraklat_istendi.emit)
-	cifte_kalkan_butonu.pressed.connect(cifte_kalkan_istendi.emit)
+	resized.connect(func(): yerlesimi_uygula(size))
+	yerlesimi_uygula(size)
 
 
 func stil_uygula() -> void:
-	ArayuzStil.yazi(skor_etiketi, 56, true)
+	skor_kutusu.stil_uygula()
 	ArayuzStil.yazi(geri_sayim, 160, true)
-	ArayuzStil.yazi(bildirim, 48, true, "vurgu")
-	ArayuzStil.yazi(saldiri_karti, 72, true, "kalkan")
+	_ad_stili()
 	duraklat_butonu.queue_redraw()
-	cifte_kalkan_butonu.queue_redraw()
+	yetenekler.queue_redraw()
+
+
+# Göstergeleri ekrana yerleştirir (ekran = HUD'un boyutu).
+func yerlesimi_uygula(ekran: Vector2) -> void:
+	if ekran.x <= 0.0 or ekran.y <= 0.0:
+		return
+	var h := Yerlesim.hud(ekran)
+	var kutu: Rect2 = h["kutu"]
+	skor_kutusu.position = kutu.position
+	skor_kutusu.size = kutu.size
+	var duraklat: Rect2 = h["duraklat"]
+	duraklat_butonu.position = duraklat.position
+	duraklat_butonu.size = duraklat.size
+	var yetenek: Rect2 = h["yetenek"]
+	yetenekler.position = yetenek.position
+	yetenekler.size = yetenek.size
+	var boy := roundi(AD_YAZI * minf(ekran.x, ekran.y))
+	if boy != _ad_yazi_boyu:
+		_ad_yazi_boyu = boy
+		_ad_stili()
+	# ad_y yazının taban çizgisi; etiketin üstü yaklaşık bir yazı boyu yukarıda.
+	saldiri_adi.position.y = h["ad_y"] - boy
+	saldiri_adi.size = Vector2.ZERO  # Metne göre kendini boyutlar.
 
 
 func skor_goster(skor: int) -> void:
-	ArayuzStil.yazi(skor_etiketi, 56, true)
-	skor_etiketi.text = str(skor)
+	skor_kutusu.skor_goster(skor, Kayit.rekor)
 
 
-# Bölümde skor yerine saldırının adı ve kademesi ("Girdap · Hız 2/4").
-func bolum_goster(metin: String) -> void:
-	ArayuzStil.yazi(skor_etiketi, 30, true)
-	skor_etiketi.text = metin
+# Hız oku kademesi (1–4); sesli ise yükselişte kademe sesi ve parlama.
+func hiz_kademesi(kademe: int, sesli: bool) -> void:
+	skor_kutusu.hiz_oku.kademe_ayarla(kademe, sesli)
+
+
+# Bölümde kutunun üst satırında skor yerine bölümün (saldırının) adı.
+func bolum_goster(ad: String) -> void:
+	skor_kutusu.bolum_goster(ad)
 
 
 func duraklat_butonu_goster(goster: bool) -> void:
 	duraklat_butonu.visible = goster
-	cifte_kalkan_butonu.visible = goster
+	yetenekler.visible = goster
 
 
-func cifte_kalkan_hazir(hazir: bool) -> void:
-	cifte_kalkan_butonu.hazir = hazir
+# Sol alttaki yetenekler: ayna "hazir"/"acik"/"yok", açıkken kalan süre oranı, halka var mı.
+func yetenekleri_goster(ayna: String, kalan_oran: float, halka: bool) -> void:
+	yetenekler.goster(ayna, kalan_oran, halka)
 
 
 func geri_sayim_goster(sayi: int) -> void:
@@ -69,45 +103,37 @@ func geri_sayim_gizle() -> void:
 
 func temizle() -> void:
 	geri_sayim_gizle()
-	if _bildirim_tween:
-		_bildirim_tween.kill()
-	bildirim.visible = false
-	if _kart_tween:
-		_kart_tween.kill()
-	saldiri_karti.visible = false
+	skor_kutusu.sifirla()
+	if _ad_tween:
+		_ad_tween.kill()
+	saldiri_adi.visible = false
 
 
-# Kısa süre görünüp kaybolan üst bildirim ("Daha hızlı!" gibi).
-func bildirim_goster(metin: String) -> void:
-	if _bildirim_tween:
-		_bildirim_tween.kill()
-	bildirim.text = metin
-	bildirim.visible = true
-	bildirim.modulate.a = 0.0
-	_bildirim_tween = create_tween()
-	_bildirim_tween.tween_property(bildirim, "modulate:a", 1.0, 0.2)
-	_bildirim_tween.tween_interval(1.0)
-	_bildirim_tween.tween_property(bildirim, "modulate:a", 0.0, 0.4)
-	_bildirim_tween.tween_callback(func(): bildirim.visible = false)
+# Saldırı başlarken adı: sol dışarıdan kutunun sol hizasına yavaşlayarak gelir, durur, hızlanarak
+# yine sola ekrandan çıkar (kullanıcı, 2026-12-07). Yeni ad gelirse eskisi kesilir.
+func saldiri_adi_goster(metin: String) -> void:
+	if _ad_tween:
+		_ad_tween.kill()
+	saldiri_adi.text = metin
+	saldiri_adi.size = Vector2.ZERO
+	saldiri_adi.position.x = -saldiri_adi.size.x
+	saldiri_adi.visible = true
+	var hedef: float = Yerlesim.hud(size)["kutu"].position.x
+	_ad_tween = create_tween()
+	_ad_tween.tween_property(saldiri_adi, "position:x", hedef, AD_GELIS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_ad_tween.tween_interval(AD_DURUS)
+	_ad_tween.tween_property(saldiri_adi, "position:x", -saldiri_adi.size.x, AD_GIDIS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_ad_tween.tween_callback(func(): saldiri_adi.visible = false)
 
 
-# Saldırı başlamadan önceki ~1 sn'lik isim kartı ("Daha hızlı!" satırının altında).
-func saldiri_karti_goster(metin: String) -> void:
-	if _kart_tween:
-		_kart_tween.kill()
-	saldiri_karti.text = metin
-	saldiri_karti.visible = true
-	saldiri_karti.modulate.a = 0.0
-	saldiri_karti.pivot_offset = saldiri_karti.size / 2.0
-	saldiri_karti.scale = Vector2.ONE * 1.3
-	_kart_tween = create_tween()
-	_kart_tween.set_parallel()
-	_kart_tween.tween_property(saldiri_karti, "modulate:a", 1.0, 0.15)
-	_kart_tween.tween_property(saldiri_karti, "scale", Vector2.ONE, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_kart_tween.chain().tween_interval(0.65)
-	_kart_tween.chain().tween_property(saldiri_karti, "modulate:a", 0.0, 0.2)
-	_kart_tween.chain().tween_callback(func(): saldiri_karti.visible = false)
-
+func _ad_stili() -> void:
+	var boy := maxi(_ad_yazi_boyu, 1)
+	ArayuzStil.yazi(saldiri_adi, boy, true)
+	var yazi_tipi := FontVariation.new()
+	yazi_tipi.base_font = ArayuzStil.BASLIK_FONTU
+	yazi_tipi.spacing_glyph = roundi(boy * AD_HARF_ARALIGI)
+	yazi_tipi.variation_transform = Transform2D(Vector2(1.0, AD_EGIM), Vector2(0.0, 1.0), Vector2.ZERO)  # Godot bunu devrik uygular: x yataylığı y ile kayar.
+	saldiri_adi.add_theme_font_override("font", yazi_tipi)
 
 # Çentik/yuvarlak köşe gibi alanlardan kaçınmak için kenar boşlukları (viewport birimi).
 func guvenli_alan_uygula(sol: float, ust: float, sag: float, alt: float) -> void:

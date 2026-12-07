@@ -31,11 +31,14 @@ func _calistir() -> void:
 	await _saldiri_ortasinda_pause_kaldigi_yerden_surer()
 	await _cifte_kalkan_duraklamada_durur_tekrarda_sifirlanir()
 	_tekrar_yeni_akis_baslatir()
+	await _ad_kayip_cikar()
+	_ust_uste_kartta_ad_tek()
 	_kisayol_130_saniyeden_baslatir()
 	_yarida_birakilan_kosu_rekora_sayilir()
 	_guvenli_alan_boyut_degismeden_guncellenir()
 	if sahne.has_method("bolumu_baslat"):
 		_bolumler_ekrani_ve_geri_tusu()
+		_bolumler_satirlarinda_gorsel()
 		_bolum_dugmesi_bolumu_baslatir()
 		await _bolum_vurulunca_biter_ve_bu_hizdan_tekrar()
 		await _bolumde_pause_menu_bolumlere_doner()
@@ -46,7 +49,7 @@ func _calistir() -> void:
 		_dogrula(false, "oyunda bölüm modu yok (bolumu_baslat)")
 	await _kaybedince_tv_kapanir_sonra_sifirlanir()
 	_cift_dokunus_ayna_kalkanini_acar()
-	_ayna_acilinca_halka_kalir()
+	await _ayna_acilinca_halka_kalir()
 	if sahne.has_method("ayarlari_ac"):
 		_ayarlar_ana_menuden_acilir_ve_geri_doner()
 		_ayarlar_duraklatmadan_acilir_geri_tusu_duraklatmaya_doner()
@@ -77,6 +80,10 @@ func _calistir() -> void:
 	_kalan_anlar_calar()
 	await _sayimda_notalar()
 	await _yeni_rekorda_ses()
+	await _tema_degisince_kutu_yeniden_cizilir()
+	_bolumde_kutu_bolum_adi()
+	await _ana_oyunda_60_snde_kademe_2()
+	_tekrarda_hiz_oku_sifirlanir()
 	root.get_node("Ses").acik_ayarla(false)  # Çıkışta çalan ses akışı kalmasın (başsızda sızıntı uyarısı).
 	await create_timer(0.7).timeout  # Bekleyen await'ler bitsin, çıkışta sızıntı kalmasın.
 	for h in hatalar:
@@ -162,7 +169,7 @@ func _cifte_kalkan_duraklamada_durur_tekrarda_sifirlanir() -> void:
 	sahne.oyunu_baslat()
 	_dogrula(not sahne.cifte.acik and not sahne.cifte.hak_var and sahne.cifte.sayac == 0, "Tekrar çifte kalkanı sıfırlamalı")
 	_dogrula(sahne.kalkan.karsi_oran == 0.0, "Tekrar karşı kalkanı kaldırmalı")
-	_dogrula(not sahne.hud.cifte_kalkan_butonu.hazir, "Tekrar butonu söndürmeli")
+	_dogrula(sahne.hud.yetenekler.ayna == "yok" and not sahne.hud.yetenekler.halka, "Tekrar yetenekleri söndürmeli")
 
 
 # Test sürümünde ana menüdeki kısayol oyunu 130. saniyeden (serbest bölümle) başlatır.
@@ -182,12 +189,45 @@ func _kisayol_130_saniyeden_baslatir() -> void:
 
 
 func _tekrar_yeni_akis_baslatir() -> void:
-	sahne.hud.saldiri_karti_goster("TEST")
-	sahne.hud.bildirim_goster("TEST")
+	sahne.hud.saldiri_adi_goster("TEST")
+	_dogrula(sahne.hud.saldiri_adi.visible, "saldırı adı hemen görünmeli")
 	sahne.oyunu_baslat()
 	var akis = sahne.uretici.akis
 	_dogrula(akis.asama == akis.Asama.SERBEST and akis.aktif_ad == "", "Tekrar yeni akışla, serbest bölümden başlamalı")
-	_dogrula(not sahne.hud.saldiri_karti.visible and not sahne.hud.bildirim.visible, "Tekrar eski saldırı kartını ve bildirimi temizlemeli")
+	_dogrula(not sahne.hud.saldiri_adi.visible, "Tekrar saldırı adını gizlemeli")
+	_dogrula(sahne.hud.get_node_or_null("SaldiriKarti") == null and sahne.hud.get_node_or_null("Bildirim") == null,
+		"eski kart ve bildirim etiketleri kalkmış olmalı (PLAN.md §19)")
+
+
+# Saldırı adı soldan gelir, durur, yine sola gidip ekrandan çıkar ve gizlenir; yazısı eğik
+# (kullanıcı, 2026-12-07).
+func _ad_kayip_cikar() -> void:
+	sahne.oyunu_baslat()
+	var hud = sahne.hud
+	hud.saldiri_adi_goster("TEST")
+	_dogrula(hud.saldiri_adi.size.x > 0.0, "etiket metne göre boyutlanmalı (giriş/çıkış -en)")
+	_dogrula(hud.saldiri_adi.position.x + hud.saldiri_adi.size.x <= 0.0, "ad ekranın sol dışından başlamalı")
+	var yazi_tipi = hud.saldiri_adi.get_theme_font("font")
+	_dogrula(yazi_tipi is FontVariation and yazi_tipi.variation_transform.x.y > 0.0, "ad eğik yazılmalı")
+	await create_timer(hud.AD_GELIS + 0.2).timeout
+	var kutu: Rect2 = Yerlesim.hud(hud.size)["kutu"]
+	_dogrula(hud.saldiri_adi.visible and is_equal_approx(hud.saldiri_adi.position.x, kutu.position.x),
+		"ad kutunun sol hizasında durmalı, x %s / %s" % [hud.saldiri_adi.position.x, kutu.position.x])
+	await create_timer(hud.AD_DURUS + hud.AD_GIDIS).timeout
+	_dogrula(not hud.saldiri_adi.visible, "ad sola çıkıp gizlenmeli")
+	sahne.ana_menuye_don()
+
+
+# Arka arkaya iki saldırıda tek ad görünür: yenisi eskisini keser.
+func _ust_uste_kartta_ad_tek() -> void:
+	sahne.oyunu_baslat()
+	var hud = sahne.hud
+	var etiket_sayisi: int = hud.get_children().filter(func(c): return c is Label).size()
+	hud.saldiri_adi_goster("BIR")
+	hud.saldiri_adi_goster("IKI")
+	_dogrula(hud.get_children().filter(func(c): return c is Label).size() == etiket_sayisi, "ikinci ad yeni etiket açmamalı")
+	_dogrula(hud.saldiri_adi.text == "IKI" and hud.saldiri_adi.visible, "görünen ad ikincisi olmalı")
+	sahne.ana_menuye_don()
 
 
 func _adim_sayisi(ad: String) -> int:
@@ -216,6 +256,21 @@ func _guvenli_alan_boyut_degismeden_guncellenir() -> void:
 
 
 # --- Bölümler (PLAN.md §14) ---
+
+# Her satırın başında o saldırının resmi (PLAN.md §19.5).
+func _bolumler_satirlarinda_gorsel() -> void:
+	sahne.ana_menuye_don()
+	sahne.bolumler_ekranini_ac()
+	var satirlar: Array = sahne.bolumler_ekrani.liste.get_children()
+	_dogrula(satirlar.size() == Saldirilar.LISTE.size(), "her saldırıya bir satır, %d" % satirlar.size())
+	for i in mini(satirlar.size(), Saldirilar.LISTE.size()):
+		var gorsel = satirlar[i].get_child(0)
+		var ad: String = Saldirilar.LISTE[i]["ad"]
+		_dogrula(gorsel.get_script() != null and gorsel.get_script().resource_path == "res://arayuz/saldiri_gorseli.gd" and gorsel.ad == ad, "%s satırının ilk çocuğu onun resmi olmalı" % ad)
+		_dogrula(gorsel.custom_minimum_size.x > 0.0 and is_equal_approx(gorsel.custom_minimum_size.x, gorsel.custom_minimum_size.y),
+			"%s resmi kare ve boyutlu olmalı" % ad)
+	sahne.ana_menuye_don()
+
 
 func _bolumler_ekrani_ve_geri_tusu() -> void:
 	sahne.ana_menuye_don()
@@ -272,7 +327,7 @@ func _bolumde_pause_menu_bolumlere_doner() -> void:
 func _kademede_hak_verilir() -> void:
 	sahne.bolumu_baslat("KUSATMA", 0)
 	await create_timer(0.1).timeout
-	_dogrula(sahne.cifte.hak_var and sahne.hud.cifte_kalkan_butonu.hazir, "Kuşatma bölümünde kademe başında hak verilmeli")
+	_dogrula(sahne.cifte.hak_var and sahne.hud.yetenekler.ayna == "hazir", "Kuşatma bölümünde kademe başında hak verilmeli")
 	sahne.cifte_kalkan_ac()
 	_dogrula(sahne.cifte.acik, "verilen hakla çifte kalkan açılmalı")
 	sahne._kademe_basladi(1, true)
@@ -292,7 +347,8 @@ func _bolumden_sonra_ana_oyun_temiz() -> void:
 	sahne.oyunu_baslat()
 	_dogrula(sahne.bolum_adi == "", "ana oyunda bölüm modu kalmamalı")
 	_dogrula(sahne.uretici.akis is SaldiriAkisi, "ana oyunda ok üretici saldırı akışını kullanmalı")
-	_dogrula(sahne.hud.skor_etiketi.text == "0", "ana oyunda skor gösterilmeli, '%s' geldi" % sahne.hud.skor_etiketi.text)
+	var skor_yazisi: String = sahne.hud.skor_kutusu.skor_etiketi.text
+	_dogrula(skor_yazisi == "0" and sahne.hud.skor_kutusu.skor_etiketi.visible, "ana oyunda skor gösterilmeli, '%s' geldi" % skor_yazisi)
 
 
 func _bolum_bitince_geri_tusu() -> void:
@@ -382,7 +438,7 @@ func _fps_sayaci_ayardan_acilir() -> void:
 	var alan: Rect2 = gosterge.get_global_rect()
 	_dogrula(alan.position.y > ekran_boyu / 2.0 and alan.end.y <= ekran_boyu + 0.5,
 		"FPS göstergesi ekranın alt kenarında olmalı, %s (ekran boyu %s)" % [alan, ekran_boyu])
-	_dogrula(not alan.intersects(sahne.hud.skor_etiketi.get_global_rect()), "FPS göstergesi skorla çakışmamalı")
+	_dogrula(not alan.intersects(sahne.hud.skor_kutusu.get_global_rect()), "FPS göstergesi skorla çakışmamalı")
 	sahne.ayarlar_ekrani.geri_butonu.pressed.emit()
 	sahne.oyunu_baslat()
 	await process_frame
@@ -767,11 +823,16 @@ func _ayna_acilinca_halka_kalir() -> void:
 	sahne.oyunu_baslat()
 	for i in CifteKalkan.GEREKEN_BLOK:
 		sahne._blok_say()
-	_dogrula(sahne.arena_cizim.halka_var and sahne.hud.cifte_kalkan_butonu.hazir, "40 blokta halka ve buton gelmeli")
+	_dogrula(sahne.hud.get_node_or_null("CifteKalkanButonu") == null, "ayna butonu kalkmış olmalı (PLAN.md §19)")
+	_dogrula(sahne.arena_cizim.halka_var and sahne.hud.yetenekler.ayna == "hazir" and sahne.hud.yetenekler.halka,
+		"40 blokta halka ve hazır ayna göstergede yanmalı")
 	sahne.cifte_kalkan_ac()
 	_dogrula(sahne.cifte.acik, "ayna açılmalı")
 	_dogrula(sahne.arena_cizim.halka_var, "ayna açılınca halka çizimde kalmalı")
-	_dogrula(not sahne.hud.cifte_kalkan_butonu.hazir, "ayna açılınca buton sönmeli")
+	_dogrula(sahne.hud.yetenekler.ayna == "acik" and sahne.hud.yetenekler.halka, "ayna açılınca göstergede açık, halka duruyor")
+	var oran: float = sahne.hud.yetenekler.kalan_oran
+	await create_timer(0.5).timeout
+	_dogrula(sahne.hud.yetenekler.kalan_oran < oran, "açık aynanın yayları kalan süreyle kısalmalı")
 	sahne.ana_menuye_don()
 
 
@@ -839,3 +900,51 @@ func _yeni_rekorda_ses() -> void:
 	_dogrula(sesler.has("rekor_am"), "yeni rekorla bitiş ekranında rekor sesi çalmalı, %s geldi" % [sesler])
 	sahne.ana_menuye_don()
 
+
+
+# Ekran düzeni (PLAN.md §19): tema değişince skor kutusu yeni renklerle yeniden çizilir.
+func _tema_degisince_kutu_yeniden_cizilir() -> void:
+	var tema := root.get_node("Tema")
+	sahne.oyunu_baslat()
+	tema.sonraki()
+	await process_frame
+	var rekor_etiketi: Label = sahne.hud.skor_kutusu.rekor_etiketi
+	var renk: Color = rekor_etiketi.get_theme_color("font_color")
+	_dogrula(renk.is_equal_approx(tema.renk("rekor")), "tema değişince rekor rengi yeni temadan gelmeli, %s" % renk)
+	tema.sonraki()
+	await process_frame
+
+
+# Bölümde kutunun üst satırı bölümün adı; "Hız" yazısı yok.
+func _bolumde_kutu_bolum_adi() -> void:
+	sahne.bolumu_baslat("GIRDAP", 1)
+	var kutu = sahne.hud.skor_kutusu
+	var yazi: String = kutu.bolum_etiketi.text
+	_dogrula(kutu.bolumde and kutu.bolum_etiketi.visible and not kutu.skor_etiketi.visible,
+		"bölümde kutu bölüm adını göstermeli")
+	_dogrula(yazi == sahne.tr("SALDIRI_GIRDAP") and not yazi.contains("/"),
+		"bölüm yazısı yalnızca bölümün adı olmalı, '%s' geldi" % yazi)
+	sahne.oyunu_baslat()
+	_dogrula(not kutu.bolumde and kutu.skor_etiketi.visible, "ana oyunda kutu skoru göstermeli")
+
+
+# Hız oku (PLAN.md §19.5): ana oyunda 60. sn'de 2. kademe ve kademe sesi.
+func _ana_oyunda_60_snde_kademe_2() -> void:
+	sahne.oyunu_baslat(59.5)
+	var ok = sahne.hud.skor_kutusu.hiz_oku
+	_dogrula(ok.kademe == 1, "59,5. sn'de 1. kademe olmalı, %d" % ok.kademe)
+	sesler.clear()
+	await create_timer(0.7).timeout
+	_dogrula(ok.kademe == 2, "60. sn geçince 2. kademe olmalı, %d" % ok.kademe)
+	_dogrula(sesler.any(func(ad: String): return ad.begins_with("kademe_")), "kademe atlayınca kademe sesi çalmalı: %s" % [sesler])
+
+
+# Tekrar: ok sessizce yeni koşunun kademesine döner.
+func _tekrarda_hiz_oku_sifirlanir() -> void:
+	sahne.oyunu_baslat(130.0)
+	var ok = sahne.hud.skor_kutusu.hiz_oku
+	_dogrula(ok.kademe == 3, "130. sn'den başlayınca 3. kademe olmalı, %d" % ok.kademe)
+	sesler.clear()
+	sahne._tekrar()
+	_dogrula(ok.kademe == 1, "Tekrar'da 1. kademeye dönmeli, %d" % ok.kademe)
+	_dogrula(not sesler.any(func(ad: String): return ad.begins_with("kademe_")), "Tekrar'da kademe sesi çalmamalı")

@@ -1,0 +1,47 @@
+extends TestTemel
+
+# SkorKutusu (PLAN.md §19.5): gösterilen rekor ve "rekor geçildi" anı.
+
+const YOL := "res://arayuz/skor_kutusu.gd"
+
+
+func test_gosterilen_rekor() -> void:
+	if not ResourceLoader.exists(YOL):
+		dogrula(false, "Script bulunamadı: " + YOL)
+		return
+	var k = load(YOL)
+	dogrula(k.gosterilen_rekor(5, 10) == 10, "skor rekordan küçükken rekor gösterilmeli")
+	dogrula(k.gosterilen_rekor(12, 10) == 12, "skor rekoru geçince skor gösterilmeli")
+	dogrula(k.gosterilen_rekor(0, 0) == 0, "ikisi de 0 iken 0")
+
+
+func test_rekor_gecildi_bir_kez() -> void:
+	var k = ornek_olustur(YOL)
+	if k == null:
+		return
+	dogrula(k.skor_goster(3, 5) == false, "rekor geçilmeden false")
+	dogrula(k.skor_goster(6, 5) == true, "rekor ilk geçildiğinde true")
+	dogrula(k.skor_goster(7, 5) == false, "rekor ikinci kez geçilmiş sayılmamalı")
+	k.sifirla()
+	dogrula(k.skor_goster(6, 5) == true, "sıfırlanınca rekor yeniden geçilebilmeli")
+	k.free()
+
+
+func test_rekor_sifirken_gecilmis_sayilmaz() -> void:
+	var k = ornek_olustur(YOL)
+	if k == null:
+		return
+	dogrula(k.skor_goster(0, 0) == false, "skor 0, rekor 0: geçilmiş sayılmamalı")
+	dogrula(k.skor_goster(1, 0) == true, "ilk blokta rekor 0'ı geçmeli")
+	k.free()
+
+
+# Kullanıcı (2026-12-07): rekor solda, skor sağda.
+func test_rekor_solda_skor_sagda() -> void:
+	var k = ornek_olustur(YOL)
+	if k == null:
+		return
+	k.size = Vector2(200, 68)
+	k._yerlestir()
+	dogrula(k.rekor_etiketi.position.x < k.skor_etiketi.position.x, "rekor solda, skor sağda olmalı")
+	k.free()

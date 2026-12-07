@@ -175,6 +175,13 @@ boşluk tuşu hilesi, tüm PNG arayüz ve rakam görselleri, kullanılmayan font
   karşılanamaz dizileri zaten engeller; saldırana enerji barı, kazanma koşulu ve rol
   değişimli turlar gerekir. Ayrıntılar o aşamanın tasarımında netleşecek.
   Kullanıcı: oyunda **hem tek kişilik hem iki kişilik mod** mutlaka olmalı (ana menüde seçim).
+- **Saldırı öğreticileri** (kullanıcı, 2026-12-07): oyuncu bir saldırıyla **ilk kez** karşılaşınca
+  oyun iyice yavaşlar ve o saldırı anlatılır — her saldırı için (ör. Kıskaç'ta "çift dokun → ayna").
+  "Görüldü" bilgisi zaten var (§14.6). §19'da bilinçli olarak yok.
+- **Ses geri bildirimleri** (kullanıcı, 2026-12-07; §19'dan sonra): arka tını hız kademesiyle
+  sertleşsin (daha parlak / hareketli katman); saldırı adının sesle bildirilmesi de düşünülebilir.
+- **Bitiş ekranı** (kullanıcı, 2026-12-07): arkada oynayan demo kalksın, yerine daha uygun bir
+  görüntü ve **döngüde çalan bir kaybetme melodisi** gelsin. Bitiş ekranına saldırı görseli konmaz.
 
 ## 9. Açık konular
 - Sayısal değerler (varış süresi, aralık, eşik, yarıçaplar) test edilerek ayarlanacak.
@@ -1053,3 +1060,158 @@ sınırlarda (patlama yok).
   (menüden oyuna 0,6 sn kabarma). Gürültülü seslerin tohumu dosya adından (yeni ses eklemek
   eskileri değiştirmez). Dinleme: `build/ses_deneme/anlar.html` (her an bağlamıyla).
 
+
+## 19. Ekran düzeni — skor kutusu, hız oku, yetenekler, saldırı adı (tasarım, 2026-12-07)
+
+### 19.1 Amaç ve neden
+Kullanıcı: saldırılar ve bilgi yazıları daha güzel ve anlaşılır olmalı; "ben bile Kıskaç yazısını
+görünce çift dokunmayı aklıma getiremiyorum". Bugün oyunda: skor sol üstte düz yazı, ortada ~1 sn
+soluk büyük saldırı adı (kalkanın üstüne biniyor), "Daha hızlı!" / "Hız 2/4" düz bildirimleri, sağ
+altta ayna butonu. Bu tasarım oyun ekranını baştan düzenler: bilgiler kendine has bir kutuda, hız
+oyunun kendi diliyle (bir okla), kalkanın durumu dokunulmayan bir göstergede, saldırı adı kısa bir
+hareketle. Taslaklar tarayıcıda görülerek kararlaştırıldı.
+
+### 19.2 Kararlar (kullanıcı; taslaklar `build/ses_deneme/yerlesim2.html`, `saldiri_gorselleri.html`)
+- **Saldırı görselleri oyun sırasında gösterilmez**, yalnızca **Bölümler ekranında** resim olarak.
+  Görseller: oyunun parçalarıyla (kalp, 90°'lik kalkan yayı, beyaz oklar, sarı sıradaki ok) çizilmiş,
+  **durağan** (hareketsiz) birer resim, `saldiri_gorselleri.html`'deki son hal: Kıskaç (kalkan + ayna,
+  iki yandan kırılan oklar), Kuşatma (net kalkan + tur boyunca solan hayaletleri + hız çizgileri),
+  Girdap (oyundaki sarmal yolla dönerek inen oklar), Ping-Pong (üst-alt ışıklar), Yağmur (tek taraftan
+  açılı oklar; arka plan yağmuru yok), Aldatmaca (yavaş çift görüntülü sarı + onu sollayan beyazlar),
+  Fırtına (farklı taraflardan ok kümeleri; şimşek yok).
+- **Skor kutusu (sol üst):** yatay, kareye yaklaşmayan bir dikdörtgen, **üçe bölünmüş**: üst satırın
+  solunda **skor (beyaz)**, sağında **rekor (mavi)** — üstlerinde "skor/rekor" yazısı yok; alt satırda
+  **hız oku**.
+- **Hız oku (4 kademe, sarı ok):** 1) yalnızca ok, sarı neon ışığı yavaşça yanıp söner; 2) arkasında
+  neon kuyruk; 3) kuyruk biraz uzar, uçtan geriye 2-3 **rüzgâr çizgisi**; 4) ok iyice parlar, rüzgâr
+  çizgileri çoğalır. Rüzgâr çizgileri **beyaz**. Hız artınca oyuncu bunu **sesle** de anlar.
+- **Ayna butonu kalkar.** Ayna yalnızca çift dokunuşla (bilgisayarda Boşluk) açılır.
+- **Yetenekler göstergesi (sol alt, dokunulmaz):** ayna "( • )" ve yedek can halkası (içinde kalp
+  değil **yuvarlak**). Bir sonraki hakka ilerleme (dolum) çizgisi **yok**.
+- **Telefonda** (uzun ekran) kutu biraz aşağıda, yetenekler biraz yukarıda.
+- **Saldırı adı:** kutunun **altında** belirir — sağdan hızlıca gelir, orada durur, sonra sola gidip
+  ekrandan çıkar. (Ses mi, yazı mı, animasyon mu henüz kesin değil; şimdilik bu.)
+- Saldırı öğreticileri bu aşamada yok (§8'e not edildi). Bitiş ekranına görsel konmaz (§8).
+
+### 19.3 Hedefler, hedef olmayanlar, anti-hedefler
+- Hedef: bir bakışta skor, rekor ve hız; hızın arttığı hem görülür hem duyulur.
+- Hedef: tablet ve telefon, yatay ve dikey — dört ekran şeklinde de aynı düzen, ölçüler kısa kenara
+  göre.
+- Hedef olmayan: sıradaki saldırıyı önceden gösteren alan (şimdilik yok); bir sonraki hakka ilerleme
+  göstergesi; arka tınının hızla sertleşmesi (ayrı ses işi, §8).
+- Anti-hedef: oyun alanının (doğma çemberinin) içine binen gösterge; oyunun ortasında dikkati dağıtan
+  büyük görsel/yazı; her karede gereksiz yeniden çizimle kare düşürmek.
+
+### 19.4 Değerlendirilen yaklaşımlar
+1. **Kendini çizen ayrı parçalar (seçilen):** skor kutusu, hız oku ve yetenekler birer `Control`,
+   `_draw()` ile çizilir; sayılar `Label` (bugünkü yazı tipi ve `ArayuzStil` aynen). Konumlar tek bir
+   saf fonksiyondan (kısa kenar oranları). Duraklat/ayna butonları da bugün böyle çiziliyor; her parça
+   ayrı test edilir ve ayrı adımda eklenir.
+2. **Hazır arayüz kutuları** (`PanelContainer` + `StyleBoxFlat`): az çizim kodu ama kutunun oranını ve
+   iç bölmelerini ekran şekline göre tutmak zor, hız oku yine ayrı çizilir. Elendi.
+3. **Tüm göstergeyi tek `_draw()`:** tek dosyada her şey, test ve değişiklik zor. Elendi.
+
+### 19.5 Nasıl (uygulayıcının bilmesi gerekenler)
+Ölçüler kısa kenar `S` oranıdır (viewport birimi; `canvas_items` 720 tabanlı). Sayılar tek yerde
+(parçaların kendi `const`'larında, konumlar `Yerlesim`'de).
+- **Konumlar** — `Yerlesim.hud(ekran: Vector2) -> Dictionary` (saf, testli): `kenar = 0.045·S`;
+  telefon = uzun/kısa kenar > **1.8**; telefonda kutu ve duraklat **+0.05·S** aşağı, yetenekler
+  **0.06·S** yukarı. Döndürür: `kutu: Rect2` (sol üst, en **0.36·S**, boy en × **0.34**),
+  `duraklat` (sağ üst, kutunun üst kenarıyla hizalı), `yetenek: Rect2` (sol alt, en **0.28·S**, boy en ×
+  **26/60**), `ad_y` (saldırı adının satırı: kutunun altından **0.065·S**). Güvenli alan bugünkü gibi
+  HUD'un kenar boşluklarıyla uygulanır (`guvenli_alan_uygula`); bu fonksiyon HUD'un iç alanına göre
+  hesaplar. Değişmez: dört ekran şeklinde (16:10, 20:9 yatay/dikey) kutu ve yetenekler doğma
+  çemberinin (merkez, `0.45·S`) dışında.
+- **`SkorKutusu`** (`arayuz/skor_kutusu.gd`, `Control`): iç düzen 100×34 birimlik kutuya göre
+  (`yerlesim2.html` ile aynı): çerçeve köşe 6, kenar rengi `kalkan` α 0,55, dolgu `kilavuz` α 0,35;
+  yatay ayraç y=19 (x 8–92, α 0,3), dikey ayraç x=50 (y 4,5–15,5); skor ve rekor `Label`, ortaları
+  x=25 / x=75, yazı boyu ≈ 11 birim; hız oku alt satırda x 22–78, y 20–33,5. Renkler: skor `yazi`
+  (beyaz), rekor **yeni tema anahtarı `rekor`** (neon `#4DA3FF`). Gösterilen rekor = `max(skor,
+  Kayit.rekor)`; skor rekoru ilk geçtiği an rekor yazısı bir kez parlar (~0,4 sn). `Kayit.rekor`
+  bugünkü gibi yalnızca oyun sonunda yazılır. **Bölümde** üst satır tek parça: bölümün adı
+  (`tr("SALDIRI_<AD>")`, büyük/küçük harf değiştirilmez — Türkçe İ/ı için), ok = kademe.
+- **`HizOku`** (`arayuz/hiz_oku.gd`, `Control`; kutunun içinde): `kademe` 1–4. Çizim 60×24 birimlik
+  kutuda: uç (52, 12), gövde 18, baş `u` 5, kalınlık 2,8, renk `siradaki_ok`; 2. kademede 4, 3–4'te 7
+  parçalık solan kuyruk (parça 3,5); 3. kademede 3, 4.'de 6 beyaz (`ok`) rüzgâr çizgisi (değerler
+  taslaktaki `hizOkuIc`); 4.'de güçlü ışıma + beyaz çekirdek; 1.'de ok α 0,45↔0,85 arası ~1,2 sn'de
+  yanıp söner (yalnızca bu kademede her karede çizilir). Kademe atlayınca ok 0,25 sn'de 1,25× büyüyüp
+  parlar ve yeni hale geçer; aynı anda `Ses.an_cal("kademe")`.
+  **Kademe:** saf `HizOku.kademe_bul(t: float) -> int`: ana oyunda `BolumAkisi.KADEMELER`
+  (0/60/120/180 sn) — `t ≥ 180` → 4, `≥ 120` → 3, `≥ 60` → 2, yoksa 1. Böylece ana oyunun okları ile
+  bölüm kademeleri aynı hızı anlatır. Bölümde `bolum_kademe + 1`. "Daha hızlı!" (`DAHA_HIZLI`) ve
+  "Hız x/4" bildirimleri ile `Zorluk.BILDIRIM_ESIKLERI` kalkar; `HIZ` çevirisi başka yerde
+  kullanılmıyorsa silinir (`ULASILAN_HIZ` kalır).
+- **`YetenekGostergesi`** (`arayuz/yetenek_gostergesi.gd`, `Control`, `MOUSE_FILTER_IGNORE`): 60×26
+  birimlik kutu. Ayna (merkez 14, 13): iki karşılıklı yay r 9, 90°, kalınlık 2,6, `kalkan` + ortada
+  `kalp` renginde yuvarlak r 2,6. Hazır: parlak; açık: yaylar `90° × kalan_oran` (kalan_oran =
+  `cifte.kalan_sure / CifteKalkan.SURE`) + arkada tam yay α 0,18; yok: yaylar α 0,22, yuvarlak α 0,3.
+  Halka (merkez 40, 13): çember r 6,5 kalınlık 1,8 `kalkan` + pembe yuvarlak r 2,6; yoksa kesik çizgili
+  çember α 0,3, yuvarlak α 0,3. Yalnızca durum değişince yeniden çizilir (ayna açıkken her karede).
+- **Ayna butonu kaldırılır:** `CifteKalkanButonu` düğümü ve `cifte_kalkan_butonu.gd`, `Hud`'daki
+  `cifte_kalkan_istendi` ve `cifte_kalkan_hazir()`; yerine `hud.yetenekleri_goster(ayna: String,
+  kalan_oran: float, halka: bool)` (`ayna` = "hazir" / "acik" / "yok"). `oyun.gd` bugün butonu
+  güncellediği her yerde bunu çağırır.
+- **Saldırı adı:** `Hud`'da kutunun altında bir `Label` (yazı `yazi` renginde, ≈ 0,046·S, harf aralığı
+  geniş). `hud.saldiri_adi_goster(metin)`: ekranın sağ kenarının dışından 0,28 sn'de (yavaşlayarak)
+  kutunun sol hizasına gelir, 1,4 sn durur, 0,35 sn'de (hızlanarak) sola ekrandan çıkar; yeni ad
+  gelirse eskisi kesilir; `temizle()` gizler. Eski `SaldiriKarti` ve `Bildirim` etiketleri ve
+  `saldiri_karti_goster` / `bildirim_goster` kalkar. `kart` sesi bugünkü gibi bu anda çalar.
+- **Bağlantılar ve küçük kurallar:** `hud.skor_goster(skor)` ve `hud.bolum_goster(ad)` kutuyu
+  günceller (bölüm yazısındaki "· Hız x/4" kalkar). Ana oyunda kademe her karede `gecen_sure`'den
+  bulunur, yalnızca yükselince parlama + ses; yeni koşu/bölüm başında ok sessizce o kademeye döner.
+  Bölümde `kademe` sesi bugünkü gibi `_kademe_basladi`'da çalar (iki kez çalmasın). Duraklat butonu
+  bugünkü boyunda (≈ 0,12·S dokunma alanı) ve çiziminde kalır, yalnızca konumu `Yerlesim.hud`'dan.
+  Tüm parçalar `Tema.degisti`'nde yeniden çizilir. FPS göstergesi alt ortada kalır (çakışma yok).
+- **Bölümler ekranı:** `SaldiriGorseli` (`arayuz/saldiri_gorseli.gd`, `Control`, `ad`): yedi görsel,
+  `saldiri_gorselleri.html`'deki çizimlerin GDScript'e taşınmışı (200 birimlik kutu, tema renkleri,
+  `Isima` ile ışıma; HTML'deki bulanık hayaletler düşük alfalı kalın yaylarla). Her satırın başında,
+  satır yüksekliğinde kare (bugünkü ekranda kilitli satır yok).
+
+### 19.6 Benim kararlarım (kullanıcı düzeltebilir)
+- Ana oyunda hız oku kademeleri bölümle aynı sınırlar: 60 / 120 / 180. sn (eski 30/75/120/180
+  bildirimleri yerine).
+- Rekor geçilince rekor skorla birlikte artar ve bir kez parlar; bölümde kutunun üst satırında bölüm adı.
+- Siyah-beyaz temada `rekor` rengi açık gri (`#9A9A9A`), çünkü o temada mavi yok.
+- Saldırı adı büyük harfe çevrilmez (çevirideki gibi yazılır).
+
+### 19.7 Sıra (her adım tablette denenir)
+1. `Yerlesim.hud` + `SkorKutusu` (skor | rekor, bölümde bölüm adı); eski skor etiketi kalkar; duraklat
+   yeni konuma.
+2. `HizOku` + kademe mantığı + `kademe` sesi ana oyunda; eski hız bildirimleri kalkar.
+3. `YetenekGostergesi`; ayna butonu kalkar.
+4. Saldırı adının kayması; eski kart ve bildirim etiketleri kalkar.
+5. Bölümler ekranında `SaldiriGorseli`.
+
+### 19.8 Testler
+`Yerlesim.hud` (dört ekran şeklinde kutu sol üstte, yetenekler sol altta, telefonda paylar, doğma
+çemberiyle çakışma yok); `HizOku.kademe_bul` (0 → 1, 59,9 → 1, 60 → 2, 120 → 3, 180 → 4, 500 → 4);
+`SkorKutusu` gösterilen rekor ve "rekor geçildi" anı (bir kez); `YetenekGostergesi` durumları;
+`Kayit`/`Tema` `rekor` anahtarı iki temada. Duman: buton yok, çift dokunuşla ayna açılınca gösterge
+"açık"; saldırı kartında ad etiketi görünür ve ~2 sn sonra gizli; ana oyunda 60. sn'de ok 2. kademe +
+`kademe` sesi; bölümde kutu bölüm adını gösterir; Bölümler ekranında her satırda görsel. Eski testlerdeki
+`cifte_kalkan_butonu`, `bildirim`, `saldiri_karti`, `skor_etiketi` kullanımları yeni parçalara taşınır.
+
+### 19.9 İlerleme
+- [x] Tasarım (2026-12-07): taslaklar tarayıcıda görüldü; kullanıcı belgeyi onayladı ("başla").
+- [x] Yerleşim + skor kutusu (2026-12-07): `Yerlesim.hud`, `SkorKutusu` (skor | mavi rekor), tema `rekor`;
+  duraklat kutuyla hizalı; telefonda kutu aşağı, yetenekler yukarı.
+- [x] Hız oku + kademe sesi (2026-12-07): `HizOku` 4 kademe (60/120/180 sn); yükselişte `kademe` sesi ve
+  atlama; "Daha hızlı!" / "Hız x/4" bildirimleri kalktı.
+- [x] Yetenekler (2026-12-07): sol altta `YetenekGostergesi` (ayna "( • )", halka); ayna butonu kalktı,
+  çift dokunuş ve Boşluk aynen.
+- [x] Saldırı adı (2026-12-07): kutunun altında sağdan kayıp gelir, 1,4 sn durur, sola çıkar; eski kart ve
+  bildirim etiketleri kalktı.
+- [x] Bölümler görselleri (2026-12-07): `SaldiriGorseli` 7 saldırının durağan resmi, satır başında.
+- [ ] Tablette deneme (kullanıcı).
+- [x] Düzeltmeler (kullanıcı, 2026-12-07; ayrıntı §19.10).
+
+### 19.10 Düzeltmeler (kullanıcı, 2026-12-07)
+- Kutuda **rekor solda** (mavi), **skor sağda** (beyaz).
+- Hız oku hep canlı: ok ve tam boy kuyruğu çerçevede **ortalanır** (1. kademede artık sağda kalmıyor;
+  kademe değişince yumuşakça kayar). 2. kademeden itibaren **kuyruk uzayıp kısalır** (boyun %50–100'ü;
+  bir nabız 0,9 / 0,7 / 0,55 sn). 3–4. kademede **rüzgâr çizgileri sola akar** (14 birim akıp başa
+  sarar, 26 / 40 birim/sn), akışın başında belirip sonunda söner.
+- Saldırı adı **eğik** yazılır (`AD_EGIM` 0,22) ve **soldan gelip yine sola çıkar**.
+- Olmayan yetenek: renksiz, ince gri taslak (`yazi` rengi α 0,4): ayna yayları ince çizgi, nokta içi
+  boş; halka ince düz çember (kesik çizgi kalktı). Claude'un kararı.
+- Bölümler ekranı ileride baştan düzenlenecek; şimdilik olduğu gibi.

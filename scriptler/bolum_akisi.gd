@@ -15,7 +15,7 @@ enum Asama { NEFES, SALDIRI, BEKLEME, BITTI }
 
 const KADEMELER := [0.0, 60.0, 120.0, 180.0]  # Kademe hızları: ana oyunun bu saniyelerindeki hız.
 const TEKRAR := 2              # Her kademede saldırı kaç kez oynar.
-const KADEME_NEFESI := 1.5     # "Hız n/4" bildiriminden ilk isim kartına kadar.
+const KADEME_NEFESI := 1.5     # Kademe başından ilk saldırının adına kadar.
 const TEKRAR_ARASI := 0.8      # Son ok kalbe vardıktan sonra sonraki tekrara / kademeye kadar.
 
 var tanim: Dictionary
