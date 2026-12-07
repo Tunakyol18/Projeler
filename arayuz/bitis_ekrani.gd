@@ -43,13 +43,15 @@ func goster(skor: int, en_yuksek: int, yeni_mi: bool) -> void:
 	_ac()
 
 
-# kademe: 0 tabanlı, ulaşılan kademe; tamam: son kademe de geçildi.
-func bolum_goster(saldiri_metni: String, kademe: int, tamam: bool) -> void:
+# kademe: 0 tabanlı, ulaşılan kademe; tamam: (açık) son kademe de geçildi; kilit_notu: kilitli
+# kademe kaldı, nasıl açılacağı yazılsın.
+func bolum_goster(saldiri_metni: String, kademe: int, tamam: bool, kilit_notu := false) -> void:
 	yerlesimi_uygula(get_viewport_rect().size)
 	baslik.text = saldiri_metni
 	skor_basligi.text = tr("ULASILAN_HIZ")
 	skor_degeri.text = "%d/%d" % [kademe + 1, BolumAkisi.KADEMELER.size()]
-	rekor.visible = false
+	rekor.text = tr("KILIT_NOTU")  # Bölümde rekor satırı yok; yerinde iki satırlık kilit notu.
+	rekor.visible = kilit_notu
 	yeni_rekor.text = tr("TAMAMLANDI")
 	yeni_rekor.visible = tamam
 	tekrar_butonu.text = tr("YENIDEN") if tamam else tr("BU_HIZDAN")

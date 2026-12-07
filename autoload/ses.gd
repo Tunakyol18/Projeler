@@ -8,6 +8,8 @@ extends Node
 # - Ayarlar: açık/kapalı ve düzey pad dahil her şeye uygulanır; stil (Fiziksel / Neon); arka tını
 #   (pad) ayrıca kapatılabilir. Menüde pad ve demo notaları MENU_PAD_DB kadar kısık.
 # - cal(ad): akordan bağımsız anlar (TEKLER: buton tıkı, bölüm sonu, menüden oyuna geçiş).
+# - Hız kademesi (PLAN.md §21): pad aynı akorun kademe döngüsüne (pad_<akor>_<k>) çapraz geçer; yeni
+#   döngü eskisinin çalma konumundan başlar, atışlar kaymaz. Menüde kademe 1.
 
 signal calindi(ad: String)  # Çalınan her dosyanın kısa adı (ör. "nota_64", "pad_f").
 
@@ -20,11 +22,13 @@ const MENU_PAD_DB := -8.0   # Menüde pad ve notalar daha kısık (kullanıcı i
 const MENU_GECISI := 1.0    # Menü ↔ oyun pad düzeyi geçişi (sn).
 const SESSIZ_DB := -80.0
 const TEKLER: Array[String] = ["tik", "bolum_sonu", "gecis"]
+const EN_YUKSEK_KADEME := 4
 
 var acik := true
 var duzey := 1.0
 var stil := "neon"
 var arka_tini := true
+var kademe := 1
 var muzik := Muzik.new()
 
 var _notalar: Array[AudioStreamPlayer] = []
@@ -78,9 +82,10 @@ func an_cal(an: String) -> void:
 	_cal("%s_%s" % [an, muzik.akor_adi()])
 
 
-# Yeni koşu / bölüm: melodi ve akor baştan, pad tam düzeyde.
-func kosu_basladi() -> void:
+# Yeni koşu / bölüm: melodi ve akor baştan, pad tam düzeyde ve verilen hız kademesinde.
+func kosu_basladi(kademe_ := 1) -> void:
 	muzik.sifirla()
+	kademe = clampi(kademe_, 1, EN_YUKSEK_KADEME)
 	menu_modu(false)
 	pad_baslat()
 
@@ -88,6 +93,16 @@ func kosu_basladi() -> void:
 func saldiri_degisti() -> void:
 	muzik.akor_ilerlet()
 	pad_baslat()
+
+
+# Hız kademesi değişti: çalan pad yeni kademeye geçer; pad susukken yalnızca hatırlanır.
+func hiz_kademesi(yeni: int) -> void:
+	yeni = clampi(yeni, 1, EN_YUKSEK_KADEME)
+	if yeni == kademe:
+		return
+	kademe = yeni
+	if pad_caliyor():
+		pad_baslat()
 
 
 func _cal(ad: String) -> void:
@@ -120,7 +135,7 @@ func pad_baslat() -> void:
 	_pad_istendi = true
 	if not acik or not arka_tini or _pad.is_empty():
 		return
-	var ad := "pad_" + muzik.akor_adi()
+	var ad := pad_adi(muzik.akor_adi(), kademe)
 	var yol := dosya_yolu(stil, ad)
 	if yol == _pad_dosya:
 		return
@@ -129,6 +144,9 @@ func pad_baslat() -> void:
 		return
 	if akis is AudioStreamOggVorbis:
 		akis.loop = true
+	var konum := 0.0  # Yeni döngü eskisinin konumundan: kademe geçişinde atışlar kaymaz (8 sn'lik döngüler).
+	if _pad_dosya != "" and _pad[_pad_etkin].playing:
+		konum = _pad[_pad_etkin].get_playback_position()
 	if _pad_dosya != "" or _pad[_pad_etkin].playing:  # Çalan ya da sönmekte olan: öbür oynatıcıya geç.
 		if _pad_dosya != "":
 			_pad_zarf_tweeni(_pad_etkin, 0.0, PAD_GECIS)
@@ -139,7 +157,7 @@ func pad_baslat() -> void:
 	_pad_zarf[_pad_etkin] = 0.0
 	_pad_sesi_guncelle()
 	if is_inside_tree():
-		oynatici.play()
+		oynatici.play(fmod(konum, akis.get_length()) if akis.get_length() > 0.0 else 0.0)
 	_pad_zarf_tweeni(_pad_etkin, 1.0, PAD_ACILIS)
 	calindi.emit(ad)
 
@@ -161,6 +179,8 @@ func pad_caliyor() -> bool:
 
 # Menüde pad MENU_PAD_DB kadar kısık; oyuna geçince MENU_GECISI sn'de tam düzeye çıkar.
 func menu_modu(menude: bool) -> void:
+	if menude:
+		hiz_kademesi(1)  # Menü ve bitiş ekranında sakin pad.
 	var hedef := db_to_linear(MENU_PAD_DB) if menude else 1.0
 	_hedef_seviye = hedef
 	if _seviye_tweeni:
@@ -281,6 +301,12 @@ func _akis(yol: String) -> AudioStream:
 	if not _akislar.has(yol):
 		_akislar[yol] = load(yol) if ResourceLoader.exists(yol) else null
 	return _akislar[yol]
+
+
+# 1. kademe bugünkü pad_<akor>; 2–4 pad_<akor>_<kademe> (PLAN.md §21).
+static func pad_adi(akor: String, kademe_: int) -> String:
+	var k := clampi(kademe_, 1, EN_YUKSEK_KADEME)
+	return "pad_" + akor if k == 1 else "pad_%s_%d" % [akor, k]
 
 
 static func dosya_yolu(stil_: String, ad: String) -> String:

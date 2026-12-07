@@ -931,7 +931,7 @@ func _kalan_anlar_calar() -> void:
 	sahne.bolumu_baslat("KUSATMA", 0)
 	sesler.clear()
 	sahne._kademe_basladi(1, false)
-	_dogrula(sesler == ["kademe_am"], "kademe atlayınca kademe sesi çalmalı, %s geldi" % [sesler])
+	_dogrula(sesler == ["kademe_am", "pad_am_2"], "kademe atlayınca kademe sesi çalmalı, pad 2. kademeye geçmeli (PLAN.md §21); %s geldi" % [sesler])
 	sesler.clear()
 	sahne.uretici.duyuru_yandi.emit(true)
 	sahne.uretici.duyuru_yandi.emit(false)
@@ -988,6 +988,20 @@ func _tema_degisince_kutu_yeniden_cizilir() -> void:
 # Bölümde kutuda bölüm adı yok: rekor ve skor yerinde "–" (kullanıcı, PLAN.md §20).
 func _bolumde_kutu_tire() -> void:
 	sahne.bolumu_baslat("GIRDAP", 1)
+	_dogrula(root.get_node("Ses").kademe == 2, "bölüm 2. kademeden başlayınca pad 2. kademede olmalı")
+	# Kullanıcı (2026-12-07): bölüm açık olan son kademede biter; bitişte kilit notu.
+	var gorulen_yedek: Dictionary = kayit.gorulen.duplicate()
+	kayit.gorulen = { "YAGMUR": 3 }
+	sahne.bolumu_baslat("YAGMUR", 2)
+	_dogrula(sahne.bolum_akisi.son_kademe == 2, "4. kademe kilitliyken bölüm 3. kademede bitmeli, son %d" % sahne.bolum_akisi.son_kademe)
+	var bitis = sahne.bitis_ekrani
+	bitis.bolum_goster("YAGMUR", 2, true, true)
+	_dogrula(bitis.rekor.visible and bitis.rekor.text == tr("KILIT_NOTU"), "kilitli kademe kaldıysa bitişte not görünmeli")
+	bitis.bolum_goster("YAGMUR", 3, true, false)
+	_dogrula(not bitis.rekor.visible, "tüm kademeler bittiyse not görünmemeli")
+	bitis.gizle()
+	kayit.gorulen = gorulen_yedek
+	sahne.bolumu_baslat("GIRDAP", 1)
 	var kutu = sahne.hud.skor_kutusu
 	_dogrula(kutu.bolumde and kutu.skor_etiketi.text == "–" and kutu.rekor_etiketi.text == "–"
 		and kutu.skor_etiketi.visible and kutu.rekor_etiketi.visible, "bölümde kutuda iki \"–\" olmalı")
@@ -1004,6 +1018,9 @@ func _ana_oyunda_60_snde_kademe_2() -> void:
 	await create_timer(0.7).timeout
 	_dogrula(ok.kademe == 2, "60. sn geçince 2. kademe olmalı, %d" % ok.kademe)
 	_dogrula(sesler.any(func(ad: String): return ad.begins_with("kademe_")), "kademe atlayınca kademe sesi çalmalı: %s" % [sesler])
+	var ses = root.get_node("Ses")
+	_dogrula(ses.kademe == 2 and ses.pad_dosyasi().ends_with("_2.ogg"),
+		"2. kademede pad sertleşen döngüye geçmeli (PLAN.md §21), %d / %s" % [ses.kademe, ses.pad_dosyasi()])
 
 
 # Tekrar: ok sessizce yeni koşunun kademesine döner.
@@ -1011,7 +1028,12 @@ func _tekrarda_hiz_oku_sifirlanir() -> void:
 	sahne.oyunu_baslat(130.0)
 	var ok = sahne.hud.skor_kutusu.hiz_oku
 	_dogrula(ok.kademe == 3, "130. sn'den başlayınca 3. kademe olmalı, %d" % ok.kademe)
+	var ses = root.get_node("Ses")
+	_dogrula(ses.kademe == 3 and ses.pad_dosyasi().ends_with("_3.ogg"),
+		"130. sn'den başlayan koşunun pad'i 3. kademede olmalı, %s" % ses.pad_dosyasi())
 	sesler.clear()
 	sahne._tekrar()
 	_dogrula(ok.kademe == 1, "Tekrar'da 1. kademeye dönmeli, %d" % ok.kademe)
+	_dogrula(ses.kademe == 1 and ses.pad_dosyasi().ends_with("/pad_am.ogg"),
+		"Tekrar'da pad sakin döngüye dönmeli, %s" % ses.pad_dosyasi())
 	_dogrula(not sesler.any(func(ad: String): return ad.begins_with("kademe_")), "Tekrar'da kademe sesi çalmamalı")

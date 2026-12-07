@@ -9,6 +9,7 @@ extends RefCounted
 #   { "tur": "hak" }                                 — ayna şartlı saldırının (Kıskaç) her tekrarı
 #                                                      öncesi: ayna kalkanı hakkı verilsin
 #   { "tur": "tamamlandi" }                          — son kademe geçildi
+# son_kademe: açık olan son kademe (kullanıcı, 2026-12-07): kilitli kademeye bölümde geçilmez.
 # Kademe, son tekrarın son oku kalbe vardıktan TEKRAR_ARASI sonra geçilmiş sayılır.
 
 enum Asama { NEFES, SALDIRI, BEKLEME, BITTI }
@@ -20,6 +21,7 @@ const TEKRAR_ARASI := 0.8      # Son ok kalbe vardıktan sonra sonraki tekrara /
 
 var tanim: Dictionary
 var kademe: int
+var son_kademe: int
 var tamamlandi := false
 
 var _akis: SaldiriAkisi
@@ -29,14 +31,21 @@ var _tekrar_no := 0
 var _basladi := false
 
 
-func _init(rng: RandomNumberGenerator, tanim_: Dictionary, baslangic_kademe: int) -> void:
+func _init(rng: RandomNumberGenerator, tanim_: Dictionary, baslangic_kademe: int,
+		son_kademe_ := KADEMELER.size() - 1) -> void:
 	tanim = tanim_
 	kademe = clampi(baslangic_kademe, 0, KADEMELER.size() - 1)
+	son_kademe = clampi(son_kademe_, kademe, KADEMELER.size() - 1)
 	_akis = SaldiriAkisi.new(rng)
 
 
 func ayna_bagla(ayna: CifteKalkan) -> void:
 	_akis.ayna_bagla(ayna)
+
+
+# Bölüm 4. kademeye kadar sürer mi (yoksa kilitli kademe kalıyor mu).
+func tum_kademeler() -> bool:
+	return son_kademe == KADEMELER.size() - 1
 
 
 func hiz_saniyesi() -> float:
@@ -67,7 +76,7 @@ func ilerle(delta: float, _t: float) -> Array:
 				_tekrar_no += 1
 				if _tekrar_no < TEKRAR:
 					_saldiriyi_kur(olaylar)
-				elif kademe + 1 < KADEMELER.size():
+				elif kademe < son_kademe:
 					kademe += 1
 					_kademe_baslat(olaylar)
 				else:

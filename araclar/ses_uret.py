@@ -43,6 +43,18 @@ KIRPMA_DB = -60.0
 ANA_KAZANC = 0.8   # Sayfadaki ana kanal kazancı.
 GIRDAP_SURESI = 0.9   # Girdap rüzgârı (sn): okun uzaktaki yarım turu kadar.
 
+# --- Hıza göre sertleşen pad (PLAN.md §21; build/ses_deneme/hiz_tinisi.html) ---
+TEMPO = 120
+VURUS = 60 / TEMPO        # 8 sn'lik döngü = 16 vuruş: atış ve arpej dikişte kaymaz.
+PAD_KADEMELERI = [2, 3, 4]  # 1. kademe bugünkü pad_<akor>.
+NABIZ = [None, (0, 0), (1, 0.55), (2, 0.7), (2, 0.85)]  # Neon: vuruş başına atış, derinlik.
+NABIZ_VURGU = 1.15        # 4. kademede vuruş başındaki atış.
+PARLAK_NEON = [None, (1100, 1, 9, 1.0), (1900, 2.5, 11, 1.1), (3200, 4.5, 14, 1.2), (5500, 7, 18, 1.3)]
+# Fiziksel katmanlar: 2 bas, 3 sekizlik arpej (oktav aşağı, kısık), 4 oktav sıçrayan arpej; 4'te tıkırtı.
+BAS_DUZEYI = 0.16
+ARPEJ_GUCU = 0.2
+ARPEJ_SURESI = 0.22
+
 
 def midi_hz(m):
     return 440.0 * 2.0 ** ((m - 69) / 12.0)
@@ -199,13 +211,13 @@ def can(k, midi, t, guc=1.0):
     k.ekle(tik, t, 0.22 * guc)
 
 
-def synth(k, midi, t, guc=1.0):
+def synth(k, midi, t, guc=1.0, sure=0.55, kesim_suresi=0.28):
     f = midi_hz(midi)
-    n = int(0.6 * SR)
+    n = int((sure + 0.05) * SR)
     kaynak = sum(osilator(tur, f, n, sapma) for sapma, tur in [(-7, "sawtooth"), (7, "sawtooth"), (0, "square")])
-    kesim = Zarf().set(0, 7000).exp(0.28, 700).ornekle(n)
+    kesim = Zarf().set(0, 7000).exp(kesim_suresi, 700).ornekle(n)
     suzulmus = degisen_alcak_geciren(kaynak, kesim, 6)
-    z = Zarf().set(0, 0).lin(0.004, 1).exp(0.55, 0.0001).ornekle(n)
+    z = Zarf().set(0, 0).lin(0.004, 1).exp(sure, 0.0001).ornekle(n)
     k.ekle(suzulmus * z, t, 0.13 * guc, 1.3)
 
 
@@ -213,21 +225,73 @@ def nota(k, stil, midi, t, guc=1.0):
     (can if stil == "fiziksel" else synth)(k, midi, t, guc)
 
 
-def pad(stil, akor, sure):
-    """Akor için sabit düzeyde pad (açılma/sönme oyunda); sure sn, yankısıyla."""
-    k = Karisim(sure)
-    n = k.n
+def _pad_katmanlari(k, stil, akor, kesim, q, sapma, zarf=None):
     a = AKORLAR[akor]
     for m in [a["asagi"] - 12, a["sol"], a["sag"]]:
         tur = "sawtooth" if stil == "neon" else "triangle"
-        ses = sum(osilator(tur, midi_hz(m), n, sapma) for sapma in [-9, 9])
-        ses = suzgec("lowpass", ses, 1100 if stil == "neon" else 750, 1)
-        k.ekle(ses, 0, 0.05, 1.5)
+        ses = sum(osilator(tur, midi_hz(m), k.n, s) for s in [-sapma, sapma])
+        ses = suzgec("lowpass", ses, kesim, q)
+        k.ekle(ses if zarf is None else ses * zarf, 0, 0.05, 1.5)
+
+
+def pad(stil, akor, sure):
+    """Akor için sabit düzeyde pad (açılma/sönme oyunda); sure sn, yankısıyla."""
+    k = Karisim(sure)
+    _pad_katmanlari(k, stil, akor, 1100 if stil == "neon" else 750, 1, 9)
     return k.bitir()
 
 
-def pad_dongusu(stil, akor):
-    tam = pad(stil, akor, PAD_ON_SURE + PAD_SURESI + PAD_DIKIS)
+def nabiz_zarfi(n, kademe):
+    """Neon örtünün atışı (sayfadaki nabız düğümü): her atışta tepeye çıkar, alt düzeye söner."""
+    atis, derinlik = NABIZ[kademe]
+    if atis == 0:
+        return np.ones(n)
+    uzun = VURUS / atis
+    t = np.arange(n) / SR
+    no = np.floor(t / uzun + 1e-9).astype(int)
+    yerel = t - no * uzun
+    alt = 1 - derinlik
+    tepe = np.where((kademe == 4) & (no % atis == 0), NABIZ_VURGU, 1.0)
+    yukselis = alt + (tepe - alt) * np.clip(yerel / 0.012, 0, 1)
+    son = max(alt, 0.02)
+    oran = np.clip((yerel - 0.012) / (uzun * 0.85 - 0.012), 0, 1)
+    return np.where(yerel < 0.012, yukselis, tepe * (son / tepe) ** oran)
+
+
+def tikirti(k, t, vurgu):
+    n = int(0.05 * SR)
+    x = suzgec("highpass", gurultu(0.05), 7000, 1)
+    # 2 ms yumuşak giriş: döngü başındaki tıkırtı dikişte çıt yapmasın (duyulmaz).
+    x *= Zarf().set(0, 0).lin(0.002, 0.09 if vurgu else 0.045).exp(0.04, 0.001).ornekle(n)
+    k.ekle(x, t, 1.0, 0.2)
+
+
+def pad_kademeli(stil, akor, kademe, sure):
+    """PLAN.md §21: neon atar ve açılır (Karışım); fiziksel katman ekler (Kalabalık)."""
+    if kademe <= 1:
+        return pad(stil, akor, sure)
+    k = Karisim(sure)
+    a = AKORLAR[akor]
+    if stil == "neon":
+        kesim, q, sapma, duzey = PARLAK_NEON[kademe]
+        _pad_katmanlari(k, stil, akor, kesim, q, sapma, nabiz_zarfi(k.n, kademe) * duzey)
+    else:
+        _pad_katmanlari(k, stil, akor, 750, 1, 9)
+        bas = suzgec("lowpass", osilator("triangle", midi_hz(a["asagi"] - 24), k.n), 220, 1)
+        k.ekle(bas, 0, BAS_DUZEYI, 0.3)
+        if kademe >= 3:
+            sira = [a["asagi"], a["sol"], a["sag"], a["yukari"]]
+            for j in range(int(sure / (VURUS / 2))):
+                m = sira[j % 4] + (12 if kademe == 4 and (j // 4) % 2 else 0) - 12
+                synth(k, m, j * VURUS / 2, ARPEJ_GUCU, ARPEJ_SURESI, ARPEJ_SURESI * 0.5)
+    if kademe == 4:
+        for j in range(int(sure / (VURUS / 4))):
+            tikirti(k, j * VURUS / 4, j % 4 == 0)
+    return k.bitir()
+
+
+def pad_dongusu(stil, akor, kademe=1):
+    tam = pad_kademeli(stil, akor, kademe, PAD_ON_SURE + PAD_SURESI + PAD_DIKIS)
     govde = tam[int(PAD_ON_SURE * SR):]
     n, d = int(PAD_SURESI * SR), int(PAD_DIKIS * SR)
     dongu = govde[:n].copy()
@@ -504,6 +568,9 @@ def uret():
         for akor in AKOR_SIRASI:
             tohumla(f"{stil}/pad_{akor}")
             dosyalar[f"pad_{akor}"] = pad_dongusu(stil, akor)
+            for kademe in PAD_KADEMELERI:
+                tohumla(f"{stil}/pad_{akor}_{kademe}")
+                dosyalar[f"pad_{akor}_{kademe}"] = pad_dongusu(stil, akor, kademe)
             for ad in ANLAR:
                 tohumla(f"{stil}/{ad}_{akor}")
                 dosyalar[f"{ad}_{akor}"] = kirp(an(stil, ad, akor))
@@ -528,6 +595,7 @@ def denetle():
     for stil in STILLER:
         beklenen = [f"nota_{m}" for m in sorted(set(MELODI))]
         beklenen += [f"pad_{a}" for a in AKOR_SIRASI] + [f"{ad}_{a}" for ad in ANLAR for a in AKOR_SIRASI]
+        beklenen += [f"pad_{a}_{k}" for a in AKOR_SIRASI for k in PAD_KADEMELERI]
         beklenen += TEKLER
         for ad in beklenen:
             yol = os.path.join(CIKIS, stil, ad + ".ogg")

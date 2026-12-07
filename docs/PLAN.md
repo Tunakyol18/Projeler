@@ -1280,6 +1280,8 @@ hareketle. Taslaklar tarayıcıda görülerek kararlaştırıldı.
 ### 20.4 Claude'un kararları
 - Fırtına 30. saniyede girer.
 - Bir hızda görmek alt kademeleri de açar; bölümde ulaşılan kademe de "görülmüş" sayılır.
+  **Düzeltme (kullanıcı, 2026-12-07):** bölüm açık olan son kademede biter (kilitli kademeye bölümde
+  geçilmez); bitiş ekranında "Sonraki hız, ana oyunda o hızla karşılaşınca açılır" notu çıkar.
 - Kilitli saldırının adı görünür (oyuncu neyin geleceğini bilsin); "Pek yakında" 3 kart.
 - Eski kayıtlar sıfırdan başlar; Yağmur ve Kıskaç ilk saniyelerde geldiği için ilk oyunda açılır.
   Test sürümündeki "Test: 130 sn" kısayolu aynı kuralla 3. kademeye kadar açar (ayrı hile yok).
@@ -1300,4 +1302,42 @@ hareketle. Taslaklar tarayıcıda görülerek kararlaştırıldı.
 - [x] Saldırı dizisi ve sayfası (2026-12-07): kaydırma/dokunma ekranın kendi `_input`'unda (butonlar
   dokunuşu yutmasın, oyunun algılayıcısıyla çift sayılmasın); ok tuşları `_yon_girdisi`'nden (sağ ok
   = sonraki). Bitiş/pause'dan "Bölümler" o saldırının sayfasını açar; aynı oturumda dizi son odakta açılır.
+- [ ] Tablette deneme (kullanıcı).
+
+## 21. Hıza göre sertleşen arka tını (tasarım, 2026-12-07)
+
+### 21.1 Amaç ve kararlar (kullanıcı, `build/ses_deneme/hiz_tinisi.html` sayfasında dinleyerek)
+Hız kademesi arttıkça arkadaki pad de sertleşsin; oyuncu hızlandığını kulağıyla da duysun.
+- **Neon → Karışım:** örtü vuruşla atar (2: dörtlük, 3–4: sekizlik, 4'te vuruş başı vurgulu) ve
+  kademe arttıkça açılır (alçak geçiren kesimi 1100 → 1900 → 3200 → 5500 Hz, Q 1 → 2,5 → 4,5 → 7,
+  sapma 9 → 11 → 14 → 18 sent, düzey 1 → 1,1 → 1,2 → 1,3). 4. kademede ayrıca on altılık metal tıkırtı.
+- **Fiziksel → Kalabalık:** örtü aynı kalır, katman eklenir. 2: alçak bas (kök − 24, 220 Hz alçak
+  geçiren); 3: sekizlik arpej, **bir oktav aşağıda ve kısık** (blok notalarıyla karışmasın); 4: arpej
+  her iki ölçüde bir oktav sıçrar + on altılık metal tıkırtı.
+- 1. kademe bugünkü pad'in aynısı. Tempo 120 (pad döngüsü 8 sn = 16 vuruş).
+
+### 21.2 Nasıl (Claude'un kararı)
+- **Önceden üretilmiş döngüler:** `araclar/ses_uret.py` her stil ve akor için kademe 2–4'ü ayrı döngü
+  üretir: `pad_<akor>_<kademe>.ogg` (24 yeni dosya; 1. kademe `pad_<akor>`). Atış, arpej ve tıkırtı
+  dosyanın içinde; döngü vuruşa hizalı olduğu için dikiş ritmi bozmaz. Çalışma anında filtre/zamanlama
+  yok (Android'de kare atlamasında ritim kaymaz). Neden çalışma anı değil: sapma ve arpej oyunda
+  üretilemez, ritim `_process` ile oynar.
+- `Ses.kademe`: `kosu_basladi(kademe := 1)` koşuyu o kademede başlatır; `hiz_kademesi(k)` değişince
+  çalan pad aynı akorun yeni kademesine çapraz geçer; yeni dosya eskisinin **çalma konumundan**
+  başlar (atışlar kaymaz). Menü/bitiş (`menu_modu(true)`) kademe 1'e döner. Pad kapalıyken kademe
+  yalnızca hatırlanır.
+- Oyun: ana oyunda her karede `Ses.hiz_kademesi(HizOku.kademe_bul(gecen_sure))` (aynı değerde iş
+  yapmaz); bölümde `_kademe_basladi`'da `kademe + 1`.
+
+### 21.3 İlerleme
+- [x] Tasarım: deneme sayfası dinlendi; kullanıcı neon'da Karışım'ı, fizikselde Kalabalık'ı ve iki
+  ayarı (fizikselde arpej oktav aşağı/kısık, neon 4'te tıkırtı) seçti.
+- [x] Üretici (2026-12-07): `pad_kademeli()` — neon atış zarfı + filtre/sapma/düzey, fiziksel bas +
+  arpej (oktav aşağı, güç 0,2) + tıkırtı (2 ms yumuşak girişli: dikişte çıt yok); 24 yeni döngü,
+  `--denetle` geçti (148 dosya). Eski dosyaların sesi bit bit aynı (ogg baytları farklı çıktığı için
+  git'teki hâlleri korundu).
+- [x] `Ses` kademe bağlantısı (2026-12-07): `kademe`, `hiz_kademesi()`, `pad_adi()`,
+  `kosu_basladi(kademe)`, menüde kademe 1; yeni döngü eskisinin çalma konumundan başlar. `oyun.gd`
+  ana oyunda her karede, bölümde kademe başında bildirir. Testler: `test_ses` (+4), duman_durum
+  (60. sn'de pad_x_2, 130. sn'den başlayınca _3, Tekrar'da sakin pad, bölüm kademesi).
 - [ ] Tablette deneme (kullanıcı).

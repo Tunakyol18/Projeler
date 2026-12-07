@@ -207,3 +207,55 @@ func test_tekil_anlar_calar() -> void:
 	dogrula(calinanlar == ["tik", "bolum_sonu", "gecis"], "tekil anlar çalmalı, %s geldi" % [calinanlar])
 	ses.free()
 
+
+
+# PLAN.md §21: hız kademesi arttıkça pad aynı akorun sertleşen döngüsüne geçer.
+func test_pad_adi_kademeye_gore() -> void:
+	var s = _ses_betigi()
+	if s == null:
+		return
+	dogrula(s.pad_adi("am", 1) == "pad_am", "1. kademe bugünkü pad olmalı")
+	dogrula(s.pad_adi("f", 3) == "pad_f_3", "3. kademe pad_f_3 olmalı, %s geldi" % s.pad_adi("f", 3))
+	dogrula(s.pad_adi("g", 9) == "pad_g_4", "kademe 4'e kırpılmalı")
+	dogrula(s.pad_adi("c", 0) == "pad_c", "kademe 1'e kırpılmalı")
+
+
+func test_kademe_degisince_pad_gecer() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	var calinanlar := _dinle(ses)
+	ses.kosu_basladi()
+	ses.hiz_kademesi(1)
+	ses.hiz_kademesi(2)
+	ses.hiz_kademesi(2)
+	ses.saldiri_degisti()
+	ses.hiz_kademesi(4)
+	dogrula(calinanlar == ["pad_am", "pad_am_2", "pad_f_2", "pad_f_4"],
+			"kademe ve akor birlikte pad'i seçmeli, aynı kademe tekrar çalmamalı; %s geldi" % [calinanlar])
+	ses.free()
+
+
+func test_kosu_kademeyle_baslar_menu_sakinler() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	var calinanlar := _dinle(ses)
+	ses.kosu_basladi(3)
+	ses.menu_modu(true)
+	ses.pad_baslat()
+	dogrula(calinanlar == ["pad_am_3", "pad_am"], "bölüm 3. kademeden başlar, menüde sakin pad'e döner; %s geldi" % [calinanlar])
+	dogrula(ses.kademe == 1, "menüde kademe 1 olmalı")
+	ses.free()
+
+
+func test_pad_susukken_kademe_yalnizca_hatirlanir() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	var calinanlar := _dinle(ses)
+	ses.hiz_kademesi(3)
+	dogrula(calinanlar.is_empty(), "pad istenmemişken kademe pad başlatmamalı, %s geldi" % [calinanlar])
+	ses.pad_baslat()
+	dogrula(calinanlar == ["pad_am_3"], "sonra açılan pad hatırlanan kademede olmalı, %s geldi" % [calinanlar])
+	ses.free()

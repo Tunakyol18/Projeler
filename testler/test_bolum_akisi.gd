@@ -179,3 +179,25 @@ func test_tamamlaninca_sessiz() -> void:
 	dogrula(bolum.tamamlandi, "son kademeden başlayan bölüm tamamlanmalı")
 	for i in 20:
 		dogrula(bolum.ilerle(0.1, 0.0).is_empty(), "tamamlandıktan sonra olay gelmemeli")
+
+
+# Kullanıcı (2026-12-07): kilitli kademeye bölümde geçilmez; bölüm açık olan son kademede biter.
+func test_son_acik_kademede_biter() -> void:
+	if not ResourceLoader.exists(BETIK):
+		dogrula(false, "Script bulunamadı: " + BETIK)
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var bolum = load(BETIK).new(rng, _tanim("YAGMUR"), 1, 2)
+	var kademeler := []
+	var saat := 0.0
+	while saat < AZAMI_SURE and not bolum.tamamlandi:
+		for olay in bolum.ilerle(ADIM, 0.0):
+			if olay["tur"] == "kademe":
+				kademeler.append(olay["kademe"])
+		saat += ADIM
+	dogrula(bolum.tamamlandi, "açık son kademe geçilince bölüm tamamlanmalı")
+	dogrula(kademeler == [1, 2], "yalnızca 1 ve 2. kademeler (0 tabanlı) oynamalı, %s geldi" % [kademeler])
+	dogrula(not bolum.tum_kademeler(), "4. kademe kilitliyken tüm kademeler bitmiş sayılmamalı")
+	var tam = load(BETIK).new(rng, _tanim("YAGMUR"), 3)
+	dogrula(tam.tum_kademeler(), "son kademe sınırı verilmezse bölüm 4. kademeye kadar sürer")

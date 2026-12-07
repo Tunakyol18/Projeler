@@ -180,7 +180,7 @@ func oyunu_baslat(baslangic := 0.0) -> void:
 	uretici.baslat()
 	uretici.akis.ayna_bagla(cifte)
 	durum_degistir(Durum.OYUN)
-	Ses.kosu_basladi()
+	Ses.kosu_basladi(HizOku.kademe_bul(baslangic))  # Pad hız kademesinde (PLAN.md §21).
 
 
 # Bir saldırının bölümünü verilen kademeden (0 tabanlı) başlatır (PLAN.md §14.4).
@@ -191,13 +191,22 @@ func bolumu_baslat(ad: String, kademe: int) -> void:
 	skor = 0
 	gecen_sure = 0.0
 	cifte = CifteKalkan.new()
-	bolum_akisi = BolumAkisi.new(_bolum_rng, Saldirilar.bul(ad), kademe)
+	bolum_akisi = BolumAkisi.new(_bolum_rng, Saldirilar.bul(ad), kademe, _son_acik_kademe(ad, kademe))
 	hud.bolumde_goster()
 	hud.hiz_kademesi(kademe + 1, false)
 	uretici.baslat(bolum_akisi)
 	bolum_akisi.ayna_bagla(cifte)
 	durum_degistir(Durum.OYUN)
-	Ses.kosu_basladi()
+	Ses.kosu_basladi(kademe + 1)
+
+
+# Bölüm açık olan son kademede biter (0 tabanlı; seçilen kademeden aşağı değil).
+func _son_acik_kademe(ad: String, baslangic: int) -> int:
+	var son := baslangic
+	for k in range(baslangic + 1, BolumAkisi.KADEMELER.size()):
+		if Kayit.kademe_acik(ad, k + 1):
+			son = k
+	return son
 
 
 # Bitiş/pause ekranındaki Tekrar: bölümde o an bulunulan kademeden (tamamlandıysa baştan).
@@ -222,6 +231,7 @@ func _kademe_basladi(kademe: int, hak: bool) -> void:
 	hud.bolumde_goster()
 	hud.hiz_kademesi(kademe + 1, false)  # Ses aşağıda (bölümde kademe sesi buradan).
 	Ses.an_cal("kademe")
+	Ses.hiz_kademesi(kademe + 1)
 	if hak:
 		_hak_ver()
 
@@ -294,7 +304,8 @@ func _bolum_bitir(tamam: bool) -> void:
 	await get_tree().create_timer(BITIS_GECIKMESI if tamam else Kaybetme.TOPLAM + KAYBETME_SONRASI).timeout
 	if no == _geri_sayim_no and durum == Durum.BITTI:
 		_bitis_demosunu_baslat()
-		bitis_ekrani.bolum_goster(tr("SALDIRI_" + bolum_adi), bolum_kademe, tamam)
+		bitis_ekrani.bolum_goster(tr("SALDIRI_" + bolum_adi), bolum_kademe, tamam,
+				tamam and not bolum_akisi.tum_kademeler())
 
 
 # Kaybetme canlandırması bitince dünya menü dönüşümüne döner ve arkada demo yeniden başlar.
@@ -525,7 +536,9 @@ func _process(delta: float) -> void:
 	gecen_sure += delta
 	var t := gecen_sure  # Zorluk saniyesi: ana oyunda geçen süre, bölümde kademenin saniyesi.
 	if bolum_adi == "":
-		hud.hiz_kademesi(HizOku.kademe_bul(gecen_sure), true)  # Yükselişte kademe sesi (PLAN.md §19).
+		var hiz_kademesi := HizOku.kademe_bul(gecen_sure)
+		hud.hiz_kademesi(hiz_kademesi, true)  # Yükselişte kademe sesi (PLAN.md §19).
+		Ses.hiz_kademesi(hiz_kademesi)  # Pad sertleşir (PLAN.md §21); aynı kademede iş yapmaz.
 	else:
 		t = bolum_akisi.hiz_saniyesi()
 	cifte.ilerle(delta)
