@@ -192,3 +192,18 @@ func test_menude_notalar_kisik() -> void:
 	var oyun_db: float = ses.son_nota_db()
 	dogrula(menu_db < oyun_db - 1.0, "menüde nota daha kısık olmalı: menü %.1f dB, oyun %.1f dB" % [menu_db, oyun_db])
 	ses.free()
+
+
+# Akordan bağımsız anlar (tık, bölüm sonu, geçiş) cal() ile çalar; bilinmeyen ad sessiz geçer.
+func test_tekil_anlar_calar() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	var calinanlar := _dinle(ses)
+	ses.cal("tik")
+	ses.cal("bolum_sonu")
+	ses.cal("gecis")
+	ses.cal("yok_boyle_ses")
+	dogrula(calinanlar == ["tik", "bolum_sonu", "gecis"], "tekil anlar çalmalı, %s geldi" % [calinanlar])
+	ses.free()
+

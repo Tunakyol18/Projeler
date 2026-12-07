@@ -8,6 +8,7 @@
 # Sayfadaki ana kanal kazancı (0,8) dosyalara işlenir; sıkıştırıcı işlenmez: oyunda Master
 # kanalındaki sıkıştırıcı, karşılaştırma sayfasında aynı WebAudio sıkıştırıcısı uygulanır.
 import os
+import zlib
 import sys
 
 import numpy as np
@@ -29,7 +30,9 @@ AKORLAR = {  # La minör i – VI – III – VII
 }
 AKOR_SIRASI = ["am", "f", "c", "g"]
 MELODI = [m - 12 for m in [76, 74, 72, 71, 69, 72, 76, 81, 79, 76, 72, 74, 76, 72, 71, 69]]
-ANLAR = ["ayna_ac", "ayna_kir", "hak", "olum", "girdap"]
+ANLAR = ["ayna_ac", "ayna_kir", "hak", "olum", "girdap",
+         "kart", "kademe", "rekor", "ping", "pong", "sayim", "sayim_son"]
+TEKLER = ["tik", "bolum_sonu", "gecis"]  # Akordan bağımsız anlar (PLAN.md §18.7 adım 3).
 
 YANKI_SURESI = 2.6
 YANKI_DUZEYI = 0.32
@@ -152,6 +155,12 @@ YANKI = _yanki_tepkisi()
 _GURULTU = np.random.default_rng(11)
 
 
+def tohumla(ad):
+    """Her dosyanın gürültüsü kendi adından: yeni ses eklemek eskilerin gürültüsünü değiştirmez."""
+    global _GURULTU
+    _GURULTU = np.random.default_rng(zlib.crc32(ad.encode()))
+
+
 class Karisim:
     """Kuru kanal + yankı gönderimi; sonunda tek mono sinyal."""
 
@@ -256,6 +265,35 @@ def an(stil, ad, akor):
         k.ekle(ruzgar * zarf * donus, t, 0.22, 1.2)
         for i, m in enumerate([akor_notalari[0], akor_notalari[1], akor_notalari[2], akor_notalari[0] + 12]):
             nota(k, stil, m + 12, t + 0.12 + i * 0.1, 0.3)
+    elif ad == "kart":
+        # Saldırı adı kartı: yeni akorun alçak kökü ve beşlisi kabarır, kart oturunca vuruş.
+        kabarma(k, stil, [a["asagi"] - 12, a["asagi"] - 5], t, 0.35, 1.3, 0.09)
+        nota(k, stil, a["asagi"], t + 0.33, 0.75)
+    elif ad == "kademe":
+        # Hız kademesi: iki oktav yukarı hızlı koşu + yükselen hışırtı.
+        kosu_notalari = akor_notalari + [m + 12 for m in akor_notalari[:3]]
+        for i, m in enumerate(kosu_notalari):
+            nota(k, stil, m + 12, t + i * 0.035, 0.5)
+        suzulen_hisirti(k, t, 0.45, 800, 6000, 0.12)
+    elif ad == "rekor":
+        # Yeni rekor: yukarı arpej, ardından akor vuruşu ve tiz parıltı.
+        arpej = [akor_notalari[0], akor_notalari[1], akor_notalari[2], akor_notalari[0] + 12,
+                 akor_notalari[1] + 12, akor_notalari[2] + 12, akor_notalari[0] + 24]
+        for i, m in enumerate(arpej):
+            nota(k, stil, m, t + i * 0.07, 0.6)
+        for m in [akor_notalari[0] + 12, akor_notalari[1] + 12, akor_notalari[2] + 12]:
+            nota(k, stil, m, t + 0.55, 0.45)
+        for i in range(6):
+            nota(k, stil, akor_notalari[0] + 24 + (7 if i % 2 else 0), t + 0.62 + i * 0.06, 0.18)
+    elif ad == "ping":
+        nota(k, stil, a["sag"] + 12, t, 0.5)
+    elif ad == "pong":
+        nota(k, stil, a["asagi"] + 12, t, 0.5)
+    elif ad == "sayim":
+        nota(k, stil, a["sol"] + 12, t, 0.45)
+    elif ad == "sayim_son":
+        nota(k, stil, a["asagi"] + 24, t, 0.65)
+        nota(k, stil, a["sag"] + 12, t, 0.4)
     elif ad == "olum":
         for i, m in enumerate(akor_notalari):
             nota(k, stil, m - 1 + (0.5 if i % 2 else -0.5), t + i * 0.02, 0.9)
@@ -267,6 +305,57 @@ def an(stil, ad, akor):
         frekans = Zarf().set(0, 7800).exp(0.6, 180).ornekle(n)
         tv = np.sin(2 * np.pi * np.cumsum(frekans) / SR) * Zarf().set(0, 0.05).exp(0.6, 0.0005).ornekle(n)
         k.ekle(tv, t + 0.35, 1.0, 0.3)
+    return k.bitir()
+
+
+def kabarma(k, stil, notalar, t, acilis, sure, duzey):
+    """Yavaşça kabaran sonra sönen sürekli ses (kart, geçiş): pad tınısında."""
+    n = int(sure * SR)
+    zarf = Zarf().set(0, 0).lin(acilis, 1).exp(sure, 0.001).ornekle(n)
+    for m in notalar:
+        tur = "sawtooth" if stil == "neon" else "triangle"
+        ses = sum(osilator(tur, midi_hz(m), n, sapma) for sapma in [-6, 6])
+        ses = suzgec("lowpass", ses, 1400 if stil == "neon" else 900, 1)
+        k.ekle(ses * zarf, t, duzey, 1.2)
+
+
+def suzulen_hisirti(k, t, sure, f1, f2, duzey):
+    """Kesimi f1'den f2'ye yükselen gürültü (hız / geçiş hissi)."""
+    n = int(sure * SR)
+    kesim = Zarf().set(0, f1).exp(sure, f2).ornekle(n)
+    ses = degisen_alcak_geciren(suzgec("highpass", gurultu(sure), 300, 0), kesim, 3)
+    zarf = Zarf().set(0, 0).lin(sure * 0.7, 1).exp(sure, 0.01).ornekle(n)
+    k.ekle(ses * zarf, t, duzey, 1.0)
+
+
+def tek(stil, ad):
+    """Akordan bağımsız anlar."""
+    k = Karisim(3.0)
+    if ad == "tik":
+        if stil == "fiziksel":
+            n = int(0.03 * SR)
+            tik = suzgec("bandpass", gurultu(0.03), 3200, 2) * Zarf().set(0, 0.5).exp(0.03, 0.001).ornekle(n)
+            k.ekle(tik, 0, 0.35, 0.3)
+            n = int(0.06 * SR)
+            k.ekle(osilator("sine", 2093, n) * Zarf().set(0, 0.4).exp(0.06, 0.001).ornekle(n), 0, 0.12, 0.3)
+        else:
+            n = int(0.05 * SR)
+            blip = suzgec("lowpass", osilator("square", 1047, n), 3000, 1)
+            k.ekle(blip * Zarf().set(0, 0.5).exp(0.05, 0.001).ornekle(n), 0, 0.12, 0.3)
+    elif ad == "bolum_sonu":
+        # Sol majör'den La minör'e çözülen kapanış (bölüm tamamlandı).
+        for i, m in enumerate([67, 71, 74]):
+            nota(k, stil, m - 12, i * 0.06, 0.55)
+        for i, m in enumerate([57, 60, 64, 69]):
+            nota(k, stil, m, 0.4 + i * 0.07, 0.65)
+        for m in [57, 64, 69]:
+            nota(k, stil, m + 12, 0.75, 0.4)
+        kabarma(k, stil, [45, 52], 0.4, 0.2, 2.2, 0.08)
+    elif ad == "gecis":
+        # Menüden oyuna (0,6 sn): yükselen hışırtı ve La minör kabarması, sonunda kök nota.
+        suzulen_hisirti(k, 0, 0.6, 400, 5000, 0.14)
+        kabarma(k, stil, [45, 52, 57], 0, 0.55, 1.6, 0.07)
+        nota(k, stil, 57, 0.58, 0.7)
     return k.bitir()
 
 
@@ -363,17 +452,64 @@ def girdap_kosusu(dosyalar):
     return cikti
 
 
+# --- Kalan anların önizlemeleri: her biri oyundaki bağlamıyla (pad üstünde, sırasıyla) ---
+MENU_KAZANC = 10 ** (-8 / 20)  # Oyundaki MENU_PAD_DB
+
+
+def onizlemeler(d):
+    def karisim(sure, padler, olaylar):
+        """padler: [(akor, bas, bit, kazanc)], olaylar: [(dosya, t, kazanc)]"""
+        n = int(sure * SR)
+        y = np.zeros(n)
+        zaman = np.arange(n) / SR
+        for akor, bas, bit, kazanc in padler:
+            dongu = np.tile(d[f"pad_{akor}"], int(np.ceil(n / len(d[f"pad_{akor}"]))) + 1)[:n]
+            zarf = np.clip((zaman - bas) / 1.2, 0, 1) * np.clip(1 - (zaman - bit) / 1.2, 0, 1)
+            zarf[zaman < bas] = 0
+            y += dongu * zarf * kazanc
+        for ad, t, kazanc in olaylar:
+            x = d[ad]; b = int(t * SR); s_ = min(n, b + len(x))
+            y[b:s_] += x[: s_ - b] * kazanc
+        return y
+
+    def melodi(bas, sayi, ara, ilk=0):
+        return [(f"nota_{MELODI[(ilk + i) % 16]}", bas + i * ara, 1.0) for i in range(sayi)]
+
+    o = {}
+    o["kart"] = karisim(7.0, [("am", 0, 2.6, 1), ("f", 2.6, 6.0, 1)],
+                        melodi(0.6, 4, 0.45) + [("kart_f", 2.6, 1)] + melodi(4.0, 4, 0.45, 4))
+    o["kademe"] = karisim(6.5, [("c", 0, 5.0, 1)],
+                          melodi(0.5, 4, 0.5) + [("kademe_c", 2.6, 1)] + melodi(3.3, 6, 0.3, 4))
+    o["rekor"] = karisim(5.5, [("am", 0, 4.0, MENU_KAZANC)], [("rekor_am", 0.8, 1)])
+    o["bolum_sonu"] = karisim(6.0, [("g", 0, 2.2, 1)], melodi(0.4, 4, 0.4, 8) + [("bolum_sonu", 2.2, 1)])
+    o["sayim"] = karisim(5.5, [("f", 0, 4.2, 1)],
+                         [("sayim_f", 0.6, 1), ("sayim_f", 1.2, 1), ("sayim_f", 1.8, 1), ("sayim_son_f", 2.4, 1)]
+                         + melodi(3.2, 3, 0.45, 5))
+    pp = [("ping_g", 0.6, 1), ("pong_g", 1.0, 1), ("ping_g", 1.4, 1), ("pong_g", 1.8, 1)]
+    o["pingpong"] = karisim(6.0, [("g", 0, 4.6, 1)], pp + melodi(2.4 + 0.9, 5, 0.42, 9))
+    o["tik"] = karisim(3.0, [("am", 0, 1.6, MENU_KAZANC)], [("tik", 0.5, 1), ("tik", 1.1, 1), ("tik", 1.5, 1)])
+    o["gecis"] = karisim(5.5, [("am", 0, 0.6, MENU_KAZANC), ("am", 0.6, 4.2, 1)],
+                         [("tik", 0.2, 1), ("gecis", 0.4, 1)] + melodi(2.0, 4, 0.45))
+    return o
+
+
 # --- Ana akış ---
 def uret():
     sayi = 0
     for stil in STILLER:
         dosyalar = {}
         for m in sorted(set(MELODI)):
+            tohumla(f"{stil}/nota_{m}")
             dosyalar[f"nota_{m}"] = kirp(tek_nota(stil, m))
         for akor in AKOR_SIRASI:
+            tohumla(f"{stil}/pad_{akor}")
             dosyalar[f"pad_{akor}"] = pad_dongusu(stil, akor)
             for ad in ANLAR:
+                tohumla(f"{stil}/{ad}_{akor}")
                 dosyalar[f"{ad}_{akor}"] = kirp(an(stil, ad, akor))
+        for ad in TEKLER:
+            tohumla(f"{stil}/{ad}")
+            dosyalar[ad] = kirp(tek(stil, ad))
         dosyalar = {ad: x * ANA_KAZANC for ad, x in dosyalar.items()}
         for ad, x in dosyalar.items():
             yaz(os.path.join(CIKIS, stil, ad + ".ogg"), x)
@@ -382,6 +518,8 @@ def uret():
         yaz(os.path.join(DENEME, f"girdap_kosu_{stil}.wav"), girdap_kosusu(dosyalar), ogg=False)
         for akor in AKOR_SIRASI:
             yaz(os.path.join(DENEME, f"girdap_{stil}_{akor}.wav"), dosyalar[f"girdap_{akor}"], ogg=False)
+        for ad, x in onizlemeler(dosyalar).items():
+            yaz(os.path.join(DENEME, "anlar", f"{ad}_{stil}.wav"), x, ogg=False)
     print(f"{sayi} dosya")
 
 
@@ -390,6 +528,7 @@ def denetle():
     for stil in STILLER:
         beklenen = [f"nota_{m}" for m in sorted(set(MELODI))]
         beklenen += [f"pad_{a}" for a in AKOR_SIRASI] + [f"{ad}_{a}" for ad in ANLAR for a in AKOR_SIRASI]
+        beklenen += TEKLER
         for ad in beklenen:
             yol = os.path.join(CIKIS, stil, ad + ".ogg")
             if not os.path.exists(yol):

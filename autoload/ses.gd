@@ -7,8 +7,7 @@ extends Node
 #   en eski kesilir. Pad iki ayrı oynatıcıda çapraz geçer, havuzdan etkilenmez.
 # - Ayarlar: açık/kapalı ve düzey pad dahil her şeye uygulanır; stil (Fiziksel / Neon); arka tını
 #   (pad) ayrıca kapatılabilir. Menüde pad ve demo notaları MENU_PAD_DB kadar kısık.
-# - cal(ad): henüz sesi olmayan anlar (buton tıklaması, duyuru…) için yer tutucu; SESLER boşken
-#   hiçbir şey çalmaz.
+# - cal(ad): akordan bağımsız anlar (TEKLER: buton tıkı, bölüm sonu, menüden oyuna geçiş).
 
 signal calindi(ad: String)  # Çalınan her dosyanın kısa adı (ör. "nota_64", "pad_f").
 
@@ -20,7 +19,7 @@ const OLUM_SONMESI := 0.9   # Ölümde pad'in sönmesi (sn).
 const MENU_PAD_DB := -8.0   # Menüde pad ve notalar daha kısık (kullanıcı isteği).
 const MENU_GECISI := 1.0    # Menü ↔ oyun pad düzeyi geçişi (sn).
 const SESSIZ_DB := -80.0
-const SESLER := {}
+const TEKLER: Array[String] = ["tik", "bolum_sonu", "gecis"]
 
 var acik := true
 var duzey := 1.0
@@ -262,9 +261,8 @@ func stil_sec(yeni: String) -> void:
 # --- Yer tutucu ve yardımcılar ---
 
 func cal(ad: String) -> void:
-	if not acik or not SESLER.has(ad):
-		return
-	_cal(ad)
+	if ad in TEKLER:
+		_cal(ad)
 
 
 func son_dosya() -> String:

@@ -69,10 +69,12 @@ func _ready() -> void:
 		if durum == Durum.OYUN:
 			hud.saldiri_karti_goster(tr("SALDIRI_" + ad))
 			Ses.saldiri_degisti()  # Yeni saldırı, yeni akor (PLAN.md §18).
+			Ses.an_cal("kart")
 	)
 	uretici.kademe_basladi.connect(_kademe_basladi)
 	uretici.hak_verildi.connect(_hak_ver)
 	uretici.bolum_tamamlandi.connect(func(): _bolum_bitir(true))
+	uretici.duyuru_yandi.connect(func(a: bool): Ses.an_cal("ping" if a else "pong"))
 	hud.duraklat_istendi.connect(duraklat)
 	hud.cifte_kalkan_istendi.connect(cifte_kalkan_ac)
 	pause_ekrani.devam_istendi.connect(devam_et)
@@ -131,6 +133,7 @@ func gecisi_baslat() -> void:
 		return
 	_geciste = true
 	_gecis_suresi = 0.0
+	Ses.cal("gecis")
 	uretici.durdur()
 	_oklari_temizle()
 	kalkan.sifirla()
@@ -217,6 +220,7 @@ func _kademe_basladi(kademe: int, hak: bool) -> void:
 	bolum_kademe = kademe
 	hud.bolum_goster(_bolum_yazisi())
 	hud.bildirim_goster(tr("HIZ") % [kademe + 1, BolumAkisi.KADEMELER.size()])
+	Ses.an_cal("kademe")
 	if hak:
 		_hak_ver()
 
@@ -249,10 +253,12 @@ func devam_et() -> void:
 	var no := _geri_sayim_no
 	for sayi in [3, 2, 1]:
 		hud.geri_sayim_goster(sayi)
+		Ses.an_cal("sayim")
 		await get_tree().create_timer(GERI_SAYIM_ADIMI).timeout
 		if no != _geri_sayim_no:
 			return
 	hud.geri_sayim_gizle()
+	Ses.an_cal("sayim_son")
 	durum_degistir(Durum.OYUN)
 
 
@@ -268,13 +274,15 @@ func oyunu_bitir() -> void:
 	if no == _geri_sayim_no and durum == Durum.BITTI:
 		_bitis_demosunu_baslat()
 		bitis_ekrani.goster(skor, Kayit.rekor, yeni_rekor)
+		if yeni_rekor:
+			Ses.an_cal("rekor")
 
 
 # Bölüm sonu: vurulunca (tamam = false) ya da son kademe geçilince (tamam = true).
 func _bolum_bitir(tamam: bool) -> void:
 	durum_degistir(Durum.BITTI)
 	if tamam:
-		Ses.an_cal("hak")  # Bölüm sonu sesi ayrı plana kadar (PLAN.md §18).
+		Ses.cal("bolum_sonu")
 	else:
 		_olum_sesi()
 	uretici.durdur()

@@ -74,6 +74,9 @@ func _calistir() -> void:
 	await _menude_demo_nota_calar()
 	_stil_degisince_pad_yeni_tiniya_gecer()
 	_girdap_okunda_ses()
+	_kalan_anlar_calar()
+	await _sayimda_notalar()
+	await _yeni_rekorda_ses()
 	root.get_node("Ses").acik_ayarla(false)  # Çıkışta çalan ses akışı kalmasın (başsızda sızıntı uyarısı).
 	await create_timer(0.7).timeout  # Bekleyen await'ler bitsin, çıkışta sızıntı kalmasın.
 	for h in hatalar:
@@ -692,7 +695,7 @@ func _yeni_saldirida_akor_ilerler() -> void:
 	sahne.oyunu_baslat()
 	sesler.clear()
 	sahne.uretici.saldiri_basladi.emit("KUSATMA")
-	_dogrula(sesler == ["pad_f"], "yeni saldırıda pad F akoruna geçmeli, %s geldi" % [sesler])
+	_dogrula(sesler == ["pad_f", "kart_f"], "yeni saldırıda pad F'ye geçmeli, kart sesi çalmalı, %s geldi" % [sesler])
 	sahne.ana_menuye_don()
 	sesler.clear()
 	sahne.uretici.saldiri_basladi.emit("KUSATMA")  # Menüdeki demo akoru ilerletmez.
@@ -752,7 +755,8 @@ func _stil_degisince_pad_yeni_tiniya_gecer() -> void:
 	sesler.clear()
 	sahne.ayarlar_ekrani.ses_stili_butonu("fiziksel").pressed.emit()
 	_dogrula(ses.stil == "fiziksel" and kayit.ses_stili == "fiziksel", "stil uygulanıp kaydedilmeli")
-	_dogrula(sesler == ["pad_am"] and ses.pad_dosyasi().begins_with("res://sesler/fiziksel/"),
+	var padler := sesler.filter(func(ad): return ad.begins_with("pad_"))  # Butonun tıkı da çalar.
+	_dogrula(padler == ["pad_am"] and ses.pad_dosyasi().begins_with("res://sesler/fiziksel/"),
 		"pad fiziksel tınıya geçmeli, %s / %s" % [sesler, ses.pad_dosyasi()])
 	sahne.ayarlar_ekrani.ses_stili_butonu("neon").pressed.emit()
 	sahne.ana_menuye_don()
@@ -789,3 +793,49 @@ func _test_oku(yol: int) -> Node:
 	var ok = load("res://scriptler/ok.gd").new()  # Ok sınıfı burada derlenmez (Tema autoload'u).
 	ok.yol = yol
 	return ok
+
+
+# Kalan anlar (PLAN.md §18.7 adım 3): kademe, bölüm sonu, Ping-Pong ışıkları, buton, geçiş.
+func _kalan_anlar_calar() -> void:
+	sahne.bolumu_baslat("KUSATMA", 0)
+	sesler.clear()
+	sahne._kademe_basladi(1, false)
+	_dogrula(sesler == ["kademe_am"], "kademe atlayınca kademe sesi çalmalı, %s geldi" % [sesler])
+	sesler.clear()
+	sahne.uretici.duyuru_yandi.emit(true)
+	sahne.uretici.duyuru_yandi.emit(false)
+	_dogrula(sesler == ["ping_am", "pong_am"], "Ping-Pong ışıkları A'da ping, B'de pong çalmalı, %s geldi" % [sesler])
+	sesler.clear()
+	sahne._bolum_bitir(true)
+	_dogrula(sesler.has("bolum_sonu"), "bölüm tamamlanınca bölüm sonu sesi çalmalı, %s geldi" % [sesler])
+	sahne.ana_menuye_don()
+	sesler.clear()
+	sahne.ana_menu.ayarlar_butonu.pressed.emit()
+	_dogrula(sesler.has("tik"), "butona basınca tık çalmalı, %s geldi" % [sesler])
+	sahne.ayarlar_ekrani.geri_butonu.pressed.emit()
+	sesler.clear()
+	sahne.gecisi_baslat()
+	_dogrula(sesler == ["gecis"], "menüden oyuna geçişte geçiş sesi çalmalı, %s geldi" % [sesler])
+	sahne.ana_menuye_don()
+
+
+func _sayimda_notalar() -> void:
+	sahne.oyunu_baslat()
+	sahne.duraklat()
+	sesler.clear()
+	sahne.devam_et()
+	await create_timer(sahne.GERI_SAYIM_ADIMI * 3 + 0.2).timeout
+	_dogrula(sesler == ["sayim_am", "sayim_am", "sayim_am", "sayim_son_am"],
+		"3-2-1'de üç sayım ve başlarken son nota çalmalı, %s geldi" % [sesler])
+	sahne.ana_menuye_don()
+
+
+func _yeni_rekorda_ses() -> void:
+	kayit.rekor = 0
+	sahne.oyunu_baslat()
+	sahne.skor = 7
+	sahne.oyunu_bitir()
+	await create_timer(sahne.kaybetme.TOPLAM + sahne.KAYBETME_SONRASI + 0.2).timeout
+	_dogrula(sesler.has("rekor_am"), "yeni rekorla bitiş ekranında rekor sesi çalmalı, %s geldi" % [sesler])
+	sahne.ana_menuye_don()
+

@@ -2,13 +2,14 @@ extends Node2D
 
 # SaldiriAkisi'nın ürettiği olayları oklara çevirir: her "uyari" olayında oktan UYARI_SURESI
 # önce doğacağı noktada bir parıltı çizer, sonra oku doğurur; "duyuru"
-# olayında ok doğurmadan parıltı + ses verir; "kart" olayını saldiri_basladi sinyaliyle bildirir. Zaman oyun döngüsünün çağırdığı ilerle() ile akar; duraklatma kolaydır.
+# olayında ok doğurmadan parıltı çizer ve duyuru_yandi'yı bildirir; "kart" olayını saldiri_basladi sinyaliyle bildirir. Zaman oyun döngüsünün çağırdığı ilerle() ile akar; duraklatma kolaydır.
 
 signal ok_dogdu(ok: Ok)
 signal saldiri_basladi(ad: String)
 signal kademe_basladi(kademe: int, hak: bool)  # Yalnızca bölümde (BolumAkisi).
 signal hak_verildi  # Bölümde ayna şartlı saldırı (Kıskaç) tekrarı öncesi.
 signal bolum_tamamlandi
+signal duyuru_yandi(a: bool)  # Ping-Pong duyuru ışığı: A tarafı mı (ses için).
 
 const UYARI_SURESI := SaldiriAkisi.UYARI_SURESI
 const HALKA_BAS_ORANI := 0.075   # Uyarı halkası bu yarıçapla (kısa kenar oranı) başlar,
@@ -74,7 +75,7 @@ func ilerle(delta: float, t: float) -> void:
 				cizim_gerekli = true
 			"duyuru":
 				_duyurular.append({ "yon": olay["yon"], "kalan": DUYURU_ISIK_SURESI })
-				Ses.cal("duyuru_a" if olay["a"] else "duyuru_b")
+				duyuru_yandi.emit(olay["a"])
 				cizim_gerekli = true
 			"kart":
 				saldiri_basladi.emit(olay["ad"])

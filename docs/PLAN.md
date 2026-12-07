@@ -164,6 +164,10 @@ boşluk tuşu hilesi, tüm PNG arayüz ve rakam görselleri, kullanılmayan font
   **Unutma (kullanıcı):** ana menüdeki "Test: 130 sn" kısayolunu ve Bölümler ekranındaki
   "Test: tümü açık" düğmesini kaldır (release'te zaten gizli, ama kod da temizlensin).
 - Ayna kalkan yükseltmeleri (daha uzun süre, daha çok ok) — §13.
+- **Açılabilir tınılar ve melodiler** (kullanıcı, 2026-12-07): Fiziksel/Neon'a ek tınılar ve
+  başka melodiler/akor dizileri; oyunda ilerledikçe açılan "ses kostümleri" — oyunun nasıl
+  hissettirdiğini değiştiren, oynamaya devam ettiren özellikler. Üretici (`araclar/ses_uret.py`)
+  yeni tını/melodi eklemeye hazır; açılma koşulu ve ekranı o aşamada tasarlanır.
 - **İki kişilik mod (asimetrik)** — oyun mekanikleri tamamlandıktan sonra (kullanıcı kararı,
   2026-12-06). Bir telefon saldırır (saldırı/taraf/zaman seçer), öteki kalkanı tutar. İlk
   fikirler: aynı Wi‑Fi'de ENet; oklar ve çarpışma savunanın cihazında, saldıran yalnızca kısa
@@ -174,6 +178,9 @@ boşluk tuşu hilesi, tüm PNG arayüz ve rakam görselleri, kullanılmayan font
 
 ## 9. Açık konular
 - Sayısal değerler (varış süresi, aralık, eşik, yarıçaplar) test edilerek ayarlanacak.
+- **Parmakla sürekli döndürme** (kalkanı daire çizerek hep döndürüp okları rastgele yakalamak)
+  bilinçli olarak **kalıyor** (kullanıcı, 2026-12-07): "Kuşatma çok zor, onu geçmenin bir yolu
+  olur." Engelleme yapılmayacak.
 
 ## 10. İlerleme
 
@@ -1038,6 +1045,11 @@ sınırlarda (patlama yok).
   Açık / Kapalı** (`Kayit.arka_tini`; kapalıyken notalar ve anlar çalar, pad susar). Menü ve
   bitiş ekranındaki demoda kalbe gelen oklar (blok da vuruş da) melodinin notasını çalar; menüde
   notalar da pad gibi −8 dB kısık. (Önceki karar "demo sessiz" böylece değişti.)
-- [ ] **Adım 5 — Kalan anlar** (ayrı plan): kademe, rekor, bölüm sonu, saldırı adı, 3-2-1, tık,
-  Ping-Pong, geçiş — önce deneme sayfasında dinlenir.
+- [x] **Adım 5 — Kalan anlar** (2026-12-07): aynı paletten, o anki akorla: saldırı adı kartı
+  (`kart`: yeni akorun kökü kabarır + vuruş), hız kademesi (`kademe`: iki oktav koşu + hışırtı),
+  yeni rekor (`rekor`: arpej + akor + parıltı, bitiş ekranı açılınca), 3-2-1 (`sayim` ×3 +
+  `sayim_son`), Ping-Pong ışıkları (A `ping` tiz, B `pong` pes; `OkUretici.duyuru_yandi`).
+  Akordan bağımsız (`Ses.TEKLER`): buton `tik`, `bolum_sonu` (Sol→La minör kadans), `gecis`
+  (menüden oyuna 0,6 sn kabarma). Gürültülü seslerin tohumu dosya adından (yeni ses eklemek
+  eskileri değiştirmez). Dinleme: `build/ses_deneme/anlar.html` (her an bağlamıyla).
 
