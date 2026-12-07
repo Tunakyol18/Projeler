@@ -20,7 +20,8 @@ const PAD_ACILIS := 1.5     # Yeni pad'in açılması (sn).
 const OLUM_SONMESI := 0.9   # Ölümde pad'in sönmesi (sn).
 const KAYBETME_ACILIS := 1.0   # Bitiş ekranı Ant melodisinin açılması (sn).
 const KAYBETME_SONMESI := 0.6  # Bitişten ayrılırken Ant'ın sönmesi (sn).
-const MENU_PAD_DB := -8.0   # Menüde pad ve notalar daha kısık (kullanıcı isteği).
+const MENU_PAD_DB := -22.0  # Menüde ve bölüm tamamlanınca pad çok kısık (PLAN.md §25).
+const MENU_NOTA_DB := -8.0  # Menü demosu notaları ayrı sabitle kısık.
 const MENU_GECISI := 1.0    # Menü ↔ oyun pad düzeyi geçişi (sn).
 const SESSIZ_DB := -80.0
 const TEKLER: Array[String] = ["tik", "bolum_sonu", "gecis"]
@@ -43,6 +44,7 @@ var _pad_dosya := ""         # Etkin pad'in dosyası.
 var _pad_istendi := false    # Ses kapatılıp açılınca pad geri gelsin mi?
 var _pad_seviye := 1.0       # O anki menü/oyun seviyesi (geçiş sırasında arada).
 var _hedef_seviye := 1.0     # Menüde db_to_linear(MENU_PAD_DB), oyunda 1.
+var _nota_seviye := 1.0      # Menüde db_to_linear(MENU_NOTA_DB), oyunda 1.
 var _seviye_tweeni: Tween
 var _son_dosya := ""
 var _son_nota_db := 0.0
@@ -130,7 +132,7 @@ func _cal(ad: String) -> void:
 		_en_eski = (_en_eski + 1) % _notalar.size()
 	var oynatici := _notalar[secilen]
 	oynatici.stream = akis
-	oynatici.volume_db = hacim_hesapla(linear_to_db(_hedef_seviye), duzey)
+	oynatici.volume_db = hacim_hesapla(linear_to_db(_nota_seviye), duzey)
 	_son_nota_db = oynatici.volume_db
 	if is_inside_tree():
 		oynatici.play()
@@ -193,6 +195,7 @@ func menu_modu(menude: bool) -> void:
 		hiz_kademesi(1)  # Menü ve bitiş ekranında sakin pad.
 	var hedef := db_to_linear(MENU_PAD_DB) if menude else 1.0
 	_hedef_seviye = hedef
+	_nota_seviye = db_to_linear(MENU_NOTA_DB) if menude else 1.0
 	if _seviye_tweeni:
 		_seviye_tweeni.kill()
 	if not is_inside_tree() or not _pad[_pad_etkin].playing:

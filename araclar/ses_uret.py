@@ -55,11 +55,15 @@ BAS_DUZEYI = 0.16
 ARPEJ_GUCU = 0.2
 ARPEJ_SURESI = 0.22
 
-# --- Bitiş ekranı "Ant" melodisi (PLAN.md §22; build/ses_deneme/bitis_melodisi.html aday 3) ---
-ANT_TEMPO = 84
+# --- Bitiş ekranı "Ant" melodisi (PLAN.md §22, §25; build/ses_deneme/bitis_melodisi.html aday 3) ---
+ANT_TEMPO = 126
 ANT_VURUS = 60.0 / ANT_TEMPO
 ANT_VURUS_SAYISI = 32
-ANT_DONGU = ANT_VURUS_SAYISI * ANT_VURUS  # 8 ölçü × 4 vuruş ≈ 22,857 sn (tam 1.008.000 örnek).
+ANT_DONGU = ANT_VURUS_SAYISI * ANT_VURUS  # 8 ölçü × 4 vuruş ≈ 15,238 sn (tam 672.000 örnek).
+ANT_ARKA = "yumusak"  # Kullanıcının seçtiği arka katman (PLAN.md §25).
+ANT_ARKALAR = ["ayni", "yumusak", "nabiz"]
+ANT_YUMUSAK_DUZEY = 0.5
+ANT_NABIZ_DUZEY = 0.6
 ANT_AKOR_SIRASI = ["Am", "G", "F", "E", "Am", "G", "F", "E"]
 ANT_AKORLAR = {
     "Am": {"kok": 45, "uclu": [57, 60, 64]},
@@ -452,16 +456,37 @@ def tek_nota(stil, midi):
     return k.bitir()
 
 
-def _ant_pad(k, stil, akor, t, sure):
+def _ant_pad(k, stil, akor, t, sure, arka="ayni"):
+    if arka == "nabiz":
+        n = int(0.19 * SR)
+        zarf = Zarf().set(0, 0).lin(0.01, 1).exp(0.18, 0.001).ornekle(n)
+        tur = "sawtooth" if stil == "neon" else "triangle"
+        kesim = 1100 if stil == "neon" else 750
+        for v in range(4):
+            b = t + v * ANT_VURUS
+            for i, m in enumerate(akor["uclu"]):
+                midi = m - 12 if i == 0 else m
+                ses = sum(osilator(tur, midi_hz(midi), n, sapma) for sapma in [-9, 9])
+                ses = suzgec("lowpass", ses, kesim, 1)
+                k.ekle(ses * zarf, b, 0.05 * ANT_NABIZ_DUZEY, yanki_payi=1.5)
+        return
     n = int((sure + 0.6) * SR)
     zarf = Zarf().set(0, 0).lin(0.35, 1).set(sure - 0.1, 1).lin(sure + 0.5, 0).ornekle(n)
-    tur = "sawtooth" if stil == "neon" else "triangle"
-    kesim = 1100 if stil == "neon" else 750
+    if arka == "yumusak":
+        tur = "triangle"
+        sapmalar = [0]
+        kesim = 600 if stil == "neon" else 450
+        duzey = 0.05 * ANT_YUMUSAK_DUZEY
+    else:
+        tur = "sawtooth" if stil == "neon" else "triangle"
+        sapmalar = [-9, 9]
+        kesim = 1100 if stil == "neon" else 750
+        duzey = 0.05
     for i, m in enumerate(akor["uclu"]):
         midi = m - 12 if i == 0 else m
-        ses = sum(osilator(tur, midi_hz(midi), n, sapma) for sapma in [-9, 9])
+        ses = sum(osilator(tur, midi_hz(midi), n, sapma) for sapma in sapmalar)
         ses = suzgec("lowpass", ses, kesim, 1)
-        k.ekle(ses * zarf, t, 0.05, yanki_payi=1.5)
+        k.ekle(ses * zarf, t, duzey, yanki_payi=1.5)
 
 
 def _ant_bas(k, akor, t):
@@ -475,7 +500,7 @@ def _ant_bas(k, akor, t):
         k.ekle(ses * zarf, b, 1.0, yanki_payi=0.3)
 
 
-def ant_dongusu(stil):
+def ant_dongusu(stil, arka=ANT_ARKA):
     """Bitiş ekranındaki Ant melodisi: 3 tur üretilir, ortadaki tur alınır (dikişsiz döngü)."""
     n_tur = round(ANT_DONGU * SR)
     k = Karisim(3 * ANT_DONGU)
@@ -485,7 +510,7 @@ def ant_dongusu(stil):
         for no, akor_adi in enumerate(ANT_AKOR_SIRASI):
             t_olcu = t_tur + no * olcu_suresi
             akor = ANT_AKORLAR[akor_adi]
-            _ant_pad(k, stil, akor, t_olcu, olcu_suresi)
+            _ant_pad(k, stil, akor, t_olcu, olcu_suresi, arka)
             _ant_bas(k, akor, t_olcu)
         vurus = 0.0
         for m, uz in ANT_MELODI:
@@ -661,6 +686,11 @@ def uret():
             yaz(os.path.join(CIKIS, stil, ad + ".ogg"), x)
             sayi += 1
         yaz(os.path.join(DENEME, f"kaybetme_{stil}.wav"), np.tile(dosyalar["kaybetme_dongusu"], 2), ogg=False)
+        if "--adaylar" in sys.argv:
+            for arka in ANT_ARKALAR:
+                tohumla(f"{stil}/kaybetme_dongusu_{arka}")
+                aday = ant_dongusu(stil, arka) * ANA_KAZANC
+                yaz(os.path.join(DENEME, f"kaybetme_{stil}_{arka}.wav"), np.tile(aday, 2), ogg=False)
         yaz(os.path.join(DENEME, f"kosu_{stil}.wav"), kosu(stil, dosyalar), ogg=False)
         yaz(os.path.join(DENEME, f"girdap_kosu_{stil}.wav"), girdap_kosusu(dosyalar), ogg=False)
         for akor in AKOR_SIRASI:

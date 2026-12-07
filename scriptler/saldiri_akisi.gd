@@ -26,8 +26,10 @@ const AYNA_PAYI := 0.1       # Çift kalkana değdikten sonra bu kadar daha yold
 
 var asama: int = Asama.SERBEST
 var aktif_ad := ""
+var ogretici_bekle: Callable  # func(ad: String) -> bool; true ise alan boşalana dek kartı tutar.
 
 var _rng: RandomNumberGenerator
+var _bekleyen_tanim := {}     # Serbest bölüm sonunda bir kez seçilen, alanı bekleyen saldırı.
 var _serbest_kalan := ILK_SERBEST
 var _tekli_sayac := ILK_TEKLI_GECIKME
 var _sayac := 0.0          # KART: kalan süre; DUYURU/SALDIRI: bir sonraki ışığa/adıma kalan süre
@@ -186,14 +188,21 @@ func _serbest_ilerle(delta: float, t: float, olaylar: Array) -> void:
 		_bekleyen_tekli_yon = Yon.YOK
 		_tekli_sayac += Zorluk.aralik(t)
 	if _serbest_kalan <= 0.0:
-		var ayna_var := _ayna != null and _ayna.hak_var
-		olaylar.append_array(saldiri_kur(Saldiri.sec(t, aktif_ad, _rng, ayna_var), t))
+		if _bekleyen_tanim.is_empty():
+			var ayna_var := _ayna != null and _ayna.hak_var
+			_bekleyen_tanim = Saldiri.sec(t, aktif_ad, _rng, ayna_var)
+		if ogretici_bekle.is_valid() and ogretici_bekle.call(_bekleyen_tanim["ad"]) and kalan_varis() > 0.0:
+			return
+		var tanim := _bekleyen_tanim
+		_bekleyen_tanim = {}
+		olaylar.append_array(saldiri_kur(tanim, t))
 
 
 # Verilen saldırıyı başlatır (isim kartı aşamasına geçer) ve "kart" olayını döner. Serbest bölüm
 # bunu havuzdan seçtiği saldırıyla çağırır; testler (ileride iki kişilik modda saldıran oyuncu)
 # doğrudan çağırabilir.
 func saldiri_kur(tanim: Dictionary, t: float) -> Array:
+	_bekleyen_tanim = {}
 	tanim = Saldiri.hal(tanim, t)
 	aktif_ad = tanim["ad"]
 	_a_tarafi = _rng.randi_range(0, 3)

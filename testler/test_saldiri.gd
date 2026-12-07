@@ -444,3 +444,16 @@ func test_sira_her_saldiriyi_bir_kez_icerir() -> void:
 		"sıra kullanıcının verdiği gibi olmalı, %s" % [liste.get("SIRA")])
 	for tanim in liste.LISTE:
 		dogrula(liste.SIRA.count(tanim["ad"]) == 1, "%s sırada bir kez olmalı" % tanim["ad"])
+
+
+# PLAN.md §25: Kuşatma'nın ilk iki haline ikişer ok (5→7, 8→10, 12 aynı).
+func test_kusatma_ok_sayilari() -> void:
+	var tanim := _tanim("KUSATMA")
+	if tanim.is_empty():
+		return
+	var haller: Array = tanim.get("haller", [])
+	dogrula(tanim["adimlar"].size() == 7, "Kuşatma temel hal 7 ok olmalı, %d" % tanim["adimlar"].size())
+	dogrula(haller.size() >= 2 and haller[0]["adimlar"].size() == 10,
+		"Kuşatma 120. sn hali 10 ok olmalı, %d" % (haller[0]["adimlar"].size() if haller.size() >= 1 else -1))
+	dogrula(haller.size() >= 2 and haller[1]["adimlar"].size() == 12,
+		"Kuşatma 180. sn hali 12 ok olmalı, %d" % (haller[1]["adimlar"].size() if haller.size() >= 2 else -1))

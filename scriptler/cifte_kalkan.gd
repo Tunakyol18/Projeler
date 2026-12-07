@@ -1,40 +1,59 @@
 class_name CifteKalkan
 extends RefCounted
 
-# Ayna kalkanı (eski adı çifte kalkan) ve koruma halkası (PLAN.md §13.5): her GEREKEN_BLOK blokta
-# ayna hakkı da halka da dolar (ikisi de en fazla 1; ikisi doluyken sayaç durur). Oyuncu hakkı
-# açarsa kalkanın karşısında ikinci bir kalkan belirir; SURE dolunca ya da karşı taraf AZAMI_BLOK
-# ok blokladığında kapanır. Halka ayrıdır (kullanıcı, 2026-12-07): ayna açılınca kalır ve kalbe
-# değen bir oku yutar; kırılınca ayna hakkı gitmez.
+# Ayna kalkanı (eski adı çifte kalkan) ve tam kalkan (koruma halkası) (PLAN.md §26): sayaçlar
+# ayrıdır — ayna hakkı her AYNA_BLOK (30) blokta bir, tam kalkan hız kademesi 1–2'de 50, 3–4'te
+# 25 blokta bir dolar (ikisi de en fazla 1; her biri doluyken kendi sayacı durur, açık ayna yeni
+# hakka sayar). Oyuncu hakkı açarsa kalkanın karşısında ikinci bir kalkan belirir; SURE dolunca
+# ya da karşı taraf AZAMI_BLOK ok blokladığında kapanır. Tam kalkan ayrıdır: ayna açılınca kalır
+# ve kalbe değen bir oku yutar; kırılınca ayna hakkı gitmez.
 
-const GEREKEN_BLOK := 40
+const AYNA_BLOK := 30
+const HALKA_BLOK_YAVAS := 50
+const HALKA_BLOK_HIZLI := 25
+const HALKA_HIZLI_KADEME := 3
+const KAZANC_AYNA := 1
+const KAZANC_HALKA := 2
 const SURE := 8.0         # Kullanıcı (2026-12-06): ok toleransı uzatıldı (5 → 8 sn, 3 → 6 ok).
 const AZAMI_BLOK := 6
 
-var sayac := 0
+var ayna_sayac := 0
+var halka_sayac := 0
 var hak_var := false    # Ayna hakkı (çift dokunuş / Boşluk).
-var halka_var := false  # Yedek can (kalbin etrafındaki halka).
+var halka_var := false  # Yedek can (kalbin etrafındaki tam kalkan).
 var acik := false
 var kalan_sure := 0.0
 var kalan_blok := 0
 
 
-# Hak bu blokla yeni kazanıldıysa (ayna hakkı ve halka doldu) true.
-func blok_kaydet() -> bool:
-	if hak_var and halka_var:
-		return false
-	sayac += 1
-	if sayac >= GEREKEN_BLOK:
-		hak_ver()
-		return true
-	return false
+static func halka_gereken(kademe: int) -> int:
+	return HALKA_BLOK_HIZLI if kademe >= HALKA_HIZLI_KADEME else HALKA_BLOK_YAVAS
 
 
-# Ayna hakkını ve halkayı doldurur (40 blok ya da bölümün verdiği hak).
+# Bu blokla kazanılanların bit maskesini döner (0 = yok, KAZANC_AYNA | KAZANC_HALKA).
+func blok_kaydet(kademe: int) -> int:
+	var kazanc := 0
+	if not hak_var:
+		ayna_sayac += 1
+		if ayna_sayac >= AYNA_BLOK:
+			hak_var = true
+			ayna_sayac = 0
+			kazanc |= KAZANC_AYNA
+	if not halka_var:
+		halka_sayac += 1
+		if halka_sayac >= halka_gereken(kademe):
+			halka_var = true
+			halka_sayac = 0
+			kazanc |= KAZANC_HALKA
+	return kazanc
+
+
+# Ayna hakkını ve tam kalkanı doldurur (bölümün verdiği hak).
 func hak_ver() -> void:
 	hak_var = true
 	halka_var = true
-	sayac = 0
+	ayna_sayac = 0
+	halka_sayac = 0
 
 
 # Hak varsa ve kalkan kapalıysa açar (ayna hakkı harcanır, halka kalır); açıldıysa true.

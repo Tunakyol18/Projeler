@@ -41,14 +41,16 @@ YAKINDA,Coming soon,Pek yakında
 KILITLI_IPUCU,Unlocks when you meet it in the game,Oyunda karşılaşınca açılır
 KADEME_IPUCU,Locked speeds unlock when you meet them at that speed,Kilitli hızlar oyunda o hızda karşılaşınca açılır
 KILIT_NOTU,"The next speed unlocks when\nyou meet it in the main game","Sonraki hız, ana oyunda\no hızla karşılaşınca açılır"
-OGRETICI_YAGMUR,Arrows keep falling from one side. Keep your shield there until the rain stops.,Oklar hep aynı yerden yağar. Yağmur bitene kadar kalkanı oradan ayırma.
-OGRETICI_FIRTINA,"Short bursts, each from a new side.","Kısa sağanaklar, her biri başka yönden."
-OGRETICI_PINGPONG,Watch the lights: arrows follow their order.,"Işıkların sırasını izle, oklar o sırayla gelir."
-OGRETICI_GIRDAP,"Arrows spiral in. Watch where they hit, not where they start.","Oklar dönerek gelir. Çıktığı yere değil, çarptığı yere bak."
-OGRETICI_ALDATMACA,Yellow lies: the fast white ones hit first.,Sarı yalan söylüyor: önce hızlı beyazlar çarpar.
-OGRETICI_KISKAC,Bites from both sides at once. Double-tap → mirror!,İki yandan aynı anda ısırır. Çift dokun → ayna!
-OGRETICI_KUSATMA,Slow but from everywhere. Block them in order.,Yavaş ama her yönden ve çok. Sırayla karşıla.
-OGRETICI_AYNA,Mirror ready: double-tap.,Ayna hazır: çift dokun.
+OGRETICI_SIRA_SENDE,Your turn!,Sıra sende!
+HALKA_ADI,Full shield,Tam kalkan
+ACIKLAMA_YAGMUR,Arrows keep falling from one side.,Oklar hep aynı yerden yağar.
+ACIKLAMA_FIRTINA,"Short bursts, each from a new side.","Kısa sağanaklar, her biri başka yönden."
+ACIKLAMA_PINGPONG,The lights call the order; arrows follow it.,"Işıklar sırayı söyler, oklar o sırayla gelir."
+ACIKLAMA_GIRDAP,Arrows spiral in; watch where they hit.,Oklar dönerek gelir; çarptığı yere bak.
+ACIKLAMA_ALDATMACA,Yellow lies: the fast white ones hit first.,Sarı yalan söyler: önce hızlı beyazlar çarpar.
+ACIKLAMA_KISKAC,Bites from both sides at once. Double-tap → mirror shield.,İki yandan aynı anda ısırır. Çift dokun → ayna kalkanı.
+ACIKLAMA_KUSATMA,"Slow, but from every side, and many.",Yavaş ama her yönden ve çok.
+ACIKLAMA_HALKA,Takes one hit for you.,Bir oku senin yerine karşılar.
 OGRETICILER,Tutorials,Öğreticiler
 SIFIRLA,Reset,Sıfırla
 SIFIRLANDI,Done,Sıfırlandı

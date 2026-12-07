@@ -34,10 +34,27 @@ script = ExtResource("3_yetenek")
 layout_mode = 0
 mouse_filter = 2
 
-[node name="OgreticiYazisi" type="Label" parent="."]
+[node name="Tanitim" type="Control" parent="."]
 layout_mode = 0
 mouse_filter = 2
-horizontal_alignment = 0
+
+[node name="TanitimBaslik" type="Label" parent="Tanitim"]
+layout_mode = 0
+mouse_filter = 2
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="TanitimAciklama" type="Label" parent="Tanitim"]
+layout_mode = 0
+mouse_filter = 2
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="SiraSende" type="Label" parent="."]
+layout_mode = 0
+mouse_filter = 2
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="GeriSayim" type="Label" parent="."]
 layout_mode = 1

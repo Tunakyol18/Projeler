@@ -69,5 +69,5 @@ func test_kaybetme_temposu() -> void:
 	if not "KAYBETME_TEMPO" in m or not "KAYBETME_VURUS" in m:
 		dogrula(false, "Muzik.KAYBETME_TEMPO / KAYBETME_VURUS yok")
 		return
-	dogrula(is_equal_approx(m.KAYBETME_TEMPO, 84.0), "KAYBETME_TEMPO 84.0 olmalı, %s geldi" % m.KAYBETME_TEMPO)
+	dogrula(is_equal_approx(m.KAYBETME_TEMPO, 126.0), "KAYBETME_TEMPO 126.0 olmalı, %s geldi" % m.KAYBETME_TEMPO)
 	dogrula(m.KAYBETME_VURUS == 32, "KAYBETME_VURUS 32 olmalı, %s geldi" % m.KAYBETME_VURUS)

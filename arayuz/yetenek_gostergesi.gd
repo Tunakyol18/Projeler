@@ -26,6 +26,12 @@ const PARILTI_BOYU := 2.6      # Işık yarıçapı, çizgi kalınlığının ka
 var ayna := "yok"
 var kalan_oran := 0.0
 var halka := false
+var vurgu := 0.0:  # Kıskaç uyarısında ayna simgesinin eşzamanlı parlaması (0–1, PLAN.md §25).
+	set(deger):
+		var k := clampf(deger, 0.0, 1.0)
+		if not is_equal_approx(k, vurgu):
+			vurgu = k
+			queue_redraw()
 
 
 func _init() -> void:
@@ -64,6 +70,9 @@ func _draw() -> void:
 
 func _ayna_ciz(merkez: Vector2, k: float, kalkan: Color, kalp: Color, isima: float) -> void:
 	var r := AYNA_YARICAP * k
+	var ayna_renk := kalkan.lerp(Tema.renk("yazi"), 0.4 * vurgu)
+	var kalin := AYNA_KALINLIK * k * (1.0 + 0.35 * vurgu)
+	var parilti := PARILTI_ALFA + 0.6 * vurgu
 	for yon in [0.0, PI]:
 		if ayna == "yok":
 			_yay(merkez, r, yon, AYNA_YAY, _taslak_rengi(), TASLAK_KALINLIK * k, 0.0)
@@ -71,7 +80,7 @@ func _ayna_ciz(merkez: Vector2, k: float, kalkan: Color, kalp: Color, isima: flo
 		if ayna == "acik":
 			_yay(merkez, r, yon, AYNA_YAY, _alfali(kalkan, AYNA_GOLGE_ALFA), AYNA_GOLGE_KALINLIK * k, 0.0)
 		var gen := AYNA_YAY * (kalan_oran if ayna == "acik" else 1.0)
-		_yay(merkez, r, yon, gen, kalkan, AYNA_KALINLIK * k, isima)
+		_yay(merkez, r, yon, gen, ayna_renk, kalin, isima, parilti)
 	_nokta(merkez, k, kalp, ayna != "yok", isima)
 
 
@@ -88,13 +97,13 @@ func _halka_ciz(merkez: Vector2, k: float, kalkan: Color, kalp: Color, isima: fl
 
 
 # yon yönünde ortalanmış, gen genişliğinde yay; isima > 0 ise arkasında ışık.
-func _yay(merkez: Vector2, r: float, yon: float, gen: float, renk: Color, kalinlik: float, isima: float) -> void:
+func _yay(merkez: Vector2, r: float, yon: float, gen: float, renk: Color, kalinlik: float, isima: float, parilti := PARILTI_ALFA) -> void:
 	if gen <= 0.001:
 		return
 	var bas := yon - gen / 2.0
 	var son := yon + gen / 2.0
 	if isima > 0.0:
-		Isima.yay(self, merkez, r, bas, son, NOKTA_SAYISI, _alfali(renk, PARILTI_ALFA * isima), kalinlik * PARILTI_BOYU)
+		Isima.yay(self, merkez, r, bas, son, NOKTA_SAYISI, _alfali(renk, parilti * isima), kalinlik * PARILTI_BOYU)
 	draw_arc(merkez, r, bas, son, NOKTA_SAYISI, renk, kalinlik, true)
 	# Yuvarlak uçlar (SVG'deki stroke-linecap="round").
 	if renk.a < 0.95:  # Saydam yayda uç daireleri üst üste binip parlak nokta yapar.

@@ -1491,8 +1491,8 @@ Ayarlar'da "Öğreticileri sıfırla". Öğretici sırasında ölünürse saldı
   0,35 ve 0,6 sn), 0,75 sn'de hayalet ayna açılır; ısırıkların biri kalkana, eşi aynaya çarpar.
 - §23'ün **yavaş çekimi, cümleleri ve ipucu çizimleri kalkar**. "Her saldırı bir kez", Bölümler'de
   yok ve Ayarlar → Öğreticileri sıfırla kalır. Gösterim yarıda menüye dönülürse görülmemiş sayılır.
-- **Ayna öğreticisi** (ilk 40 blok, hak dolunca): "Ayna hazır: çift dokun." yazısı + kalbin üstünde 2
-  hayalet dokunuş; oyun durmaz.
+- **Ayna öğreticisi** *(§26 ile kalktı — bu bilgi Kıskaç tanıtım kartıyla verilir)* (ilk 40 blok, hak
+  dolunca): "Ayna hazır: çift dokun." yazısı + kalbin üstünde 2 hayalet dokunuş; oyun durmaz.
 - **Kıskaç uyarısı ayrıntısı:** ünlem Tema "vurgu" renginde, kalkan çeperinin hemen üstünde. Her
   yanma 0,3 sn (yumuşak açılıp kapanır), arada 0,15 sn → toplam 0,75 sn; isim kartı süresine (1,5
   sn) sığar. Sol alttaki ayna simgesi de aynı anda parlar. Ana oyunda ve bölümde **her** Kıskaç'ta.
@@ -1507,9 +1507,82 @@ Ayarlar'da "Öğreticileri sıfırla". Öğretici sırasında ölünürse saldı
 - **Menü pad'i:** `MENU_PAD_DB` −8 → −22 dB (menü ve "Tamamlandı" bitişi). Menü demosunun notaları
   ayrı sabitle −8 dB'de kalır.
 - Saldırıların "daha havalı girişi" bu işe dahil değil; ayrıca konuşulacak (§8).
+- **(uygulayıcı)** `araclar/ses_uret.py`: seçilen `"yumusak"` arka katmanı `ANT_ARKA` sabiti yapıldı; 6
+  aday önizleme `.wav` üretimi normal çalıştırmayı yavaşlatmaması için `--adaylar` bayrağına alındı.
+- **(uygulayıcı)** `testler/test_bolum_akisi.gd`: Kuşatma'nın yeni 7/10/12 ok sayılarına göre
+  `test_kusatma_kademeye_gore_hal` beklenen değerleri `[14, 14, 20, 24]` olarak güncellendi.
+- **(uygulayıcı)** `scriptler/arena_cizim.gd`: Kıskaç ünleminin gövdesi saydamlıkta uç daireleri üst
+  üste binip parlak nokta yapmasın diye tek parça yuvarlak uçlu kapsül çokgeni olarak çizildi.
+- **(uygulayıcı)** `scriptler/hayalet_gosterim.gd`: hayalet ok/kalkan/üretici `0,5` alfalık `_katman`
+  çocuk düğümüne, parmak dokunuşları ise tam parlaklıkta ayrı `_dokunus` düğümüne ayrıldı; parmak ucu
+  dolgusu α 0,35 + tam parlak dış çizgi ve kalkan renginde `Isima` parıltısıyla kalbi örtmeden çizilir
+  (kullanıcı onayıyla). Ayna öğreticisi (`cift_dokunus_goster`) aktif saldırı gösterimiyle çakışmaz ve
+  duman testi için `dokunus_aktif()` eklendi.
+- **(uygulayıcı)** `arayuz/hud.gd`: *(§26 ile kalktı — yerini ortadaki tanıtım kartı aldı)* gösterim
+  sırasında saldırı adının hemen altında sola hizalı, 0,06 S boyda ve 0,7 alfalık `"İzle"`
+  (`OGRETICI_IZLE`) yazısı eklendi; `"Sıra sende!"` başlayınca gizlenir (kullanıcı onayıyla).
 
 ### 25.3 İlerleme
-- [ ] Ant 126 BPM ve arka katman (kullanıcı seçer) · [ ] Menüde pad çok kısık · [ ] Kuşatma +2 ok ·
-  [ ] Kıskaç uyarısı (ünlem + kalp + ayna simgesi) · [ ] Hayalet akış ve öğretici durum makinesi ·
-  [ ] Hayalet gösterim (oyun, HUD, temizlik) · [ ] Tablette deneme (kullanıcı).
+- [x] **Ant 126 BPM ve arka katman** (2026-12-07): 126 BPM (32 vuruş = 15,238 sn), kullanıcı `"yumusak"`
+  arka katmanını seçti; yalnızca iki `kaybetme_dongusu.ogg` yenilendi (`--denetle` geçti).
+- [x] **Menüde pad çok kısık** (2026-12-07): `MENU_PAD_DB = -22 dB`, menü notaları ayrı `MENU_NOTA_DB = -8 dB`.
+- [x] **Kuşatma +2 ok** (2026-12-07): 60. sn hali 5 → 7, 120. sn hali 8 → 10, 180. sn hali 12 ok.
+- [x] **Kıskaç uyarısı** (2026-12-07): `YanipSonme` (2× 0,3 sn + 0,15 sn ara = 0,75 sn), kalkan üstü
+  ünlem + kalp parlaması + sol alt ayna simgesi vurgusu eşzamanlı; hem ana oyunda hem bölümde.
+- [x] **Hayalet akış ve öğretici durum makinesi** (2026-12-07): `HayaletAkis` (serbest ok yok, Kıskaç
+  dışında kart beklemesi atlanır) ve `Ogretici` (`YOK → GOSTERIM → SIRA_SENDE`, 0,9 sn, 14 sn sınır).
+- [x] **Hayalet gösterim, HUD ve temizlik** (2026-12-07): `hayalet_gosterim.gd` (`_katman` α 0,5 +
+  `_dokunus` tam parlak, `Isima` parıltılı halka ve şeffaf parmak ucu), `"İzle"` ve `"Sıra sende!"`,
+  eski `ogretici_cizim.gd` ile 7 eski metin kaldırıldı, 40 blokta ayna öğreticisi korundu. Tam test
+  (257 test) + iki duman testi geçti.
+- [x] Tablette deneme (kullanıcı, 2026-12-07): "nerdeyse çok güzel"; düzeltmeler §26'da.
   Plan: `docs/superpowers/plans/2026-12-07-hayalet-ogretici.md`.
+
+## 26. Öğretici eki — boş alan, tanıtım kartı, tam kalkan (tasarım, 2026-12-07)
+
+### 26.1 Kararlar (kullanıcı)
+- İlk kez görülen saldırının öğreticisinden önce ekranda **hiç ok kalmaz**.
+- Öğretici hemen başlamaz: önce **saldırı adı + nasıl bir saldırı olduğu** (tanıtım kartı), sonra
+  hayalet gösterim, sonra "Sıra sende!".
+- Soldaki **"İzle" yazısı kalkar**.
+- **Tam kalkan** (halka, yedek can) ilk kez kazanılınca oyun durur ve ne işe yaradığı gösterilir.
+- Sayaçlar ayrılır: **ayna hakkı her 30 blokta**; **tam kalkan hız kademesi 1–2'de 50, 3–4'te 25
+  blokta bir**.
+- Tam kalkan görünümü: **"3 · Nabızlı"** — kalın halka hafifçe nefes alır, çevresinde parlak bir
+  ışık kuyruğuyla dolaşır; belirirken büyür, kırılınca 12 parçaya ayrılıp dışa savrulur.
+- İlk ayna hakkında ayrı "Ayna hazır" uyarısı **yok**; bu bilgi Kıskaç tanıtımıyla verilir.
+
+### 26.2 Claude'un kararları (kullanıcı düzeltebilir)
+- **Boş alan beklemesi:** serbest bölüm bitip sıradaki saldırı seçildiğinde, öğreticisi gerekiyorsa
+  (ana oyun, görülmemiş) akış o saldırıyı tutar; yeni serbest ok gelmez, yoldakiler bitince
+  (`kalan_varis() = 0`) kart gelir. Akış öğreticiyi bilmez; oyun bir `Callable` bağlar.
+- **Öğretici aşamaları:** `YOK → TANITIM (2,5 sn) → GOSTERIM → SIRA_SENDE`. Tanıtım ve gösterimde
+  oyun durur ve girdi kapalıdır. Tanıtım kartı ekran ortasında: büyük ad + altında tek satır açıklama.
+  Öğretici olan saldırıda üstteki saldırı adı ayrıca gösterilmez (kart zaten adı söyler).
+- **Tam kalkan öğreticisi:** halka kazanılınca hemen değil, **bir sonraki saldırı kartında** (alan
+  boşaltılarak) çalışır; o an halka hâlâ varsa gösterilir, kırıldıysa bir sonraki kazanışa kalır.
+  Aynı kartta saldırının kendi öğreticisi de gerekiyorsa tam kalkan önce gelir, saldırınınki bir
+  sonraki görülüşüne kalır. Gösterim: hayalet kalkan bir yöne sabit bakar, başka yönden tek hayalet
+  ok gelir, hayalet halkaya çarpar, halka kırılır, kalp sağ kalır. Kayıt adı `"HALKA"`.
+- **Açıklamalar (TR / EN):**
+  | Saldırı | TR | EN |
+  |---|---|---|
+  | Yağmur | Oklar hep aynı yerden yağar. | Arrows keep falling from one side. |
+  | Fırtına | Kısa sağanaklar, her biri başka yönden. | Short bursts, each from a new side. |
+  | Ping-Pong | Işıklar sırayı söyler, oklar o sırayla gelir. | The lights call the order; arrows follow it. |
+  | Girdap | Oklar dönerek gelir; çarptığı yere bak. | Arrows spiral in; watch where they hit. |
+  | Aldatmaca | Sarı yalan söyler: önce hızlı beyazlar çarpar. | Yellow lies: the fast white ones hit first. |
+  | Kıskaç | İki yandan aynı anda ısırır. Çift dokun → ayna kalkanı. | Bites from both sides at once. Double-tap → mirror shield. |
+  | Kuşatma | Yavaş ama her yönden ve çok. | Slow, but from every side, and many. |
+  | Tam kalkan | Bir oku senin yerine karşılar. | Takes one hit for you. |
+- **Halka çizimi** tek yerde (`HalkaCizim`): oyun halkası ve hayalet halka aynı kodu kullanır.
+
+### 26.3 İlerleme
+- [x] **Gemini uyguladı** (2026-12-07): ayrı sayaçlar (`CifteKalkan`: ayna 30, tam kalkan 50/25; ilk ayna
+  öğreticisi kalktı), boş alan beklemesi (`SaldiriAkisi.ogretici_bekle`), `Ogretici` `TANITIM` (2,5 sn),
+  ortada tanıtım kartı (`Hud.tanitim_goster`, `"İzle"` ve sol öğretici kalktı, TR+EN açıklamalar),
+  "Nabızlı" `HalkaCizim` (kullanıcı onayıyla `arena_cizim` belirme tween'i `TRANS_LINEAR`), `HalkaAkis`
+  ve hayalet `"HALKA"` gösterimi. Tam koşu: 277/277 birim testi (`TUMU GECTI`), `duman_oyun.gd`
+  (`DUMAN GECTI`) ve `duman_durum.gd` (`DUMAN DURUM GECTI`), `SCRIPT ERROR` yok. Plan:
+  `docs/superpowers/plans/2026-12-07-ogretici-ek.md`.
+- [ ] Tablette deneme (kullanıcı).

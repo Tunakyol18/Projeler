@@ -49,8 +49,8 @@ func _process(delta: float) -> bool:
 			sahne.kalkan.cevir(en_yakin.yon)
 	match asama:
 		"blok":
-			if sahne.skor >= CifteKalkan.GEREKEN_BLOK:
-				_dogrula(sahne.cifte.hak_var, "40 blokta çifte kalkan hakkı kazanılmalı")
+			if sahne.skor >= CifteKalkan.HALKA_BLOK_YAVAS:
+				_dogrula(sahne.cifte.hak_var, "ayna hakkı kazanılmış olmalı")
 				_dogrula(sahne.arena_cizim.halka_var, "hak varken halka çizimde görünmeli")
 				_dogrula(sahne.hud.yetenekler.ayna == "hazir" and sahne.hud.yetenekler.halka, "hak varken göstergede ayna ve halka yanmalı")
 				otomatik = false
@@ -69,7 +69,7 @@ func _process(delta: float) -> bool:
 	if asama == "bitti" or gecen > ZAMAN_ASIMI:
 		_dogrula(asama == "bitti", "zaman aşımı, kalan aşama: " + asama)
 		var kayit := root.get_node_or_null("Kayit")
-		_dogrula(kayit != null and kayit.rekor >= CifteKalkan.GEREKEN_BLOK, "rekor kaydedilmeli")
+		_dogrula(kayit != null and kayit.rekor >= CifteKalkan.HALKA_BLOK_YAVAS, "rekor kaydedilmeli")
 		_dogrula(saldiri_sayisi >= 1, "en az bir saldırı görülmeli")
 		print("DUMAN: skor=%d asama=%s saldiri=%d" % [sahne.skor, asama, saldiri_sayisi])
 		for h in hatalar:
@@ -81,13 +81,19 @@ func _process(delta: float) -> bool:
 	return false
 
 
-# Oyunun kendi bağlantısından sonra çalışır: saldırı adı o anda görünüyor olmalı.
+# Oyunun kendi bağlantısından sonra çalışır: öğretici yoksa saldırı adı, varsa tanıtım kartı görünür (PLAN.md §26).
 func _saldiri_basladi(ad: String) -> void:
 	saldiri_sayisi += 1
-	var etiket = sahne.hud.get_node_or_null("SaldiriAdi")
-	_dogrula(etiket != null and etiket.visible, "%s saldırısında adı görünmeli" % ad)
-	if etiket != null:
-		_dogrula(etiket.text == sahne.tr("SALDIRI_" + ad), "ad metni SALDIRI_%s çevirisi olmalı, '%s' geldi" % [ad, etiket.text])
+	if sahne.ogretici.aktif():
+		_dogrula(sahne.hud.tanitim.visible, "%s öğreticisinde tanıtım kartı görünmeli" % ad)
+		var beklenen := sahne.tr("HALKA_ADI") if sahne.ogretici.ad == "HALKA" else sahne.tr("SALDIRI_" + ad)
+		_dogrula(sahne.hud.tanitim_baslik.text == beklenen,
+			"tanıtım başlığı '%s' olmalı, '%s' geldi" % [beklenen, sahne.hud.tanitim_baslik.text])
+	else:
+		var etiket = sahne.hud.get_node_or_null("SaldiriAdi")
+		_dogrula(etiket != null and etiket.visible, "%s saldırısında adı görünmeli" % ad)
+		if etiket != null:
+			_dogrula(etiket.text == sahne.tr("SALDIRI_" + ad), "ad metni SALDIRI_%s çevirisi olmalı, '%s' geldi" % [ad, etiket.text])
 
 
 func _dogrula(kosul: bool, mesaj: String) -> void:

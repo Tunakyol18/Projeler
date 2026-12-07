@@ -79,20 +79,20 @@ dumanlar `testler/duman_durum.gd` ve `testler/duman_oyun.gd`.
 - Melodi ve `_ant_bas` aynen kalır.
 - `Muzik.KAYBETME_TEMPO := 126.0`.
 
-- [ ] **Adım 1 — Testi güncelle:** `test_muzik.gd`'de `KAYBETME_TEMPO` beklentisi `126.0`.
+- [x] **Adım 1 — Testi güncelle:** `test_muzik.gd`'de `KAYBETME_TEMPO` beklentisi `126.0`.
   `"<godot>" --headless --path . --script res://testler/calistir.gd -- test_muzik test_ses test_kaybetme`
   Beklenen: tempo testi KALDI (84 geldi).
-- [ ] **Adım 2 — Uygula:** `ANT_TEMPO`, `ant_dongusu`'nun `arka` parametresi ve üç arka katman,
+- [x] **Adım 2 — Uygula:** `ANT_TEMPO`, `ant_dongusu`'nun `arka` parametresi ve üç arka katman,
   `KAYBETME_TEMPO`.
-- [ ] **Adım 3 — Önizlemeler:** Üretici zaten `build/ses_deneme/kaybetme_{stil}.wav` yazıyor (iki tur).
+- [x] **Adım 3 — Önizlemeler:** Üretici zaten `build/ses_deneme/kaybetme_{stil}.wav` yazıyor (iki tur).
   Buna ek olarak her aday için `build/ses_deneme/kaybetme_{stil}_{ayni,yumusak,nabiz}.wav` yaz (altı
   dosya, iki tur). Sonra `python araclar/ses_uret.py` ve `python araclar/ses_uret.py --denetle`.
   Beklenen: `DENETIM GECTI`. Ardından **eski `.ogg`'leri HEAD ile çözüp karşılaştır**
   (`AGENTS.md` → Bilinen tuzaklar). Aynıysa `git checkout -- sesler/` ile döndür; yalnızca iki
   `kaybetme_dongusu.ogg` değişmiş kalmalı.
-- [ ] **Adım 4 — DUR, kullanıcıya sor:** Altı önizleme dosyasının yolunu ver ve şunu sor: "Ant 1,5 kat
+- [x] **Adım 4 — DUR, kullanıcıya sor:** Altı önizleme dosyasının yolunu ver ve şunu sor: "Ant 1,5 kat
   hızlı; arka katman için hangisi: aynı, yumuşak, nabız?" **Cevap gelmeden Adım 5'e geçme.**
-- [ ] **Adım 5 — Seçimi uygula:** `ANT_ARKA = "<seçilen>"`, yeniden üret, `--denetle`, eski `.ogg`'leri
+- [x] **Adım 5 — Seçimi uygula:** `ANT_ARKA = "<seçilen>"`, yeniden üret, `--denetle`, eski `.ogg`'leri
   yine karşılaştırıp döndür, `--import`.
   `calistir.gd -- test_muzik test_ses test_kaybetme` → Beklenen: `TUMU GECTI`.
 
@@ -110,15 +110,15 @@ notalarını (`_cal` içinde `hacim_hesapla(linear_to_db(_hedef_seviye), duzey)`
 - `_cal` notaları `_nota_seviye` ile kısar.
 - Pad yolu (`_hedef_seviye`, tween, `pad_seviyesi()`) aynı mantıkla `MENU_PAD_DB` kullanır.
 
-- [ ] **Adım 1 — Testleri yaz** (`test_ses.gd`):
+- [x] **Adım 1 — Testleri yaz** (`test_ses.gd`):
   - `test_menude_pad_cok_kisik`: `menu_modu(true)` →
     `is_equal_approx(ses.pad_seviyesi(), db_to_linear(-22.0))`.
   - `test_menude_notalar_ayri_kisik`: `menu_modu(true)`, bir nota çal (testteki mevcut nota çalma
     yolunu kullan) → `is_equal_approx(ses.son_nota_db(), Ses.hacim_hesapla(-8.0, ses.duzey))`.
     `menu_modu(false)` sonrası nota → `hacim_hesapla(0.0, duzey)`.
-- [ ] **Adım 2 — Kaldığını gör:** `calistir.gd -- test_ses` → yeni iki test KALDI.
-- [ ] **Adım 3 — Uygula.**
-- [ ] **Adım 4 — Aynı komut** → `TUMU GECTI`. Duman: `duman_durum.gd`'deki "menüde pad kısık çalmalı"
+- [x] **Adım 2 — Kaldığını gör:** `calistir.gd -- test_ses` → yeni iki test KALDI.
+- [x] **Adım 3 — Uygula.**
+- [x] **Adım 4 — Aynı komut** → `TUMU GECTI`. Duman: `duman_durum.gd`'deki "menüde pad kısık çalmalı"
   kontrolü geçmeye devam etmeli (sonra tam koşuda bakılır).
 
 ### Task 3: Kuşatma'nın ilk iki haline ikişer ok
@@ -131,14 +131,14 @@ notalarını (`_cal` içinde `hacim_hesapla(linear_to_db(_hedef_seviye), duzey)`
 - `"den": 180.0` hali: aynen (12 ok).
 - Yorumları güncelle: "1,5 kat yavaş, 7 ok", "2 kat yavaş, 10 ok".
 
-- [ ] **Adım 1 — Test yaz** (`test_saldiri.gd`, dosyadaki `_tanim(ad)` yardımcısıyla):
+- [x] **Adım 1 — Test yaz** (`test_saldiri.gd`, dosyadaki `_tanim(ad)` yardımcısıyla):
   `test_kusatma_ok_sayilari`:
   - `_tanim("KUSATMA")["adimlar"].size() == 7`;
   - `haller[0]["adimlar"].size() == 10`;
   - `haller[1]["adimlar"].size() == 12`.
-- [ ] **Adım 2 — Kaldığını gör:** `calistir.gd -- test_saldiri test_bolum_akisi` → yeni test KALDI.
-- [ ] **Adım 3 — Uygula.**
-- [ ] **Adım 4 — Aynı komut** → `TUMU GECTI`. `test_bolum_akisi`'nde Kuşatma ok sayısına bağlı bir
+- [x] **Adım 2 — Kaldığını gör:** `calistir.gd -- test_saldiri test_bolum_akisi` → yeni test KALDI.
+- [x] **Adım 3 — Uygula.**
+- [x] **Adım 4 — Aynı komut** → `TUMU GECTI`. `test_bolum_akisi`'nde Kuşatma ok sayısına bağlı bir
   beklenti kalırsa yeni sayıya göre düzelt ve bunu kararlarına yaz.
 
 ### Task 4: Kıskaç uyarısı — ünlem, kalp ve ayna simgesi birlikte iki kez
@@ -183,7 +183,7 @@ notalarını (`_cal` içinde `hacim_hesapla(linear_to_db(_hedef_seviye), duzey)`
     hud.yetenek_vurgusu(arena_cizim.uyari)`.
   - `_ekranlari_kapat`, `oyunu_bitir`, `_bolum_bitir`, `_sahneyi_temizle` uyarıyı sıfırlar (iki değer 0).
 
-- [ ] **Adım 1 — Testleri yaz:**
+- [x] **Adım 1 — Testleri yaz:**
   - `test_yanip_sonme.gd` (`extends TestTemel`, betiği `load` ile):
     - `parlaklik_an(0.0) == 0`;
     - `parlaklik_an(0.15) ≈ 1`;
@@ -200,10 +200,10 @@ notalarını (`_cal` içinde `hacim_hesapla(linear_to_db(_hedef_seviye), duzey)`
     - 0,8 sn daha bekle → ikisi de 0;
     - başka bir saldırı (`"YAGMUR"`) emit → uyarı 0 kalır.
     - Sonunda menüye dön.
-- [ ] **Adım 2 — Kaldığını gör:** `calistir.gd -- test_yanip_sonme` ve `duman_durum.gd` (grep
+- [x] **Adım 2 — Kaldığını gör:** `calistir.gd -- test_yanip_sonme` ve `duman_durum.gd` (grep
   `^\s+-|DUMAN|SCRIPT ERROR`) → yeni kontroller KALDI. Yeni `class_name` için önce `--import`.
-- [ ] **Adım 3 — Uygula.**
-- [ ] **Adım 4 — Aynı komutlar** → `TUMU GECTI`, `DUMAN DURUM GECTI`, `SCRIPT ERROR` yok.
+- [x] **Adım 3 — Uygula.**
+- [x] **Adım 4 — Aynı komutlar** → `TUMU GECTI`, `DUMAN DURUM GECTI`, `SCRIPT ERROR` yok.
 
 ### Task 5: `HayaletAkis` — saldırının yalnızca kendi okları
 
@@ -233,7 +233,7 @@ notalarını (`_cal` içinde `hacim_hesapla(linear_to_db(_hedef_seviye), duzey)`
 - Ana oyunun `ilerle(delta, t) -> olaylar` arayüzünü sunduğu için `ok_uretici.baslat(kaynak)`'a
   verilebilir.
 
-- [ ] **Adım 1 — Testleri yaz** (`test_hayalet_akis.gd`; yardımcı `_kos(ad, ayna) -> Dictionary`
+- [x] **Adım 1 — Testleri yaz** (`test_hayalet_akis.gd`; yardımcı `_kos(ad, ayna) -> Dictionary`
   1/60 adımla, `t = Saldirilar.bul(ad)["giris"]`, en çok 30 sn koşar. `ayna` verildiyse her adımda
   `ayna.ilerle(dt)`. Döner: `{ "uyari": n, "duyuru": n, "kart": n, "isirik": n, "bitti_an": sn }`):
   - `test_her_saldiri_biter`: `Saldirilar.SIRA`'daki her ad için (Kıskaç'a hak verilmiş ve açılmış bir
@@ -248,9 +248,9 @@ notalarını (`_cal` içinde `hacim_hesapla(linear_to_db(_hedef_seviye), duzey)`
     (açık aynayla) ilk ısırık 1,0 sn'den önce gelmez.
   - `test_ayni_tohum_ayni_desen`: aynı tohumlu iki `RandomNumberGenerator` ile `YAGMUR` → iki koşunun
     uyarı yön dizileri aynı.
-- [ ] **Adım 2 — `--import`, kaldığını gör:** `calistir.gd -- test_hayalet_akis` → KALDI (betik yok).
-- [ ] **Adım 3 — Uygula.**
-- [ ] **Adım 4 — Aynı komut** → `TUMU GECTI`.
+- [x] **Adım 2 — `--import`, kaldığını gör:** `calistir.gd -- test_hayalet_akis` → KALDI (betik yok).
+- [x] **Adım 3 — Uygula.**
+- [x] **Adım 4 — Aynı komut** → `TUMU GECTI`.
 
 ### Task 6: `Ogretici` durum makinesi — gösterim, "Sıra sende!", oyun
 
@@ -270,7 +270,7 @@ notalarını (`_cal` içinde `hacim_hesapla(linear_to_db(_hedef_seviye), duzey)`
 - `func girdi_acik() -> bool`: `asama != GOSTERIM`.
 - `func aktif() -> bool`, `func iptal()`.
 
-- [ ] **Adım 1 — Testleri yeniden yaz** (`test_ogretici.gd`):
+- [x] **Adım 1 — Testleri yeniden yaz** (`test_ogretici.gd`):
   - `test_baslayinca_oyun_durur`: `basla` → `hiz_carpani() == 0`, `girdi_acik() == false`.
   - `test_gosterim_bitince_sira_sende`:
     - `ilerle(0.1, false) == ""` ve `asama == GOSTERIM`;
@@ -280,10 +280,10 @@ notalarını (`_cal` içinde `hacim_hesapla(linear_to_db(_hedef_seviye), duzey)`
   - `test_guvenlik_siniri`: hiç `true` gelmeden 14 sn → `SIRA_SENDE`.
   - `test_aktifken_ikinci_basla_reddedilir`.
   - `test_iptal_sifirlar`.
-- [ ] **Adım 2 — Kaldığını gör:** `calistir.gd -- test_ogretici` → KALDI.
-- [ ] **Adım 3 — Uygula.** (`oyun.gd` bu görevin sonunda derlenmeyebilir; derleme hatası varsa en
+- [x] **Adım 2 — Kaldığını gör:** `calistir.gd -- test_ogretici` → KALDI.
+- [x] **Adım 3 — Uygula.** (`oyun.gd` bu görevin sonunda derlenmeyebilir; derleme hatası varsa en
   küçük uyarlamayı yap, asıl bağlama Görev 7'de.)
-- [ ] **Adım 4 — Aynı komut** → `TUMU GECTI`.
+- [x] **Adım 4 — Aynı komut** → `TUMU GECTI`.
 
 ### Task 7: Hayalet gösterim düğümü ve oyuna bağlama
 
@@ -387,7 +387,7 @@ notalarını (`_cal` içinde `hacim_hesapla(linear_to_db(_hedef_seviye), duzey)`
 
 **Çeviri:** `OGRETICI_SIRA_SENDE,Your turn!,Sıra sende!` ekle.
 
-- [ ] **Adım 1 — Duman testlerini yaz** (`duman_durum.gd`; eski öğretici senaryolarından
+- [x] **Adım 1 — Duman testlerini yaz** (`duman_durum.gd`; eski öğretici senaryolarından
   `_ogretici_ilk_saldirida` ve `_ogreticide_olunce_isaretlenmez` yerine bunlar):
   - `_hayalet_ilk_saldirida`:
     - temiz `ogretilen`; oyun başlat; `saldiri_basladi.emit("YAGMUR")`; 0,1 sn bekle →
@@ -407,9 +407,9 @@ notalarını (`_cal` içinde `hacim_hesapla(linear_to_db(_hedef_seviye), duzey)`
     `not Kayit.ogretici_gorulmus(...)`, `not hayalet.visible`, `kalkan.visible`, `oklar.modulate.a == 1`.
   - Mevcut `_ogretici_bir_kez`, `_ogretici_bolumde_yok`, `_ogretici_sifirla` kalır, yeni API'ye uyarla.
   - Her senaryo sonunda menüye dön ve `ogretilen`'i senaryo öncesine getir.
-- [ ] **Adım 2 — Kaldığını gör:** `duman_durum.gd` (grep) → yeni kontroller KALDI.
-- [ ] **Adım 3 — Uygula** (düğüm, oyun, HUD, çeviri; `--import`).
-- [ ] **Adım 4 — Aynı komut** → `DUMAN DURUM GECTI`, `SCRIPT ERROR` yok;
+- [x] **Adım 2 — Kaldığını gör:** `duman_durum.gd` (grep) → yeni kontroller KALDI.
+- [x] **Adım 3 — Uygula** (düğüm, oyun, HUD, çeviri; `--import`).
+- [x] **Adım 4 — Aynı komut** → `DUMAN DURUM GECTI`, `SCRIPT ERROR` yok;
   `calistir.gd -- test_ogretici test_hayalet_akis test_ceviri` → `TUMU GECTI`.
 
 ### Task 8: Eski öğreticinin temizliği, ayna öğreticisi, görüntüler
@@ -431,7 +431,7 @@ notalarını (`_cal` içinde `hacim_hesapla(linear_to_db(_hedef_seviye), duzey)`
 - `duman_durum.gd`'den `_ogretici_ipucu` silinir; `_ayna_ogreticisi` yazıya ek olarak hayalette dokunuş
   başladığını denetler.
 
-- [ ] **Adım 1 — Uygula ve tam koşu** (`duman_oyun.gd` temiz kayıtla koşar; her ilk saldırıda oyun
+- [x] **Adım 1 — Uygula ve tam koşu** (`duman_oyun.gd` temiz kayıtla koşar; her ilk saldırıda oyun
   artık birkaç saniye durduğu için bozulursa **oyun mantığına dokunma**, o testin kurulumunda
   öğreticileri görülmüş say ve sonunda eski hâline döndür):
   - `--import`;
@@ -439,7 +439,7 @@ notalarını (`_cal` içinde `hacim_hesapla(linear_to_db(_hedef_seviye), duzey)`
   - `duman_durum.gd` ve `duman_oyun.gd` (grep) → `DUMAN DURUM GECTI`, `DUMAN GECTI`, `SCRIPT ERROR`
     yok;
   - `grep -rn "ogretici_cizim\|OGRETICI_YAGMUR" scriptler arayuz testler ceviri` → boş.
-- [ ] **Adım 2 — Ekran görüntüleri, DUR:** Karalama dizininde bir `SceneTree` betiğiyle, yatay
+- [x] **Adım 2 — Ekran görüntüleri, DUR:** Karalama dizininde bir `SceneTree` betiğiyle, yatay
   1280×800 ve dikey 540×1200 olmak üzere şunları kaydet:
   - Yağmur gösteriminin ortası (hayalet oklar ve hayalet kalkan, soluk gerçek oklar);
   - Kıskaç'ta ikinci dokunuş anı (≈0,6 sn) ve ayna açıkken bir ısırık anı;
@@ -448,9 +448,9 @@ notalarını (`_cal` içinde `hacim_hesapla(linear_to_db(_hedef_seviye), duzey)`
   - Kıskaç uyarısının tepe anı (ünlem ve parlayan kalp, ≈0,15 sn).
   Görüntüleri kullanıcıya ver ve sor: "Hayalet yeterince belli mi, Sıra sende'nin yeri ve boyu, ünlem
   iyi mi?" **Onay gelmeden Adım 3'e geçme.** İstenen düzeltmeleri yap, aynı görüntüleri yenile.
-- [ ] **Adım 3 — PLAN.md §25.3**'te biten maddeleri tarih ve kısa notla işaretle; kendi kararlarını
+- [x] **Adım 3 — PLAN.md §25.3**'te biten maddeleri tarih ve kısa notla işaretle; kendi kararlarını
   §25.2'nin altına "(uygulayıcı)" diye ekle.
-- [ ] **Adım 4 — Tablete yükle** (`AGENTS.md` → Tablet) ve kullanıcıya nasıl deneyeceğini söyle:
+- [x] **Adım 4 — Tablete yükle** (`AGENTS.md` → Tablet) ve kullanıcıya nasıl deneyeceğini söyle:
   1. Ayarlar → Öğreticileri sıfırla.
   2. Ana oyunda her yeni saldırıda: oyun durur, hayalet oynar, "Sıra sende!", oyun sürer.
   3. Kıskaç'ta iki hayalet dokunuş ve hayalet ayna; sonra ünlem ve kalp iki kez yanıp söner, ayna

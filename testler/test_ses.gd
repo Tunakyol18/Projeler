@@ -316,3 +316,32 @@ func test_kaybetme_ses_kapaliyken() -> void:
 	dogrula(calinanlar == ["kaybetme_dongusu"] and ses.kaybetme_caliyor(), "ses açılınca istenmiş Ant geri başlamalı, %s" % [calinanlar])
 	ses.kaybetme_sustur(0.0)
 	ses.free()
+
+
+# PLAN.md §25: menüde pad çok kısık (-22 dB), demo notaları ayrı sabitle (-8 dB) kısık.
+func test_menude_pad_cok_kisik() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	ses.menu_modu(true)
+	dogrula(is_equal_approx(ses.pad_seviyesi(), db_to_linear(-22.0)),
+		"menüde pad düzeyi -22 dB olmalı, %.4f geldi" % ses.pad_seviyesi())
+	ses.free()
+
+
+func test_menude_notalar_ayri_kisik() -> void:
+	var s = _ses_betigi()
+	var ses = _agacta_ses()
+	if s == null or ses == null:
+		return
+	ses.menu_modu(true)
+	ses.blok()
+	var beklenen_menu: float = s.hacim_hesapla(-8.0, ses.duzey)
+	dogrula(is_equal_approx(ses.son_nota_db(), beklenen_menu),
+		"menüde notalar -8 dB kısık olmalı: %.2f beklenen, %.2f geldi" % [beklenen_menu, ses.son_nota_db()])
+	ses.menu_modu(false)
+	ses.blok()
+	var beklenen_oyun: float = s.hacim_hesapla(0.0, ses.duzey)
+	dogrula(is_equal_approx(ses.son_nota_db(), beklenen_oyun),
+		"oyunda notalar tam düzeyde olmalı: %.2f beklenen, %.2f geldi" % [beklenen_oyun, ses.son_nota_db()])
+	ses.free()

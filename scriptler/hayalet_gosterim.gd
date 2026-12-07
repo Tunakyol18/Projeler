@@ -1,0 +1,298 @@
+extends Node2D
+
+# Hayalet öğretici gösterim düğümü (PLAN.md §25): yarı saydam katmanda kendi ok üreticisi,
+# ok kabı, kalkanı ve (Kıskaç'ta) ayna kalkanıyla saldırıyı kendisi oynayarak gösterir.
+# Tema autoload'una bağlı olduğundan class_name verilmez; oyun.gd preload ile kurar.
+
+const HAYALET_ALFA := 0.5
+const DOKUNUS_ANLARI := [0.35, 0.6]
+const AYNA_ACILIS := 0.75
+const DOKUNUS_SURESI := 0.45
+const DOKUNUS_HALKA_ORANI := 0.153
+const DOKUNUS_KALINLIK_ORANI := 0.011
+const PARMAK_ORANI := 0.044
+const PARMAK_DOLGU_ALFA := 0.35
+const PARMAK_ISIMA_KATI := 2.4
+const PARMAK_ISIMA_ALFA := 0.7
+const HALKA_ISIMA_KATI := 3.2
+const HALKA_ISIMA_ALFA := 0.55
+const HALKA_NOKTA := 40
+const HALKA_SON_BEKLEME := 0.5  # Hayalet halka kırıldıktan sonra bekleme süresi (sn).
+
+var uretici: Node2D
+var oklar: Node2D
+var kalkan: Node2D
+
+var _katman: Node2D
+var _halka: Node2D
+var _dokunus: Node2D
+var _arena: Arena
+var _akis: RefCounted
+var _ayna: CifteKalkan
+var _ayna_acildi := false
+var _kalkan_sabit := false
+var _halka_modu := false
+var _halka_belirme := 0.0
+var _halka_kirildi := false
+var _halka_kirilma := 1.0
+var _halka_son := 0.0
+var _gecen := 0.0
+var _dokunus_t := -1.0
+var _rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	visible = false
+	_katman = Node2D.new()
+	_katman.name = "HayaletKatman"
+	_katman.modulate.a = HAYALET_ALFA
+	add_child(_katman)
+	_halka = Node2D.new()
+	_halka.name = "Halka"
+	_halka.draw.connect(_halka_ciz)
+	_katman.add_child(_halka)
+	uretici = preload("res://scriptler/ok_uretici.gd").new()
+	_katman.add_child(uretici)
+	oklar = Node2D.new()
+	oklar.name = "Oklar"
+	_katman.add_child(oklar)
+	kalkan = preload("res://scriptler/kalkan.gd").new()
+	_katman.add_child(kalkan)
+	_dokunus = Node2D.new()
+	_dokunus.name = "Dokunus"
+	_dokunus.draw.connect(_dokunus_ciz)
+	add_child(_dokunus)
+	uretici.ok_dogdu.connect(_ok_dogdu)
+	uretici.duyuru_yandi.connect(func(a: bool): Ses.an_cal("ping" if a else "pong"))
+
+
+func baslat(ad: String, t: float, arena_: Arena) -> void:
+	durdur()
+	_arena = arena_
+	ayarla(arena_)
+	if ad == "HALKA":
+		_akis = HalkaAkis.new(Yon.SOL)
+		_kalkan_sabit = true
+		_halka_modu = true
+		_halka_belirme = 0.0
+		_halka_kirildi = false
+		_halka_kirilma = 0.0
+		_halka_son = 0.0
+	else:
+		var tanim := Saldirilar.bul(ad)
+		if ad == "KISKAC":
+			_ayna = CifteKalkan.new()
+			_ayna.hak_ver()
+		_rng.randomize()
+		_akis = HayaletAkis.new(_rng, tanim, t, _ayna)
+	uretici.baslat(_akis)
+	kalkan.sifirla()
+	kalkan.visible = true
+	if _katman != null:
+		_katman.visible = true
+	_gecen = 0.0
+	_dokunus_t = 0.0 if ad == "KISKAC" else -1.0
+	visible = true
+	_halka_yenile()
+	_dokunus_yenile()
+
+
+func ilerle(delta: float, t: float) -> void:
+	if _akis == null or _arena == null:
+		return
+	_gecen += delta
+	if _halka_modu:
+		if not _halka_kirildi:
+			_halka_belirme = minf(_halka_belirme + delta / HalkaCizim.BELIRME_SURESI, 1.0)
+		elif _halka_kirilma < 1.0:
+			_halka_kirilma = minf(_halka_kirilma + delta / HalkaCizim.KIRILMA_SURESI, 1.0)
+		else:
+			_halka_son += delta
+		_halka_yenile()
+	if _ayna != null and not _ayna_acildi and _gecen >= AYNA_ACILIS:
+		_ayna_acildi = true
+		_ayna.ac()
+	if _ayna != null:
+		_ayna.ilerle(delta)
+		kalkan.karsi_goster(_ayna.kalan_sure / CifteKalkan.SURE if _ayna.acik else 0.0)
+	var yoldakiler: Array = []
+	for ok in oklar.get_children():
+		if not ok.is_queued_for_deletion():
+			yoldakiler.append(ok)
+	if not _kalkan_sabit:
+		var hedef := Demo.kalkan_yonu(yoldakiler)
+		if hedef != Yon.YOK:
+			kalkan.cevir(hedef)
+	var ayna_acik := _ayna != null and _ayna.acik
+	for ok: Ok in yoldakiler:
+		ok.ilerle(delta)
+		match Carpisma.ok_kontrol(ok, ok.mesafe(_arena), kalkan.yon, _arena, ayna_acik):
+			Carpisma.Sonuc.BLOK:
+				ok.queue_free()
+				kalkan.parla()
+				if ok.isirik:
+					_esini_isaretle(ok)
+			Carpisma.Sonuc.KARSI_BLOK:
+				ok.queue_free()
+				kalkan.parla()
+				if _ayna != null:
+					_ayna.karsi_blok()
+			Carpisma.Sonuc.VURUS:
+				ok.queue_free()
+				if _halka_modu and not _halka_kirildi:
+					_halka_kirildi = true
+					_halka_kirilma = 0.0
+					Ses.an_cal("ayna_kir")
+					_halka_yenile()
+			_:
+				ok.guncelle(_arena)
+	_siradaki_oku_isaretle()
+	uretici.varis_suresi = Zorluk.varis_suresi(t)
+	uretici.ilerle(delta, t)
+	_dokunus_yenile()
+
+
+# Yalnızca çift dokunuş zamanlayıcısını yürütür (Kıskaç hayaleti).
+func dokunus_ilerle(delta: float) -> void:
+	if _dokunus_t < 0.0:
+		return
+	_dokunus_t += delta
+	var bitis: float = float(DOKUNUS_ANLARI[-1]) + DOKUNUS_SURESI
+	if _dokunus_t >= bitis:
+		_dokunus_t = -1.0
+	_dokunus_yenile()
+
+
+func bitti() -> bool:
+	if _akis == null:
+		return true
+	if not _akis.bitti():
+		return false
+	for ok in oklar.get_children():
+		if not ok.is_queued_for_deletion():
+			return false
+	if _halka_modu:
+		return _halka_kirildi and _halka_kirilma >= 1.0 and _halka_son >= HALKA_SON_BEKLEME
+	return true
+
+
+func durdur() -> void:
+	if oklar != null:
+		for ok in oklar.get_children():
+			ok.queue_free()
+	if uretici != null:
+		uretici.durdur()
+	if kalkan != null:
+		kalkan.sifirla()
+	visible = false
+	_akis = null
+	_ayna = null
+	_ayna_acildi = false
+	_kalkan_sabit = false
+	_halka_modu = false
+	_halka_belirme = 0.0
+	_halka_kirildi = false
+	_halka_kirilma = 1.0
+	_halka_son = 0.0
+	_gecen = 0.0
+	_dokunus_t = -1.0
+	_halka_yenile()
+	_dokunus_yenile()
+
+
+func ayarla(arena_: Arena) -> void:
+	_arena = arena_
+	if kalkan != null:
+		kalkan.ayarla(arena_)
+	if uretici != null:
+		uretici.arena = arena_
+	if oklar != null:
+		for ok in oklar.get_children():
+			if not ok.is_queued_for_deletion():
+				ok.guncelle(arena_)
+	_halka_yenile()
+	_dokunus_yenile()
+
+
+func tema_degisti() -> void:
+	_halka_yenile()
+	_dokunus_yenile()
+	if uretici != null:
+		uretici.queue_redraw()
+	if kalkan != null:
+		kalkan.queue_redraw()
+	if oklar != null:
+		for ok in oklar.get_children():
+			ok.queue_redraw()
+
+
+func _halka_yenile() -> void:
+	if _halka != null:
+		_halka.queue_redraw()
+
+
+func _halka_ciz() -> void:
+	if _arena == null or not _halka_modu:
+		return
+	HalkaCizim.ciz(_halka, _arena.merkez, _arena.halka_yaricapi, _gecen, _halka_belirme,
+		_halka_kirilma if _halka_kirildi else 0.0)
+
+
+func _dokunus_yenile() -> void:
+	if _dokunus != null:
+		_dokunus.queue_redraw()
+
+
+func _dokunus_ciz() -> void:
+	if _arena == null or _dokunus_t < 0.0:
+		return
+	var s := _arena.kisa_kenar
+	var renk := Tema.renk("kalkan")
+	var isima := Tema.efekt("isima")
+	var kalinlik := maxf(s * DOKUNUS_KALINLIK_ORANI, 2.0)
+	var parmak_r := s * PARMAK_ORANI
+	for bas: float in DOKUNUS_ANLARI:
+		var yerel: float = _dokunus_t - bas
+		if yerel < 0.0 or yerel > DOKUNUS_SURESI:
+			continue
+		var p: float = yerel / DOKUNUS_SURESI
+		var solma := 1.0 - p
+		var c := renk
+		c.a = solma
+		if isima > 0.0:
+			var parmak_hale := renk
+			parmak_hale.a = PARMAK_ISIMA_ALFA * solma * isima
+			Isima.parilti(_dokunus, _arena.merkez, parmak_r * PARMAK_ISIMA_KATI, parmak_hale)
+		var dolgu := renk
+		dolgu.a = PARMAK_DOLGU_ALFA * solma
+		_dokunus.draw_circle(_arena.merkez, parmak_r, dolgu, true, -1.0, true)
+		_dokunus.draw_arc(_arena.merkez, parmak_r, 0.0, TAU, HALKA_NOKTA, c, kalinlik, true)
+		var r_halka := s * DOKUNUS_HALKA_ORANI * p
+		if r_halka > 1.0:
+			if isima > 0.0:
+				var halka_hale := renk
+				halka_hale.a = HALKA_ISIMA_ALFA * solma * isima
+				Isima.yay(_dokunus, _arena.merkez, r_halka, 0.0, TAU, HALKA_NOKTA, halka_hale, kalinlik * HALKA_ISIMA_KATI)
+			_dokunus.draw_arc(_arena.merkez, r_halka, 0.0, TAU, HALKA_NOKTA, c, kalinlik, true)
+
+
+func _ok_dogdu(ok: Ok) -> void:
+	oklar.add_child(ok)
+	if _arena != null:
+		ok.guncelle(_arena)
+
+
+func _esini_isaretle(ok: Ok) -> void:
+	for diger: Ok in oklar.get_children():
+		if diger != ok and diger.isirik and diger.cift == ok.cift:
+			diger.esi_bloklandi = true
+
+
+func _siradaki_oku_isaretle() -> void:
+	var yoldakiler: Array = []
+	for ok: Ok in oklar.get_children():
+		if not ok.is_queued_for_deletion():
+			yoldakiler.append(ok)
+	var siradaki := Ok.siradaki(yoldakiler)
+	for ok: Ok in yoldakiler:
+		ok.siradaki_mi = ok == siradaki

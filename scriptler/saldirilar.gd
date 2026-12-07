@@ -68,15 +68,17 @@ const LISTE := [
 		# Kullanıcı (2026-12-06): üç halde zorlaşır, her halde daha yavaş, daha çok ve daha sık ok
 		# (aynı anda yoldaki ok ~3 → ~5 → ~7-8). Sıklık adillik sınırına (0,25 sn) kadar iner.
 		"ad": "KUSATMA", "giris": 60.0, "agirlik": 0.5, "cifte_kalkan": true,
-		"adimlar": [  # 60. sn: 1,5 kat yavaş, az ok, geniş aralık
-			[0, 0.65, 1.5], [2, 0.65, 1.5], [1, 0.65, 1.5], [3, 0.65, 1.5], [0, 0.65, 1.5],
+		"adimlar": [  # 60. sn: 1,5 kat yavaş, 7 ok, geniş aralık
+			[0, 0.65, 1.5], [2, 0.65, 1.5], [1, 0.65, 1.5], [3, 0.65, 1.5],
+			[0, 0.65, 1.5], [2, 0.65, 1.5], [1, 0.65, 1.5],
 		],
 		"haller": [
 			{
-				"den": 120.0,  # 2 kat yavaş, daha çok ok
+				"den": 120.0,  # 2 kat yavaş, 10 ok
 				"adimlar": [
 					[0, 0.6, 2.0], [2, 0.6, 2.0], [1, 0.6, 2.0], [3, 0.6, 2.0],
 					[0, 0.6, 2.0], [1, 0.6, 2.0], [2, 0.6, 2.0], [3, 0.6, 2.0],
+					[0, 0.6, 2.0], [2, 0.6, 2.0],
 				],
 			},
 			{

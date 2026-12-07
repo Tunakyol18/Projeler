@@ -16,7 +16,8 @@ const GERI_SAYIM_ADIMI := 0.6
 const GUVENLI_ALAN_KONTROL_ARALIGI := 0.5
 const GERI_TUSU_TEKRAR_MS := 250
 const KISAYOL_SANIYESI := 130.0  # Test sürümündeki menü kısayolu oyunu bu saniyeden başlatır.
-const AYNA_OGRETICI_SURESI := 3.0  # İlk ayna hakkındaki öğretici metnin süresi (sn).
+const GERCEK_SOLUK := 0.2          # Hayalet gösterimde gerçek ok/uyarı saydamlığı.
+const GERCEK_BELIRME := 0.3        # "Sıra sende!"de gerçek okların tekrar belirme süresi (sn).
 
 var arena: Arena
 var kaydirma: KaydirmaAlgilayici
@@ -25,7 +26,9 @@ var skor := 0
 var gecen_sure := 0.0  # Yalnızca OYUN durumunda artar; zorluk buna bağlı.
 var cifte := CifteKalkan.new()
 var ogretici := Ogretici.new()
-var _ogretici_saldiri_gordu := false
+var kiskac_uyarisi := YanipSonme.new()
+var _soluk_tween: Tween
+var _ogretici_saldiri := ""  # Öğretici açıldığında kartın taşıdığı saldırı adı.
 var bolum_adi := ""        # Boşsa ana oyun; doluysa o saldırının bölümü oynanıyor (PLAN.md §14).
 var bolum_kademe := 0      # Bölümde o an oynanan kademe (0 tabanlı).
 var bolum_akisi: BolumAkisi
@@ -50,7 +53,7 @@ var _gecis_suresi := 0.0
 @onready var ayarlar_ekrani: Control = $Arayuz/AyarlarEkrani
 @onready var fps_gostergesi: Label = $Arayuz/FpsGostergesi  # Son çocuk: tüm ekranların üstünde.
 var efektler: Node2D  # Blok kıvılcımları ve ok parçaları (kalkanın üstünde çizilir).
-var ogretici_cizim: Node2D  # Saldırı öğreticisinin oyun dünyasındaki ipucu çizimi (PLAN.md §23).
+var hayalet: Node2D  # Hayalet gösterim katmanı (PLAN.md §25; efektlerin hemen üstünde).
 var kaybetme: Kaybetme  # Kaybetme canlandırması (en üstte çizilir).
 
 
@@ -59,12 +62,12 @@ func _ready() -> void:
 	efektler = preload("res://scriptler/efektler.gd").new()
 	add_child(efektler)
 	move_child(efektler, kalkan.get_index() + 1)
-	ogretici_cizim = preload("res://scriptler/ogretici_cizim.gd").new()
-	add_child(ogretici_cizim)
-	move_child(ogretici_cizim, efektler.get_index() + 1)
+	hayalet = preload("res://scriptler/hayalet_gosterim.gd").new()
+	add_child(hayalet)
+	move_child(hayalet, efektler.get_index() + 1)
 	kaybetme = Kaybetme.new()
 	add_child(kaybetme)
-	move_child(kaybetme, ogretici_cizim.get_index() + 1)
+	move_child(kaybetme, hayalet.get_index() + 1)
 	RenderingServer.set_default_clear_color(Tema.renk("arka_plan"))
 	Tema.degisti.connect(_tema_degisti)
 	get_viewport().size_changed.connect(_ekran_degisti)
@@ -73,13 +76,18 @@ func _ready() -> void:
 	_bolum_rng.randomize()
 	uretici.saldiri_basladi.connect(func(ad: String):
 		if durum == Durum.OYUN:
+			var ogretici_acildi := false
 			if bolum_adi == "":  # Ana oyunda görülen saldırı Bölümler'de o hıza kadar açılır (PLAN.md §20).
 				Kayit.saldiri_gordu(ad, HizOku.kademe_bul(gecen_sure))
-				if not Kayit.ogretici_gorulmus(ad) and ogretici.basla(ad):
-					_ogretici_saldiri_gordu = false
-					hud.ogretici_goster(tr("OGRETICI_" + ad))
-					ogretici_cizim.goster(ad)
-			hud.saldiri_adi_goster(tr("SALDIRI_" + ad))
+				var hedef := "HALKA" if _halka_ogretici_hazir() else (ad if not Kayit.ogretici_gorulmus(ad) else "")
+				if hedef != "" and ogretici.basla(hedef):
+					ogretici_acildi = true
+					_ogretici_saldiri = ad
+					_tanitimi_baslat(hedef)
+			if ad == "KISKAC" and not ogretici_acildi:
+				_kiskac_uyarisi_baslat()
+			if not ogretici_acildi:
+				hud.saldiri_adi_goster(tr("SALDIRI_" + ad))
 			Ses.saldiri_degisti()  # Yeni saldırı, yeni akor (PLAN.md §18).
 			Ses.an_cal("kart")
 	)
@@ -117,10 +125,8 @@ func durum_degistir(yeni: int) -> void:
 func _ekranlari_kapat() -> void:
 	_geciste = false
 	_gecis_suresi = 0.0
-	ogretici.iptal()
-	_ogretici_saldiri_gordu = false
-	hud.ogretici_gizle()
-	ogretici_cizim.gizle()
+	_gosterimi_temizle()
+	_kiskac_uyarisi_sifirla()
 	Ses.kaybetme_sustur()
 	kaybetme.durdur()
 	kalkan.visible = true
@@ -195,6 +201,8 @@ func oyunu_baslat(baslangic := 0.0) -> void:
 	hud.hiz_kademesi(HizOku.kademe_bul(baslangic), false)
 	uretici.baslat()
 	uretici.akis.ayna_bagla(cifte)
+	uretici.akis.ogretici_bekle = func(ad: String) -> bool:
+		return bolum_adi == "" and (_halka_ogretici_hazir() or not Kayit.ogretici_gorulmus(ad))
 	durum_degistir(Durum.OYUN)
 	Ses.kosu_basladi(HizOku.kademe_bul(baslangic))  # Pad hız kademesinde (PLAN.md §21).
 
@@ -270,6 +278,7 @@ func duraklat() -> void:
 		return
 	_geri_sayim_no += 1
 	hud.geri_sayim_gizle()
+	hud.tanitim_duraklat(true)
 	pause_ekrani.goster()
 	durum_degistir(Durum.DURAKLADI)
 
@@ -285,16 +294,15 @@ func devam_et() -> void:
 		if no != _geri_sayim_no:
 			return
 	hud.geri_sayim_gizle()
+	hud.tanitim_duraklat(false)
 	Ses.an_cal("sayim_son")
 	durum_degistir(Durum.OYUN)
 
 
 func oyunu_bitir() -> void:
 	durum_degistir(Durum.BITTI)
-	ogretici.iptal()
-	_ogretici_saldiri_gordu = false
-	hud.ogretici_gizle()
-	ogretici_cizim.gizle()
+	_gosterimi_temizle()
+	_kiskac_uyarisi_sifirla()
 	_olum_sesi()
 	uretici.durdur()
 	_oklari_temizle()
@@ -317,10 +325,8 @@ func oyunu_bitir() -> void:
 # Bölüm sonu: vurulunca (tamam = false) ya da son kademe geçilince (tamam = true).
 func _bolum_bitir(tamam: bool) -> void:
 	durum_degistir(Durum.BITTI)
-	ogretici.iptal()
-	_ogretici_saldiri_gordu = false
-	hud.ogretici_gizle()
-	ogretici_cizim.gizle()
+	_gosterimi_temizle()
+	_kiskac_uyarisi_sifirla()
 	if tamam:
 		Ses.cal("bolum_sonu")
 	else:
@@ -399,8 +405,71 @@ func _yarim_kosuyu_kaydet() -> void:
 		Kayit.rekor_dene(skor)
 
 
+func _halka_ogretici_hazir() -> bool:
+	return bolum_adi == "" and cifte.halka_var and not Kayit.ogretici_gorulmus("HALKA")
+
+
+func _tanitimi_baslat(ad: String) -> void:
+	var baslik := tr("HALKA_ADI") if ad == "HALKA" else tr("SALDIRI_" + ad)
+	hud.tanitim_goster(baslik, tr("ACIKLAMA_" + ad))
+
+
+func _gosterimi_baslat(ad: String) -> void:
+	if _soluk_tween:
+		_soluk_tween.kill()
+	arena_cizim.halka_gizli = ad == "HALKA"
+	hayalet.baslat(ad, gecen_sure, arena)
+	kalkan.visible = false
+	oklar.modulate.a = GERCEK_SOLUK
+	uretici.modulate.a = GERCEK_SOLUK
+
+
+func _sira_sende() -> void:
+	hayalet.durdur()
+	arena_cizim.halka_gizli = false
+	kalkan.visible = true
+	if _soluk_tween:
+		_soluk_tween.kill()
+	_soluk_tween = create_tween().set_parallel(true)
+	_soluk_tween.tween_property(oklar, "modulate:a", 1.0, GERCEK_BELIRME)
+	_soluk_tween.tween_property(uretici, "modulate:a", 1.0, GERCEK_BELIRME)
+	hud.sira_sende_goster()
+	var gercek_ad: String = uretici.akis.aktif_ad if (uretici.akis != null and "aktif_ad" in uretici.akis and uretici.akis.aktif_ad != "") else _ogretici_saldiri
+	if ogretici.ad == "HALKA" and gercek_ad != "":
+		hud.saldiri_adi_goster(tr("SALDIRI_" + gercek_ad))
+	if gercek_ad == "KISKAC":
+		_kiskac_uyarisi_baslat()
+
+
+func _gosterimi_temizle() -> void:
+	ogretici.iptal()
+	_ogretici_saldiri = ""
+	arena_cizim.halka_gizli = false
+	if hayalet != null:
+		hayalet.durdur()
+	if _soluk_tween:
+		_soluk_tween.kill()
+	oklar.modulate.a = 1.0
+	uretici.modulate.a = 1.0
+	hud.tanitim_gizle()
+	hud.sira_sende_gizle()
+
+
+func _kiskac_uyarisi_baslat() -> void:
+	kiskac_uyarisi.baslat()
+
+
+func _kiskac_uyarisi_sifirla() -> void:
+	kiskac_uyarisi.sifirla()
+	arena_cizim.uyari = 0.0
+	hud.yetenek_vurgusu(0.0)
+
+
 func _sahneyi_temizle() -> void:
 	_goruntuyu_duzelt()
+	_gosterimi_temizle()
+	_kiskac_uyarisi_sifirla()
+	kalkan.visible = true
 	arena_cizim.kalp_gorunur = true
 	uretici.durdur()
 	_oklari_temizle()
@@ -433,6 +502,8 @@ func _ekran_degisti() -> void:
 	arena_cizim.ayarla(arena)
 	kalkan.ayarla(arena)
 	uretici.arena = arena
+	if hayalet != null:
+		hayalet.ayarla(arena)
 	for ok in oklar.get_children():
 		ok.guncelle(arena)
 	_guvenli_alani_uygula(olcek)
@@ -454,8 +525,10 @@ func _ekran_degisti() -> void:
 # Tüm çizimler renklerini Tema'dan çizim anında okur; yeniden çizdirmek yeterli.
 func _tema_degisti() -> void:
 	RenderingServer.set_default_clear_color(Tema.renk("arka_plan"))
-	for dugum in [arena_cizim, kalkan, uretici, efektler, ogretici_cizim, kaybetme]:
+	for dugum in [arena_cizim, kalkan, uretici, efektler, kaybetme]:
 		dugum.queue_redraw()
+	if hayalet != null:
+		hayalet.tema_degisti()
 	for ok in oklar.get_children():
 		ok.queue_redraw()
 	hud.stil_uygula()
@@ -544,7 +617,6 @@ func _process(delta: float) -> void:
 	if _guvenli_alan_sayaci >= GUVENLI_ALAN_KONTROL_ARALIGI:
 		_guvenli_alan_sayaci = 0.0
 		_guvenli_alani_uygula(float(get_window().size.y) / get_viewport_rect().size.y)
-	ogretici_cizim.guncelle(arena, oklar.get_children(), delta if durum == Durum.OYUN else 0.0)
 	if kaybetme.calisiyor:
 		kaybetme.ilerle(delta)
 		_donusum_uygula(kaybetme.donusum())
@@ -567,6 +639,10 @@ func _process(delta: float) -> void:
 		return
 	if durum != Durum.OYUN:
 		return
+	hayalet.dokunus_ilerle(delta)
+	kiskac_uyarisi.ilerle(delta)
+	arena_cizim.uyari = kiskac_uyarisi.parlaklik()
+	hud.yetenek_vurgusu(arena_cizim.uyari)
 	var od := delta * ogretici.hiz_carpani()
 	gecen_sure += od
 	var t := gecen_sure  # Zorluk saniyesi: ana oyunda geçen süre, bölümde kademenin saniyesi.
@@ -613,16 +689,17 @@ func _process(delta: float) -> void:
 	uretici.ilerle(od, t)
 	_siradaki_oku_isaretle()
 	if ogretici.aktif():
-		if uretici.akis is SaldiriAkisi and uretici.akis.asama != SaldiriAkisi.Asama.SERBEST:
-			_ogretici_saldiri_gordu = true
-		var saldiri_bitti: bool = _ogretici_saldiri_gordu and uretici.akis is SaldiriAkisi \
-			and uretici.akis.asama == SaldiriAkisi.Asama.SERBEST and uretici.akis.saldiri_kalan_varis() <= 0.0
-		var bitti: String = ogretici.ilerle(delta, saldiri_bitti)
-		if bitti != "":
-			Kayit.ogretici_gordu(bitti)
+		if ogretici.asama == Ogretici.Asama.GOSTERIM:
+			hayalet.ilerle(delta, t)
+		var onceki := ogretici.asama
+		var biten: String = ogretici.ilerle(delta, hayalet.bitti())
+		if onceki == Ogretici.Asama.TANITIM and ogretici.asama == Ogretici.Asama.GOSTERIM:
+			_gosterimi_baslat(ogretici.ad)
+		elif onceki == Ogretici.Asama.GOSTERIM and ogretici.asama == Ogretici.Asama.SIRA_SENDE:
+			_sira_sende()
+		if biten != "":
+			Kayit.ogretici_gordu(biten)
 			Kayit.kaydet()
-			hud.ogretici_gizle()
-			ogretici_cizim.gizle()
 
 
 # Menüde arkada kendi kendine oynayan demo: skora/rekora/hakka sayılmaz, ölüm yok.
@@ -664,21 +741,17 @@ func _blok_say() -> void:
 		return
 	skor += 1
 	hud.skor_goster(skor)
-	if cifte.blok_kaydet():
+	var kazanc := cifte.blok_kaydet(HizOku.kademe_bul(gecen_sure))
+	if kazanc != 0:
 		_halkayi_goster()
 		_yetenekleri_guncelle()
 		Ses.an_cal("hak")
-		if not Kayit.ogretici_gorulmus("AYNA"):
-			hud.ogretici_goster(tr("OGRETICI_AYNA"), AYNA_OGRETICI_SURESI)
-			ogretici_cizim.goster("AYNA", AYNA_OGRETICI_SURESI)
-			Kayit.ogretici_gordu("AYNA")
-			Kayit.kaydet()
 
 
 # Hak varsa ayna kalkanını (kodda çifte kalkan) açar: çift dokunuş ya da Boşluk tuşu;
 # yalnızca oyun sırasında. Halka kalır (kullanıcı, 2026-12-07).
 func cifte_kalkan_ac() -> void:
-	if durum != Durum.OYUN or not cifte.ac():
+	if durum != Durum.OYUN or not ogretici.girdi_acik() or not cifte.ac():
 		return
 	_karsi_kalkani_guncelle()
 	Ses.an_cal("ayna_ac")
@@ -740,7 +813,8 @@ func _yon_girdisi(yon: int) -> void:
 		return
 	match durum:
 		Durum.OYUN:
-			kalkan.cevir(yon)
+			if ogretici.girdi_acik():
+				kalkan.cevir(yon)
 		Durum.MENU:
 			gecisi_baslat()
 		Durum.BOLUMLER:  # Ok tuşları dizide gezer.

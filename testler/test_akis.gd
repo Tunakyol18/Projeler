@@ -498,3 +498,103 @@ func test_saldiri_kalan_varis_serbest_oklari_beklemez() -> void:
 			bitti_serbestte = true
 			break
 	dogrula(bitti_serbestte, "serbest oklar yoldayken saldiri_kalan_varis() 0 olmalı (serbest_ok=%d)" % serbest_ok)
+
+
+func test_ogretici_bekle_yoldaki_ok_bitene_dek_kart_vermez() -> void:
+	var akis = _akis()
+	if akis == null:
+		return
+	if akis.get("ogretici_bekle") == null:
+		dogrula(false, "SaldiriAkisi.ogretici_bekle alanı yok")
+		return
+	akis.ogretici_bekle = func(_ad: String) -> bool: return true
+	var t := 0.0
+	# Serbest bölüm bitene kadar ilerlet (sonunda yolda en az bir ok olsun).
+	while t < SaldiriAkisi.ILK_SERBEST - ADIM:
+		akis.ilerle(ADIM, t)
+		t += ADIM
+	dogrula(akis.kalan_varis() > 0.0, "serbest bölüm sonunda yolda en az bir ok olmalı")
+	var beklemede_kart := 0
+	var beklemede_uyari := 0
+	var kart_geldi := false
+	var kart_gelince_kalan := -1.0
+	for i in 200:
+		var once_kalan: float = akis.kalan_varis()
+		var olaylar: Array = akis.ilerle(ADIM, t)
+		t += ADIM
+		var kartlar := olaylar.filter(func(o): return o["tur"] == "kart")
+		if not kartlar.is_empty():
+			kart_geldi = true
+			kart_gelince_kalan = once_kalan
+			break
+		if t >= SaldiriAkisi.ILK_SERBEST + ADIM:
+			beklemede_uyari += _say(olaylar, "uyari")
+			beklemede_kart += kartlar.size()
+	dogrula(kart_geldi, "yoldaki oklar bitince kart gelmeli")
+	dogrula(beklemede_uyari == 0, "bekleme boyunca yeni serbest ok doğmamalı, %d doğdu" % beklemede_uyari)
+	dogrula(beklemede_kart == 0, "bekleme boyunca erken kart gelmemeli")
+	dogrula(is_equal_approx(kart_gelince_kalan, 0.0), "kart yalnızca kalan_varis() 0 olunca gelmeli, %.3f idi" % kart_gelince_kalan)
+
+
+func test_ogretici_bekle_yoksa_hemen_kart() -> void:
+	var akis = _akis()
+	if akis == null:
+		return
+	var t := 0.0
+	var kart_ani := -1.0
+	while t < SaldiriAkisi.ILK_SERBEST + 0.5:
+		for olay in akis.ilerle(ADIM, t):
+			if olay["tur"] == "kart":
+				kart_ani = t
+		t += ADIM
+		if kart_ani >= 0.0:
+			break
+	dogrula(kart_ani >= 0.0 and kart_ani <= SaldiriAkisi.ILK_SERBEST + ADIM * 2.0,
+		"ogretici_bekle yokken kart serbest süre biter bitmez gelmeli, %.2f" % kart_ani)
+
+
+func test_ogretici_bekle_false_ise_beklemez() -> void:
+	var akis = _akis()
+	if akis == null:
+		return
+	if akis.get("ogretici_bekle") == null:
+		dogrula(false, "SaldiriAkisi.ogretici_bekle alanı yok")
+		return
+	akis.ogretici_bekle = func(_ad: String) -> bool: return false
+	var t := 0.0
+	var kart_ani := -1.0
+	while t < SaldiriAkisi.ILK_SERBEST + 0.5:
+		for olay in akis.ilerle(ADIM, t):
+			if olay["tur"] == "kart":
+				kart_ani = t
+		t += ADIM
+		if kart_ani >= 0.0:
+			break
+	dogrula(kart_ani >= 0.0 and kart_ani <= SaldiriAkisi.ILK_SERBEST + ADIM * 2.0,
+		"ogretici_bekle false dönerse hemen kart gelmeli, %.2f" % kart_ani)
+
+
+func test_beklenen_saldiri_degismez() -> void:
+	var akis = _akis()
+	if akis == null:
+		return
+	if akis.get("ogretici_bekle") == null:
+		dogrula(false, "SaldiriAkisi.ogretici_bekle alanı yok")
+		return
+	var sorulanlar: Array[String] = []
+	akis.ogretici_bekle = func(ad: String) -> bool:
+		sorulanlar.append(ad)
+		return true
+	var t := 0.0
+	var kart_adi := ""
+	for i in 400:
+		for olay in akis.ilerle(ADIM, t):
+			if olay["tur"] == "kart":
+				kart_adi = olay["ad"]
+		t += ADIM
+		if kart_adi != "":
+			break
+	dogrula(sorulanlar.size() >= 2, "bekleme boyunca ogretici_bekle birden çok kez sorulmalı, %d" % sorulanlar.size())
+	dogrula(kart_adi != "", "bekleme sonunda kart gelmeli")
+	for ad in sorulanlar:
+		dogrula(ad == kart_adi, "bekleme sırasında seçilen saldırı değişmemeli (%s != %s)" % [ad, kart_adi])

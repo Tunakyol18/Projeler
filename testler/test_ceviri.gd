@@ -12,8 +12,7 @@ const GEREKLI := [
 	"PARLAMA",
 	"OYNA",
 	"YAKINDA", "KILITLI_IPUCU", "KADEME_IPUCU", "KILIT_NOTU",
-	"OGRETICI_YAGMUR", "OGRETICI_FIRTINA", "OGRETICI_PINGPONG", "OGRETICI_GIRDAP",
-	"OGRETICI_ALDATMACA", "OGRETICI_KISKAC", "OGRETICI_KUSATMA", "OGRETICI_AYNA",
+	"OGRETICI_SIRA_SENDE", "HALKA_ADI", "ACIKLAMA_HALKA",
 	"OGRETICILER", "SIFIRLA", "SIFIRLANDI",
 ]
 
@@ -60,19 +59,24 @@ func test_her_temanin_adi_cevrilmis() -> void:
 	tema.free()
 
 
-# Yeni saldırı eklenince adının çevirisi de eklenmeli: SALDIRI_<AD>.
+# Yeni saldırı eklenince adının ve tanıtım açıklamasının çevirisi de eklenmeli: SALDIRI_<AD>, ACIKLAMA_<AD>.
 func test_her_saldirinin_adi_cevrilmis() -> void:
 	var tablo := _tabloyu_oku()
 	for tanim in Saldirilar.LISTE:
-		var anahtar := "SALDIRI_" + String(tanim["ad"])
+		var ad := String(tanim["ad"])
+		var anahtar := "SALDIRI_" + ad
 		dogrula(tablo.has(anahtar), "çeviri tablosunda %s yok" % anahtar)
+		var aciklama := "ACIKLAMA_" + ad
+		dogrula(tablo.has(aciklama), "çeviri tablosunda %s yok" % aciklama)
+		if tablo.has(aciklama):
+			dogrula(not tablo[aciklama]["en"].strip_edges().is_empty(), "%s EN boş" % aciklama)
+			dogrula(not tablo[aciklama]["tr"].strip_edges().is_empty(), "%s TR boş" % aciklama)
 
 
-func test_her_saldirinin_ogreticisi_cevrilmis() -> void:
+func test_eski_ogretici_anahtarlari_kalkti() -> void:
 	var tablo := _tabloyu_oku()
-	for ad in Saldirilar.SIRA:
-		var anahtar := "OGRETICI_" + String(ad)
-		dogrula(tablo.has(anahtar), "çeviri tablosunda %s yok" % anahtar)
+	dogrula(not tablo.has("OGRETICI_IZLE"), "OGRETICI_IZLE çeviri tablosundan kalkmalı")
+	dogrula(not tablo.has("OGRETICI_AYNA"), "OGRETICI_AYNA çeviri tablosundan kalkmalı")
 
 
 func test_ceviriler_projeye_kayitli() -> void:
