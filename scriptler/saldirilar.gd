@@ -39,6 +39,9 @@ const RASTGELE := -1
 const R := RASTGELE
 const EKSEN := -2  # Saldırının A tarafı ya da karşısı, her adımda rastgele.
 
+# Bölümler dizisindeki zorluk sırası (kullanıcı, PLAN.md §20).
+const SIRA := ["YAGMUR", "FIRTINA", "PINGPONG", "GIRDAP", "ALDATMACA", "KISKAC", "KUSATMA"]
+
 const LISTE := [
 	{
 		# Ayna kalkanı en çok AZAMI_BLOK (6) ısırık karşılar; adım sayısı bundan fazla ki saldırıyı
@@ -100,7 +103,7 @@ const LISTE := [
 	{
 		# Kullanıcı (2026-12-06): karışık taraflardan Yağmur'umsu sağanaklar; 2, 3 ya da 4 ok aynı
 		# taraftan hızlı hızlı; biraz uzun (12–24 ok).
-		"ad": "FIRTINA", "giris": 90.0, "agirlik": 1.0, "yol": OkYolu.ACILI,
+		"ad": "FIRTINA", "giris": 30.0, "agirlik": 1.0, "yol": OkYolu.ACILI,
 		"saganak": { "sayi": 6, "boyut": [2, 4], "ici": 0.35, "arasi": 0.9 },
 	},
 ]

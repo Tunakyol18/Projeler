@@ -37,3 +37,6 @@ FPS_SAYACI,FPS counter,FPS sayacı
 FPS_GOSTERGE,%d FPS · %d ms,%d FPS · %d ms
 PARLAMA,Glow,Parlama
 OYNA,Play,Oyna
+YAKINDA,Coming soon,Pek yakında
+KILITLI_IPUCU,Unlocks when you meet it in the game,Oyunda karşılaşınca açılır
+KADEME_IPUCU,Locked speeds unlock when you meet them at that speed,Kilitli hızlar oyunda o hızda karşılaşınca açılır

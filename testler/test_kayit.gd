@@ -178,3 +178,55 @@ func test_bozuk_parlama_acik() -> void:
 	dogrula(kayit.get("parlama") == true, "bozuk parlama → açık")
 	kayit.free()
 	_dosyayi_sil()
+
+
+# Bölümler kilitleri (PLAN.md §20): saldırı ve kademeleri görüldükçe açılır.
+func test_saldiri_gordu_yukseltir() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	dogrula(not kayit.saldiri_acik("YAGMUR"), "başta kapalı olmalı")
+	dogrula(kayit.saldiri_gordu("YAGMUR", 1), "ilk görüş yeni açılış")
+	dogrula(not kayit.saldiri_gordu("YAGMUR", 1), "aynı kademe yeni değil")
+	dogrula(kayit.saldiri_gordu("YAGMUR", 3), "daha yüksek kademe yeni açılış")
+	dogrula(not kayit.saldiri_gordu("YAGMUR", 2), "düşük kademe geri almamalı")
+	dogrula(kayit.gorulen.get("YAGMUR") == 3, "görülen 3 kalmalı, %s" % kayit.gorulen.get("YAGMUR"))
+	for k in [1, 2, 3]:
+		dogrula(kayit.kademe_acik("YAGMUR", k), "%d. kademe açık olmalı" % k)
+	dogrula(not kayit.kademe_acik("YAGMUR", 4), "4. kademe kapalı olmalı")
+	dogrula(kayit.saldiri_acik("YAGMUR") and not kayit.saldiri_acik("FIRTINA"), "yalnızca Yağmur açık")
+	kayit.free()
+	_dosyayi_sil()
+
+
+func test_gorulen_kaydet_yukle() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	kayit.saldiri_gordu("GIRDAP", 2)
+	kayit.free()
+	var yeni = _yeni_kayit()
+	yeni.yukle()
+	dogrula(yeni.kademe_acik("GIRDAP", 2) and not yeni.kademe_acik("GIRDAP", 3), "görülen kademe kalıcı olmalı")
+	yeni.free()
+	_dosyayi_sil()
+
+
+func test_bozuk_gorulen() -> void:
+	_dosyayi_sil()
+	var dosya := ConfigFile.new()
+	dosya.set_value("bolumler", "gorulen", 5)
+	dosya.save(TEST_YOLU)
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	kayit.yukle()
+	dogrula(kayit.gorulen.is_empty(), "sözlük olmayan değer yok sayılmalı")
+	dosya.set_value("bolumler", "gorulen", {"YAGMUR": 9, 3: 1, "FIRTINA": "x"})
+	dosya.save(TEST_YOLU)
+	kayit.yukle()
+	dogrula(kayit.gorulen == {"YAGMUR": 4}, "geçerli girdi 4'e kırpılmalı, bozuklar atlanmalı, %s" % [kayit.gorulen])
+	kayit.free()
+	_dosyayi_sil()

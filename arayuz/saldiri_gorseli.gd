@@ -5,6 +5,7 @@ extends Control
 # build/ses_deneme/saldiri_gorselleri.html). Çizim 200×200 birimlik kutuda, merkez (100, 100);
 # kutu Control'ün kısa kenarına ölçeklenir. Açılar derece, 0° sağ, saat yönünde artar (ekranda y aşağı).
 # Taslaktaki SVG ışığı Isima ile, bulanıklık ise yumuşak kenarlı kalın şeritle taklit edilir.
+# kilitli: aynı çizim renksiz, soluk gri ve ortasında kilit; yakinda: yalnızca çember ve "?" (PLAN.md §20).
 
 const ADLAR := ["KISKAC", "YAGMUR", "GIRDAP", "PINGPONG", "KUSATMA", "ALDATMACA", "FIRTINA"]
 const ArenaCizimBetik := preload("res://scriptler/arena_cizim.gd")
@@ -28,10 +29,23 @@ const NOKTA_SAYISI := 20
 const DOGMA := 90.0
 const IZ_ORAN := 0.244
 const SARMAL_IZ_PARCA := 14
+const KILITLI_ALFA := 0.25     # Kilitli çizim Tema "yazi" rengiyle bu saydamlıkta.
+const KILIT_BOYU := 56.0       # Birim.
+const SORU_BOYU := 96.0        # "Pek yakında"daki "?" (birim).
+const SORU_ALFA := 0.5
 
 var ad := "":
 	set(deger):
 		ad = deger
+		queue_redraw()
+
+var kilitli := false:
+	set(deger):
+		kilitli = deger
+		queue_redraw()
+var yakinda := false:
+	set(deger):
+		yakinda = deger
 		queue_redraw()
 
 var _k := 1.0
@@ -52,8 +66,11 @@ func _draw() -> void:
 		return
 	_k = minf(size.x, size.y) / BIRIM
 	_kayma = (size - Vector2.ONE * BIRIM * _k) / 2.0
-	_isima = Tema.efekt("isima")
+	_isima = 0.0 if kilitli else Tema.efekt("isima")
 	draw_arc(_n(MERKEZ), ZEMIN_YARICAP * _k, 0.0, TAU, 64, _renk("kilavuz", 0.7), 1.2 * _k, true)
+	if yakinda:
+		_soru_isareti()
+		return
 	match ad:
 		"KISKAC": _kiskac()
 		"KUSATMA": _kusatma()
@@ -65,6 +82,16 @@ func _draw() -> void:
 		_:
 			_kalp()
 			_yay(-90.0)
+	if kilitli:
+		KilitSimgesi.ciz(self, _n(MERKEZ), KILIT_BOYU * _k, _alfali(Tema.renk("yazi"), 0.85))
+
+
+func _soru_isareti() -> void:
+	var yazi_tipi: Font = ArayuzStil.BASLIK_FONTU
+	var boy := maxi(int(SORU_BOYU * _k), 8)
+	var olcu := yazi_tipi.get_string_size("?", HORIZONTAL_ALIGNMENT_LEFT, -1, boy)
+	var taban := _n(MERKEZ) + Vector2(-olcu.x / 2.0, yazi_tipi.get_ascent(boy) / 2.0 - yazi_tipi.get_descent(boy) / 2.0)
+	draw_string(yazi_tipi, taban, "?", HORIZONTAL_ALIGNMENT_LEFT, -1, boy, _renk("yazi", SORU_ALFA))
 
 
 # --- Saldırılar ---
@@ -275,7 +302,10 @@ static func _pol(r: float, aci: float) -> Vector2:
 	return MERKEZ + Vector2.from_angle(deg_to_rad(aci)) * r
 
 
-static func _renk(anahtar: String, alfa := 1.0) -> Color:
+# Kilitliyken her parça renksiz, soluk gri.
+func _renk(anahtar: String, alfa := 1.0) -> Color:
+	if kilitli:
+		return _alfali(Tema.renk("yazi"), alfa * KILITLI_ALFA)
 	return _alfali(Tema.renk(anahtar), alfa)
 
 

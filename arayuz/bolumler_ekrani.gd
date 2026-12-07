@@ -1,29 +1,124 @@
 extends Control
 
-# Bölümler ekranı (PLAN.md §14.5, §17.9): tam ekran sayfa; her saldırı için bir satır
-# (resmi + adı + 4 hız kademesi butonu), liste kısa kenara göre sınırlı enle ortada.
+# Bölümler (PLAN.md §20): iki görünüm.
+#   Dizi: saldırılar zorluk sırasıyla yatay dizilir; odaktaki ortada büyük ve çerçeveli, altında adı;
+#   komşular yanlarda küçük ve soluk. Bir kaydırma (ya da ok tuşu, ya da yan karta dokunuş) bir kart
+#   ilerletir. Görülmemiş saldırı kilitli; sonda "Pek yakında" kartları.
+#   Sayfa: odaktaki saldırının resmi, adı ve 4 hız kademesi; görülmemiş kademe kilitli.
+# Kaydırma/dokunmayı ekran kendi _input'unda yakalar (butonlar dokunuşu yutmasın; oyunun kaydırma
+# algılayıcısı bu ekranda yalnızca ok tuşlarını iletir). Ölçüler kısa kenar S'ye göre.
 
 signal bolum_secildi(ad: String, kademe: int)
-signal geri_istendi
+signal ana_menu_istendi
 
-const ICERIK_EN := 1.2  # Liste eni / kısa kenar.
-const GORSEL_KAT := 1.4  # Saldırı resminin kenarı / kademe butonu yüksekliği.
+const YAKINDA := "YAKINDA"
+const YAKINDA_SAYISI := 3
+const KADEME_SAYISI := 4
+# Dizi
+const BUYUK := 0.44            # Odaktaki kartın kenarı.
+const KUCUK := 0.2             # Komşu kartın kenarı.
+const ARALIK := 0.46           # Komşu kartın merkeze uzaklığı.
+const YAN_ALFA := 0.35
+const KART_Y := 0.5            # Kart merkezinin yüksekliği, ekran boyunun oranı.
+const KAYMA_SURESI := 0.22
+const KAYDIRMA_ESIGI := 0.06   # Parmağın bir kart ilerletmesi için gereken yatay yol.
+const AD_YAZI := 0.055
+const IPUCU_YAZI := 0.03
+const AD_ARASI := 0.035        # Kartın alt kenarı ile ad arası.
+const GORSEL_PAY := 0.86       # Resmin çerçeve içindeki payı.
+# Sayfa
+const SAYFA_GORSEL := 0.34
+const SAYFA_Y := 0.38          # Resmin merkezi, ekran boyunun oranı.
+const DUGME := Vector2(0.13, 0.11)
+const DUGME_ARASI := 0.03
+const KILIT := 0.035           # Kademe butonundaki kilidin boyu.
+# Ortak
+const KENAR := 0.045
+const UST_DUGME_YAZI := 0.04
+const BASLIK_YAZI := 0.055
+const KOSE := 0.04
+const KILITLI_DUGME_ALFA := 0.4
 
 @onready var sutun: PanelContainer = $Sutun
-@onready var geri_butonu: Button = $Sutun/Kutu/Ust/GeriButonu
-@onready var baslik: Label = $Sutun/Kutu/Ust/Baslik
-@onready var liste: VBoxContainer = $Sutun/Kutu/Kaydirma/Liste
 
-var _butonlar := {}  # ad → [Button × kademe sayısı]
+var ana_menu_butonu := Button.new()
+var geri_butonu := Button.new()
+var odak := 0
+var sayfa_acik := false
+var sayfa_adi := ""
+
+var _baslik := Label.new()
+var _cerceve := Control.new()      # Çerçeveler bu katmanda çizilir (resimlerin altında).
+var _kartlar: Array = []           # SaldiriGorseli, kart_adlari() sırasıyla.
+var _ad := Label.new()
+var _ipucu := Label.new()
+var _sayfa_gorseli := SaldiriGorseli.new()
+var _kademeler: Array = []         # Button × KADEME_SAYISI
+var _kilitler: Array = []          # KilitSimgesi × KADEME_SAYISI
+var _kayma := 0.0                  # Görünen odak (kayarken ondalık).
+var _kayma_tween: Tween
 var _ekran := Vector2(1280, 800)
+var _dokunus_bas := Vector2.ZERO
+var _dokunus_var := false
+var _kaydirildi := false
+
+
+static func kart_adlari() -> Array:
+	var adlar: Array = Saldirilar.SIRA.duplicate()
+	for i in YAKINDA_SAYISI:
+		adlar.append(YAKINDA)
+	return adlar
+
+
+static func odak_sinirla(i: int, kart_sayisi: int) -> int:
+	return clampi(i, 0, kart_sayisi - 1)
 
 
 func _ready() -> void:
-	geri_butonu.pressed.connect(geri_istendi.emit)
 	visible = false
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cerceve.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cerceve.draw.connect(_cerceveleri_ciz)
+	add_child(_cerceve)
+	for ad in kart_adlari():
+		var kart := SaldiriGorseli.new()
+		kart.ad = ad
+		kart.yakinda = ad == YAKINDA
+		add_child(kart)
+		_kartlar.append(kart)
+	add_child(_sayfa_gorseli)
+	for etiket in [_baslik, _ad, _ipucu]:
+		etiket.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		etiket.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		etiket.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		etiket.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		add_child(etiket)
+	for k in KADEME_SAYISI:
+		var dugme := Button.new()
+		dugme.focus_mode = Control.FOCUS_NONE
+		dugme.text = str(k + 1)
+		dugme.pressed.connect(func(): bolum_secildi.emit(sayfa_adi, k))
+		var kilit := KilitSimgesi.new()
+		dugme.add_child(kilit)
+		add_child(dugme)
+		_kademeler.append(dugme)
+		_kilitler.append(kilit)
+	for dugme in [ana_menu_butonu, geri_butonu]:
+		dugme.focus_mode = Control.FOCUS_NONE
+		add_child(dugme)
+	ana_menu_butonu.pressed.connect(ana_menu_istendi.emit)
+	geri_butonu.pressed.connect(geri)
 
 
-func goster() -> void:
+# odak_ad verilirse o saldırının sayfası açılır; yoksa dizi son odakta.
+func goster(odak_ad := "") -> void:
+	if odak_ad != "":
+		var i := kart_adlari().find(odak_ad)
+		if i >= 0:
+			odak_ayarla(i)
+	sayfa_acik = false
+	if odak_ad != "":
+		_sayfayi_ac(odak_ad)
 	yerlesimi_uygula(get_viewport_rect().size)
 	visible = true
 	ArayuzStil.sutun_kaydir(sutun, Vector2.ZERO, false)
@@ -31,61 +126,246 @@ func goster() -> void:
 
 func gizle() -> void:
 	visible = false
+	_dokunus_var = false
+
+
+# Odağı canlandırmasız kurar.
+func odak_ayarla(i: int) -> void:
+	if _kayma_tween:
+		_kayma_tween.kill()
+	odak = odak_sinirla(i, _kartlar.size())
+	_kayma = odak
+	_diziyi_yerlestir()
+
+
+# adim kadar kart ilerler (+ sağa / sonraki, − sola / önceki); sayfa açıkken bir şey yapmaz.
+func kaydir(adim: int) -> void:
+	if sayfa_acik:
+		return
+	var yeni := odak_sinirla(odak + adim, _kartlar.size())
+	if yeni == odak:
+		return
+	odak = yeni
+	if _kayma_tween:
+		_kayma_tween.kill()
+	if not is_inside_tree():
+		_kayma = odak
+		return
+	_kayma_tween = create_tween()
+	_kayma_tween.tween_method(_kaymayi_ayarla, _kayma, float(odak), KAYMA_SURESI) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+# Ekrandaki bir noktaya dokunuş: odaktaki açık karta → sayfası; yandaki karta → ona kayar.
+func dokun(konum: Vector2) -> void:
+	if sayfa_acik:
+		return
+	for i in _kartlar.size():
+		var kart: Control = _kartlar[i]
+		if not kart.visible or not kart.get_rect().has_point(konum):
+			continue
+		if i != odak:
+			kaydir(i - odak)
+		elif _acik_mi(kart_adlari()[i]):
+			_sayfayi_ac(kart_adlari()[i])
+		return
+
+
+# Telefon geri tuşu / Geri butonu: sayfa açıksa diziye döner ve true; dizideyse false.
+func geri() -> bool:
+	if not sayfa_acik:
+		return false
+	sayfa_acik = false
+	_gorunumu_guncelle()
+	return true
+
+
+func kademe_butonu(kademe: int) -> Button:
+	return _kademeler[kademe] if kademe >= 0 and kademe < _kademeler.size() else null
+
+
+# Görünen merkezi (kayarken yerinde olmayabilir).
+func kart_merkezi(i: int) -> Vector2:
+	var kart: Control = _kartlar[i]
+	return kart.position + kart.size / 2.0
 
 
 func yerlesimi_uygula(ekran: Vector2) -> void:
 	_ekran = ekran
 	sutun.position = Vector2.ZERO
 	sutun.size = ekran
-	_stil_ve_liste()
-
-
-func kademe_butonu(ad: String, kademe: int) -> Button:
-	if not _butonlar.has(ad) or kademe < 0 or kademe >= _butonlar[ad].size():
-		return null
-	return _butonlar[ad][kademe]
-
-
-func _stil_ve_liste() -> void:
-	var en := maxf(ArayuzStil.sayfa_stili(sutun, _ekran, ICERIK_EN), 320.0)
-	ArayuzStil.buton(geri_butonu, int(clampf(en * 0.034, 18.0, 26.0)))
-	ArayuzStil.yazi(baslik, int(clampf(en * 0.055, 24.0, 42.0)), true)
+	ArayuzStil.sayfa_stili(sutun, ekran, 1.0)
+	var s := minf(ekran.x, ekran.y)
+	var ust_boy := int(clampf(s * UST_DUGME_YAZI, 16.0, 30.0))
+	ArayuzStil.buton(ana_menu_butonu, ust_boy)
+	ArayuzStil.buton(geri_butonu, ust_boy)
+	ana_menu_butonu.text = tr("ANA_MENU")
 	geri_butonu.text = tr("GERI")
-	baslik.text = tr("BOLUMLER")
-	_listeyi_kur(en)
+	for dugme in [ana_menu_butonu, geri_butonu]:
+		dugme.size = Vector2.ZERO
+	ana_menu_butonu.position = Vector2.ONE * KENAR * s
+	geri_butonu.position = ana_menu_butonu.position + Vector2(ana_menu_butonu.size.x + KENAR * s * 0.5, 0.0)
+	ArayuzStil.yazi(_baslik, int(BASLIK_YAZI * s), true)
+	_baslik.text = tr("BOLUMLER")
+	_baslik.size = Vector2(ekran.x, ana_menu_butonu.size.y)
+	_baslik.position = Vector2(0.0, ana_menu_butonu.position.y)
+	ArayuzStil.yazi(_ad, int(AD_YAZI * s), true)
+	ArayuzStil.yazi(_ipucu, maxi(int(IPUCU_YAZI * s), 10))
+	_ipucu.modulate.a = 0.7
+	var dugme_boy := DUGME * s
+	var satir_en := KADEME_SAYISI * dugme_boy.x + (KADEME_SAYISI - 1) * DUGME_ARASI * s
+	var sayfa_merkez := Vector2(ekran.x / 2.0, ekran.y * SAYFA_Y)
+	var dugme_y := sayfa_merkez.y + SAYFA_GORSEL * s / 2.0 + AD_ARASI * s * 2.0 + AD_YAZI * s * 1.4
+	for k in KADEME_SAYISI:
+		var dugme: Button = _kademeler[k]
+		ArayuzStil.buton(dugme, int(clampf(s * 0.05, 18.0, 34.0)))
+		dugme.custom_minimum_size = dugme_boy
+		dugme.size = dugme_boy
+		dugme.position = Vector2(ekran.x / 2.0 - satir_en / 2.0 + k * (dugme_boy.x + DUGME_ARASI * s), dugme_y)
+		var kilit: Control = _kilitler[k]
+		kilit.size = Vector2.ONE * KILIT * s
+		kilit.position = Vector2(dugme_boy.x - kilit.size.x * 1.3, kilit.size.x * 0.3)
+	_sayfa_gorseli.size = Vector2.ONE * SAYFA_GORSEL * s * GORSEL_PAY
+	_sayfa_gorseli.position = sayfa_merkez - _sayfa_gorseli.size / 2.0
+	_gorunumu_guncelle()
 
 
-func _listeyi_kur(en: float) -> void:
-	for cocuk in liste.get_children():
-		liste.remove_child(cocuk)
-		cocuk.queue_free()
-	_butonlar.clear()
-	var ad_boy := int(clampf(en * 0.036, 17.0, 26.0))
-	var dugme_boy := int(clampf(en * 0.034, 17.0, 24.0))
-	var dugme_min := Vector2(clampf(en * 0.105, 44.0, 64.0), clampf(en * 0.078, 42.0, 54.0))
-	for tanim in Saldirilar.LISTE:
-		var ad: String = tanim["ad"]
-		var satir := HBoxContainer.new()
-		satir.add_theme_constant_override("separation", int(clampf(en * 0.012, 6.0, 10.0)))
-		var gorsel := SaldiriGorseli.new()  # Satırın başında saldırının resmi (PLAN.md §19).
-		gorsel.ad = ad
-		gorsel.custom_minimum_size = Vector2.ONE * dugme_min.y * GORSEL_KAT
-		satir.add_child(gorsel)
-		var etiket := Label.new()
-		etiket.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		etiket.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		ArayuzStil.yazi(etiket, ad_boy, true)
-		etiket.text = tr("SALDIRI_" + ad)
-		satir.add_child(etiket)
-		var butonlar := []
-		for kademe in BolumAkisi.KADEMELER.size():
-			var buton := Button.new()
-			buton.focus_mode = Control.FOCUS_NONE
-			buton.custom_minimum_size = dugme_min
-			ArayuzStil.buton(buton, dugme_boy)
-			buton.text = str(kademe + 1)
-			buton.pressed.connect(bolum_secildi.emit.bind(ad, kademe))
-			satir.add_child(buton)
-			butonlar.append(buton)
-		_butonlar[ad] = butonlar
-		liste.add_child(satir)
+# --- İç işler ---
+
+func _acik_mi(ad: String) -> bool:
+	return ad != YAKINDA and Kayit.saldiri_acik(ad)
+
+
+func _sayfayi_ac(ad: String) -> void:
+	sayfa_acik = true
+	sayfa_adi = ad
+	_gorunumu_guncelle()
+
+
+func _kaymayi_ayarla(deger: float) -> void:
+	_kayma = deger
+	_diziyi_yerlestir()
+
+
+func _gorunumu_guncelle() -> void:
+	geri_butonu.visible = sayfa_acik
+	_baslik.visible = not sayfa_acik
+	_sayfa_gorseli.visible = sayfa_acik
+	for dugme in _kademeler:
+		dugme.visible = sayfa_acik
+	_diziyi_yerlestir()  # Sayfa açıkken kartları gizler.
+	if sayfa_acik:
+		_sayfayi_yerlestir()
+	_cerceve.size = _ekran
+	_cerceve.queue_redraw()
+
+
+func _diziyi_yerlestir() -> void:
+	if sayfa_acik:
+		for kart in _kartlar:
+			kart.visible = false
+		return
+	var s := minf(_ekran.x, _ekran.y)
+	var merkez := Vector2(_ekran.x / 2.0, _ekran.y * KART_Y)
+	var adlar := kart_adlari()
+	for i in _kartlar.size():
+		var kart: SaldiriGorseli = _kartlar[i]
+		var uzaklik := absf(i - _kayma)
+		var yakin := minf(uzaklik, 1.0)
+		var alfa := lerpf(1.0, YAN_ALFA, yakin) * clampf(2.0 - uzaklik, 0.0, 1.0)
+		kart.visible = alfa > 0.01
+		if not kart.visible:
+			continue
+		var kenar := lerpf(BUYUK, KUCUK, yakin) * s * GORSEL_PAY
+		kart.size = Vector2.ONE * kenar
+		kart.position = merkez + Vector2((i - _kayma) * ARALIK * s, 0.0) - kart.size / 2.0
+		kart.modulate.a = alfa
+		kart.kilitli = adlar[i] != YAKINDA and not Kayit.saldiri_acik(adlar[i])
+		kart.queue_redraw()
+	# Ad ve ipucu: en yakın kartın; kayarken solar.
+	var en_yakin := clampi(roundi(_kayma), 0, adlar.size() - 1)
+	var ad: String = adlar[en_yakin]
+	_ad.text = tr(YAKINDA) if ad == YAKINDA else tr("SALDIRI_" + ad)
+	_ipucu.text = tr("KILITLI_IPUCU") if ad != YAKINDA and not Kayit.saldiri_acik(ad) else ""
+	var gorunurluk := clampf(1.0 - 2.0 * absf(_kayma - en_yakin), 0.0, 1.0)
+	var ad_y := merkez.y + BUYUK * s / 2.0 + AD_ARASI * s
+	_yaziyi_yerlestir(_ad, ad_y, gorunurluk)
+	_yaziyi_yerlestir(_ipucu, ad_y + _ad.size.y, gorunurluk * 0.7)
+	_cerceve.queue_redraw()
+
+
+func _sayfayi_yerlestir() -> void:
+	var s := minf(_ekran.x, _ekran.y)
+	_sayfa_gorseli.ad = sayfa_adi
+	_sayfa_gorseli.kilitli = false
+	_sayfa_gorseli.queue_redraw()
+	_ad.text = tr("SALDIRI_" + sayfa_adi)
+	var ad_y := _ekran.y * SAYFA_Y + SAYFA_GORSEL * s / 2.0 + AD_ARASI * s
+	_yaziyi_yerlestir(_ad, ad_y, 1.0)
+	var kilitli_var := false
+	for k in KADEME_SAYISI:
+		var acik := Kayit.kademe_acik(sayfa_adi, k + 1)
+		var dugme: Button = _kademeler[k]
+		dugme.disabled = not acik
+		dugme.modulate.a = 1.0 if acik else KILITLI_DUGME_ALFA
+		_kilitler[k].visible = not acik
+		kilitli_var = kilitli_var or not acik
+	_ipucu.text = tr("KADEME_IPUCU") if kilitli_var else ""
+	var dugme_alti: float = _kademeler[0].position.y + _kademeler[0].size.y + AD_ARASI * s
+	_yaziyi_yerlestir(_ipucu, dugme_alti, 0.7)
+
+
+# Ekran eninde ortalı, en fazla kısa kenar kadar geniş yazı.
+func _yaziyi_yerlestir(etiket: Label, y: float, alfa: float) -> void:
+	var en := minf(_ekran.x, minf(_ekran.x, _ekran.y) * 1.1)
+	etiket.size = Vector2(en, 0.0)
+	etiket.position = Vector2((_ekran.x - en) / 2.0, y)
+	etiket.modulate.a = alfa
+	etiket.visible = etiket.text != ""
+
+
+# Odaktaki kartın (sayfada resmin) çerçevesi; kayarken kart ortadan uzaklaştıkça söner.
+func _cerceveleri_ciz() -> void:
+	var s := minf(_ekran.x, _ekran.y)
+	if sayfa_acik:
+		_cerceve_ciz(_sayfa_gorseli.position + _sayfa_gorseli.size / 2.0, SAYFA_GORSEL * s, 1.0, s)
+		return
+	for i in _kartlar.size():
+		var kart: Control = _kartlar[i]
+		var yakinlik := 1.0 - minf(absf(i - _kayma), 1.0)
+		if kart.visible and yakinlik > 0.0:
+			_cerceve_ciz(kart.position + kart.size / 2.0, kart.size.x / GORSEL_PAY, yakinlik, s)
+
+
+func _cerceve_ciz(merkez: Vector2, kenar: float, alfa: float, s: float) -> void:
+	var kutu := StyleBoxFlat.new()
+	kutu.bg_color = Tema.renk("kilavuz")
+	kutu.bg_color.a = SkorKutusu.DOLGU_ALFA * alfa
+	kutu.border_color = Tema.renk("kalkan")
+	kutu.border_color.a = SkorKutusu.CERCEVE_ALFA * alfa
+	kutu.set_border_width_all(maxi(roundi(s * 0.004), 1))
+	kutu.set_corner_radius_all(int(KOSE * s))
+	kutu.anti_aliasing = true
+	_cerceve.draw_style_box(kutu, Rect2(merkez - Vector2.ONE * kenar / 2.0, Vector2.ONE * kenar))
+
+
+# Dizide parmakla kaydırma ve dokunma.
+func _input(olay: InputEvent) -> void:
+	if not is_visible_in_tree() or sayfa_acik:
+		return
+	var s := minf(_ekran.x, _ekran.y)
+	if olay is InputEventScreenTouch:
+		var konum: Vector2 = make_input_local(olay).position
+		if olay.pressed:
+			_dokunus_var = true
+			_kaydirildi = false
+			_dokunus_bas = konum
+		elif _dokunus_var:
+			_dokunus_var = false
+			if not _kaydirildi and konum.distance_to(_dokunus_bas) < KAYDIRMA_ESIGI * s:
+				dokun(konum)
+	elif olay is InputEventScreenDrag and _dokunus_var and not _kaydirildi:
+		var fark: float = make_input_local(olay).position.x - _dokunus_bas.x
+		if absf(fark) >= KAYDIRMA_ESIGI * s:
+			_kaydirildi = true
+			kaydir(-1 if fark > 0.0 else 1)  # Parmak sola → sonraki.

@@ -314,9 +314,10 @@ func test_havuz_kademeleri() -> void:
 		return sonuc
 	# Kıskaç ayna şartlı: hak yokken havuzda değil (test_kiskac_yalniz_ayna_hakkiyla).
 	dogrula(adlar.call(0.0) == ["YAGMUR"], "0. sn havuzu (haksız) Yağmur olmalı, %s geldi" % [adlar.call(0.0)])
-	dogrula(adlar.call(45.0).size() == 3, "45. sn havuzu 3 saldırı olmalı")
-	dogrula(adlar.call(60.0).size() == 5, "60. sn havuzu 5 saldırı olmalı (Kuşatma ve Aldatmaca dahil)")
-	dogrula(adlar.call(90.0).size() == 6, "90. sn havuzu 6 saldırı olmalı (Fırtına dahil)")
+	# Fırtına 30. saniyede girer (PLAN.md §20).
+	dogrula(adlar.call(30.0) == ["FIRTINA", "YAGMUR"], "30. sn havuzu Yağmur ve Fırtına olmalı, %s geldi" % [adlar.call(30.0)])
+	dogrula(adlar.call(45.0).size() == 4, "45. sn havuzu 4 saldırı olmalı")
+	dogrula(adlar.call(60.0).size() == 6, "60. sn havuzu 6 saldırı olmalı (Kuşatma ve Aldatmaca dahil)")
 	dogrula(adlar.call(150.0).size() == 6, "150. sn'de yeni saldırı yok")
 
 
@@ -432,3 +433,14 @@ func test_kusatma_halleri() -> void:
 		onceki = { "adet": adimlar.size(), "sure": sure, "yoldaki": yoldaki }
 	dogrula(s.hal(tanim, 119.0)["adimlar"].size() == s.hal(tanim, 60.0)["adimlar"].size(), "119. sn'de hâlâ ilk hal")
 	dogrula(s.hal(_tanim("YAGMUR"), 200.0)["adimlar"] == _tanim("YAGMUR")["adimlar"], "halsiz saldırı değişmemeli")
+
+
+# Bölümler dizisinin zorluk sırası (PLAN.md §20): her saldırı bir kez.
+func test_sira_her_saldiriyi_bir_kez_icerir() -> void:
+	var liste = _betik(SALDIRILAR)
+	if liste == null:
+		return
+	dogrula(liste.SIRA == ["YAGMUR", "FIRTINA", "PINGPONG", "GIRDAP", "ALDATMACA", "KISKAC", "KUSATMA"],
+		"sıra kullanıcının verdiği gibi olmalı, %s" % [liste.get("SIRA")])
+	for tanim in liste.LISTE:
+		dogrula(liste.SIRA.count(tanim["ad"]) == 1, "%s sırada bir kez olmalı" % tanim["ad"])

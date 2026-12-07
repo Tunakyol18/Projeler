@@ -1,11 +1,12 @@
 extends Node
 
-# Kalıcı veriler: rekor skor ve ayarlar (tema, ses). Dosya bozuk veya yoksa varsayılanlar
+# Kalıcı veriler: rekor skor, ayarlar (tema, ses) ve görülen saldırılar (Bölümler kilitleri). Dosya bozuk veya yoksa varsayılanlar
 # kullanılır.
 
 const VARSAYILAN_TEMA := "neon"
 const VARSAYILAN_SES_STILI := "neon"
 const SES_STILLERI := ["fiziksel", "neon"]  # Ses.STILLER ile aynı (PLAN.md §18).
+const EN_YUKSEK_KADEME := 4  # BolumAkisi.KADEMELER sayısı.
 
 var dosya_yolu := "user://ayarlar.cfg"
 var rekor: int = 0
@@ -16,6 +17,8 @@ var ses_stili: String = VARSAYILAN_SES_STILI
 var arka_tini := true  # Arkadaki pad (PLAN.md §18).
 var fps_goster := false  # FPS sayacı (PLAN.md §17.4).
 var parlama := true      # Işıma efekti açık/kapalı (PLAN.md §17.4).
+# Saldırı adı → ana oyunda ya da bölümde görülen en yüksek hız kademesi (1–4) (PLAN.md §20).
+var gorulen := {}
 
 
 func _ready() -> void:
@@ -31,6 +34,7 @@ func yukle() -> void:
 	arka_tini = true
 	fps_goster = false
 	parlama = true
+	gorulen = {}
 	var dosya := ConfigFile.new()
 	if dosya.load(dosya_yolu) != OK:
 		return
@@ -58,6 +62,12 @@ func yukle() -> void:
 	var okunan_parlama = dosya.get_value("ayarlar", "parlama", true)
 	if typeof(okunan_parlama) == TYPE_BOOL:
 		parlama = okunan_parlama
+	var okunan_gorulen = dosya.get_value("bolumler", "gorulen", {})
+	if typeof(okunan_gorulen) == TYPE_DICTIONARY:
+		for ad in okunan_gorulen:
+			var kademe = okunan_gorulen[ad]
+			if typeof(ad) == TYPE_STRING and typeof(kademe) == TYPE_INT and kademe >= 1:
+				gorulen[ad] = mini(kademe, EN_YUKSEK_KADEME)
 
 
 func kaydet() -> void:
@@ -70,6 +80,7 @@ func kaydet() -> void:
 	dosya.set_value("ayarlar", "arka_tini", arka_tini)
 	dosya.set_value("ayarlar", "fps_goster", fps_goster)
 	dosya.set_value("ayarlar", "parlama", parlama)
+	dosya.set_value("bolumler", "gorulen", gorulen)
 	dosya.save(dosya_yolu)
 
 
@@ -80,3 +91,22 @@ func rekor_dene(skor: int) -> bool:
 	rekor = skor
 	kaydet()
 	return true
+
+
+# Saldırı bir hızda görüldü: o kademe ve altındakiler açılır. Yeni bir şey açıldıysa kaydeder, true döner.
+func saldiri_gordu(ad: String, kademe: int) -> bool:
+	kademe = clampi(kademe, 1, EN_YUKSEK_KADEME)
+	if gorulen.get(ad, 0) >= kademe:
+		return false
+	gorulen[ad] = kademe
+	kaydet()
+	return true
+
+
+func saldiri_acik(ad: String) -> bool:
+	return gorulen.get(ad, 0) >= 1
+
+
+# kademe 1–4.
+func kademe_acik(ad: String, kademe: int) -> bool:
+	return kademe >= 1 and gorulen.get(ad, 0) >= kademe

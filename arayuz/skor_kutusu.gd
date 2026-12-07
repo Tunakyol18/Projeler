@@ -2,8 +2,8 @@ class_name SkorKutusu
 extends Control
 
 # Sol üstteki skor kutusu (PLAN.md §19.5): yatay, üçe bölünmüş — üst satırda solda rekor (mavi),
-# sağda skor (beyaz; kullanıcı, 2026-12-07), alt satırda hız oku. Bölümde üst satır tek parça:
-# bölümün adı.
+# sağda skor (beyaz; kullanıcı, 2026-12-07), alt satırda hız oku. Bölümde rekor ve skor yerinde
+# "–" (PLAN.md §20).
 # İç düzen 100×34 birimlik kutuya göre (taslak: build/ses_deneme/yerlesim2.html).
 
 const BIRIM_EN := 100.0
@@ -18,14 +18,13 @@ const DIKEY_AYRAC := [Vector2(50, 4.5), Vector2(50, 15.5)]
 const UST_SATIR_Y := 3.0
 const UST_SATIR_BOY := 15.0
 const YAZI_BOYU := 11.0         # Birim (kutu eni 100).
-const BOLUM_YAZI_BOYU := 9.0
+const BOS := "–"               # Bölümde rekor ve skor yerine.
 const OK_ALANI := Rect2(22, 20, 56, 13.5)
 const PARLAMA_SURESI := 0.4
 const PARLAMA_GUCU := 1.9       # Rekor geçilince rekor yazısının ilk parlaklığı.
 
 var skor_etiketi := Label.new()
 var rekor_etiketi := Label.new()
-var bolum_etiketi := Label.new()
 var hiz_oku := HizOku.new()  # Alt satırdaki hız oku; OK_ALANI'na yerleşir.
 var bolumde := false
 
@@ -35,7 +34,7 @@ var _parlama: Tween
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for etiket in [skor_etiketi, rekor_etiketi, bolum_etiketi]:
+	for etiket in [skor_etiketi, rekor_etiketi]:
 		etiket.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		etiket.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		etiket.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -44,7 +43,6 @@ func _init() -> void:
 	add_child(hiz_oku)
 	skor_etiketi.text = "0"
 	rekor_etiketi.text = "0"
-	bolum_etiketi.visible = false
 
 
 func _ready() -> void:
@@ -56,9 +54,7 @@ func _ready() -> void:
 # Skoru ve rekoru gösterir; gösterilen rekor skorla birlikte artar. Skor rekoru bu çağrıda ilk kez
 # geçtiyse true döner (ve rekor yazısı bir kez parlar).
 func skor_goster(skor: int, rekor: int) -> bool:
-	if bolumde:
-		bolumde = false
-		_satir_gorunumu()
+	bolumde = false
 	skor_etiketi.text = str(skor)
 	rekor_etiketi.text = str(gosterilen_rekor(skor, rekor))
 	var gecti := not _rekor_gecildi and skor > rekor
@@ -68,10 +64,10 @@ func skor_goster(skor: int, rekor: int) -> bool:
 	return gecti
 
 
-func bolum_goster(ad: String) -> void:
+func bolumde_goster() -> void:
 	bolumde = true
-	bolum_etiketi.text = ad
-	_satir_gorunumu()
+	rekor_etiketi.text = BOS
+	skor_etiketi.text = BOS
 
 
 func sifirla() -> void:
@@ -89,16 +85,9 @@ func stil_uygula() -> void:
 	var k := _birim()
 	ArayuzStil.yazi(skor_etiketi, maxi(int(YAZI_BOYU * k), 8), true, "yazi")
 	ArayuzStil.yazi(rekor_etiketi, maxi(int(YAZI_BOYU * k), 8), true, "rekor")
-	ArayuzStil.yazi(bolum_etiketi, maxi(int(BOLUM_YAZI_BOYU * k), 8), true, "yazi")
 	hiz_oku.queue_redraw()
 	queue_redraw()
 
-
-func _satir_gorunumu() -> void:
-	skor_etiketi.visible = not bolumde
-	rekor_etiketi.visible = not bolumde
-	bolum_etiketi.visible = bolumde
-	queue_redraw()
 
 
 func _parla() -> void:
@@ -124,8 +113,6 @@ func _yerlestir() -> void:
 	rekor_etiketi.size = Vector2(BIRIM_EN * k / 2.0, boy)
 	skor_etiketi.position = Vector2(BIRIM_EN * k / 2.0, y)
 	skor_etiketi.size = Vector2(BIRIM_EN * k / 2.0, boy)
-	bolum_etiketi.position = Vector2(0.0, y)
-	bolum_etiketi.size = Vector2(BIRIM_EN * k, boy)
 	hiz_oku.position = OK_ALANI.position * k
 	hiz_oku.size = OK_ALANI.size * k
 	stil_uygula()
@@ -145,5 +132,4 @@ func _draw() -> void:
 	var ayrac := Tema.renk("kalkan")
 	ayrac.a = AYRAC_ALFA
 	draw_line(YATAY_AYRAC[0] * k, YATAY_AYRAC[1] * k, ayrac, AYRAC_KALINLIK * k, true)
-	if not bolumde:
-		draw_line(DIKEY_AYRAC[0] * k, DIKEY_AYRAC[1] * k, ayrac, AYRAC_KALINLIK * k, true)
+	draw_line(DIKEY_AYRAC[0] * k, DIKEY_AYRAC[1] * k, ayrac, AYRAC_KALINLIK * k, true)

@@ -74,9 +74,9 @@ func hiz_kademesi(kademe: int, sesli: bool) -> void:
 	skor_kutusu.hiz_oku.kademe_ayarla(kademe, sesli)
 
 
-# Bölümde kutunun üst satırında skor yerine bölümün (saldırının) adı.
-func bolum_goster(ad: String) -> void:
-	skor_kutusu.bolum_goster(ad)
+# Bölümde kutuda rekor ve skor yerine "–" (PLAN.md §20).
+func bolumde_goster() -> void:
+	skor_kutusu.bolumde_goster()
 
 
 func duraklat_butonu_goster(goster: bool) -> void:

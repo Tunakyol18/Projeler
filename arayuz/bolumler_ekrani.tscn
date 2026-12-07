@@ -9,35 +9,9 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
 script = ExtResource("1_bolumler")
 
 [node name="Sutun" type="PanelContainer" parent="."]
 layout_mode = 0
-
-[node name="Kutu" type="VBoxContainer" parent="Sutun"]
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="Ust" type="HBoxContainer" parent="Sutun/Kutu"]
-layout_mode = 2
-theme_override_constants/separation = 16
-
-[node name="GeriButonu" type="Button" parent="Sutun/Kutu/Ust"]
-layout_mode = 2
-focus_mode = 0
-
-[node name="Baslik" type="Label" parent="Sutun/Kutu/Ust"]
-layout_mode = 2
-size_flags_horizontal = 3
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="Kaydirma" type="ScrollContainer" parent="Sutun/Kutu"]
-layout_mode = 2
-size_flags_vertical = 3
-horizontal_scroll_mode = 0
-
-[node name="Liste" type="VBoxContainer" parent="Sutun/Kutu/Kaydirma"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 8
+mouse_filter = 2

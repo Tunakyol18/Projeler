@@ -67,6 +67,8 @@ func _ready() -> void:
 	_bolum_rng.randomize()
 	uretici.saldiri_basladi.connect(func(ad: String):
 		if durum == Durum.OYUN:
+			if bolum_adi == "":  # Ana oyunda görülen saldırı Bölümler'de o hıza kadar açılır (PLAN.md §20).
+				Kayit.saldiri_gordu(ad, HizOku.kademe_bul(gecen_sure))
 			hud.saldiri_adi_goster(tr("SALDIRI_" + ad))
 			Ses.saldiri_degisti()  # Yeni saldırı, yeni akor (PLAN.md §18).
 			Ses.an_cal("kart")
@@ -85,7 +87,7 @@ func _ready() -> void:
 	ana_menu.kisayol_istendi.connect(func(): oyunu_baslat(KISAYOL_SANIYESI))
 	ana_menu.bolumler_istendi.connect(bolumler_ekranini_ac)
 	bolumler_ekrani.bolum_secildi.connect(bolumu_baslat)
-	bolumler_ekrani.geri_istendi.connect(ana_menuye_don)
+	bolumler_ekrani.ana_menu_istendi.connect(ana_menuye_don)
 	ana_menu.ayarlar_istendi.connect(ayarlari_ac)
 	pause_ekrani.ayarlar_istendi.connect(ayarlari_ac)
 	ayarlar_ekrani.geri_istendi.connect(ayarlari_kapat)
@@ -156,11 +158,12 @@ func ayarlari_kapat() -> void:
 		pause_ekrani.goster()
 
 
-func bolumler_ekranini_ac() -> void:
+# odak_ad verilirse o saldırının sayfası açılır (bitiş/pause'dan dönüş).
+func bolumler_ekranini_ac(odak_ad := "") -> void:
 	_ekranlari_kapat()
 	bolum_adi = ""
 	durum_degistir(Durum.BOLUMLER)
-	bolumler_ekrani.goster()
+	bolumler_ekrani.goster(odak_ad)
 	_menu_yerlesimini_uygula()  # Tam ekran sayfa: arkada demo oynamaz.
 
 
@@ -189,7 +192,7 @@ func bolumu_baslat(ad: String, kademe: int) -> void:
 	gecen_sure = 0.0
 	cifte = CifteKalkan.new()
 	bolum_akisi = BolumAkisi.new(_bolum_rng, Saldirilar.bul(ad), kademe)
-	hud.bolum_goster(_bolum_yazisi())
+	hud.bolumde_goster()
 	hud.hiz_kademesi(kademe + 1, false)
 	uretici.baslat(bolum_akisi)
 	bolum_akisi.ayna_bagla(cifte)
@@ -205,21 +208,18 @@ func _tekrar() -> void:
 		bolumu_baslat(bolum_adi, 0 if bolum_akisi.tamamlandi else bolum_kademe)
 
 
-# Bitiş/pause ekranındaki Menü: bölümden Bölümler ekranına, ana oyundan ana menüye.
+# Bitiş/pause ekranındaki Menü: bölümden o saldırının Bölümler sayfasına, ana oyundan ana menüye.
 func _menuye_don() -> void:
 	if bolum_adi == "":
 		ana_menuye_don()
 	else:
-		bolumler_ekranini_ac()
-
-
-func _bolum_yazisi() -> String:
-	return tr("SALDIRI_" + bolum_adi)
+		bolumler_ekranini_ac(bolum_adi)
 
 
 func _kademe_basladi(kademe: int, hak: bool) -> void:
 	bolum_kademe = kademe
-	hud.bolum_goster(_bolum_yazisi())
+	Kayit.saldiri_gordu(bolum_adi, kademe + 1)  # Bölümde ulaşılan kademe de açılır.
+	hud.bolumde_goster()
 	hud.hiz_kademesi(kademe + 1, false)  # Ses aşağıda (bölümde kademe sesi buradan).
 	Ses.an_cal("kademe")
 	if hak:
@@ -491,7 +491,8 @@ func _geri_tusu() -> void:
 		Durum.BITTI:
 			_menuye_don()
 		Durum.BOLUMLER:
-			ana_menuye_don()
+			if not bolumler_ekrani.geri():  # Sayfadan diziye, diziden ana menüye.
+				ana_menuye_don()
 		Durum.MENU:
 			get_tree().quit()
 
@@ -659,7 +660,7 @@ func _unhandled_input(olay: InputEvent) -> void:
 		else:
 			if kaydirma.bitir(olay.index, olay.position, Time.get_ticks_msec() / 1000.0):
 				cifte_kalkan_ac()  # Çift dokunuş ayna kalkanını açar.
-	elif olay is InputEventScreenDrag:
+	elif olay is InputEventScreenDrag and durum != Durum.BOLUMLER:  # Bölümler kendi kaydırmasını yakalar.
 		_yon_girdisi(kaydirma.hareket(olay.index, olay.position))
 	elif olay is InputEventKey and olay.pressed and not olay.echo:
 		if olay.keycode == KEY_ESCAPE:
@@ -678,3 +679,6 @@ func _yon_girdisi(yon: int) -> void:
 			kalkan.cevir(yon)
 		Durum.MENU:
 			gecisi_baslat()
+		Durum.BOLUMLER:  # Ok tuşları dizide gezer.
+			if yon == Yon.SAG or yon == Yon.SOL:
+				bolumler_ekrani.kaydir(1 if yon == Yon.SAG else -1)

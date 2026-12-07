@@ -45,3 +45,16 @@ func test_rekor_solda_skor_sagda() -> void:
 	k._yerlestir()
 	dogrula(k.rekor_etiketi.position.x < k.skor_etiketi.position.x, "rekor solda, skor sağda olmalı")
 	k.free()
+
+
+# Bölümde kutuda bölüm adı yok, rekor ve skor yerinde "–" (PLAN.md §20).
+func test_bolumde_tire() -> void:
+	var k = ornek_olustur(YOL)
+	if k == null:
+		return
+	k.bolumde_goster()
+	dogrula(k.bolumde and k.rekor_etiketi.text == "–" and k.skor_etiketi.text == "–", "bölümde iki \"–\"")
+	dogrula(k.rekor_etiketi.visible and k.skor_etiketi.visible, "iki etiket de görünür")
+	k.skor_goster(3, 5)
+	dogrula(not k.bolumde and k.rekor_etiketi.text == "5" and k.skor_etiketi.text == "3", "ana oyunda sayılar geri gelmeli")
+	k.free()

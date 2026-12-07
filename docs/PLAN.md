@@ -182,6 +182,8 @@ boşluk tuşu hilesi, tüm PNG arayüz ve rakam görselleri, kullanılmayan font
   sertleşsin (daha parlak / hareketli katman); saldırı adının sesle bildirilmesi de düşünülebilir.
 - **Bitiş ekranı** (kullanıcı, 2026-12-07): arkada oynayan demo kalksın, yerine daha uygun bir
   görüntü ve **döngüde çalan bir kaybetme melodisi** gelsin. Bitiş ekranına saldırı görseli konmaz.
+- **Bölümler dizisinde sürükleme** (2026-12-07): kartlar parmağı takip etsin, bırakınca en yakın karta
+  otursun (§20.2, yol 2).
 
 ## 9. Açık konular
 - Sayısal değerler (varış süresi, aralık, eşik, yarıçaplar) test edilerek ayarlanacak.
@@ -1215,3 +1217,87 @@ hareketle. Taslaklar tarayıcıda görülerek kararlaştırıldı.
 - Olmayan yetenek: renksiz, ince gri taslak (`yazi` rengi α 0,4): ayna yayları ince çizgi, nokta içi
   boş; halka ince düz çember (kesik çizgi kalktı). Claude'un kararı.
 - Bölümler ekranı ileride baştan düzenlenecek; şimdilik olduğu gibi.
+
+## 20. Bölümler ekranı — saldırı dizisi ve saldırı sayfası (tasarım, 2026-12-07)
+
+### 20.1 Kullanıcının kararları
+- Bölümler iki menüdür. **Birinci menü (saldırı dizisi):** yatay, zorluk sırasına göre; ortada
+  saldırının büyük, çerçeveli resmi, altında adı; yanlarda komşuların küçük, yarı saydam resimleri.
+  Her kaydırma bir saldırı ilerletir. Sıra: **Yağmur → Fırtına → Ping-Pong → Girdap → Aldatmaca →
+  Kıskaç → Kuşatma**, sonunda birkaç **"Pek yakında"** önizlemesi. İlk açılışta odak Yağmur'da.
+- **İkinci menü (saldırı sayfası):** seçilen saldırıya basınca açılır; 4 hız kademesinden biri
+  seçilir, oyun o kademeden 4'e kadar sürer (bugünkü bölüm akışı).
+- **Kilitler oyunda görüldükçe açılır:** saldırı ana oyunda karşılaşılınca açılır; kademeleri de o
+  hızda görüldükçe açılır.
+- Her menüde **Ana menü** tuşu.
+- Bölüm oynarken kutuda bölüm adı yazmaz: rekor ve skor yerinde **"–"**; saldırının adı normal oyundaki
+  gibi kayarak gelip gider.
+- Fırtına ana oyunda daha erken gelebilir.
+
+### 20.2 Yaklaşımlar
+1. **İki görünüm + oyunun kendi kaydırma algılayıcısı (seçilen, Claude'un önerisi).** Dizi açıkken
+   oyunun sola/sağa kaydırma girdisi sonraki/önceki saldırı olur; kartlar kısa bir kaymayla yer
+   değiştirir; yandaki karta dokunmak da onu ortaya getirir. "Bir kaydırma = bir saldırı" tarifine
+   birebir uyar; ok tuşlarıyla da çalışır, testi kolay.
+2. Parmağı takip eden dizi: daha "telefon gibi", ama kendi sürükleme/oturma mantığı ve testi ister.
+   §8'e park edildi.
+3. Hazır `ScrollContainer` + oturma: ortadaki kartın büyümesi ve "bir kaydırma = bir kart" zor tutar.
+
+### 20.3 Nasıl (S = kısa kenar)
+- **Kayıt (`Kayit`):** `gorulen: Dictionary` — saldırı adı → görülen en yüksek kademe (1–4).
+  `saldiri_gordu(ad: String, kademe: int) -> bool`: daha yüksekse günceller, kaydeder, yeni bir şey
+  açıldıysa true. `kademe_acik(ad, kademe) -> bool` (kademe ≤ görülen), `saldiri_acik(ad) -> bool`.
+  ConfigFile'da `[bolumler] gorulen`. Eski kayıtlarda alan yoksa hiçbir şey açık değildir.
+- **Ne zaman görülmüş sayılır:** ana oyunda bir saldırı başlayınca (`saldiri_basladi`, durum OYUN,
+  demo değil) `saldiri_gordu(ad, HizOku.kademe_bul(gecen_sure))`; bölümde bir kademe başlayınca
+  `saldiri_gordu(bolum_adi, kademe + 1)`. Bir hızda görmek altındaki kademeleri de açar.
+- **Sıra:** `Saldirilar.SIRA := ["YAGMUR", "FIRTINA", "PINGPONG", "GIRDAP", "ALDATMACA", "KISKAC",
+  "KUSATMA"]`. Fırtına'nın ana oyuna giriş saniyesi **90 → 30**.
+- **`BolumlerEkrani` yeniden yazılır**, iki görünümü taşır (durum `BOLUMLER` aynı kalır):
+  - **Dizi:** kartlar = `SIRA` + 3 "Pek yakında". Odaktaki kart ortada: kare çerçeve **0,44·S**
+    (`kilavuz` dolgu α 0,35, `kalkan` çerçeve α 0,55, köşe 0,04·S — skor kutusuyla aynı dil), içinde
+    `SaldiriGorseli`; altında ad (**0,055·S**, kalın). Komşular merkezden **±0,46·S**'de, kare **0,2·S**,
+    α **0,35**, adsız. Kaydırınca 0,22 sn'de kayarak yer değiştirir. İlk kartta sola, son kartta sağa
+    gitmez. Dikey ekranda komşular kısmen ekran dışında kalabilir.
+  - **Kilitli saldırı:** resim gri ve soluk (α 0,25), ortasında kodla çizilmiş kilit; ad yazar, altında
+    küçük "Oyunda karşılaşınca açılır". Basınca bir şey olmaz.
+  - **Pek yakında:** soluk çerçeve içinde büyük "?" ve "Pek yakında"; basılmaz.
+  - **Sayfa:** üstte saldırının resmi (çerçeveli, **0,34·S**) ve adı; altında 4 kademe butonu (bugünkü
+    stil). Görülmemiş kademe soluk ve basılmaz, üzerinde küçük kilit; en az biri kilitliyse altta
+    "Kilitli hızlar oyunda o hızda karşılaşınca açılır". Butona basınca `bolum_secildi(ad, kademe)`.
+  - **Tuşlar:** dizide sol üstte **Ana menü**; sayfada sol üstte **Ana menü**, yanında **Geri** (diziye,
+    aynı saldırıda). Telefon geri tuşu: sayfa → dizi → ana menü.
+- **Oyun bağlantıları:** `_yon_girdisi` durum `BOLUMLER`'de SOL → sonraki, SAĞ → önceki (sayfa
+  açıkken yok sayılır). Bitiş/pause ekranındaki "Bölümler" o saldırının sayfasını açar.
+- **Bölümde kutu:** `SkorKutusu.bolum_goster(ad)` yerine `bolumde_goster()`: iki satır da "–", ayraç
+  durur. Kayan ad bölümde de çalışır (zaten çalışıyor).
+- **Yeni metinler:** `YAKINDA` (Pek yakında / Coming soon), `KILITLI_IPUCU` (Oyunda karşılaşınca açılır /
+  Unlocks when you meet it in the game), `KADEME_IPUCU` (Kilitli hızlar oyunda o hızda karşılaşınca
+  açılır / Locked speeds unlock when you meet them at that speed). Ana menü tuşu mevcut `ANA_MENU`.
+- Bugünkü satır listesi ve `GORSEL_KAT` kalkar; `SaldiriGorseli` aynen kullanılır (kilitli çizim için
+  `kilitli: bool` eklenir).
+
+### 20.4 Claude'un kararları
+- Fırtına 30. saniyede girer.
+- Bir hızda görmek alt kademeleri de açar; bölümde ulaşılan kademe de "görülmüş" sayılır.
+- Kilitli saldırının adı görünür (oyuncu neyin geleceğini bilsin); "Pek yakında" 3 kart.
+- Eski kayıtlar sıfırdan başlar; Yağmur ve Kıskaç ilk saniyelerde geldiği için ilk oyunda açılır.
+  Test sürümündeki "Test: 130 sn" kısayolu aynı kuralla 3. kademeye kadar açar (ayrı hile yok).
+- Bitiş/pause'dan "Bölümler" o saldırının sayfasına döner (yeniden denemek kolay olsun).
+
+### 20.5 Testler
+- Birim: `Kayit.saldiri_gordu` (yükseltir, düşürmez, yeni açılışta true, kaydet/yükle); `kademe_acik`;
+  `Saldirilar.SIRA` LISTE'deki her adı bir kez içerir; dizinin odak sınırları; kilitli ve "Pek yakında"
+  kartı sayfa açmaz.
+- Duman: Bölümler → odak Yağmur → kaydır → Fırtına → sayfa → açık kademe → bölüm başlar; kilitli
+  kademe basılmaz; geri tuşu sayfa → dizi → ana menü; ana oyunda saldırı başlayınca kayıt; bölümde
+  kutu "–"; bitişte "Bölümler" o saldırının sayfasını açar.
+
+### 20.6 İlerleme
+- [x] Tasarım onayı (2026-12-07, "Onaylıyorum, başla")
+- [x] Kayıt ve sıra (2026-12-07): `Kayit.gorulen`, `saldiri_gordu`; `Saldirilar.SIRA`; Fırtına 30 sn.
+- [x] Bölümde kutuda "–" (2026-12-07).
+- [x] Saldırı dizisi ve sayfası (2026-12-07): kaydırma/dokunma ekranın kendi `_input`'unda (butonlar
+  dokunuşu yutmasın, oyunun algılayıcısıyla çift sayılmasın); ok tuşları `_yon_girdisi`'nden (sağ ok
+  = sonraki). Bitiş/pause'dan "Bölümler" o saldırının sayfasını açar; aynı oturumda dizi son odakta açılır.
+- [ ] Tablette deneme (kullanıcı).

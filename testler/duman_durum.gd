@@ -38,12 +38,14 @@ func _calistir() -> void:
 	_guvenli_alan_boyut_degismeden_guncellenir()
 	if sahne.has_method("bolumu_baslat"):
 		_bolumler_ekrani_ve_geri_tusu()
-		_bolumler_satirlarinda_gorsel()
-		_bolum_dugmesi_bolumu_baslatir()
+		await _bolumler_dizisi()
+		await _bolumler_kaydirma_dokunusla()
+		_saldiri_sayfasi_kademeler()
 		await _bolum_vurulunca_biter_ve_bu_hizdan_tekrar()
 		await _bolumde_pause_menu_bolumlere_doner()
 		await _kademede_hak_verilir()
 		_bolumden_sonra_ana_oyun_temiz()
+		_ana_oyunda_gorulen_saldiri_acilir()
 		await _bolum_bitince_geri_tusu()
 	else:
 		_dogrula(false, "oyunda bölüm modu yok (bolumu_baslat)")
@@ -81,7 +83,7 @@ func _calistir() -> void:
 	await _sayimda_notalar()
 	await _yeni_rekorda_ses()
 	await _tema_degisince_kutu_yeniden_cizilir()
-	_bolumde_kutu_bolum_adi()
+	_bolumde_kutu_tire()
 	await _ana_oyunda_60_snde_kademe_2()
 	_tekrarda_hiz_oku_sifirlanir()
 	root.get_node("Ses").acik_ayarla(false)  # Çıkışta çalan ses akışı kalmasın (başsızda sızıntı uyarısı).
@@ -257,21 +259,6 @@ func _guvenli_alan_boyut_degismeden_guncellenir() -> void:
 
 # --- Bölümler (PLAN.md §14) ---
 
-# Her satırın başında o saldırının resmi (PLAN.md §19.5).
-func _bolumler_satirlarinda_gorsel() -> void:
-	sahne.ana_menuye_don()
-	sahne.bolumler_ekranini_ac()
-	var satirlar: Array = sahne.bolumler_ekrani.liste.get_children()
-	_dogrula(satirlar.size() == Saldirilar.LISTE.size(), "her saldırıya bir satır, %d" % satirlar.size())
-	for i in mini(satirlar.size(), Saldirilar.LISTE.size()):
-		var gorsel = satirlar[i].get_child(0)
-		var ad: String = Saldirilar.LISTE[i]["ad"]
-		_dogrula(gorsel.get_script() != null and gorsel.get_script().resource_path == "res://arayuz/saldiri_gorseli.gd" and gorsel.ad == ad, "%s satırının ilk çocuğu onun resmi olmalı" % ad)
-		_dogrula(gorsel.custom_minimum_size.x > 0.0 and is_equal_approx(gorsel.custom_minimum_size.x, gorsel.custom_minimum_size.y),
-			"%s resmi kare ve boyutlu olmalı" % ad)
-	sahne.ana_menuye_don()
-
-
 func _bolumler_ekrani_ve_geri_tusu() -> void:
 	sahne.ana_menuye_don()
 	sahne.bolumler_ekranini_ac()
@@ -284,17 +271,99 @@ func _bolumler_ekrani_ve_geri_tusu() -> void:
 	_dogrula(not sahne.bolumler_ekrani.visible, "ana menüye dönünce Bölümler ekranı gizlenmeli")
 
 
-func _bolum_dugmesi_bolumu_baslatir() -> void:
+# Saldırı dizisi (PLAN.md §20): odak Yağmur'da başlar, ok tuşu ve yan karta dokunuş kaydırır; kilitli ve
+# "Pek yakında" kartı sayfa açmaz; açık karta dokunmak sayfayı açar; geri tuşu sayfa → dizi → ana menü.
+func _bolumler_dizisi() -> void:
+	kayit.gorulen = {"YAGMUR": 2}
+	sahne.ana_menuye_don()
 	sahne.bolumler_ekranini_ac()
-	var buton: Button = sahne.bolumler_ekrani.kademe_butonu("GIRDAP", 2)
-	_dogrula(buton != null, "Girdap'ın 3. kademe butonu olmalı")
-	if buton == null:
-		return
-	buton.pressed.emit()
+	var b = sahne.bolumler_ekrani
+	_dogrula(b.odak == 0 and not b.sayfa_acik, "Bölümler dizide, Yağmur'da açılmalı (odak %d)" % b.odak)
+	b.kaydir(-1)
+	_dogrula(b.odak == 0, "ilk kartın solu yok")
+	sahne._yon_girdisi(Yon.SAG)
+	_dogrula(b.odak == 1, "sağ ok sonraki saldırıya geçmeli, odak %d" % b.odak)
+	await create_timer(b.KAYMA_SURESI + 0.1).timeout
+	b.dokun(b.kart_merkezi(1))
+	_dogrula(not b.sayfa_acik, "kilitli Fırtına sayfa açmamalı")
+	b.dokun(b.kart_merkezi(0))  # Yandaki karta dokunmak onu ortaya getirir.
+	_dogrula(b.odak == 0 and not b.sayfa_acik, "yan karta dokunmak odağı kaydırmalı, sayfa açmamalı")
+	await create_timer(b.KAYMA_SURESI + 0.1).timeout
+	b.dokun(b.kart_merkezi(0))
+	_dogrula(b.sayfa_acik and b.sayfa_adi == "YAGMUR", "açık Yağmur'a dokununca sayfası açılmalı")
+	b.kaydir(1)
+	_dogrula(b.odak == 0, "sayfa açıkken dizi kaymamalı")
+	sahne._geri_tusu()
+	_dogrula(sahne.durum == Durum.BOLUMLER and not b.sayfa_acik and b.odak == 0, "geri tuşu sayfadan diziye dönmeli")
+	for i in 20:
+		b.kaydir(1)
+	var son: int = b.kart_adlari().size() - 1
+	_dogrula(b.odak == son, "son karta kadar gidilmeli, odak %d" % b.odak)
+	await create_timer(b.KAYMA_SURESI + 0.1).timeout
+	b.dokun(b.kart_merkezi(son))
+	_dogrula(not b.sayfa_acik, "'Pek yakında' sayfa açmamalı")
+	b.ana_menu_butonu.pressed.emit()
+	_dogrula(sahne.durum == Durum.MENU and sahne.ana_menu.visible, "Ana menü tuşu ana menüye dönmeli")
+	sahne.bolumler_ekranini_ac()
+	_dogrula(b.odak == son, "aynı oturumda Bölümler son odakta açılmalı")
+	b.odak_ayarla(0)
+	sahne.ana_menuye_don()
+
+
+# Parmakla kaydırma ekranın kendisinde: bir kaydırma tek kart; oyunun algılayıcısı ikinci kez saymaz.
+func _bolumler_kaydirma_dokunusla() -> void:
+	sahne.bolumler_ekranini_ac()
+	var b = sahne.bolumler_ekrani
+	var bas: Vector2 = b.kart_merkezi(0)
+	var bit := bas - Vector2(b.size.y * 0.3, 0.0)
+	for olay in [_dokunus_olayi(bas, true), _surukle(bas.lerp(bit, 0.5)), _surukle(bit), _dokunus_olayi(bit, false)]:
+		Input.parse_input_event(olay)
+		await process_frame
+	await process_frame
+	_dogrula(b.odak == 1, "sola kaydırma tek kart ilerletmeli, odak %d" % b.odak)
+	sahne.ana_menuye_don()
+	b.odak_ayarla(0)
+
+
+func _dokunus_olayi(konum: Vector2, basili: bool) -> InputEventScreenTouch:
+	var olay := InputEventScreenTouch.new()
+	olay.position = konum
+	olay.pressed = basili
+	return olay
+
+
+func _surukle(konum: Vector2) -> InputEventScreenDrag:
+	var olay := InputEventScreenDrag.new()
+	olay.position = konum
+	return olay
+
+
+# Saldırı sayfası: görülmemiş kademe basılmaz; açık kademe bölümü o kademeden başlatır.
+func _saldiri_sayfasi_kademeler() -> void:
+	kayit.gorulen = {"GIRDAP": 3}
+	sahne.bolumler_ekranini_ac("GIRDAP")
+	var b = sahne.bolumler_ekrani
+	_dogrula(b.sayfa_acik and b.sayfa_adi == "GIRDAP", "saldırı adıyla açılınca sayfası açık olmalı")
+	_dogrula(b.geri_butonu.visible and b.ana_menu_butonu.visible, "sayfada Geri ve Ana menü tuşları olmalı")
+	_dogrula(not b.kademe_butonu(2).disabled and b.kademe_butonu(3).disabled, "3. kademe açık, 4. kilitli olmalı")
+	b.geri_butonu.pressed.emit()
+	_dogrula(not b.sayfa_acik and b.kart_adlari()[b.odak] == "GIRDAP", "Geri diziye, Girdap'ta dönmeli")
+	sahne.bolumler_ekranini_ac("GIRDAP")
+	b.kademe_butonu(2).pressed.emit()
 	_dogrula(sahne.durum == Durum.OYUN, "kademe butonu bölümü başlatmalı, durum %d" % sahne.durum)
 	_dogrula(sahne.bolum_adi == "GIRDAP" and sahne.bolum_kademe == 2, "Girdap 3. kademeden başlamalı")
-	_dogrula(not sahne.bolumler_ekrani.visible, "bölüm başlayınca Bölümler ekranı gizlenmeli")
+	_dogrula(not b.visible, "bölüm başlayınca Bölümler ekranı gizlenmeli")
 	_dogrula(sahne.uretici.akis is BolumAkisi, "bölümde ok üretici bölüm akışını kullanmalı")
+
+
+# Ana oyunda başlayan saldırı Bölümler'de o hıza kadar açılır (PLAN.md §20).
+func _ana_oyunda_gorulen_saldiri_acilir() -> void:
+	kayit.gorulen = {}
+	sahne.oyunu_baslat(130.0)
+	sahne.uretici.saldiri_basladi.emit("ALDATMACA")
+	_dogrula(kayit.kademe_acik("ALDATMACA", 3) and not kayit.kademe_acik("ALDATMACA", 4),
+		"130. sn'de görülen saldırı 3. kademeye kadar açılmalı, %s" % [kayit.gorulen])
+	sahne.ana_menuye_don()
 
 
 func _bolum_vurulunca_biter_ve_bu_hizdan_tekrar() -> void:
@@ -322,6 +391,7 @@ func _bolumde_pause_menu_bolumlere_doner() -> void:
 	_dogrula(is_equal_approx(sahne.bolum_akisi._sayac, sayac), "duraklamada bölüm akışı ilerlememeli")
 	sahne.pause_ekrani.menu_istendi.emit()
 	_dogrula(sahne.durum == Durum.BOLUMLER and sahne.bolumler_ekrani.visible, "bölümde pause → Menü Bölümler ekranına dönmeli")
+	_dogrula(sahne.bolumler_ekrani.sayfa_acik and sahne.bolumler_ekrani.sayfa_adi == "YAGMUR", "o saldırının sayfası açılmalı")
 
 
 func _kademede_hak_verilir() -> void:
@@ -915,15 +985,12 @@ func _tema_degisince_kutu_yeniden_cizilir() -> void:
 	await process_frame
 
 
-# Bölümde kutunun üst satırı bölümün adı; "Hız" yazısı yok.
-func _bolumde_kutu_bolum_adi() -> void:
+# Bölümde kutuda bölüm adı yok: rekor ve skor yerinde "–" (kullanıcı, PLAN.md §20).
+func _bolumde_kutu_tire() -> void:
 	sahne.bolumu_baslat("GIRDAP", 1)
 	var kutu = sahne.hud.skor_kutusu
-	var yazi: String = kutu.bolum_etiketi.text
-	_dogrula(kutu.bolumde and kutu.bolum_etiketi.visible and not kutu.skor_etiketi.visible,
-		"bölümde kutu bölüm adını göstermeli")
-	_dogrula(yazi == sahne.tr("SALDIRI_GIRDAP") and not yazi.contains("/"),
-		"bölüm yazısı yalnızca bölümün adı olmalı, '%s' geldi" % yazi)
+	_dogrula(kutu.bolumde and kutu.skor_etiketi.text == "–" and kutu.rekor_etiketi.text == "–"
+		and kutu.skor_etiketi.visible and kutu.rekor_etiketi.visible, "bölümde kutuda iki \"–\" olmalı")
 	sahne.oyunu_baslat()
 	_dogrula(not kutu.bolumde and kutu.skor_etiketi.visible, "ana oyunda kutu skoru göstermeli")
 
