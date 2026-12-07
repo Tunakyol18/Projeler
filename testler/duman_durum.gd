@@ -7,6 +7,7 @@ extends SceneTree
 var sahne: Node
 var kayit: Node
 var hatalar: Array[String] = []
+var sesler: Array[String] = []  # Ses.calindi ile çalınan dosyaların kısa adları (PLAN.md §18).
 
 
 func _initialize() -> void:
@@ -18,6 +19,7 @@ func _initialize() -> void:
 		kayit.rekor = 0
 	sahne = load("res://sahneler/oyun.tscn").instantiate()
 	root.add_child(sahne)
+	root.get_node("Ses").calindi.connect(func(ad: String): sesler.append(ad))
 	_calistir.call_deferred()
 
 
@@ -44,6 +46,7 @@ func _calistir() -> void:
 		_dogrula(false, "oyunda bölüm modu yok (bolumu_baslat)")
 	await _kaybedince_tv_kapanir_sonra_sifirlanir()
 	_cift_dokunus_ayna_kalkanini_acar()
+	_ayna_acilinca_halka_kalir()
 	if sahne.has_method("ayarlari_ac"):
 		_ayarlar_ana_menuden_acilir_ve_geri_doner()
 		_ayarlar_duraklatmadan_acilir_geri_tusu_duraklatmaya_doner()
@@ -56,11 +59,22 @@ func _calistir() -> void:
 	await _menude_demo_oynar()
 	await _oyna_gecisle_baslar()
 	await _kaydirma_gecisle_baslar()
-	_dikeyde_alt_panel()
+	await _dikeyde_eski_duzen()
+	_ayarlar_ortada_pencere()
+	_bolumler_tam_ekran()
+	_dikeyde_pause_ortada_pencere()
 	await _geciste_geri_tusu()
 	_duraklatinca_sutun_acilir()
 	await _oyun_bitince_demoya_doner()
 	await _uzun_oyunda_dugum_artmaz()
+	_blokta_melodi_notasi()
+	_yeni_saldirida_akor_ilerler()
+	await _olumde_pad_soner()
+	await _tekrarda_melodi_ve_pad_bastan()
+	await _menude_demo_nota_calar()
+	_stil_degisince_pad_yeni_tiniya_gecer()
+	_girdap_okunda_ses()
+	root.get_node("Ses").acik_ayarla(false)  # Çıkışta çalan ses akışı kalmasın (başsızda sızıntı uyarısı).
 	await create_timer(0.7).timeout  # Bekleyen await'ler bitsin, çıkışta sızıntı kalmasın.
 	for h in hatalar:
 		print("  - " + h)
@@ -324,16 +338,20 @@ func _ayar_degisince_uygulanir_ve_kaydedilir() -> void:
 	_dogrula(tema.aktif == "siyah_beyaz" and kayit.tema == "siyah_beyaz", "tema seçilince uygulanıp kaydedilmeli")
 	ekran.ses_butonu(false).pressed.emit()
 	_dogrula(not ses.acik and not kayit.ses_acik, "ses kapatılınca kapanıp kaydedilmeli")
-	ekran.ok_sesi_butonu("savurma").pressed.emit()
-	_dogrula(ses.ok_sesi == "savurma" and kayit.ok_sesi == "savurma", "ok sesi seçilince uygulanıp kaydedilmeli")
+	ekran.ses_stili_butonu("fiziksel").pressed.emit()
+	_dogrula(ses.stil == "fiziksel" and kayit.ses_stili == "fiziksel", "ses stili seçilince uygulanıp kaydedilmeli")
+	ekran.arka_tini_butonu(false).pressed.emit()
+	_dogrula(not ses.arka_tini and not kayit.arka_tini, "arka tını kapatılınca kapanıp kaydedilmeli")
 	ekran.duzey_kaydirici.value = 40
 	_dogrula(is_equal_approx(ses.duzey, 0.4) and is_equal_approx(kayit.ses_duzeyi, 0.4), "ses düzeyi uygulanıp kaydedilmeli")
 	# Eski hale döndür (sonraki senaryolar ve gerçek oyun etkilenmesin).
 	ekran.tema_butonu("neon").pressed.emit()
 	ekran.ses_butonu(true).pressed.emit()
-	ekran.ok_sesi_butonu("ruzgar").pressed.emit()
+	ekran.ses_stili_butonu("neon").pressed.emit()
+	ekran.arka_tini_butonu(true).pressed.emit()
 	ekran.duzey_kaydirici.value = 100
-	_dogrula(tema.aktif == "neon" and ses.acik and ses.ok_sesi == "ruzgar", "ayarlar geri alınabilmeli")
+	_dogrula(tema.aktif == "neon" and ses.acik and ses.stil == "neon" and ses.arka_tini, "ayarlar geri alınabilmeli")
+	_dogrula(ses.pad_caliyor(), "ses ve arka tını geri açılınca menüde pad dönmeli")
 	sahne.ayarlar_ekrani.geri_butonu.pressed.emit()
 
 
@@ -450,14 +468,52 @@ func _kaydirma_gecisle_baslar() -> void:
 	sahne.ana_menuye_don()
 
 
-func _dikeyde_alt_panel() -> void:
+# Dikeyde eski düzen (PLAN.md §17.9): sütun yok, Bölümler ve Ayarlar sağ altta, logo yok.
+func _dikeyde_eski_duzen() -> void:
 	sahne.ana_menuye_don()
+	_dogrula(not sahne.ana_menu.has_node("Sutun/Icerik/Logo"), "ana menüde logo olmamalı")
 	var dikey := Vector2(800, 1280)
 	sahne.ana_menu.yerlesimi_uygula(dikey)
-	var kutu: Rect2 = sahne.ana_menu.sutun.get_rect()
-	_dogrula(kutu.position.y > dikey.y * 0.5 and is_equal_approx(kutu.end.y, dikey.y),
-		"dikey ekranda menü sütunu alt kenarda olmalı, %s" % kutu)
+	await process_frame  # Konteyner dizilimi bir kare sonra oturur.
+	_dogrula(not sahne.ana_menu.sutun.visible, "dikeyde menü sütunu görünmemeli")
+	for buton: Button in [sahne.ana_menu.bolumler_butonu, sahne.ana_menu.ayarlar_butonu]:
+		var kutu := buton.get_global_rect()
+		_dogrula(buton.is_visible_in_tree(), "dikeyde %s görünmeli" % buton.name)
+		_dogrula(kutu.position.x > dikey.x * 0.5 and kutu.position.y > dikey.y * 0.75 and kutu.end.y <= dikey.y,
+			"dikeyde %s sağ altta olmalı, %s" % [buton.name, kutu])
 	sahne.ana_menu.yerlesimi_uygula(sahne.get_viewport_rect().size)
+	_dogrula(sahne.ana_menu.sutun.visible and sahne.ana_menu.oyna_butonu.is_visible_in_tree(), "yataya dönünce sütun geri gelmeli")
+
+
+# Ayarlar ana menüde yan sütun değil, ortada pencere; arkadaki menü düzeni değişmez.
+func _ayarlar_ortada_pencere() -> void:
+	sahne.ana_menuye_don()
+	var ekran: Vector2 = sahne.get_viewport_rect().size
+	var onceki: Transform2D = sahne.get_viewport().canvas_transform
+	sahne.ayarlari_ac()
+	var kutu: Rect2 = sahne.ayarlar_ekrani.sutun.get_rect()
+	_dogrula(kutu.size.is_equal_approx(Yerlesim.pencere(ekran).size), "ayarlar penceresi Yerlesim.pencere boyutunda olmalı, %s" % kutu)
+	_dogrula(sahne.get_viewport().canvas_transform.is_equal_approx(onceki), "ayarlar açılınca arkadaki düzen kaymamalı")
+	_dogrula(sahne.ana_menu.visible, "ayarlar penceresinin arkasında ana menü kalmalı")
+	sahne.ayarlari_kapat()
+
+
+# Bölümler tam ekran sayfa; arkada demo oynamaz.
+func _bolumler_tam_ekran() -> void:
+	sahne.bolumler_ekranini_ac()
+	var ekran: Vector2 = sahne.get_viewport_rect().size
+	_dogrula(sahne.bolumler_ekrani.sutun.get_rect().size.is_equal_approx(ekran), "Bölümler tam ekran olmalı, %s" % sahne.bolumler_ekrani.sutun.get_rect())
+	_dogrula(not sahne.uretici._calisiyor, "tam ekran Bölümler'in arkasında demo çalışmamalı")
+	sahne.ana_menuye_don()
+
+
+# Dikeyde duraklat menüsü de ortada pencere olur (alt panel yok).
+func _dikeyde_pause_ortada_pencere() -> void:
+	var dikey := Vector2(800, 1280)
+	sahne.pause_ekrani.yerlesimi_uygula(dikey)
+	var kutu: Rect2 = sahne.pause_ekrani.sutun.get_rect()
+	_dogrula(kutu.get_center().distance_to(dikey / 2.0) < 1.0, "dikeyde pause ortada olmalı, %s" % kutu)
+	sahne.pause_ekrani.yerlesimi_uygula(sahne.get_viewport_rect().size)
 
 
 func _geciste_geri_tusu() -> void:
@@ -619,3 +675,117 @@ func _cift_dokunus_ayna_kalkanini_acar() -> void:
 	_dokunus(nokta, false)
 	_dogrula(sahne.cifte.acik, "çift dokunuş ayna kalkanını açmalı")
 	sahne.ana_menuye_don()
+
+
+# --- Müzikal kalkan (PLAN.md §18) ---
+
+func _blokta_melodi_notasi() -> void:
+	sahne.oyunu_baslat()
+	sesler.clear()
+	sahne._blok_say()
+	sahne._blok_say()
+	_dogrula(sesler == ["nota_64", "nota_62"], "bloklar melodiyi sırayla çalmalı, %s geldi" % [sesler])
+	sahne.ana_menuye_don()
+
+
+func _yeni_saldirida_akor_ilerler() -> void:
+	sahne.oyunu_baslat()
+	sesler.clear()
+	sahne.uretici.saldiri_basladi.emit("KUSATMA")
+	_dogrula(sesler == ["pad_f"], "yeni saldırıda pad F akoruna geçmeli, %s geldi" % [sesler])
+	sahne.ana_menuye_don()
+	sesler.clear()
+	sahne.uretici.saldiri_basladi.emit("KUSATMA")  # Menüdeki demo akoru ilerletmez.
+	_dogrula(sesler.is_empty(), "menüde demo saldırısı akoru ilerletmemeli, %s geldi" % [sesler])
+
+
+func _olumde_pad_soner() -> void:
+	var ses = root.get_node("Ses")
+	sahne.oyunu_baslat()
+	sesler.clear()
+	sahne.oyunu_bitir()
+	_dogrula(sesler == ["olum_am"], "ölümde o anki akorun ölüm sesi çalmalı, %s geldi" % [sesler])
+	_dogrula(not ses.pad_caliyor(), "ölümde pad sönmeye başlamalı")
+	await create_timer(ses.OLUM_SONMESI + 0.05).timeout  # Bitiş ekranı (ve menü pad'i) 1,0 sn'de.
+	_dogrula(not ses._pad[0].playing and not ses._pad[1].playing, "ölümden sonra pad oynatıcıları durmuş olmalı")
+	await create_timer(1.0).timeout
+	_dogrula(sahne.bitis_ekrani.visible, "bitiş ekranı görünmeli")
+	_dogrula(ses.pad_caliyor() and ses.pad_seviyesi() < 1.0, "bitiş ekranında pad menü düzeyinde (kısık) dönmeli")
+	sahne.ana_menuye_don()
+
+
+# Review Focus 4: Tekrar melodiyi ve akoru baştan alır.
+func _tekrarda_melodi_ve_pad_bastan() -> void:
+	sahne.oyunu_baslat()
+	for i in 3:
+		sahne._blok_say()
+	sahne.uretici.saldiri_basladi.emit("KUSATMA")
+	sahne.oyunu_bitir()
+	await create_timer(2.0).timeout
+	sesler.clear()
+	sahne.bitis_ekrani.tekrar_istendi.emit()
+	sahne._blok_say()
+	_dogrula(sesler == ["pad_am", "nota_64"], "Tekrar'da pad Am'den, melodi baştan başlamalı, %s geldi" % [sesler])
+	_dogrula(is_equal_approx(root.get_node("Ses").pad_seviyesi(), 1.0), "oyunda pad tam düzeyde olmalı")
+	sahne.ana_menuye_don()
+
+
+# Kullanıcı (2026-12-07): menüdeki demoda kalbe gelen oklar da nota çalar; pad gibi kısık.
+func _menude_demo_nota_calar() -> void:
+	var ses = root.get_node("Ses")
+	sahne.ana_menuye_don()
+	sesler.clear()
+	Engine.time_scale = 4.0
+	await create_timer(3.0).timeout
+	Engine.time_scale = 1.0
+	_dogrula(sesler.any(func(ad): return ad.begins_with("nota_")), "menüdeki demo okları nota çalmalı, %s" % [sesler])
+	_dogrula(ses.son_nota_db() < -1.0, "menüde notalar kısık çalmalı, %.1f dB" % ses.son_nota_db())
+	_dogrula(ses.pad_caliyor() and ses.pad_seviyesi() < 1.0, "menüde pad kısık çalmalı")
+
+
+# Review Focus 3: duraklatmada stil değişince pad hemen yeni tınıya geçer.
+func _stil_degisince_pad_yeni_tiniya_gecer() -> void:
+	var ses = root.get_node("Ses")
+	sahne.oyunu_baslat()
+	sahne.duraklat()
+	sahne.pause_ekrani.ayarlar_butonu.pressed.emit()
+	sesler.clear()
+	sahne.ayarlar_ekrani.ses_stili_butonu("fiziksel").pressed.emit()
+	_dogrula(ses.stil == "fiziksel" and kayit.ses_stili == "fiziksel", "stil uygulanıp kaydedilmeli")
+	_dogrula(sesler == ["pad_am"] and ses.pad_dosyasi().begins_with("res://sesler/fiziksel/"),
+		"pad fiziksel tınıya geçmeli, %s / %s" % [sesler, ses.pad_dosyasi()])
+	sahne.ayarlar_ekrani.ses_stili_butonu("neon").pressed.emit()
+	sahne.ana_menuye_don()
+
+
+# Kullanıcı (2026-12-07): ayna kalkanı açılınca halka (yedek can) kalır ve bir oku yine yutar.
+func _ayna_acilinca_halka_kalir() -> void:
+	sahne.oyunu_baslat()
+	for i in CifteKalkan.GEREKEN_BLOK:
+		sahne._blok_say()
+	_dogrula(sahne.arena_cizim.halka_var and sahne.hud.cifte_kalkan_butonu.hazir, "40 blokta halka ve buton gelmeli")
+	sahne.cifte_kalkan_ac()
+	_dogrula(sahne.cifte.acik, "ayna açılmalı")
+	_dogrula(sahne.arena_cizim.halka_var, "ayna açılınca halka çizimde kalmalı")
+	_dogrula(not sahne.hud.cifte_kalkan_butonu.hazir, "ayna açılınca buton sönmeli")
+	sahne.ana_menuye_don()
+
+
+# Kullanıcı (2026-12-07): Girdap'ın sarmal oku doğarken akora uygun dönen bir ses; menü demosunda yok.
+func _girdap_okunda_ses() -> void:
+	sahne.oyunu_baslat()
+	sesler.clear()
+	sahne._ok_dogdu(_test_oku(OkYolu.SARMAL))
+	sahne._ok_dogdu(_test_oku(OkYolu.DUZ))
+	_dogrula(sesler == ["girdap_am"], "sarmal ok doğunca yalnızca girdap sesi çalmalı, %s geldi" % [sesler])
+	sahne.ana_menuye_don()
+	sesler.clear()
+	sahne._ok_dogdu(_test_oku(OkYolu.SARMAL))
+	_dogrula(sesler.is_empty(), "menü demosunda girdap sesi çalmamalı, %s geldi" % [sesler])
+	sahne.ana_menuye_don()
+
+
+func _test_oku(yol: int) -> Node:
+	var ok = load("res://scriptler/ok.gd").new()  # Ok sınıfı burada derlenmez (Tema autoload'u).
+	ok.yol = yol
+	return ok

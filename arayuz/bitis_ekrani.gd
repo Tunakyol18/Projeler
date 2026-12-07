@@ -1,8 +1,8 @@
 extends Control
 
-# Oyun Bitti ve bölüm sonu ekranı — C düzeni (PLAN.md §14, §17.4):
-# Sütun/panelde skor, rekor (ya da saldırı/ulaşılan hız), Tekrar ve Menü butonları;
-# solda/üstte demo yeniden oynar.
+# Oyun Bitti ve bölüm sonu ekranı (PLAN.md §14, §17.4, §17.9): yatayda sağ sütunda, dikeyde
+# ortada pencerede skor, rekor (ya da saldırı/ulaşılan hız), Tekrar ve Menü butonları;
+# arkada demo yeniden oynar.
 
 signal tekrar_istendi
 signal menu_istendi
@@ -59,8 +59,8 @@ func bolum_goster(saldiri_metni: String, kademe: int, tamam: bool) -> void:
 
 func yerlesimi_uygula(ekran: Vector2) -> void:
 	var m := Yerlesim.menu(ekran)
-	_temel_sutun = m["sutun"]
 	_yatay = m["yatay"]
+	_temel_sutun = m["sutun"] if _yatay else Yerlesim.pencere(ekran, Yerlesim.KUCUK_PENCERE_EN, Yerlesim.KUCUK_PENCERE_BOY)
 	sutun.position = _temel_sutun.position
 	sutun.size = _temel_sutun.size
 	_stil_uygula()
@@ -68,19 +68,22 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 
 func _stil_uygula() -> void:
 	var olcu := maxf(minf(_temel_sutun.size.x, _temel_sutun.size.y), 200.0)
-	ArayuzStil.sutun_stili(sutun, _yatay, _temel_sutun.size, 0.88, 0.09 if _yatay else 0.12, 0.05)
-	kutu.add_theme_constant_override("separation", int(olcu * (0.022 if _yatay else 0.014)))
+	if _yatay:
+		ArayuzStil.sutun_stili(sutun, true, _temel_sutun.size, 0.88, 0.09, 0.05)
+	else:
+		ArayuzStil.pencere_stili(sutun, _temel_sutun.size, 0.08, 0.05)
+	kutu.add_theme_constant_override("separation", int(olcu * 0.022))
 	butonlar.add_theme_constant_override("separation", int(olcu * 0.032))
-	bosluk.custom_minimum_size = Vector2(0.0, olcu * (0.035 if _yatay else 0.015))
+	bosluk.custom_minimum_size = Vector2(0.0, olcu * 0.035)
 
-	ArayuzStil.yazi(baslik, int(clampf(olcu * (0.105 if _yatay else 0.085), 24.0, 54.0)), true)
+	ArayuzStil.yazi(baslik, int(clampf(olcu * 0.105, 24.0, 54.0)), true)
 	ArayuzStil.yazi(skor_basligi, int(clampf(olcu * 0.05, 15.0, 26.0)))
-	ArayuzStil.yazi(skor_degeri, int(clampf(olcu * (0.21 if _yatay else 0.165), 44.0, 108.0)), true)
+	ArayuzStil.yazi(skor_degeri, int(clampf(olcu * 0.21, 44.0, 108.0)), true)
 	ArayuzStil.yazi(rekor, int(clampf(olcu * 0.054, 16.0, 28.0)))
 	ArayuzStil.yazi(yeni_rekor, int(clampf(olcu * 0.062, 18.0, 32.0)), true, "vurgu")
 
-	var dugme_boy := int(clampf(olcu * (0.056 if _yatay else 0.048), 16.0, 28.0))
-	var dugme_min := Vector2(0.0, olcu * (0.13 if _yatay else 0.115))
+	var dugme_boy := int(clampf(olcu * 0.056, 16.0, 28.0))
+	var dugme_min := Vector2(0.0, olcu * 0.13)
 	tekrar_butonu.custom_minimum_size = dugme_min
 	menu_butonu.custom_minimum_size = dugme_min
 	ArayuzStil.vurgulu_buton(tekrar_butonu, dugme_boy)

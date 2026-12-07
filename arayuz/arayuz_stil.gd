@@ -8,6 +8,8 @@ const TEPKI_OLCEK := 1.05
 const TEPKI_PARLAMA := 1.22
 const SUTUN_CIZGI := 2
 const KAYMA_SURESI := 0.22
+const PENCERE_KOSE := 0.035  # Pencere köşe yarıçapı / pencerenin kısa kenarı.
+const PENCERE_KARARTMA := 0.6  # Ayarlar penceresinin arkasındaki karartma.
 
 
 static func yazi(etiket: Label, boyut: int, kalin := false, renk_anahtari := "yazi") -> void:
@@ -73,6 +75,33 @@ static func sutun_stili(panel: PanelContainer, yatay: bool, boyut: Vector2, opak
 	kutu.content_margin_top = boyut.y * dikey_pay
 	kutu.content_margin_bottom = boyut.y * dikey_pay
 	panel.add_theme_stylebox_override("panel", kutu)
+
+
+# Ortada açılan pencere (PLAN.md §17.9): dört kenarı çizgili, köşeleri yuvarlak, opak.
+static func pencere_stili(panel: PanelContainer, boyut: Vector2, yatay_pay := 0.06, dikey_pay := 0.05) -> void:
+	var kutu := StyleBoxFlat.new()
+	kutu.bg_color = Tema.renk("arka_plan")
+	kutu.border_color = Tema.renk("kilavuz")
+	kutu.set_border_width_all(SUTUN_CIZGI)
+	kutu.set_corner_radius_all(int(minf(boyut.x, boyut.y) * PENCERE_KOSE))
+	kutu.content_margin_left = boyut.x * yatay_pay
+	kutu.content_margin_right = boyut.x * yatay_pay
+	kutu.content_margin_top = boyut.y * dikey_pay
+	kutu.content_margin_bottom = boyut.y * dikey_pay
+	panel.add_theme_stylebox_override("panel", kutu)
+
+
+# Tam ekran sayfa: opak, çizgisiz; içerik kısa kenara göre sınırlı enle ortalanır.
+static func sayfa_stili(panel: PanelContainer, ekran: Vector2, en_orani: float, dikey_pay := 0.05) -> float:
+	var kutu := StyleBoxFlat.new()
+	kutu.bg_color = Tema.renk("arka_plan")
+	var icerik_en := minf(ekran.x * 0.92, minf(ekran.x, ekran.y) * en_orani)
+	kutu.content_margin_left = (ekran.x - icerik_en) / 2.0
+	kutu.content_margin_right = (ekran.x - icerik_en) / 2.0
+	kutu.content_margin_top = ekran.y * dikey_pay
+	kutu.content_margin_bottom = ekran.y * dikey_pay
+	panel.add_theme_stylebox_override("panel", kutu)
+	return icerik_en
 
 
 # Sütun/panel açılırken dış kenardan içeri yumuşakça kayar ve belirir.

@@ -1,24 +1,61 @@
 extends Node
 
-# Ses efektleri. Kullanıcı kararı (2026-12-06): tüm ses dosyaları kaldırıldı; sesler daha
-# profesyonel bir çözümle yeniden yapılacak. Oyundaki Ses.cal("...") çağrıları ve ayarlar
-# (açık/kapalı, düzey, ok sesi; PLAN.md §16) yer tutucu olarak kalır: SESLER boşken hiçbir şey
-# çalmaz. Yeni ses eklemek için SESLER'e { "dosya", "perde", (isteğe bağlı) "hacim_db",
-# "oynama" } satırı yazmak yeter. Oynatıcı havuzu art arda gelen seslerin birbirini kesmemesi için.
+# Müzikal kalkan (PLAN.md §18): her blok sıralı melodinin bir notasını çalar, altta akoru taşıyan
+# yumuşak bir pad çalar, ayna/hak/ölüm anları o anki akordan gelir. Sesler araclar/ses_uret.py ile
+# önceden üretilmiştir (sesler/<stil>/<ad>.ogg); burada yalnızca çalınır.
+# - Notalar ve anlar NOTA_HAVUZU oynatıcılı havuzda çalar (yankı kuyrukları uzun); havuz dolunca
+#   en eski kesilir. Pad iki ayrı oynatıcıda çapraz geçer, havuzdan etkilenmez.
+# - Ayarlar: açık/kapalı ve düzey pad dahil her şeye uygulanır; stil (Fiziksel / Neon); arka tını
+#   (pad) ayrıca kapatılabilir. Menüde pad ve demo notaları MENU_PAD_DB kadar kısık.
+# - cal(ad): henüz sesi olmayan anlar (buton tıklaması, duyuru…) için yer tutucu; SESLER boşken
+#   hiçbir şey çalmaz.
 
-const HAVUZ_BOYUTU := 8
-const SESLER := {}
+signal calindi(ad: String)  # Çalınan her dosyanın kısa adı (ör. "nota_64", "pad_f").
 
-const OK_SESLERI := ["ruzgar", "savurma"]
+const STILLER: Array[String] = ["fiziksel", "neon"]
+const NOTA_HAVUZU := 16
+const PAD_GECIS := 1.2      # Akor/stil değişiminde eski pad'in sönmesi (sn).
+const PAD_ACILIS := 1.5     # Yeni pad'in açılması (sn).
+const OLUM_SONMESI := 0.9   # Ölümde pad'in sönmesi (sn).
+const MENU_PAD_DB := -8.0   # Menüde pad ve notalar daha kısık (kullanıcı isteği).
+const MENU_GECISI := 1.0    # Menü ↔ oyun pad düzeyi geçişi (sn).
 const SESSIZ_DB := -80.0
+const SESLER := {}
 
 var acik := true
 var duzey := 1.0
-var ok_sesi := "ruzgar"
+var stil := "neon"
+var arka_tini := true
+var muzik := Muzik.new()
 
-var _oynaticilar: Array[AudioStreamPlayer] = []
-var _akislar := {}
+var _notalar: Array[AudioStreamPlayer] = []
 var _en_eski := 0
+var _pad: Array[AudioStreamPlayer] = []
+var _pad_zarf: Array[float] = [0.0, 0.0]
+var _pad_tweenleri: Array[Tween] = [null, null]
+var _pad_etkin := 0          # O an çalan (ya da açılan) pad oynatıcısı.
+var _pad_dosya := ""         # Etkin pad'in dosyası.
+var _pad_istendi := false    # Ses kapatılıp açılınca pad geri gelsin mi?
+var _pad_seviye := 1.0       # O anki menü/oyun seviyesi (geçiş sırasında arada).
+var _hedef_seviye := 1.0     # Menüde db_to_linear(MENU_PAD_DB), oyunda 1.
+var _seviye_tweeni: Tween
+var _son_dosya := ""
+var _son_nota_db := 0.0
+var _akislar := {}
+
+
+# Oynatıcılar _init'te kurulur: mantık (melodi, akor, pad durumu, calindi) ağaçta olmadan da çalışır
+# ve test edilebilir; gerçek çalma (play) yalnızca ağaçtayken olur.
+func _init() -> void:
+	for i in NOTA_HAVUZU:
+		var oynatici := AudioStreamPlayer.new()
+		add_child(oynatici)
+		_notalar.append(oynatici)
+	for i in 2:
+		var oynatici := AudioStreamPlayer.new()
+		oynatici.volume_db = SESSIZ_DB
+		add_child(oynatici)
+		_pad.append(oynatici)
 
 
 func _ready() -> void:
@@ -26,35 +63,230 @@ func _ready() -> void:
 	if kayit != null:
 		acik = kayit.ses_acik
 		duzey = kayit.ses_duzeyi
-		ok_sesi = kayit.ok_sesi
-	for i in HAVUZ_BOYUTU:
-		var oynatici := AudioStreamPlayer.new()
-		add_child(oynatici)
-		_oynaticilar.append(oynatici)
-	for ad in SESLER:
-		_akislar[ad] = load(SESLER[ad]["dosya"])
+		stil = kayit.ses_stili
+		arka_tini = kayit.arka_tini
 
 
-func cal(ad: String) -> void:
-	if not acik or not _akislar.has(ad) or _oynaticilar.is_empty():
+# --- Melodi ve anlar ---
+
+func blok() -> void:
+	if acik:
+		_cal("nota_%d" % muzik.blok_notasi())
+
+
+# an: "ayna_ac", "ayna_kir", "hak", "olum" — o anki akorla.
+func an_cal(an: String) -> void:
+	_cal("%s_%s" % [an, muzik.akor_adi()])
+
+
+# Yeni koşu / bölüm: melodi ve akor baştan, pad tam düzeyde.
+func kosu_basladi() -> void:
+	muzik.sifirla()
+	menu_modu(false)
+	pad_baslat()
+
+
+func saldiri_degisti() -> void:
+	muzik.akor_ilerlet()
+	pad_baslat()
+
+
+func _cal(ad: String) -> void:
+	if not acik or _notalar.is_empty():
+		return
+	var yol := dosya_yolu(stil, ad)
+	var akis := _akis(yol)
+	if akis == null:
 		return
 	var caliyor: Array[bool] = []
-	for oynatici in _oynaticilar:
+	for oynatici in _notalar:
 		caliyor.append(oynatici.playing)
 	var secilen := oynatici_sec(caliyor, _en_eski)
 	if caliyor[secilen]:
-		_en_eski = (_en_eski + 1) % _oynaticilar.size()
-	var oynatici := _oynaticilar[secilen]
-	oynatici.stream = _akislar[ad]
-	var tanim: Dictionary = SESLER[ad]
-	oynatici.pitch_scale = perde_sec(tanim["perde"], tanim.get("oynama", 0.0), randf())
-	oynatici.volume_db = hacim_hesapla(tanim.get("hacim_db", 0.0), duzey)
-	oynatici.play()
+		_en_eski = (_en_eski + 1) % _notalar.size()
+	var oynatici := _notalar[secilen]
+	oynatici.stream = akis
+	oynatici.volume_db = hacim_hesapla(linear_to_db(_hedef_seviye), duzey)
+	_son_nota_db = oynatici.volume_db
+	if is_inside_tree():
+		oynatici.play()
+	_son_dosya = yol
+	calindi.emit(ad)
 
 
-# Ok doğarken çalacak ses (ayarlarda seçilen).
-func ok_sesi_adi() -> String:
-	return "fiyuv_" + ok_sesi
+# --- Pad ---
+
+# O anki akorun pad'ini açar; aynı pad zaten çalıyorsa dokunmaz, başka pad çalıyorsa çapraz geçer.
+func pad_baslat() -> void:
+	_pad_istendi = true
+	if not acik or not arka_tini or _pad.is_empty():
+		return
+	var ad := "pad_" + muzik.akor_adi()
+	var yol := dosya_yolu(stil, ad)
+	if yol == _pad_dosya:
+		return
+	var akis := _akis(yol)
+	if akis == null:
+		return
+	if akis is AudioStreamOggVorbis:
+		akis.loop = true
+	if _pad_dosya != "" or _pad[_pad_etkin].playing:  # Çalan ya da sönmekte olan: öbür oynatıcıya geç.
+		if _pad_dosya != "":
+			_pad_zarf_tweeni(_pad_etkin, 0.0, PAD_GECIS)
+		_pad_etkin = 1 - _pad_etkin
+	_pad_dosya = yol
+	var oynatici := _pad[_pad_etkin]
+	oynatici.stream = akis
+	_pad_zarf[_pad_etkin] = 0.0
+	_pad_sesi_guncelle()
+	if is_inside_tree():
+		oynatici.play()
+	_pad_zarf_tweeni(_pad_etkin, 1.0, PAD_ACILIS)
+	calindi.emit(ad)
+
+
+func pad_sustur(sure: float) -> void:
+	_pad_istendi = false
+	_pad_dosya = ""
+	for i in _pad.size():
+		if sure <= 0.0:
+			_pad_durdur(i)
+		elif _pad[i].playing:
+			_pad_zarf_tweeni(i, 0.0, sure)
+
+
+# Bir pad etkin mi (açılıyor ya da çalıyor; sönmekte olan sayılmaz).
+func pad_caliyor() -> bool:
+	return _pad_dosya != ""
+
+
+# Menüde pad MENU_PAD_DB kadar kısık; oyuna geçince MENU_GECISI sn'de tam düzeye çıkar.
+func menu_modu(menude: bool) -> void:
+	var hedef := db_to_linear(MENU_PAD_DB) if menude else 1.0
+	_hedef_seviye = hedef
+	if _seviye_tweeni:
+		_seviye_tweeni.kill()
+	if not is_inside_tree() or not _pad[_pad_etkin].playing:
+		_pad_seviye = hedef
+		_pad_sesi_guncelle()
+		return
+	_seviye_tweeni = create_tween()
+	_seviye_tweeni.tween_method(func(v: float):
+		_pad_seviye = v
+		_pad_sesi_guncelle(), _pad_seviye, hedef, MENU_GECISI)
+
+
+# Menü/oyun seviyesinin hedefi (geçiş sürerken de).
+func pad_seviyesi() -> float:
+	return _hedef_seviye
+
+
+func pad_dosyasi() -> String:
+	return _pad_dosya
+
+
+func _pad_zarf_tweeni(i: int, hedef: float, sure: float) -> void:
+	if _pad_tweenleri[i]:
+		_pad_tweenleri[i].kill()
+	if not is_inside_tree():
+		_pad_zarf[i] = hedef
+		if hedef <= 0.0:
+			_pad_durdur(i)
+		return
+	var tw := create_tween()
+	tw.tween_method(func(v: float):
+		_pad_zarf[i] = v
+		_pad_sesi_guncelle(), _pad_zarf[i], hedef, sure)
+	if hedef <= 0.0:
+		tw.tween_callback(_pad_durdur.bind(i))
+	_pad_tweenleri[i] = tw
+
+
+func _pad_durdur(i: int) -> void:
+	if _pad_tweenleri[i]:
+		_pad_tweenleri[i].kill()
+		_pad_tweenleri[i] = null
+	_pad_zarf[i] = 0.0
+	_pad[i].stop()
+	_pad_sesi_guncelle()
+
+
+# Pad düzeyi = zarf × menü seviyesi × ayardaki düzey (karesi, hacim_hesapla ile aynı algı).
+func _pad_sesi_guncelle() -> void:
+	for i in _pad.size():
+		var dogrusal := _pad_zarf[i] * _pad_seviye * duzey * duzey
+		_pad[i].volume_db = maxf(linear_to_db(dogrusal), SESSIZ_DB) if dogrusal > 0.0 else SESSIZ_DB
+
+
+# --- Ayarlar ---
+
+func acik_ayarla(yeni: bool) -> void:
+	acik = yeni
+	if not acik:
+		for oynatici in _notalar:
+			oynatici.stop()
+		_pad_kes()
+	elif _pad_istendi:
+		pad_baslat()
+
+
+func arka_tini_ayarla(yeni: bool) -> void:
+	arka_tini = yeni
+	if not arka_tini:
+		_pad_kes()
+	elif _pad_istendi:
+		pad_baslat()
+
+
+# Pad'i hemen susturur ama istenmiş olduğunu unutmaz (ayar geri açılınca döner).
+func _pad_kes() -> void:
+	var istendi := _pad_istendi
+	pad_sustur(0.0)
+	_pad_istendi = istendi
+
+
+func duzey_ayarla(yeni: float) -> void:
+	duzey = clampf(yeni, 0.0, 1.0)
+	_pad_sesi_guncelle()
+
+
+# Stil değişince çalan pad hemen yeni tınıya geçer (melodi sırası bozulmaz).
+func stil_sec(yeni: String) -> void:
+	if not yeni in STILLER or yeni == stil:
+		return
+	stil = yeni
+	if _pad_istendi:
+		pad_baslat()
+
+
+# --- Yer tutucu ve yardımcılar ---
+
+func cal(ad: String) -> void:
+	if not acik or not SESLER.has(ad):
+		return
+	_cal(ad)
+
+
+func son_dosya() -> String:
+	return _son_dosya
+
+
+func son_nota_db() -> float:
+	return _son_nota_db
+
+
+func nota_oynatici_sayisi() -> int:
+	return _notalar.size()
+
+
+func _akis(yol: String) -> AudioStream:
+	if not _akislar.has(yol):
+		_akislar[yol] = load(yol) if ResourceLoader.exists(yol) else null
+	return _akislar[yol]
+
+
+static func dosya_yolu(stil_: String, ad: String) -> String:
+	return "res://sesler/%s/%s.ogg" % [stil_, ad]
 
 
 # Sesin kendi hacmi + ayardaki düzey. Düzey algıya uygun olsun diye karesiyle uygulanır.

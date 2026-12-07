@@ -21,6 +21,7 @@ func test_40_blokta_hak() -> void:
 	dogrula(c.hak_var == false, "39 blokta hak olmamalı")
 	dogrula(c.blok_kaydet() == true, "40. blokta hak gelmeli")
 	dogrula(c.hak_var == true, "40 blokta hak olmalı")
+	dogrula(c.halka_var == true, "40 blokta halka da gelmeli")
 
 
 func test_hak_varken_sayac_durur() -> void:
@@ -44,6 +45,8 @@ func test_ac() -> void:
 	dogrula(c.ac() == true, "hak varken açılmalı")
 	dogrula(c.acik == true, "açılınca açık olmalı")
 	dogrula(c.hak_var == false, "açılınca hak gitmeli")
+	# Kullanıcı (2026-12-07, tablet): ayna açılınca halka (yedek can) kalsın.
+	dogrula(c.halka_var == true, "açılınca halka kalmalı")
 	dogrula(c.sayac == 0, "açılınca sayaç 0 olmalı")
 	# Kullanıcı (2026-12-06, tablet): ayna kalkanının ok toleransı uzatıldı (3 → 6 ok, 5 → 8 sn).
 	dogrula(is_equal_approx(c.kalan_sure, 8.0), "açılınca kalan süre 8 sn olmalı")
@@ -76,13 +79,14 @@ func test_alti_karsi_blokta_kapanir() -> void:
 	dogrula(c.acik == false, "6 karşı bloktan sonra kapalı olmalı")
 
 
-func test_acikken_hak_yok() -> void:
+func test_acikken_halka_vurusu_yutar() -> void:
 	var c = _kalkan()
 	if c == null:
 		return
 	_hak_kazandir(c)
 	c.ac()
-	dogrula(c.hakki_kullan() == false, "açıkken vuruşu yutacak hak olmamalı")
+	dogrula(c.hakki_kullan() == true, "ayna açıkken üçüncü taraftan gelen oku halka yutmalı")
+	dogrula(c.halka_var == false and c.acik, "yutunca halka gitmeli, ayna açık kalmalı")
 
 
 func test_acikken_bloklar_yeni_hakka_sayar() -> void:
@@ -94,6 +98,7 @@ func test_acikken_bloklar_yeni_hakka_sayar() -> void:
 	for i in 39:
 		c.blok_kaydet()
 	dogrula(c.blok_kaydet() == true, "açıldıktan sonra 40. blokta yeni hak gelmeli")
+	dogrula(c.hak_var and c.halka_var, "yeni hakla ayna hakkı dolmalı, halka durmalı")
 
 
 func test_hak_vurusu_yutar() -> void:
@@ -101,9 +106,11 @@ func test_hak_vurusu_yutar() -> void:
 	if c == null:
 		return
 	_hak_kazandir(c)
-	dogrula(c.hakki_kullan() == true, "hak varken vuruşu yutmalı")
-	dogrula(c.hak_var == false, "yuttuktan sonra hak gitmeli")
-	dogrula(c.hakki_kullan() == false, "hak yokken yutmamalı")
+	dogrula(c.hakki_kullan() == true, "halka varken vuruşu yutmalı")
+	dogrula(c.halka_var == false, "yuttuktan sonra halka gitmeli")
+	dogrula(c.hak_var == true, "halka kırılınca ayna hakkı kalmalı")
+	dogrula(c.hakki_kullan() == false, "halka yokken yutmamalı")
 	for i in 39:
 		c.blok_kaydet()
-	dogrula(c.blok_kaydet() == true, "yuttuktan sonra 40. blokta yeni hak gelmeli")
+	dogrula(c.blok_kaydet() == true, "yuttuktan sonra 40. blokta halka geri gelmeli")
+	dogrula(c.halka_var == true, "40 blokta halka dolmalı")

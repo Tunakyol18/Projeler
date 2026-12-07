@@ -1,0 +1,419 @@
+# Müzikal kalkan sesleri (PLAN.md §18): kullanıcının onayladığı deneme sayfasının
+# (build/ses_deneme/muzikal.html) WebAudio ses grafiğinin birebir karşılığı. Her ses bir kez
+# çizilir ve sesler/<stil>/ altına Vorbis .ogg olarak yazılır; oyun yalnızca çalar.
+#
+#   python araclar/ses_uret.py            → 54 dosya + build/ses_deneme/kosu_<stil>.wav
+#   python araclar/ses_uret.py --denetle  → dosyaları denetler
+#
+# Sayfadaki ana kanal kazancı (0,8) dosyalara işlenir; sıkıştırıcı işlenmez: oyunda Master
+# kanalındaki sıkıştırıcı, karşılaştırma sayfasında aynı WebAudio sıkıştırıcısı uygulanır.
+import os
+import sys
+
+import numpy as np
+import soundfile as sf
+from scipy.signal import fftconvolve, lfilter
+
+KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CIKIS = os.path.join(KOK, "sesler")
+DENEME = os.path.join(KOK, "build", "ses_deneme")
+SR = 44100
+STILLER = ["fiziksel", "neon"]
+
+# --- Sayfadaki müzik verisi (aynen) ---
+AKORLAR = {  # La minör i – VI – III – VII
+    "am": {"asagi": 57, "sol": 60, "sag": 64, "yukari": 69},
+    "f": {"asagi": 53, "sol": 57, "sag": 60, "yukari": 65},
+    "c": {"asagi": 55, "sol": 60, "sag": 64, "yukari": 67},
+    "g": {"asagi": 55, "sol": 59, "sag": 62, "yukari": 67},
+}
+AKOR_SIRASI = ["am", "f", "c", "g"]
+MELODI = [m - 12 for m in [76, 74, 72, 71, 69, 72, 76, 81, 79, 76, 72, 74, 76, 72, 71, 69]]
+ANLAR = ["ayna_ac", "ayna_kir", "hak", "olum", "girdap"]
+
+YANKI_SURESI = 2.6
+YANKI_DUZEYI = 0.32
+PAD_SURESI = 8.0      # Döngü uzunluğu (sn).
+PAD_DIKIS = 1.0       # Döngü sonunun başa çapraz geçişi (sn).
+PAD_ON_SURE = 4.0     # Yankı oturana kadar atılan baş kısım (sn).
+KIRPMA_DB = -60.0
+ANA_KAZANC = 0.8   # Sayfadaki ana kanal kazancı.
+GIRDAP_SURESI = 0.9   # Girdap rüzgârı (sn): okun uzaktaki yarım turu kadar.
+
+
+def midi_hz(m):
+    return 440.0 * 2.0 ** ((m - 69) / 12.0)
+
+
+# --- WebAudio karşılıkları ---
+class Zarf:
+    """AudioParam olay listesi: setValueAtTime, linearRamp, exponentialRamp (spec'teki gibi)."""
+
+    def __init__(self, baslangic=0.0):
+        self.olaylar = [("set", 0.0, baslangic)]
+
+    def set(self, t, v):
+        self.olaylar.append(("set", t, v)); return self
+
+    def lin(self, t, v):
+        self.olaylar.append(("lin", t, v)); return self
+
+    def exp(self, t, v):
+        self.olaylar.append(("exp", t, v)); return self
+
+    def ornekle(self, n):
+        t = np.arange(n) / SR
+        y = np.empty(n)
+        y[:] = self.olaylar[0][2]
+        onceki_t, onceki_v = 0.0, self.olaylar[0][2]
+        for tur, et, ev in self.olaylar[1:]:
+            if tur == "set":
+                y[t >= et] = ev
+            else:
+                aralik = (t >= onceki_t) & (t < et)
+                oran = (t[aralik] - onceki_t) / max(et - onceki_t, 1e-12)
+                if tur == "lin":
+                    y[aralik] = onceki_v + (ev - onceki_v) * oran
+                else:
+                    y[aralik] = onceki_v * (ev / onceki_v) ** oran
+                y[t >= et] = ev
+            onceki_t, onceki_v = et, ev
+        return y
+
+
+_TABLOLAR = {}
+
+
+def osilator(tur, f, n, detune=0.0):
+    """Bant sınırlı dalga (WebAudio'daki gibi tepesi 1'e normalize), sıfır fazdan."""
+    f = f * 2.0 ** (detune / 1200.0)
+    if tur == "sine":
+        return np.sin(2 * np.pi * f * np.arange(n) / SR)
+    harmonik = max(1, int((SR / 2) / f))
+    anahtar = (tur, harmonik)
+    if anahtar not in _TABLOLAR:
+        x = np.arange(4096) / 4096 * 2 * np.pi
+        d = np.zeros(4096)
+        for k in range(1, harmonik + 1):
+            if tur == "sawtooth":
+                d += ((-1) ** (k + 1)) * np.sin(k * x) / k
+            elif tur == "square" and k % 2:
+                d += np.sin(k * x) / k
+            elif tur == "triangle" and k % 2:
+                d += ((-1) ** ((k - 1) // 2)) * np.sin(k * x) / (k * k)
+        _TABLOLAR[anahtar] = d / np.abs(d).max()
+    tablo = _TABLOLAR[anahtar]
+    faz = (f * np.arange(n) / SR) % 1.0 * 4096
+    i = faz.astype(int)
+    kesir = faz - i
+    return tablo[i] * (1 - kesir) + tablo[(i + 1) % 4096] * kesir
+
+
+def _biquad(tur, f, q):
+    w0 = 2 * np.pi * f / SR
+    c, s = np.cos(w0), np.sin(w0)
+    if tur == "bandpass":       # Q doğrusal, tepe kazancı 0 dB
+        alfa = s / (2 * q)
+        b = [alfa, 0.0, -alfa]
+    else:                       # alçak/yüksek geçiren: Q desibel cinsinden (WebAudio)
+        alfa = s / (2 * 10 ** (q / 20))
+        b = [(1 - c) / 2, 1 - c, (1 - c) / 2] if tur == "lowpass" else [(1 + c) / 2, -(1 + c), (1 + c) / 2]
+    a = [1 + alfa, -2 * c, 1 - alfa]
+    return np.array(b) / a[0], np.array(a) / a[0]
+
+
+def suzgec(tur, x, f, q):
+    b, a = _biquad(tur, f, q)
+    return lfilter(b, a, x)
+
+
+def degisen_alcak_geciren(x, kesim, q):
+    """Kesim frekansı örnek örnek değişen alçak geçiren (a-rate AudioParam)."""
+    y = np.zeros_like(x)
+    x1 = x2 = y1 = y2 = 0.0
+    for i in range(len(x)):
+        b, a = _biquad("lowpass", kesim[i], q)
+        v = b[0] * x[i] + b[1] * x1 + b[2] * x2 - a[1] * y1 - a[2] * y2
+        x2, x1, y2, y1 = x1, x[i], y1, v
+        y[i] = v
+    return y
+
+
+def _yanki_tepkisi():
+    rng = np.random.default_rng(7)
+    n = int(SR * YANKI_SURESI)
+    ir = (rng.random(n) * 2 - 1) * (1 - np.arange(n) / n) ** 3.2
+    # ConvolverNode.normalize: 1/RMS × −58 dB kalibrasyon (Chromium reverb.cc).
+    rms = np.sqrt((ir ** 2).mean())
+    return ir / rms * 10 ** (-58 / 20)
+
+
+YANKI = _yanki_tepkisi()
+_GURULTU = np.random.default_rng(11)
+
+
+class Karisim:
+    """Kuru kanal + yankı gönderimi; sonunda tek mono sinyal."""
+
+    def __init__(self, sure):
+        self.n = int(sure * SR)
+        self.kuru = np.zeros(self.n)
+        self.gonderim = np.zeros(self.n)
+
+    def ekle(self, sinyal, t, duzey, yanki_payi=1.0):
+        bas = int(round(t * SR))
+        son = min(self.n, bas + len(sinyal))
+        if son <= bas:
+            return
+        parca = sinyal[: son - bas] * duzey
+        self.kuru[bas:son] += parca
+        self.gonderim[bas:son] += parca * yanki_payi
+
+    def bitir(self):
+        islak = fftconvolve(self.gonderim, YANKI)[: self.n]
+        return self.kuru + YANKI_DUZEYI * islak
+
+
+def gurultu(sure):
+    return _GURULTU.random(int(sure * SR)) * 2 - 1
+
+
+# --- Tınılar (sayfadaki can() / synth()) ---
+def can(k, midi, t, guc=1.0):
+    f = midi_hz(midi + 12)
+    for oran, gen, sure in [(1, 1, 1.6), (2.0, 0.45, 0.9), (2.76, 0.3, 0.6), (5.4, 0.16, 0.3), (8.93, 0.08, 0.15)]:
+        n = int((sure + 0.05) * SR)
+        z = Zarf().set(0, 0).lin(0.003, gen).exp(sure, 0.0001).ornekle(n)
+        k.ekle(osilator("sine", f * oran, n) * z, t, 0.22 * guc)
+    n = int(0.03 * SR)
+    tik = suzgec("bandpass", gurultu(0.03), 3200, 2) * Zarf().set(0, 0.5).exp(0.03, 0.001).ornekle(n)
+    k.ekle(tik, t, 0.22 * guc)
+
+
+def synth(k, midi, t, guc=1.0):
+    f = midi_hz(midi)
+    n = int(0.6 * SR)
+    kaynak = sum(osilator(tur, f, n, sapma) for sapma, tur in [(-7, "sawtooth"), (7, "sawtooth"), (0, "square")])
+    kesim = Zarf().set(0, 7000).exp(0.28, 700).ornekle(n)
+    suzulmus = degisen_alcak_geciren(kaynak, kesim, 6)
+    z = Zarf().set(0, 0).lin(0.004, 1).exp(0.55, 0.0001).ornekle(n)
+    k.ekle(suzulmus * z, t, 0.13 * guc, 1.3)
+
+
+def nota(k, stil, midi, t, guc=1.0):
+    (can if stil == "fiziksel" else synth)(k, midi, t, guc)
+
+
+def pad(stil, akor, sure):
+    """Akor için sabit düzeyde pad (açılma/sönme oyunda); sure sn, yankısıyla."""
+    k = Karisim(sure)
+    n = k.n
+    a = AKORLAR[akor]
+    for m in [a["asagi"] - 12, a["sol"], a["sag"]]:
+        tur = "sawtooth" if stil == "neon" else "triangle"
+        ses = sum(osilator(tur, midi_hz(m), n, sapma) for sapma in [-9, 9])
+        ses = suzgec("lowpass", ses, 1100 if stil == "neon" else 750, 1)
+        k.ekle(ses, 0, 0.05, 1.5)
+    return k.bitir()
+
+
+def pad_dongusu(stil, akor):
+    tam = pad(stil, akor, PAD_ON_SURE + PAD_SURESI + PAD_DIKIS)
+    govde = tam[int(PAD_ON_SURE * SR):]
+    n, d = int(PAD_SURESI * SR), int(PAD_DIKIS * SR)
+    dongu = govde[:n].copy()
+    # Son PAD_DIKIS sn'yi, döngünün devamı (govde[n:]) ile başa doğru çapraz geçir: dikişsiz.
+    egri = np.linspace(0, 1, d)
+    dongu[:d] = govde[n:n + d] * (1 - egri) + dongu[:d] * egri
+    return dongu
+
+
+def an(stil, ad, akor):
+    k = Karisim(3.0)
+    a = AKORLAR[akor]
+    akor_notalari = [a["asagi"], a["sol"], a["sag"], a["yukari"]]
+    t = 0.0
+    if ad == "ayna_ac":
+        for i, m in enumerate(akor_notalari + [akor_notalari[0] + 12, akor_notalari[1] + 12]):
+            nota(k, stil, m + 12, t + i * 0.045, 0.8)
+    elif ad == "ayna_kir":
+        for i, m in enumerate(akor_notalari):
+            nota(k, stil, m + 11 - i, t + i * 0.03, 0.9)
+        n = int(0.5 * SR)
+        cam = suzgec("highpass", gurultu(0.5), 4500, 1) * Zarf().set(0, 0.35).exp(0.45, 0.001).ornekle(n)
+        k.ekle(cam, t, 0.6)
+    elif ad == "hak":
+        for i, m in enumerate([akor_notalari[0] + 12, akor_notalari[2] + 12, akor_notalari[0] + 24]):
+            nota(k, stil, m, t + i * 0.09, 0.7)
+    elif ad == "girdap":
+        # Girdap oku doğarken (uzakta yarım tur döner): yükselen, dönerek titreyen rüzgâr ve
+        # üstünde akorun notalarıyla hafif bir kıvrım. Kullanıcı isteği (2026-12-07).
+        n = int(GIRDAP_SURESI * SR)
+        donus = 1 + 0.3 * np.sin(2 * np.pi * np.cumsum(Zarf().set(0, 3).lin(GIRDAP_SURESI, 10).ornekle(n)) / SR)
+        kesim = Zarf().set(0, 500).exp(GIRDAP_SURESI * 0.85, 2600).ornekle(n) * donus
+        ruzgar = degisen_alcak_geciren(suzgec("highpass", gurultu(GIRDAP_SURESI), 250, 0), kesim, 9)
+        zarf = Zarf().set(0, 0).lin(GIRDAP_SURESI * 0.55, 0.5).exp(GIRDAP_SURESI, 0.001).ornekle(n)
+        k.ekle(ruzgar * zarf * donus, t, 0.22, 1.2)
+        for i, m in enumerate([akor_notalari[0], akor_notalari[1], akor_notalari[2], akor_notalari[0] + 12]):
+            nota(k, stil, m + 12, t + 0.12 + i * 0.1, 0.3)
+    elif ad == "olum":
+        for i, m in enumerate(akor_notalari):
+            nota(k, stil, m - 1 + (0.5 if i % 2 else -0.5), t + i * 0.02, 0.9)
+        n = int(1.5 * SR)
+        frekans = Zarf().set(0, 90).exp(1.2, 32).ornekle(n)
+        gum = np.sin(2 * np.pi * np.cumsum(frekans) / SR) * Zarf().set(0, 0.9).exp(1.4, 0.001).ornekle(n)
+        k.ekle(gum, t, 0.7, 0.4)
+        n = int(0.7 * SR)
+        frekans = Zarf().set(0, 7800).exp(0.6, 180).ornekle(n)
+        tv = np.sin(2 * np.pi * np.cumsum(frekans) / SR) * Zarf().set(0, 0.05).exp(0.6, 0.0005).ornekle(n)
+        k.ekle(tv, t + 0.35, 1.0, 0.3)
+    return k.bitir()
+
+
+def tek_nota(stil, midi):
+    k = Karisim(1.7 + YANKI_SURESI)
+    nota(k, stil, midi, 0.0)
+    return k.bitir()
+
+
+def kirp(x):
+    esik = 10 ** (KIRPMA_DB / 20) * max(np.abs(x).max(), 1e-9)
+    ust = np.nonzero(np.abs(x) > esik)[0]
+    son = ust[-1] + 1 if len(ust) else len(x)
+    x = x[:son].copy()
+    m = min(len(x), int(0.01 * SR))
+    x[len(x) - m:] *= np.linspace(1, 0, m)
+    return x
+
+
+def yaz(yol, x, ogg=True):
+    os.makedirs(os.path.dirname(yol), exist_ok=True)
+    if ogg:
+        sf.write(yol, x.astype(np.float32), SR, format="OGG", subtype="VORBIS")
+    else:
+        sf.write(yol, x.astype(np.float32), SR, subtype="PCM_16")
+
+
+# --- "Bir koşu" karşılaştırması (sayfadaki desenCal, eşleme 1, pad açık) ---
+def _desenler():
+    def adimlar(sira, sayi, ara):
+        return [(i * ara, sira[i % len(sira)]) for i in range(sayi)]
+
+    firtina, t = [], 0.0
+    for yon, sayi in [("sag", 3), ("sol", 4), ("yukari", 2), ("asagi", 3), ("sag", 4)]:
+        for _ in range(sayi):
+            firtina.append((t, yon)); t += 0.11
+        t += 0.55
+    girdap, t, ara = [], 0.0, 0.42
+    for i in range(14):
+        girdap.append((t, ["yukari", "sag", "asagi", "sol"][i % 4])); t += ara; ara = max(0.16, ara * 0.9)
+    return [adimlar(["yukari", "sag", "asagi", "sol"], 12, 0.32), adimlar(["yukari", "asagi"], 10, 0.42), firtina, girdap]
+
+
+def kosu(stil, dosyalar):
+    desenler = _desenler()
+    toplam = 0.15 + sum(0.6 + d[-1][0] + 1.1 for d in desenler) + 6.0
+    n = int(toplam * SR)
+    cikti = np.zeros(n)
+
+    def koy(x, t, kazanc=1.0):
+        bas = int(round(t * SR)); son = min(n, bas + len(x))
+        if son > bas:
+            cikti[bas:son] += x[: son - bas] * kazanc
+
+    t0, melodi_no, pad_bas = 0.15, 0, []
+    for no, desen in enumerate(desenler):
+        pad_bas.append((t0, AKOR_SIRASI[no]))
+        for t, _yon in desen:
+            koy(dosyalar[f"nota_{MELODI[melodi_no % 16]}"], t0 + 0.6 + t)
+            melodi_no += 1
+        t0 += 0.6 + desen[-1][0] + 1.1
+    pad_bas.append((t0 + 1.5, None))  # sonunda 2 sn'de söner
+    zaman = np.arange(n) / SR
+    for i, (bas, akor) in enumerate(pad_bas[:-1]):
+        bitis = pad_bas[i + 1][0]
+        sonme = 2.0 if i + 1 == len(pad_bas) - 1 else 1.2
+        dongu = dosyalar[f"pad_{akor}"]
+        tekrar = np.tile(dongu, int(np.ceil((bitis + sonme - bas) * SR / len(dongu))) + 1)
+        zarf = np.clip((zaman - bas) / 1.5, 0, 1) * np.clip(1 - (zaman - bitis) / sonme, 0, 1)
+        zarf[zaman < bas] = 0
+        parca = tekrar[: n - int(bas * SR)]
+        cikti[int(bas * SR):int(bas * SR) + len(parca)] += parca * zarf[int(bas * SR):int(bas * SR) + len(parca)]
+    return cikti
+
+
+# --- Girdap dinleme koşusu: 6 sarmal ok doğar (girdap), 1,6 sn sonra bloklanır (melodi) ---
+def girdap_kosusu(dosyalar):
+    sure = 0.3 + 6 * 1.05 + 1.6 + 3.5
+    n = int(sure * SR)
+    cikti = np.zeros(n)
+
+    def koy(x, t):
+        bas = int(round(t * SR)); son = min(n, bas + len(x))
+        cikti[bas:son] += x[: son - bas]
+
+    dongu = dosyalar["pad_am"]
+    tekrar = np.tile(dongu, int(np.ceil(n / len(dongu))) + 1)[:n]
+    zaman = np.arange(n) / SR
+    cikti += tekrar * np.clip(zaman / 1.5, 0, 1) * np.clip((sure - zaman) / 2.0, 0, 1)
+    for i in range(6):
+        t = 0.3 + i * 1.05
+        koy(dosyalar["girdap_am"], t)
+        koy(dosyalar[f"nota_{MELODI[i]}"], t + 1.6)
+    return cikti
+
+
+# --- Ana akış ---
+def uret():
+    sayi = 0
+    for stil in STILLER:
+        dosyalar = {}
+        for m in sorted(set(MELODI)):
+            dosyalar[f"nota_{m}"] = kirp(tek_nota(stil, m))
+        for akor in AKOR_SIRASI:
+            dosyalar[f"pad_{akor}"] = pad_dongusu(stil, akor)
+            for ad in ANLAR:
+                dosyalar[f"{ad}_{akor}"] = kirp(an(stil, ad, akor))
+        dosyalar = {ad: x * ANA_KAZANC for ad, x in dosyalar.items()}
+        for ad, x in dosyalar.items():
+            yaz(os.path.join(CIKIS, stil, ad + ".ogg"), x)
+            sayi += 1
+        yaz(os.path.join(DENEME, f"kosu_{stil}.wav"), kosu(stil, dosyalar), ogg=False)
+        yaz(os.path.join(DENEME, f"girdap_kosu_{stil}.wav"), girdap_kosusu(dosyalar), ogg=False)
+        for akor in AKOR_SIRASI:
+            yaz(os.path.join(DENEME, f"girdap_{stil}_{akor}.wav"), dosyalar[f"girdap_{akor}"], ogg=False)
+    print(f"{sayi} dosya")
+
+
+def denetle():
+    hatalar, sayi = [], 0
+    for stil in STILLER:
+        beklenen = [f"nota_{m}" for m in sorted(set(MELODI))]
+        beklenen += [f"pad_{a}" for a in AKOR_SIRASI] + [f"{ad}_{a}" for ad in ANLAR for a in AKOR_SIRASI]
+        for ad in beklenen:
+            yol = os.path.join(CIKIS, stil, ad + ".ogg")
+            if not os.path.exists(yol):
+                hatalar.append("yok: " + yol); continue
+            sayi += 1
+            x, sr = sf.read(yol)
+            sure = len(x) / sr
+            if np.abs(x).max() > 0.99:
+                hatalar.append(f"patlama: {stil}/{ad} tepe {np.abs(x).max():.3f}")
+            if ad.startswith("nota_") and not 1.5 <= sure <= 5.0:
+                hatalar.append(f"nota süresi: {stil}/{ad} {sure:.2f} sn")
+            if ad.startswith("pad_"):
+                if abs(len(x) - int(PAD_SURESI * SR)) > 1:
+                    hatalar.append(f"pad uzunluğu: {stil}/{ad} {len(x)} örnek")
+                if abs(x[-1] - x[0]) >= 0.02:
+                    hatalar.append(f"pad dikişi: {stil}/{ad} sıçrama {abs(x[-1] - x[0]):.4f}")
+    print(f"{sayi} dosya denetlendi")
+    for h in hatalar:
+        print("  - " + h)
+    print("DENETIM GECTI" if not hatalar else "DENETIM KALDI")
+    return not hatalar
+
+
+if __name__ == "__main__":
+    if "--denetle" in sys.argv:
+        sys.exit(0 if denetle() else 1)
+    uret()

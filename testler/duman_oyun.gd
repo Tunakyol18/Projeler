@@ -15,6 +15,7 @@ var asama := "blok"
 var hatalar: Array[String] = []
 var gecen := 0.0
 var saldiri_sayisi := 0
+var _bitti := false
 
 
 func _initialize() -> void:
@@ -28,6 +29,8 @@ func _initialize() -> void:
 
 
 func _process(delta: float) -> bool:
+	if _bitti:
+		return false
 	gecen += delta
 	if sahne == null or not sahne.is_node_ready():
 		return false
@@ -53,9 +56,11 @@ func _process(delta: float) -> bool:
 				otomatik = false
 				asama = "ilk_kacis"
 		"ilk_kacis":
-			if not sahne.cifte.hak_var:
-				_dogrula(sahne.durum == Durum.OYUN, "ilk kaçışta hak vuruşu yutmalı, oyun sürmeli")
-				_dogrula(not sahne.hud.cifte_kalkan_butonu.hazir, "hak gidince buton sönmeli")
+			if not sahne.cifte.halka_var:
+				_dogrula(sahne.durum == Durum.OYUN, "ilk kaçışta halka vuruşu yutmalı, oyun sürmeli")
+				_dogrula(not sahne.arena_cizim.halka_var, "halka kırılınca çizimden gitmeli")
+				# Kullanıcı (2026-12-07): halka ile ayna hakkı ayrı; halka kırılınca ayna hakkı kalır.
+				_dogrula(sahne.cifte.hak_var and sahne.hud.cifte_kalkan_butonu.hazir, "halka kırılınca ayna hakkı ve buton kalmalı")
 				asama = "ikinci_kacis"
 		"ikinci_kacis":
 			if sahne.durum == Durum.BITTI:
@@ -69,8 +74,9 @@ func _process(delta: float) -> bool:
 		for h in hatalar:
 			print("  - " + h)
 		print("DUMAN GECTI" if hatalar.is_empty() else "DUMAN KALDI")
-		quit(0 if hatalar.is_empty() else 1)
-		return true
+		_bitti = true
+		root.get_node("Ses").acik_ayarla(false)  # Çıkışta çalan ses akışı kalmasın (başsızda sızıntı uyarısı).
+		create_timer(0.3).timeout.connect(quit.bind(0 if hatalar.is_empty() else 1))
 	return false
 
 

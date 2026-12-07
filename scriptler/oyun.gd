@@ -68,6 +68,7 @@ func _ready() -> void:
 	uretici.saldiri_basladi.connect(func(ad: String):
 		if durum == Durum.OYUN:
 			hud.saldiri_karti_goster(tr("SALDIRI_" + ad))
+			Ses.saldiri_degisti()  # Yeni saldırı, yeni akor (PLAN.md §18).
 	)
 	uretici.kademe_basladi.connect(_kademe_basladi)
 	uretici.hak_verildi.connect(_hak_ver)
@@ -121,6 +122,7 @@ func ana_menuye_don() -> void:
 	ana_menu.goster(Kayit.rekor)
 	_menu_yerlesimini_uygula()
 	uretici.baslat()  # Arkada demo (PLAN.md §17.4).
+	_menu_muzigi()
 
 
 # Ana menüden oyuna geçiş: demo okları silinir, arena büyüyüp merkeze kayar, sütun solarak çıkar.
@@ -157,8 +159,7 @@ func bolumler_ekranini_ac() -> void:
 	bolum_adi = ""
 	durum_degistir(Durum.BOLUMLER)
 	bolumler_ekrani.goster()
-	_menu_yerlesimini_uygula()
-	uretici.baslat()  # Geniş sütunun yanında arkada demo sürer.
+	_menu_yerlesimini_uygula()  # Tam ekran sayfa: arkada demo oynamaz.
 
 
 # baslangic: zorluk ve saldırı havuzu için oyun saniyesi (test kısayolu dışında 0).
@@ -173,6 +174,7 @@ func oyunu_baslat(baslangic := 0.0) -> void:
 	uretici.baslat()
 	uretici.akis.ayna_bagla(cifte)
 	durum_degistir(Durum.OYUN)
+	Ses.kosu_basladi()
 
 
 # Bir saldırının bölümünü verilen kademeden (0 tabanlı) başlatır (PLAN.md §14.4).
@@ -188,6 +190,7 @@ func bolumu_baslat(ad: String, kademe: int) -> void:
 	uretici.baslat(bolum_akisi)
 	bolum_akisi.ayna_bagla(cifte)
 	durum_degistir(Durum.OYUN)
+	Ses.kosu_basladi()
 
 
 # Bitiş/pause ekranındaki Tekrar: bölümde o an bulunulan kademeden (tamamlandıysa baştan).
@@ -218,10 +221,17 @@ func _kademe_basladi(kademe: int, hak: bool) -> void:
 		_hak_ver()
 
 
-# Bölümün verdiği ayna kalkanı hakkı. Açık aynaya dokunulmaz; yalnızca hak tazelenir.
+# Bölümün verdiği hak: ayna hakkı ve halka. Açık aynaya dokunulmaz; yalnızca hak tazelenir.
 func _hak_ver() -> void:
-	cifte.hak_var = true
+	cifte.hak_ver()
 	hud.cifte_kalkan_hazir(true)
+	_halkayi_goster()
+
+
+# Halka çizimi CifteKalkan.halka_var'ı izler; yeni dolduysa büyüyerek belirir.
+func _halkayi_goster() -> void:
+	if cifte.halka_var and not arena_cizim.halka_var:
+		arena_cizim.halka_kazanildi()
 
 
 func duraklat() -> void:
@@ -248,7 +258,7 @@ func devam_et() -> void:
 
 func oyunu_bitir() -> void:
 	durum_degistir(Durum.BITTI)
-	Ses.cal("olum")
+	_olum_sesi()
 	uretici.durdur()
 	_oklari_temizle()
 	_kaybetmeyi_baslat()
@@ -263,7 +273,10 @@ func oyunu_bitir() -> void:
 # Bölüm sonu: vurulunca (tamam = false) ya da son kademe geçilince (tamam = true).
 func _bolum_bitir(tamam: bool) -> void:
 	durum_degistir(Durum.BITTI)
-	Ses.cal("halka_kazan" if tamam else "olum")
+	if tamam:
+		Ses.an_cal("hak")  # Bölüm sonu sesi ayrı plana kadar (PLAN.md §18).
+	else:
+		_olum_sesi()
 	uretici.durdur()
 	_oklari_temizle()
 	if not tamam:
@@ -284,6 +297,18 @@ func _bitis_demosunu_baslat() -> void:
 	_bitis_demosu = true
 	_menu_yerlesimini_uygula()
 	uretici.baslat()
+	_menu_muzigi()
+
+
+# Menüde (ve bitiş ekranında) pad ve demo notaları kısık çalar (PLAN.md §18).
+func _menu_muzigi() -> void:
+	Ses.menu_modu(true)
+	Ses.pad_baslat()
+
+
+func _olum_sesi() -> void:
+	Ses.an_cal("olum")
+	Ses.pad_sustur(Ses.OLUM_SONMESI)
 
 
 # Kalbe ok değdi: kalp canlandırmaya geçer, sarsıntı ve TV kapanması _process'te uygulanır.
@@ -310,11 +335,8 @@ func _menu_yerlesimini_uygula() -> void:
 		ekran_dugumu.yerlesimi_uygula(ekran)
 	if _geciste:
 		return
-	if durum == Durum.BOLUMLER or (durum == Durum.MENU and ayarlar_ekrani.visible):
-		var m := Yerlesim.menu(ekran, true)
-		_menu_donusumu_uygula(m["arena_merkez"], m["arena_olcek"])
-	elif durum == Durum.MENU or (durum == Durum.BITTI and _bitis_demosu):
-		var m := Yerlesim.menu(ekran, false)
+	if durum == Durum.MENU or (durum == Durum.BITTI and _bitis_demosu):
+		var m := Yerlesim.menu(ekran)
 		_menu_donusumu_uygula(m["arena_merkez"], m["arena_olcek"])
 
 
@@ -521,8 +543,7 @@ func _process(delta: float) -> void:
 				ok.queue_free()
 				if cifte.hakki_kullan():
 					arena_cizim.halka_kirildi()
-					hud.cifte_kalkan_hazir(false)
-					Ses.cal("halka")
+					Ses.an_cal("ayna_kir")
 				elif bolum_adi != "":
 					_bolum_bitir(false)
 					return
@@ -551,8 +572,10 @@ func _demo_ilerle(delta: float) -> void:
 			Carpisma.Sonuc.BLOK:
 				_blok_efekti(ok)
 				ok.queue_free()
+				Ses.blok()  # Kalbe gelen demo okları da melodiyi çalar, menü düzeyinde kısık.
 			Carpisma.Sonuc.VURUS:
 				ok.queue_free()
+				Ses.blok()
 			_:
 				ok.guncelle(arena)
 	uretici.varis_suresi = Zorluk.varis_suresi(Demo.HIZ_SANIYESI)
@@ -568,17 +591,15 @@ func _esini_isaretle(ok: Ok) -> void:
 
 
 func _blok_say() -> void:
+	Ses.blok()  # Her blok melodinin sıradaki notası (PLAN.md §18).
 	if bolum_adi != "":  # Bölümde skor ve blokla hak kazanma yok (PLAN.md §14.4).
-		Ses.cal("blok")
 		return
 	skor += 1
 	hud.skor_goster(skor)
 	if cifte.blok_kaydet():
-		arena_cizim.halka_kazanildi()
+		_halkayi_goster()
 		hud.cifte_kalkan_hazir(true)
-		Ses.cal("halka_kazan")
-	else:
-		Ses.cal("blok")
+		Ses.an_cal("hak")
 
 
 # Hak varsa ayna kalkanını (kodda çifte kalkan) açar: buton, çift dokunuş ya da Boşluk tuşu;
@@ -586,10 +607,9 @@ func _blok_say() -> void:
 func cifte_kalkan_ac() -> void:
 	if durum != Durum.OYUN or not cifte.ac():
 		return
-	arena_cizim.halka_sifirla()
-	hud.cifte_kalkan_hazir(false)
+	hud.cifte_kalkan_hazir(false)  # Halka kalır (kullanıcı, 2026-12-07).
 	_karsi_kalkani_guncelle()
-	Ses.cal("cifte_ac")
+	Ses.an_cal("ayna_ac")
 
 
 func _karsi_kalkani_guncelle() -> void:
@@ -612,6 +632,8 @@ func _siradaki_oku_isaretle() -> void:
 func _ok_dogdu(ok: Ok) -> void:
 	oklar.add_child(ok)
 	ok.guncelle(arena)
+	if durum == Durum.OYUN and ok.yol == OkYolu.SARMAL:
+		Ses.an_cal("girdap")  # Uzakta dönerken akora uygun rüzgâr (menü demosu sessiz).
 
 
 # --- Girdi ---

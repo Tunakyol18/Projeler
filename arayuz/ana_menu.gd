@@ -1,8 +1,9 @@
 extends Control
 
-# Ana menü — C düzeni (PLAN.md §17.4): yatayda sağ sütun, dikeyde alt panel.
-# Sütun içinde başlık/logo yeri, Rekor, Oyna (tek dolu vurgulu buton), Bölümler, Ayarlar ve
-# kaydırma ipucu. Dokunuşları yalnızca butonlar alır; kalan her yerde kaydırma oyunu başlatır.
+# Ana menü (PLAN.md §17.4, §17.9): yatayda sağ sütunda Rekor, Oyna (tek dolu vurgulu buton),
+# Bölümler, Ayarlar ve kaydırma ipucu. Dikeyde eski düzen: arena tam ortada, Rekor üstte, ipucu
+# arenanın altında, Bölümler ve Ayarlar sağ altta (aynı düğümler oraya taşınır). Dokunuşları
+# yalnızca butonlar alır; kalan her yerde kaydırma oyunu başlatır.
 
 signal oyna_istendi
 signal kisayol_istendi
@@ -11,10 +12,11 @@ signal ayarlar_istendi
 
 const SUTUN_OPAKLIK := 0.86
 const SUTUN_CIZGI := 2
+const DIKEY_OLCU := 0.6  # Dikeyde yazı/buton ölçüsü / kısa kenar.
+const KOSE_EN := 0.34    # Dikeyde sağ alt buton eni / kısa kenar.
 
 @onready var sutun: PanelContainer = $Sutun
 @onready var icerik: VBoxContainer = $Sutun/Icerik
-@onready var logo: Logo = $Sutun/Icerik/Logo
 @onready var rekor: Label = $Sutun/Icerik/Rekor
 @onready var bosluk: Control = $Sutun/Icerik/Bosluk
 @onready var oyna_butonu: Button = $Sutun/Icerik/OynaButonu
@@ -22,6 +24,8 @@ const SUTUN_CIZGI := 2
 @onready var ayarlar_butonu: Button = $Sutun/Icerik/AyarlarButonu
 @onready var ipucu: Label = $Sutun/Icerik/Ipucu
 @onready var kisayol_butonu: Button = $KisayolButonu
+@onready var dikey: Control = $Dikey
+@onready var kose: VBoxContainer = $Dikey/Kose
 
 var _nabiz: Tween
 var _en_yuksek := 0
@@ -73,36 +77,69 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	_yatay = m["yatay"]
 	sutun.position = _temel_sutun.position
 	sutun.size = _temel_sutun.size
+	sutun.visible = _yatay
+	dikey.visible = not _yatay
+	if _yatay:
+		var sira := [rekor, bosluk, oyna_butonu, bolumler_butonu, ayarlar_butonu, ipucu]
+		for i in sira.size():
+			_tasi(sira[i], icerik, i)
+	else:
+		_tasi(rekor, dikey, 0)
+		_tasi(ipucu, dikey, 1)
+		_tasi(bolumler_butonu, kose, 0)
+		_tasi(ayarlar_butonu, kose, 1)
 	var kisa := minf(ekran.x, ekran.y)
 	var kisayol_boyut := Vector2(kisa * 0.26, kisa * 0.062)
 	kisayol_butonu.size = kisayol_boyut
 	var pay := kisa * 0.03
 	kisayol_butonu.position = Vector2(pay, ekran.y - pay - kisayol_boyut.y) if _yatay else Vector2(pay, pay)
 	_stil_uygula()
+	if not _yatay:
+		_dikey_yerlestir(ekran, kisa, pay)
+
+
+# Dikey: Rekor üst ortada, ipucu arenanın hemen altında, buton kutusu sağ alt köşede.
+func _dikey_yerlestir(ekran: Vector2, kisa: float, pay: float) -> void:
+	var satir := Vector2(ekran.x, kisa * 0.08)
+	rekor.size = satir
+	rekor.position = Vector2(0.0, pay * 2.0)
+	ipucu.size = satir
+	ipucu.position = Vector2(0.0, ekran.y / 2.0 + kisa * Yerlesim.MENU_OLCEGI / 2.0 + pay)
+	kose.size = kose.get_combined_minimum_size()
+	kose.position = ekran - kose.size - Vector2(pay, pay)
+
+
+# Düğümü (gerekirse) yeni ebeveynine taşır ve sırasını ayarlar; bağlantılar korunur.
+func _tasi(dugum: Control, ebeveyn: Control, sira: int) -> void:
+	if dugum.get_parent() != ebeveyn:
+		dugum.reparent(ebeveyn, false)
+	ebeveyn.move_child(dugum, sira)
 
 
 func gecis_uygula(alfa: float, kayma: Vector2) -> void:
 	sutun.modulate.a = alfa
 	sutun.position = _temel_sutun.position + kayma
+	dikey.modulate.a = alfa
 	kisayol_butonu.modulate.a = alfa
 
 
 func _stil_uygula() -> void:
-	var olcu := maxf(minf(_temel_sutun.size.x, _temel_sutun.size.y), 200.0)
 	var kisa := maxf(minf(_ekran.x, _ekran.y), 200.0)
+	# Dikeyde sütun yok; yazı/buton boyları kısa kenardan, sütundakine yakın ölçüyle hesaplanır.
+	var olcu := maxf(minf(_temel_sutun.size.x, _temel_sutun.size.y), 200.0) if _yatay else kisa * DIKEY_OLCU
 	var rekor_boy := int(clampf(olcu * 0.052, 16.0, 28.0))
-	var oyna_boy := int(clampf(olcu * (0.07 if _yatay else 0.058), 20.0, 36.0))
-	var dugme_boy := int(clampf(olcu * (0.055 if _yatay else 0.048), 16.0, 28.0))
+	var oyna_boy := int(clampf(olcu * 0.07, 20.0, 36.0))
+	var dugme_boy := int(clampf(olcu * 0.055, 16.0, 28.0))
 	var ipucu_boy := int(clampf(olcu * 0.038, 13.0, 20.0))
 
 	_sutun_paneli_stili()
-	icerik.add_theme_constant_override("separation", int(olcu * (0.032 if _yatay else 0.022)))
-	logo.custom_minimum_size = Vector2(0.0, olcu * (0.24 if _yatay else 0.19))
-	logo.queue_redraw()
-	bosluk.custom_minimum_size = Vector2(0.0, olcu * (0.025 if _yatay else 0.012))
-	oyna_butonu.custom_minimum_size = Vector2(0.0, olcu * (0.145 if _yatay else 0.12))
-	bolumler_butonu.custom_minimum_size = Vector2(0.0, olcu * (0.118 if _yatay else 0.10))
-	ayarlar_butonu.custom_minimum_size = Vector2(0.0, olcu * (0.118 if _yatay else 0.10))
+	icerik.add_theme_constant_override("separation", int(olcu * 0.032))
+	bosluk.custom_minimum_size = Vector2(0.0, olcu * 0.025)
+	oyna_butonu.custom_minimum_size = Vector2(0.0, olcu * 0.145)
+	var kose_en := 0.0 if _yatay else kisa * KOSE_EN
+	bolumler_butonu.custom_minimum_size = Vector2(kose_en, olcu * 0.118)
+	ayarlar_butonu.custom_minimum_size = Vector2(kose_en, olcu * 0.118)
+	kose.add_theme_constant_override("separation", int(olcu * 0.032))
 
 	ArayuzStil.yazi(rekor, rekor_boy)
 	ArayuzStil.yazi(ipucu, ipucu_boy)
@@ -124,10 +161,9 @@ func _sutun_paneli_stili() -> void:
 	var kutu := StyleBoxFlat.new()
 	kutu.bg_color = Color(Tema.renk("arka_plan"), SUTUN_OPAKLIK)
 	kutu.border_color = Tema.renk("kilavuz")
-	kutu.border_width_left = SUTUN_CIZGI if _yatay else 0
-	kutu.border_width_top = 0 if _yatay else SUTUN_CIZGI
-	var yatay_bosluk := _temel_sutun.size.x * (0.11 if _yatay else 0.14)
-	var dikey_bosluk := _temel_sutun.size.y * (0.06 if _yatay else 0.045)
+	kutu.border_width_left = SUTUN_CIZGI
+	var yatay_bosluk := _temel_sutun.size.x * 0.11
+	var dikey_bosluk := _temel_sutun.size.y * 0.06
 	kutu.content_margin_left = yatay_bosluk
 	kutu.content_margin_right = yatay_bosluk
 	kutu.content_margin_top = dikey_bosluk

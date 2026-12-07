@@ -1,6 +1,6 @@
 extends Control
 
-# Ayarlar ekranı — C düzeni (PLAN.md §16, §17.4): geniş sütunda/panelde tema, parlama,
+# Ayarlar ekranı (PLAN.md §16, §17.9): ekranın ortasında açılan pencerede tema, parlama,
 # ses efektleri, ses düzeyi, ok sesi ve FPS sayacı. Ana menüden veya duraklatmadan açılan
 # bir katmandır; oyunun durumunu değiştirmez. Her değişiklik hemen uygulanır ve Kayit'a yazılır.
 
@@ -8,6 +8,7 @@ signal geri_istendi
 
 const TUTAMAK_CAPI := 32
 
+@onready var karartma: ColorRect = $Karartma
 @onready var sutun: PanelContainer = $Sutun
 @onready var geri_butonu: Button = $Sutun/Kutu/Ust/GeriButonu
 @onready var baslik: Label = $Sutun/Kutu/Ust/Baslik
@@ -18,10 +19,10 @@ var _etiketler := {}         # çeviri anahtarı → Label
 var _tema_butonlari := {}    # tema adı → Button
 var _parlama_butonlari := {} # true/false → Button
 var _ses_butonlari := {}     # true/false → Button
-var _ok_butonlari := {}      # ok sesi adı → Button
+var _stil_butonlari := {}    # ses stili → Button (PLAN.md §18)
+var _tini_butonlari := {}    # true/false → Button (arka tını)
 var _fps_butonlari := {}     # true/false → Button
 var _temel_sutun := Rect2()
-var _yatay := true
 
 
 func _ready() -> void:
@@ -34,7 +35,7 @@ func goster() -> void:
 	yerlesimi_uygula(get_viewport_rect().size)
 	_secimleri_goster()
 	visible = true
-	ArayuzStil.sutun_kaydir(sutun, _temel_sutun.position, _yatay)
+	ArayuzStil.sutun_kaydir(sutun, _temel_sutun.position, false)
 
 
 func gizle() -> void:
@@ -42,9 +43,7 @@ func gizle() -> void:
 
 
 func yerlesimi_uygula(ekran: Vector2) -> void:
-	var m := Yerlesim.menu(ekran, true)
-	_temel_sutun = m["sutun"]
-	_yatay = m["yatay"]
+	_temel_sutun = Yerlesim.pencere(ekran)
 	sutun.position = _temel_sutun.position
 	sutun.size = _temel_sutun.size
 	_stil_uygula()
@@ -62,8 +61,12 @@ func ses_butonu(acik: bool) -> Button:
 	return _ses_butonlari.get(acik)
 
 
-func ok_sesi_butonu(ad: String) -> Button:
-	return _ok_butonlari.get(ad)
+func ses_stili_butonu(stil: String) -> Button:
+	return _stil_butonlari.get(stil)
+
+
+func arka_tini_butonu(acik: bool) -> Button:
+	return _tini_butonlari.get(acik)
 
 
 func fps_butonu(acik: bool) -> Button:
@@ -89,11 +92,13 @@ func _kur() -> void:
 	duzey_kaydirici.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	duzey_kaydirici.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	duzey_kaydirici.value_changed.connect(_duzey_degisti)
-	duzey_kaydirici.drag_ended.connect(func(_degisti): Ses.cal("blok"))
 	duzey_satiri.add_child(duzey_kaydirici)
-	var ok_satiri := _satir("OK_SESI")
-	for ad in Ses.OK_SESLERI:
-		_ok_butonlari[ad] = _secenek(ok_satiri, _ok_sesi_sec.bind(ad))
+	var stil_satiri := _satir("SES_STILI")
+	for stil in Ses.STILLER:
+		_stil_butonlari[stil] = _secenek(stil_satiri, _ses_stili_sec.bind(stil))
+	var tini_satiri := _satir("ARKA_TINI")
+	for acik in [true, false]:
+		_tini_butonlari[acik] = _secenek(tini_satiri, _arka_tini_ac.bind(acik))
 	var fps_satiri := _satir("FPS_SAYACI")
 	for acik in [true, false]:
 		_fps_butonlari[acik] = _secenek(fps_satiri, _fps_ac.bind(acik))
@@ -129,7 +134,8 @@ func _stil_uygula() -> void:
 	var dugme_boy := int(clampf(en * 0.030, 15.0, 22.0))
 	var dugme_min := Vector2(clampf(en * 0.21, 96.0, 170.0), clampf(en * 0.072, 42.0, 54.0))
 
-	ArayuzStil.sutun_stili(sutun, _yatay, _temel_sutun.size, 1.0, 0.055, 0.04)
+	karartma.color = Color(Tema.renk("arka_plan"), ArayuzStil.PENCERE_KARARTMA)
+	ArayuzStil.pencere_stili(sutun, _temel_sutun.size, 0.06, 0.05)
 	ArayuzStil.buton(geri_butonu, int(clampf(en * 0.034, 18.0, 26.0)))
 	ArayuzStil.yazi(baslik, int(clampf(en * 0.055, 24.0, 42.0)), true)
 	geri_butonu.text = tr("GERI")
@@ -143,8 +149,10 @@ func _stil_uygula() -> void:
 	_secenek_stili(_parlama_butonlari[false], "KAPALI", dugme_boy, dugme_min)
 	_secenek_stili(_ses_butonlari[true], "ACIK", dugme_boy, dugme_min)
 	_secenek_stili(_ses_butonlari[false], "KAPALI", dugme_boy, dugme_min)
-	for ad in _ok_butonlari:
-		_secenek_stili(_ok_butonlari[ad], "OK_SESI_" + ad.to_upper(), dugme_boy, dugme_min)
+	for stil in _stil_butonlari:
+		_secenek_stili(_stil_butonlari[stil], "SES_STILI_" + stil.to_upper(), dugme_boy, dugme_min)
+	_secenek_stili(_tini_butonlari[true], "ACIK", dugme_boy, dugme_min)
+	_secenek_stili(_tini_butonlari[false], "KAPALI", dugme_boy, dugme_min)
 	_secenek_stili(_fps_butonlari[true], "ACIK", dugme_boy, dugme_min)
 	_secenek_stili(_fps_butonlari[false], "KAPALI", dugme_boy, dugme_min)
 	duzey_kaydirici.custom_minimum_size = Vector2(duzme_genisligi(dugme_min), dugme_min.y)
@@ -197,8 +205,10 @@ func _secimleri_goster() -> void:
 		_parlama_butonlari[acik].set_pressed_no_signal(acik == Tema.parlama)
 	for acik in _ses_butonlari:
 		_ses_butonlari[acik].set_pressed_no_signal(acik == Ses.acik)
-	for ad in _ok_butonlari:
-		_ok_butonlari[ad].set_pressed_no_signal(ad == Ses.ok_sesi)
+	for stil in _stil_butonlari:
+		_stil_butonlari[stil].set_pressed_no_signal(stil == Ses.stil)
+	for acik in _tini_butonlari:
+		_tini_butonlari[acik].set_pressed_no_signal(acik == Ses.arka_tini)
 	for acik in _fps_butonlari:
 		_fps_butonlari[acik].set_pressed_no_signal(acik == Kayit.fps_goster)
 	duzey_kaydirici.set_value_no_signal(roundf(Ses.duzey * 100.0))
@@ -218,27 +228,34 @@ func _parlama_ac(acik: bool) -> void:
 
 
 func _ses_ac(acik: bool) -> void:
-	Ses.acik = acik
+	Ses.acik_ayarla(acik)
 	Kayit.ses_acik = acik
 	Kayit.kaydet()
 	_secimleri_goster()
 
 
 func _duzey_degisti(deger: float) -> void:
-	Ses.duzey = deger / 100.0
+	Ses.duzey_ayarla(deger / 100.0)
 	Kayit.ses_duzeyi = Ses.duzey
 	Kayit.kaydet()
 
 
-func _ok_sesi_sec(ad: String) -> void:
-	Ses.ok_sesi = ad
-	Kayit.ok_sesi = ad
+# Pad o an çalıyorsa hemen yeni tınıya geçer; ayrıca dinletme gerekmez.
+func _ses_stili_sec(stil: String) -> void:
+	Ses.stil_sec(stil)
+	Kayit.ses_stili = Ses.stil
 	Kayit.kaydet()
 	_secimleri_goster()
-	Ses.cal(Ses.ok_sesi_adi())  # Seçileni bir kez dinlet.
 
 
 # FPS göstergesi Kayit.fps_goster'i her karede okur; ayrıca haber vermek gerekmez.
+func _arka_tini_ac(acik: bool) -> void:
+	Ses.arka_tini_ayarla(acik)
+	Kayit.arka_tini = acik
+	Kayit.kaydet()
+	_secimleri_goster()
+
+
 func _fps_ac(acik: bool) -> void:
 	Kayit.fps_goster = acik
 	Kayit.kaydet()

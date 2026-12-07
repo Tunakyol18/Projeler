@@ -4,15 +4,16 @@ extends Node
 # kullanılır.
 
 const VARSAYILAN_TEMA := "neon"
-const VARSAYILAN_OK_SESI := "ruzgar"
-const OK_SESLERI := ["ruzgar", "savurma"]  # Ses.OK_SESLERI ile aynı.
+const VARSAYILAN_SES_STILI := "neon"
+const SES_STILLERI := ["fiziksel", "neon"]  # Ses.STILLER ile aynı (PLAN.md §18).
 
 var dosya_yolu := "user://ayarlar.cfg"
 var rekor: int = 0
 var tema: String = VARSAYILAN_TEMA
 var ses_acik := true
 var ses_duzeyi := 1.0  # 0–1
-var ok_sesi: String = VARSAYILAN_OK_SESI
+var ses_stili: String = VARSAYILAN_SES_STILI
+var arka_tini := true  # Arkadaki pad (PLAN.md §18).
 var fps_goster := false  # FPS sayacı (PLAN.md §17.4).
 var parlama := true      # Işıma efekti açık/kapalı (PLAN.md §17.4).
 
@@ -26,7 +27,8 @@ func yukle() -> void:
 	tema = VARSAYILAN_TEMA
 	ses_acik = true
 	ses_duzeyi = 1.0
-	ok_sesi = VARSAYILAN_OK_SESI
+	ses_stili = VARSAYILAN_SES_STILI
+	arka_tini = true
 	fps_goster = false
 	parlama = true
 	var dosya := ConfigFile.new()
@@ -44,9 +46,12 @@ func yukle() -> void:
 	var okunan_duzey = dosya.get_value("ayarlar", "ses_duzeyi", 1.0)
 	if typeof(okunan_duzey) in [TYPE_FLOAT, TYPE_INT] and okunan_duzey >= 0.0 and okunan_duzey <= 1.0:
 		ses_duzeyi = float(okunan_duzey)
-	var okunan_ok = dosya.get_value("ayarlar", "ok_sesi", VARSAYILAN_OK_SESI)
-	if okunan_ok in OK_SESLERI:
-		ok_sesi = okunan_ok
+	var okunan_stil = dosya.get_value("ayarlar", "ses_stili", VARSAYILAN_SES_STILI)
+	if okunan_stil in SES_STILLERI:
+		ses_stili = okunan_stil
+	var okunan_tini = dosya.get_value("ayarlar", "arka_tini", true)
+	if typeof(okunan_tini) == TYPE_BOOL:
+		arka_tini = okunan_tini
 	var okunan_fps = dosya.get_value("ayarlar", "fps_goster", false)
 	if typeof(okunan_fps) == TYPE_BOOL:
 		fps_goster = okunan_fps
@@ -61,7 +66,8 @@ func kaydet() -> void:
 	dosya.set_value("ayarlar", "tema", tema)
 	dosya.set_value("ayarlar", "ses_acik", ses_acik)
 	dosya.set_value("ayarlar", "ses_duzeyi", ses_duzeyi)
-	dosya.set_value("ayarlar", "ok_sesi", ok_sesi)
+	dosya.set_value("ayarlar", "ses_stili", ses_stili)
+	dosya.set_value("ayarlar", "arka_tini", arka_tini)
 	dosya.set_value("ayarlar", "fps_goster", fps_goster)
 	dosya.set_value("ayarlar", "parlama", parlama)
 	dosya.save(dosya_yolu)

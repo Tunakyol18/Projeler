@@ -1,6 +1,7 @@
 extends TestTemel
 
-# Yerlesim (PLAN.md §17.4): C düzeni (yatayda sağ sütun, dikeyde alt panel) ve geçiş eğrisi.
+# Yerlesim (PLAN.md §17.4, §17.9): yatayda sağ sütun, dikeyde eski düzen (arena tam ortada,
+# panel yok), ortada açılan pencere ve geçiş eğrisi.
 
 const YOL := "res://scriptler/yerlesim.gd"
 
@@ -30,21 +31,18 @@ func test_yatay_yerlesim() -> void:
 	dogrula(olcek * kisa <= sutun.position.x and olcek * kisa <= ekran.y, "arena kalan alana sığmalı")
 
 
-func test_dikey_yerlesim() -> void:
+# Dikeyde panel yok: arena ekranın tam ortasında, menü ölçeğinde (PLAN.md §17.9).
+func test_dikey_yerlesim_arena_tam_ortada() -> void:
 	var y = _betik()
 	if y == null:
 		return
 	var ekran := Vector2(800, 1280)
 	var m: Dictionary = y.menu(ekran)
 	var panel: Rect2 = m["sutun"]
-	var merkez: Vector2 = m["arena_merkez"]
-	var olcek: float = m["arena_olcek"]
-	dogrula(Rect2(Vector2.ZERO, ekran).encloses(panel), "dikey panel ekranın içinde olmalı: %s" % panel)
-	dogrula(is_equal_approx(panel.end.y, ekran.y) and panel.position.y > 0.0, "dikey panel alt kenarda olmalı")
-	dogrula(not panel.has_point(merkez), "arena merkezi panelin dışında olmalı")
-	dogrula(merkez.y < panel.position.y, "arena merkezi panelin üstünde olmalı")
-	var kisa := minf(ekran.x, ekran.y)
-	dogrula(olcek * kisa <= ekran.x and olcek * kisa <= panel.position.y, "arena üst alana sığmalı")
+	dogrula(not m["yatay"], "800x1280 dikey sayılmalı")
+	dogrula(panel.get_area() == 0.0, "dikeyde sütun/panel olmamalı: %s" % panel)
+	dogrula(m["arena_merkez"].is_equal_approx(ekran / 2.0), "dikeyde arena tam ortada olmalı: %s" % m["arena_merkez"])
+	dogrula(is_equal_approx(m["arena_olcek"], y.MENU_OLCEGI), "dikeyde arena menü ölçeğinde olmalı")
 
 
 # Çok dar, çok geniş ve kareye yakın ekranlarda arena ile sütun/panel üst üste binmemeli.
@@ -83,7 +81,8 @@ func test_gecis_uclari_ve_yonu() -> void:
 	dogrula(is_equal_approx(g5["sutun_alfa"], 0.125), "kübik eğride p=0.5 alfa 0.125 olmalı, %s" % g5["sutun_alfa"])
 	dogrula(g1["sutun_kayma"].x > 0.0, "yatayda sütun sağa kaymalı")
 	var gd1: Dictionary = y.gecis(1.0, Vector2(800, 1280))
-	dogrula(gd1["sutun_kayma"].y > 0.0, "dikeyde panel aşağı kaymalı")
+	dogrula(gd1["sutun_kayma"] == Vector2.ZERO, "dikeyde kayacak panel yok")
+	dogrula(gd1["merkez"].is_equal_approx(Vector2(400, 640)) and is_equal_approx(gd1["olcek"], 1.0), "dikeyde de tam ekrana büyümeli")
 
 
 func test_dunya_donusumu() -> void:
@@ -98,21 +97,16 @@ func test_dunya_donusumu() -> void:
 	dogrula(is_equal_approx(t.get_scale().x, m["arena_olcek"]), "dönüşüm ölçeği arena ölçeği olmalı")
 
 
-func test_genis_sutun_normalden_genis_ve_ekranda() -> void:
+# Ayarlar (ve dikeyde duraklat/bitiş) ekranın ortasında açılan pencere (PLAN.md §17.9).
+func test_pencere_ortada_ve_ekranda() -> void:
 	var y = _betik()
 	if y == null:
 		return
-	var yatay := Vector2(1280, 800)
-	var normal: Dictionary = y.menu(yatay)
-	var genis: Dictionary = y.menu(yatay, true)
-	var s_normal: Rect2 = normal["sutun"]
-	var s_genis: Rect2 = genis["sutun"]
-	dogrula(s_genis.size.x > s_normal.size.x, "yatayda geniş sütun normalden geniş olmalı")
-	dogrula(Rect2(Vector2.ZERO, yatay).encloses(s_genis), "yatay geniş sütun ekranın içinde olmalı")
-	dogrula(not s_genis.has_point(genis["arena_merkez"]), "geniş sütunda da arena merkezi dışarıda olmalı")
-	var dikey := Vector2(800, 1280)
-	var d_normal: Dictionary = y.menu(dikey)
-	var d_genis: Dictionary = y.menu(dikey, true)
-	dogrula(d_genis["sutun"].size.y > d_normal["sutun"].size.y, "dikeyde geniş panel normalden yüksek olmalı")
-	dogrula(Rect2(Vector2.ZERO, dikey).encloses(d_genis["sutun"]), "dikey geniş panel ekranın içinde olmalı")
-	dogrula(not d_genis["sutun"].has_point(d_genis["arena_merkez"]), "dikey geniş panelde arena merkezi dışarıda olmalı")
+	for ekran in [Vector2(1280, 800), Vector2(800, 1280), Vector2(720, 720), Vector2(2400, 1080), Vector2(500, 1200)]:
+		var p: Rect2 = y.pencere(ekran)
+		dogrula(Rect2(Vector2.ZERO, ekran).encloses(p), "%s ekranda pencere ekranın içinde olmalı: %s" % [ekran, p])
+		dogrula(p.get_center().is_equal_approx(ekran / 2.0), "%s ekranda pencere ortada olmalı" % ekran)
+		dogrula(p.size.x < ekran.x or p.size.y < ekran.y, "%s ekranda pencere tam ekran olmamalı" % ekran)
+		dogrula(minf(p.size.x, p.size.y) >= minf(ekran.x, ekran.y) * 0.6, "%s ekranda pencere çok küçük olmamalı" % ekran)
+	var kucuk: Rect2 = y.pencere(Vector2(800, 1280), 0.8, 0.9)
+	dogrula(kucuk.size.x < y.pencere(Vector2(800, 1280)).size.x, "oran küçülünce pencere de küçülmeli")

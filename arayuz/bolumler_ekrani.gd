@@ -1,10 +1,12 @@
 extends Control
 
-# Bölümler ekranı — C düzeni (PLAN.md §14.5, §17.4): geniş sütunda/panelde her saldırı için
-# bir satır (adı + 4 hız kademesi butonu); solda/üstte demo görünür kalır.
+# Bölümler ekranı (PLAN.md §14.5, §17.9): tam ekran sayfa; her saldırı için bir satır
+# (adı + 4 hız kademesi butonu), liste kısa kenara göre sınırlı enle ortada.
 
 signal bolum_secildi(ad: String, kademe: int)
 signal geri_istendi
+
+const ICERIK_EN := 1.2  # Liste eni / kısa kenar.
 
 @onready var sutun: PanelContainer = $Sutun
 @onready var geri_butonu: Button = $Sutun/Kutu/Ust/GeriButonu
@@ -12,8 +14,7 @@ signal geri_istendi
 @onready var liste: VBoxContainer = $Sutun/Kutu/Kaydirma/Liste
 
 var _butonlar := {}  # ad → [Button × kademe sayısı]
-var _temel_sutun := Rect2()
-var _yatay := true
+var _ekran := Vector2(1280, 800)
 
 
 func _ready() -> void:
@@ -24,7 +25,7 @@ func _ready() -> void:
 func goster() -> void:
 	yerlesimi_uygula(get_viewport_rect().size)
 	visible = true
-	ArayuzStil.sutun_kaydir(sutun, _temel_sutun.position, _yatay)
+	ArayuzStil.sutun_kaydir(sutun, Vector2.ZERO, false)
 
 
 func gizle() -> void:
@@ -32,11 +33,9 @@ func gizle() -> void:
 
 
 func yerlesimi_uygula(ekran: Vector2) -> void:
-	var m := Yerlesim.menu(ekran, true)
-	_temel_sutun = m["sutun"]
-	_yatay = m["yatay"]
-	sutun.position = _temel_sutun.position
-	sutun.size = _temel_sutun.size
+	_ekran = ekran
+	sutun.position = Vector2.ZERO
+	sutun.size = ekran
 	_stil_ve_liste()
 
 
@@ -47,8 +46,7 @@ func kademe_butonu(ad: String, kademe: int) -> Button:
 
 
 func _stil_ve_liste() -> void:
-	var en := maxf(_temel_sutun.size.x, 320.0)
-	ArayuzStil.sutun_stili(sutun, _yatay, _temel_sutun.size, 0.92, 0.055, 0.04)
+	var en := maxf(ArayuzStil.sayfa_stili(sutun, _ekran, ICERIK_EN), 320.0)
 	ArayuzStil.buton(geri_butonu, int(clampf(en * 0.034, 18.0, 26.0)))
 	ArayuzStil.yazi(baslik, int(clampf(en * 0.055, 24.0, 42.0)), true)
 	geri_butonu.text = tr("GERI")

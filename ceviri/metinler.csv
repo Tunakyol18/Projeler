@@ -27,11 +27,12 @@ BU_HIZDAN,This speed,Bu hızdan
 TAMAMLANDI,Complete!,Tamamlandı!
 ULASILAN_HIZ,Reached speed,Ulaşılan hız
 AYARLAR,Settings,Ayarlar
-SES_EFEKTLERI,Sound effects,Ses efektleri
+SES_EFEKTLERI,Sound,Ses
 SES_DUZEYI,Volume,Ses düzeyi
-OK_SESI,Arrow sound,Ok sesi
-OK_SESI_RUZGAR,Wind,Rüzgar
-OK_SESI_SAVURMA,Swoosh,Savurma
+SES_STILI,Sound style,Ses stili
+SES_STILI_FIZIKSEL,Physical,Fiziksel
+SES_STILI_NEON,Neon,Neon
+ARKA_TINI,Background tone,Arka tını
 ACIK,On,Açık
 KAPALI,Off,Kapalı
 FPS_SAYACI,FPS counter,FPS sayacı

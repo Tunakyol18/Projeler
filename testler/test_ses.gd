@@ -10,24 +10,118 @@ func _ses_betigi() -> Script:
 	return load(BETIK)
 
 
-# Kullanıcı kararı (2026-12-06): ses efektlerinin hepsi kaldırıldı, daha profesyonel bir çözüm
-# gelecek. Ayarlar ve oyundaki Ses.cal çağrıları yer tutucu olarak kalır; çalacak ses yok.
-func test_ses_efekti_yok() -> void:
+# Ağaçta çalışan bir Ses örneği (_ready oynatıcıları kurar). Testten sonra free() edilmeli.
+func _agacta_ses() -> Node:
+	var ses = ornek_olustur(BETIK)
+	if ses == null:
+		return null
+	Engine.get_main_loop().root.add_child(ses)
+	ses.acik_ayarla(true)
+	ses.duzey_ayarla(1.0)
+	ses.stil_sec("neon")
+	return ses
+
+
+func _dinle(ses: Node) -> Array:
+	var calinanlar := []
+	ses.calindi.connect(func(ad: String): calinanlar.append(ad))
+	return calinanlar
+
+
+func test_dosya_yolu() -> void:
 	var s = _ses_betigi()
 	if s == null:
 		return
-	dogrula(s.SESLER.is_empty(), "tanımlı ses kalmamalı, %d var" % s.SESLER.size())
-	dogrula(not DirAccess.dir_exists_absolute("res://sesler"), "sesler/ klasörü kaldırılmalı")
+	dogrula(s.dosya_yolu("neon", "nota_64") == "res://sesler/neon/nota_64.ogg", "dosya yolu sesler/<stil>/<ad>.ogg olmalı")
 
 
-func test_sessiz_cal_hata_vermez() -> void:
-	var ses = ornek_olustur(BETIK)
+func test_blok_melodiyi_calar() -> void:
+	var ses = _agacta_ses()
 	if ses == null:
 		return
-	ses.cal("blok")
-	ses.cal(ses.ok_sesi_adi())
-	dogrula(true, "")
+	var calinanlar := _dinle(ses)
+	ses.kosu_basladi()
+	ses.blok()
+	ses.blok()
+	dogrula(calinanlar == ["pad_am", "nota_64", "nota_62"], "koşu başı pad_am, sonra melodi; %s geldi" % [calinanlar])
 	ses.free()
+
+
+func test_saldiri_degisince_akor_ve_pad() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	var calinanlar := _dinle(ses)
+	ses.kosu_basladi()
+	ses.saldiri_degisti()
+	ses.an_cal("hak")
+	dogrula(calinanlar == ["pad_am", "pad_f", "hak_f"], "yeni saldırıda pad_f, an da F akoruyla; %s geldi" % [calinanlar])
+	ses.free()
+
+
+func test_kapaliyken_pad_sessiz_acilinca_doner() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	ses.kosu_basladi()
+	ses.saldiri_degisti()
+	var calinanlar := _dinle(ses)
+	ses.acik_ayarla(false)
+	ses.blok()
+	ses.an_cal("olum")
+	dogrula(calinanlar.is_empty(), "kapalıyken hiçbir şey çalmamalı, %s çaldı" % [calinanlar])
+	dogrula(not ses.pad_caliyor(), "kapalıyken pad durmalı")
+	ses.acik_ayarla(true)
+	dogrula(calinanlar == ["pad_f"], "açılınca pad o anki akorla dönmeli, %s geldi" % [calinanlar])
+	dogrula(ses.pad_caliyor(), "açılınca pad çalmalı")
+	ses.free()
+
+
+func test_havuz_dolunca_pad_kesilmez() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	ses.kosu_basladi()
+	for i in 20:
+		ses.blok()
+	dogrula(ses.pad_caliyor(), "20 blok sonra da pad çalmalı")
+	dogrula(ses.nota_oynatici_sayisi() == ses.NOTA_HAVUZU, "nota havuzu büyümemeli")
+	ses.free()
+
+
+func test_stil_secimi() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	ses.stil_sec("fiziksel")
+	dogrula(ses.stil == "fiziksel", "fiziksel seçilmeli")
+	ses.stil_sec("kus")
+	dogrula(ses.stil == "fiziksel", "bilinmeyen stil yok sayılmalı")
+	ses.kosu_basladi()
+	ses.blok()
+	dogrula(ses.son_dosya().begins_with("res://sesler/fiziksel/"), "fiziksel klasöründen çalmalı: " + ses.son_dosya())
+	ses.free()
+
+
+func test_pad_sustur_ve_menu_kisik() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	ses.menu_modu(true)
+	ses.pad_baslat()
+	dogrula(ses.pad_caliyor(), "menüde pad çalmalı")
+	dogrula(ses.pad_seviyesi() < 1.0, "menüde pad daha kısık olmalı")
+	ses.menu_modu(false)
+	ses.pad_sustur(0.0)
+	dogrula(not ses.pad_caliyor(), "sönme süresi 0 iken pad hemen durmalı")
+	ses.free()
+
+
+func test_ana_kanalda_sikistirici() -> void:
+	var etki := AudioServer.get_bus_effect(0, 0) if AudioServer.get_bus_effect_count(0) > 0 else null
+	dogrula(etki is AudioEffectCompressor, "Master kanalında sıkıştırıcı olmalı")
+	if etki is AudioEffectCompressor:
+		dogrula(is_equal_approx(etki.threshold, -16.0) and is_equal_approx(etki.ratio, 4.0), "sıkıştırıcı eşik -16, oran 4 olmalı")
 
 
 func test_bos_oynatici_secilir() -> void:
@@ -43,29 +137,6 @@ func test_hepsi_doluysa_en_eskisi() -> void:
 	if s == null:
 		return
 	dogrula(s.oynatici_sec([true, true, true, true], 2) == 2, "hepsi doluysa en eski (2) kesilmeli")
-
-
-# Ok sesi ayarı (rüzgar / savurma) yeni sesler gelene kadar yalnızca kaydedilir.
-func test_ok_sesleri_tanimli() -> void:
-	var s = _ses_betigi()
-	if s == null:
-		return
-	dogrula("OK_SESLERI" in s and s.OK_SESLERI == ["ruzgar", "savurma"], "ok sesleri rüzgar ve savurma olmalı")
-
-
-func test_ok_sesi_secimi() -> void:
-	var ses = ornek_olustur(BETIK)
-	if ses == null:
-		return
-	if not ses.has_method("ok_sesi_adi"):
-		dogrula(false, "Ses.ok_sesi_adi() yok")
-		ses.free()
-		return
-	ses.ok_sesi = "savurma"
-	dogrula(ses.ok_sesi_adi() == "fiyuv_savurma", "savurma seçiliyken fiyuv_savurma çalmalı")
-	ses.ok_sesi = "ruzgar"
-	dogrula(ses.ok_sesi_adi() == "fiyuv_ruzgar", "rüzgar seçiliyken fiyuv_ruzgar çalmalı")
-	ses.free()
 
 
 func test_ses_duzeyi_hesabi() -> void:
@@ -88,3 +159,36 @@ func test_perde_oynamasi() -> void:
 	dogrula(is_equal_approx(s.perde_sec(1.0, 0.1, 0.0), 0.9), "en düşük perde 0,9 olmalı")
 	dogrula(is_equal_approx(s.perde_sec(1.0, 0.1, 1.0), 1.1), "en yüksek perde 1,1 olmalı")
 	dogrula(is_equal_approx(s.perde_sec(1.5, 0.0, 0.7), 1.5), "oynama yoksa perde sabit kalmalı")
+
+
+# Kullanıcı (2026-12-07): Ayarlar'dan arkadaki tını (pad) kapatılabilir; notalar çalmaya devam eder.
+func test_arka_tini_kapaliyken_nota_calar() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	var calinanlar := _dinle(ses)
+	ses.arka_tini_ayarla(false)
+	ses.kosu_basladi()
+	ses.blok()
+	dogrula(calinanlar == ["nota_64"], "arka tını kapalıyken yalnızca nota çalmalı, %s geldi" % [calinanlar])
+	dogrula(not ses.pad_caliyor(), "arka tını kapalıyken pad çalmamalı")
+	ses.arka_tini_ayarla(true)
+	dogrula(calinanlar == ["nota_64", "pad_am"], "açılınca pad o anki akorla gelmeli, %s geldi" % [calinanlar])
+	ses.arka_tini_ayarla(false)
+	dogrula(not ses.pad_caliyor(), "kapatınca pad hemen durmalı")
+	ses.free()
+
+
+# Kullanıcı (2026-12-07): menüdeki demo oklarının notaları da pad gibi kısık çalar.
+func test_menude_notalar_kisik() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	ses.menu_modu(true)
+	ses.blok()
+	var menu_db: float = ses.son_nota_db()
+	ses.menu_modu(false)
+	ses.blok()
+	var oyun_db: float = ses.son_nota_db()
+	dogrula(menu_db < oyun_db - 1.0, "menüde nota daha kısık olmalı: menü %.1f dB, oyun %.1f dB" % [menu_db, oyun_db])
+	ses.free()

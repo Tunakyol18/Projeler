@@ -1,7 +1,7 @@
 extends Control
 
-# Duraklatma ekranı — C düzeni (PLAN.md §17.4): oyun olduğu yerde donar, hafif kararır,
-# sağ sütun / alt panel kayarak gelir (Devam, Tekrar, Ayarlar, Menü).
+# Duraklatma ekranı (PLAN.md §17.4, §17.9): oyun olduğu yerde donar, hafif kararır; yatayda
+# sağ sütun, dikeyde ortada pencere kayarak gelir (Devam, Tekrar, Ayarlar, Menü).
 
 signal devam_istendi
 signal tekrar_istendi
@@ -44,8 +44,8 @@ func gizle() -> void:
 
 func yerlesimi_uygula(ekran: Vector2) -> void:
 	var m := Yerlesim.menu(ekran)
-	_temel_sutun = m["sutun"]
 	_yatay = m["yatay"]
+	_temel_sutun = m["sutun"] if _yatay else Yerlesim.pencere(ekran, Yerlesim.KUCUK_PENCERE_EN, Yerlesim.KUCUK_PENCERE_BOY)
 	sutun.position = _temel_sutun.position
 	sutun.size = _temel_sutun.size
 	_stil_uygula()
@@ -54,15 +54,18 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 func _stil_uygula() -> void:
 	var olcu := maxf(minf(_temel_sutun.size.x, _temel_sutun.size.y), 200.0)
 	arkaplan.color = Color(Tema.renk("arka_plan"), KARARTMA_OPAKLIK)
-	ArayuzStil.sutun_stili(sutun, _yatay, _temel_sutun.size, 0.90, 0.11 if _yatay else 0.14, 0.05)
-	kutu.add_theme_constant_override("separation", int(olcu * (0.032 if _yatay else 0.02)))
-	bosluk.custom_minimum_size = Vector2(0.0, olcu * (0.03 if _yatay else 0.01))
+	if _yatay:
+		ArayuzStil.sutun_stili(sutun, true, _temel_sutun.size, 0.90, 0.11, 0.05)
+	else:
+		ArayuzStil.pencere_stili(sutun, _temel_sutun.size, 0.1, 0.05)
+	kutu.add_theme_constant_override("separation", int(olcu * 0.032))
+	bosluk.custom_minimum_size = Vector2(0.0, olcu * 0.03)
 
-	var baslik_boy := int(clampf(olcu * (0.105 if _yatay else 0.085), 24.0, 56.0))
-	var ana_boy := int(clampf(olcu * (0.068 if _yatay else 0.052), 18.0, 34.0))
-	var dugme_boy := int(clampf(olcu * (0.056 if _yatay else 0.044), 16.0, 28.0))
-	var ana_min := Vector2(0.0, olcu * (0.14 if _yatay else 0.108))
-	var dugme_min := Vector2(0.0, olcu * (0.115 if _yatay else 0.092))
+	var baslik_boy := int(clampf(olcu * 0.105, 24.0, 56.0))
+	var ana_boy := int(clampf(olcu * 0.068, 18.0, 34.0))
+	var dugme_boy := int(clampf(olcu * 0.056, 16.0, 28.0))
+	var ana_min := Vector2(0.0, olcu * 0.14)
+	var dugme_min := Vector2(0.0, olcu * 0.115)
 
 	ArayuzStil.yazi(baslik, baslik_boy, true)
 	devam_butonu.custom_minimum_size = ana_min

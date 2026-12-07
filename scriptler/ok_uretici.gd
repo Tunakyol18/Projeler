@@ -99,7 +99,6 @@ func _ok_olustur(uyari: Dictionary, gecen_sure: float) -> void:
 	ok.cift = uyari["cift"]
 	ok.varis_suresi = uyari["varis"]
 	ok.ilerle(gecen_sure)
-	Ses.cal("fiyuv_girdap" if ok.yol == OkYolu.SARMAL else Ses.ok_sesi_adi())
 	ok_dogdu.emit(ok)
 
 

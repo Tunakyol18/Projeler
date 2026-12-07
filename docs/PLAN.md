@@ -384,7 +384,10 @@ tanımlı kaldığı için tüm yollarda aynıdır.
 - **Açıkken:** Kalkanın tam karşısında ikinci bir kalkan belirir, asıl kalkanla birlikte döner.
   **8 sn** dolunca ya da karşı taraf **6 ok** blokladığında (hangisi önce) kapanır. Yalnızca
   karşı tarafın blokları sayılır. Kalan süre karşı kalkanın incelmesi/solmasıyla görünür.
-  Açılınca hak harcanmış olur: ayna kalkan açıkken üçüncü bir taraftan gelen ok öldürür.
+  Açılınca ayna hakkı harcanır. **Halka ayrı (kullanıcı, 2026-12-07, tablet):** her 40 blok
+  ayna hakkını da halkayı da doldurur; aynayı açmak halkayı harcamaz, ayna açıkken üçüncü bir
+  taraftan gelen oku halka yutar. Halka kırılınca ayna hakkı kalır. İkisi doluyken sayaç durur,
+  biri eksikken sayar; 40'ta eksik olan dolar. Bölümün verdiği hak da ikisini birden verir.
 - **Açılmazsa:** Hak, eski halka gibi kalbe değen **bir oku yutar** ve gider (mevcut kırılma
   efekti ve sesi).
 - Karşı kalkanın blokları da skora ve yeni hakkın 40'lık sayacına sayılır.
@@ -901,3 +904,140 @@ yeri (`araclar/` gibi).
     `import_etc2_astc=true`.
   - Tüm testler geçti (188 birim + iki duman); kablosuz ADB ile Poco Pad'e yüklendi.
     **Son ölçüm (60 FPS sınırı sonrası, Poco Pad):** **sabit 60 FPS · 18 ms** (kullanıcı onayladı).
+
+### 17.9 Kullanıcı düzeltmeleri — Ayarlar penceresi, tam ekran Bölümler, dikeyde eski düzen (2026-12-07)
+Kullanıcı tablette denedi: yatay ana menü iyi; ama Ayarlar/Bölümler'in aynı yan sütunda (genişleyerek)
+açılması istenmedi, dikey görünüm "berbat", menüde logoya gerek yok. Kararlar:
+- **Ayarlar** ekranın ortasında **pencere** olarak açılır (`Yerlesim.pencere(ekran)`: en = kısa kenar
+  × 1,1, boy = kısa kenar × 0,9, ekranın %92'sini aşmaz); arkası karartılır, arkadaki menü/duraklat
+  düzeni kıpırdamaz. `ArayuzStil.pencere_stili()` (dört kenar çizgi, yuvarlak köşe).
+- **Bölümler** opak **tam ekran sayfa** (`ArayuzStil.sayfa_stili()`, liste eni kısa kenar × 1,2,
+  ortalı); arkada demo oynamaz.
+- **Dikey ekran = eski düzen:** panel yok, arena **tam ortada** (menü ölçeği 0,72), Rekor üstte, ipucu
+  arenanın altında, **Bölümler ve Ayarlar sağ altta** (aynı buton düğümleri `Dikey/Kose`'ye taşınır;
+  Oyna yok, kaydırınca başlar). Dikeyde duraklat ve bitiş ekranları da ortada küçük pencere
+  (`KUCUK_PENCERE_EN 0,8`, `KUCUK_PENCERE_BOY 0,95`). Yatayda sütun düzeni aynen kaldı.
+- **Logo ana menüden kaldırıldı** (`Logo` betiği uygulama ikonu üretimi için duruyor).
+- Kaldırılanlar: `Yerlesim.menu(ekran, genis)` geniş sütun ve dikey alt panel.
+- Testler: `test_yerlesim` (dikeyde arena ortada, pencere ortada/ekranda), duman (`_dikeyde_eski_duzen`,
+  `_ayarlar_ortada_pencere`, `_bolumler_tam_ekran`, `_dikeyde_pause_ortada_pencere`). 188 test + iki
+  duman testi geçti.
+
+## 18. Ses — müzikal kalkan (tasarım, 2026-12-07)
+
+### 18.1 Amaç ve neden
+Kullanıcı: "Ses bu oyunun ruhunu belirleyecek; kendine has ve unutulmaz olmalı." Önceki iki deneme
+beğenilmedi: kodla üretilmiş tek tek sesler (2026-12-06, kaldırıldı) ve Kenney CC0 kütüphanesinden
+seçilen 60 aday ("berbat"). Ortak kusur: sesleri bağlayan bir fikir yoktu. Bu tasarımda ses bir
+**sistem**: kalkan bir müzik aletidir, oyuncu blokladıkça farkında olmadan müzik çalar.
+
+### 18.2 Kararlar (kullanıcı, deneme sayfasında dinleyerek — `build/ses_deneme/muzikal.html`)
+- **Her blok bir nota çalar; notalar sıralı bir melodiyi izler** (16 notalık La minör ezgi, sonunda
+  başa döner). "Yön = nota" ve "rastgele uyumlu" seçenekleri dinlendi, sıralı melodi seçildi.
+- **Altta yumuşak, ritimsiz bir ses örtüsü (pad)** akorları taşır: La minör i–VI–III–VII
+  (Am – F – C – G); akor **her yeni saldırıda** bir sonrakine geçer.
+- **İki tını, Ayarlar'dan seçilir:** **Fiziksel** (çan / metal kalimba: uyumsuz kısmi tonlar + metal
+  tıkı) ve **Neon** (iki hafif kaydırılmış testere + kare dalga, kapanan filtreyle parlak synth).
+- **Deneme sayfasındaki sesler aynen kullanılır.** Diğer anlar aynı akordan türetilir: ayna açıldı
+  (akorun hızlı yukarı arpeji), ayna kırıldı (akor aşağı kayarak dağılır + cam kırığı), hak
+  kazanıldı (kök–beşli–oktav çınlaması), ölüm (bozuk akor + alçak gümbürtü + TV çizgisinin düşen
+  vınlaması; pad 0,9 sn'de söner).
+
+### 18.3 Hedefler, hedef olmayanlar, anti-hedefler
+- Hedef: oyundaki ses, deneme sayfasında onaylanan sesle **kulakla ayırt edilemeyecek kadar aynı**.
+- Hedef: blok sesi blok anında çalar (gecikme hissedilmez); Fırtına'nın hızlı serilerinde sesler
+  birbirini kesmez, ses patlamaz.
+- Hedef olmayan (şimdilik): oyunu müziğin temposuna bağlamak (oklar ritme göre gelmez); arka plan
+  müzik parçası; ses tasarımcısı (ileride bu sistemin üstüne cila olabilir).
+- Anti-hedef: uzun koşuda bıktıran ya da yoran ses; zayıf cihazda kare düşüren ses; ayarlar kapalıyken
+  herhangi bir sesin çalması.
+
+### 18.4 Değerlendirilen yaklaşımlar
+1. **Oyunda gerçek zamanlı sentez** (`AudioStreamGenerator`): deneme sayfasıyla aynı mantık ama
+   GDScript'te örnek örnek hesap zayıf cihazda kare düşürür, Android'de takılma riski yüksek. Elendi.
+2. **Sesleri önceden çizmek (seçilen):** deneme sayfasındaki ses grafiği Python'a (numpy) birebir
+   taşınır; her nota, her akorun pad döngüsü ve her an `.ogg` olarak bir kez üretilir, oyunda yalnızca
+   çalınır. İşlemci yükü ~sıfır, ses her cihazda aynı. Bedeli: yeni bir nota/akor eklemek için
+   üreticiyi yeniden çalıştırmak.
+3. **Kütüphane sesleri (Kenney):** denendi, reddedildi.
+
+### 18.5 Nasıl (uygulayıcının bilmesi gerekenler)
+- **Üretici** `araclar/ses_uret.py` (numpy + scipy + soundfile): deneme sayfasının grafiği aynen —
+  çan kısmi tonları `[oran, genlik, süre] = [1,1,1,6] [2,0,45,0,9] [2,76,0,3,0,6] [5,4,0,16,0,3]
+  [8,93,0,08,0,15]`, metal tıkı (3,2 kHz bant geçiren gürültü, 30 ms), synth (±7 cent testere + kare,
+  7000→700 Hz kapanan alçak geçiren filtre Q 6, 0,55 sn), yankı (2,6 sn sönen gürültü tepkisi, payı
+  0,32; sabit tohumla üretilir ki her çalıştırma aynı sonucu versin), aynı düzey ve yankı payları.
+  Çıktı (`sesler/fiziksel/`, `sesler/neon/`, Vorbis `.ogg`, 44,1 kHz mono):
+  - `nota_<midi>.ogg` — melodideki 7 farklı nota (57, 59, 60, 62, 64, 67, 69), yankı kuyruğuyla.
+  - `pad_<akor>.ogg` — her akor için kesintisiz döngü (yaklaşık 8 sn, uçları çapraz geçişli).
+  - `<an>_<akor>.ogg` — `ayna_ac`, `ayna_kir`, `hak`, `olum`; her akor için ayrı.
+- **Doğrulama sayfası:** üretici "Bir koşu" dizisini dosyalardan bir `.wav`'a da birleştirir;
+  `muzikal.html`'e "canlı / dosyadan" karşılaştırması eklenir. Kullanıcı ikisini aynı duyana kadar
+  oyuna geçilmez.
+- **`Muzik`** (`scriptler/muzik.gd`, düğümsüz, test edilebilir): `MELODI`, `AKORLAR`, `blok_notasi()`
+  (sıradaki nota, sonra ilerler, sonda başa döner), `akor_ilerlet()`, `akor` (o anki), `sifirla()`.
+- **`Ses`** (autoload): `stil` (`"fiziksel"` / `"neon"`); `nota_cal(midi)`, `an_cal(ad)` (o anki
+  akorla), pad için iki oynatıcıyla çapraz geçiş (`pad_akor(akor)`, `pad_sustur(sure)`). Notalar için
+  oynatıcı havuzu 16'ya çıkar (yankı kuyrukları uzun); havuz dolarsa en eski kesilir. Ses düzeyi ve
+  Açık/Kapalı ayarı pad dahil her şeye uygulanır.
+- **Bağlantılar (`oyun.gd`):** blok ve karşı blok → melodi notası (ana oyun ve bölüm); yeni saldırı
+  (`saldiri_basladi`) → akor ilerler, pad geçer; ayna açıldı / kırıldı / hak kazanıldı / ölüm → ilgili
+  an. Yeni koşu ve yeni bölüm melodiyi ve akoru başa alır. Menüdeki demo sessizdir (bloklar nota
+  çalmaz).
+- **Ayarlar:** "Ok sesi (Rüzgar / Savurma)" satırı kaldırılır, yerine **"Ses stili: Fiziksel / Neon"**
+  (`Kayit.ses_stili`, varsayılan `neon`; TR + EN). Eski rüzgar sesleri bu sisteme uymadığı için dönmez.
+
+### 18.6 Benim kararlarım (kullanıcı düzeltebilir)
+- Pad **menüde de** çalar (oyunun havası ilk ekranda başlar); duraklatmada sürer, ölümde söner,
+  bitiş ekranında ve menüye dönünce yeniden başlar.
+- Melodi her yeni koşuda baştan başlar.
+- Varsayılan stil Neon (görüntü neon).
+- Ok doğuş sesi (fiyuv) şimdilik yok; melodiyle çakışmaması için. İstenirse sonra aynı paletten eklenir.
+
+### 18.7 Sıra (her adım ayrı dinlenir / tablette denenir)
+1. Üretici + doğrulama sayfası → kullanıcı "aynı" der.
+2. Oyunda: blok melodisi, pad, dört an, Ses stili ayarı → tablette.
+3. Kalan anlar aynı paletten (kademe geçişi, yeni rekor, bölüm tamamlandı, saldırı adı, 3-2-1, buton
+   tıklaması, Ping-Pong duyurusu, Girdap, menüden oyuna geçiş): önce deneme sayfasında dinlenir,
+   seçilenler oyuna girer.
+
+### 18.8 Testler
+`Muzik` (melodi sırası, başa dönüş, sıfırlama, akor ilerlemesi), `Kayit.ses_stili` (yaz/oku, bozuk
+değer → varsayılan), `Ses` (stil → dosya yolu, kapalıyken çalmama, eksik dosyada sessizce geçme, havuz
+dolunca en eskiyi kesme), duman: blokta nota çalar, yeni saldırıda akor ilerler, ölümde pad söner,
+Ayarlar'da stil değişince kaydedilir. Üreticinin çıktısı için: dosyalar var, uzunluklar ve tepe düzeyi
+sınırlarda (patlama yok).
+
+### 18.9 İlerleme
+- [x] Tasarım (2026-12-07): deneme sayfası dinlendi, kullanıcı "böyle duyulacaksa harika" dedi.
+- [x] **Adım 1 — Üretici** (2026-12-07): `araclar/ses_uret.py` deneme sayfasının grafiğini birebir
+  çizer (WebAudio zarfları, bant sınırlı dalgalar, WebAudio biquad formülleri, ConvolverNode
+  normalizasyonu); 54 `.ogg` (`sesler/fiziksel/`, `sesler/neon/`, 1,4 MB), `--denetle` geçti.
+  Çevrimdışı karşılaştırmada canlı ile fark ort. 0,3 dB; kullanıcı canlı/dosyadan dinledi: "aynı".
+  Ana kanal kazancı (0,8) dosyalara işlendi (ölüm sesi taşmasın). Kullanıcı ek isteği: **menüde
+  pad daha kısık** çalsın.
+- [x] **Adım 2 — Melodi/akor mantığı** (2026-12-07): `scriptler/muzik.gd` (`Muzik`: sıralı melodi,
+  akor sırası Am–F–C–G, sıfırlama); `test_muzik.gd`.
+- [x] **Adım 3 — Ses düğümü** (2026-12-07): `autoload/ses.gd` baştan yazıldı: 16 oynatıcılı nota
+  havuzu, iki oynatıcıda çapraz geçen döngülü pad, `blok()`, `an_cal()`, `kosu_basladi()`,
+  `saldiri_degisti()`, `pad_baslat/sustur`, `menu_modu` (menüde pad −8 dB), stil seçimi, kapalı/düzey
+  pad dahil. Master kanalında sıkıştırıcı (`default_bus_layout.tres`, eşik −16, oran 4). Ok sesi
+  ayarı kaldırıldı, yerine `Kayit.ses_stili` (varsayılan Neon). Oynatıcılar `_init`'te kurulur;
+  mantık ağaç dışında da test edilebilir.
+- [x] **Adım 4 — Oyuna bağlama** (2026-12-07): blok → melodi notası; blokla hak → `hak`; yeni saldırı
+  kartı → akor ilerler (yalnızca oyunda); ayna aç/kır; ölüm → ölüm sesi + pad 0,9 sn'de söner;
+  bölüm tamam → `hak` (bölüm sonu sesi ayrı adımda); oyun/bölüm başı → melodi ve akor baştan;
+  menü ve bitiş ekranı → pad kısık, demo nota çalmaz. Ayarlar'da "Ok sesi" yerine **Ses stili:
+  Fiziksel / Neon**; "Ses efektleri" etiketi "Ses" oldu. `duman_durum.gd`'ye 6 ses senaryosu.
+  Testler: 197 test, iki duman testi geçti. Tablette dinlenmedi (bağlantı yok) — bekliyor.
+- [x] **Girdap sesi** (2026-12-07, kullanıcı isteği): sarmal ok doğarken (uzakta yarım tur dönerken)
+  o anki akorla `girdap_<akor>` çalar: dönerek yükselen rüzgâr + akor notalarıyla hafif kıvrım
+  (0,9 sn, notaların ~4 dB altında). Yalnızca oyunda; menü demosu sessiz. Dinleme sayfası:
+  `build/ses_deneme/girdap.html`.
+- [x] **Arka tını ayarı ve menü notaları** (2026-12-07, kullanıcı isteği): Ayarlar'da **Arka tını:
+  Açık / Kapalı** (`Kayit.arka_tini`; kapalıyken notalar ve anlar çalar, pad susar). Menü ve
+  bitiş ekranındaki demoda kalbe gelen oklar (blok da vuruş da) melodinin notasını çalar; menüde
+  notalar da pad gibi −8 dB kısık. (Önceki karar "demo sessiz" böylece değişti.)
+- [ ] **Adım 5 — Kalan anlar** (ayrı plan): kademe, rekor, bölüm sonu, saldırı adı, 3-2-1, tık,
+  Ping-Pong, geçiş — önce deneme sayfasında dinlenir.
+
