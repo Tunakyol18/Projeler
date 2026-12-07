@@ -49,7 +49,10 @@ func _calistir() -> void:
 		await _bolum_bitince_geri_tusu()
 	else:
 		_dogrula(false, "oyunda bölüm modu yok (bolumu_baslat)")
-	await _kaybedince_tv_kapanir_sonra_sifirlanir()
+	await _kaybedince_kalp_yarilir_ve_ant_calar()
+	await _bitisten_tekrarda_temiz()
+	await _bolum_tamamlaninca_kalp_saglam()
+	await _canlandirmada_menuye_donus()
 	_cift_dokunus_ayna_kalkanini_acar()
 	await _ayna_acilinca_halka_kalir()
 	if sahne.has_method("ayarlari_ac"):
@@ -70,7 +73,7 @@ func _calistir() -> void:
 	_dikeyde_pause_ortada_pencere()
 	await _geciste_geri_tusu()
 	_duraklatinca_sutun_acilir()
-	await _oyun_bitince_demoya_doner()
+	await _bitis_yerlesimi()
 	await _uzun_oyunda_dugum_artmaz()
 	_blokta_melodi_notasi()
 	_yeni_saldirida_akor_ilerler()
@@ -373,7 +376,7 @@ func _bolum_vurulunca_biter_ve_bu_hizdan_tekrar() -> void:
 		await create_timer(0.1).timeout
 		bekleme += 0.1
 	_dogrula(sahne.durum == Durum.BITTI, "kalkan hiç dönmezse bölüm bitmeli, durum %d" % sahne.durum)
-	await create_timer(1.2).timeout  # Kaybetme canlandırması (~0,85 sn) bitip bölüm sonu ekranı gelsin.
+	await create_timer(sahne.kaybetme.TOPLAM + sahne.KAYBETME_SONRASI + 0.2).timeout  # Kaybetme canlandırması bitip bölüm sonu ekranı gelsin.
 	_dogrula(sahne.bitis_ekrani.visible, "bölüm sonu ekranı görünmeli")
 	_dogrula(sahne.bitis_ekrani.tekrar_butonu.text == tr("BU_HIZDAN"), "bölüm sonunda Tekrar butonu 'Bu hızdan' olmalı")
 	_dogrula(sahne.bitis_ekrani.menu_butonu.text == tr("BOLUMLER"), "bölüm sonunda Menü butonu 'Bölümler' olmalı")
@@ -426,7 +429,7 @@ func _bolum_bitince_geri_tusu() -> void:
 	sahne._bolum_bitir(false)
 	sahne._geri_tusu()
 	_dogrula(sahne.durum == Durum.BOLUMLER, "bölüm biterken geri tuşu Bölümler ekranına dönmeli, durum %d" % sahne.durum)
-	await create_timer(0.7).timeout
+	await create_timer(sahne.kaybetme.TOPLAM + sahne.KAYBETME_SONRASI + 0.2).timeout
 	_dogrula(not sahne.bitis_ekrani.visible, "Bölümler ekranına dönünce bitiş ekranı sonradan açılmamalı")
 
 
@@ -678,35 +681,21 @@ func _duraklatinca_sutun_acilir() -> void:
 	sahne.ana_menuye_don()
 
 
-# Görev 6 (PLAN.md §17.4): Oyun bitince dünya menü dönüşümüne döner, demo yeniden başlar,
-# skor rekora yazılır; Tekrar demo oklarını siler ve dönüşümü birim yapar.
-func _oyun_bitince_demoya_doner() -> void:
-	var onceki_rekor: int = kayit.rekor if kayit != null else 0
-	var hedef_skor := onceki_rekor + 15
-	sahne.oyunu_baslat()
-	sahne.skor = hedef_skor
-	var dogan := [0]
-	var say := func(_ok): dogan[0] += 1
-	sahne.uretici.ok_dogdu.connect(say)
-	sahne.oyunu_bitir()
-	await create_timer(1.2).timeout  # Kaybetme canlandırması bitsin, bitiş ekranı + demo başlasın.
-	var ekran: Vector2 = sahne.get_viewport_rect().size
-	var m: Dictionary = Yerlesim.menu(ekran)
-	var beklenen: Transform2D = Yerlesim.dunya_donusumu(ekran, m["arena_merkez"], m["arena_olcek"])
-	_dogrula(sahne.bitis_ekrani.visible, "bitiş ekranı açılmalı")
-	_dogrula(sahne.get_viewport().canvas_transform.is_equal_approx(beklenen), "bitiş ekranında dünya menü dönüşümünde olmalı")
-	_dogrula(kayit == null or kayit.rekor == hedef_skor, "bitişte skor rekora yazılmalı")
-	Engine.time_scale = 4.0
-	await create_timer(3.0).timeout
-	Engine.time_scale = 1.0
-	sahne.uretici.ok_dogdu.disconnect(say)
-	_dogrula(dogan[0] >= 1, "bitiş ekranında arkada demo oku doğmalı, %d doğdu" % dogan[0])
-	sahne.bitis_ekrani.tekrar_istendi.emit()
+# Panelsiz bitiş yerleşimi (PLAN.md §22): başlık kalbin üstünde, butonlar altında ve kesişmez.
+func _bitis_yerlesimi() -> void:
+	sahne.bitis_ekrani.goster(12, 30, false)
 	await process_frame
-	_dogrula(sahne.durum == Durum.OYUN and sahne.get_viewport().canvas_transform == Transform2D.IDENTITY,
-		"Tekrar oyunu birim dönüşümle başlatmalı")
-	_dogrula(sahne.oklar.get_child_count() == 0, "Tekrar başlarken bitiş demo okları temizlenmeli")
-	sahne.ana_menuye_don()
+	await process_frame
+	var ekran := Rect2(Vector2.ZERO, sahne.get_viewport_rect().size)
+	var tekrar: Rect2 = sahne.bitis_ekrani.tekrar_butonu.get_global_rect()
+	var menu: Rect2 = sahne.bitis_ekrani.menu_butonu.get_global_rect()
+	var baslik_r: Rect2 = sahne.bitis_ekrani.baslik.get_global_rect()
+	_dogrula(ekran.encloses(tekrar) and ekran.encloses(menu), "bitiş butonları ekranın içinde olmalı: %s, %s" % [tekrar, menu])
+	_dogrula(not tekrar.intersects(menu), "Tekrar ve Menü butonları kesişmemeli")
+	_dogrula(tekrar.position.y > sahne.arena.merkez.y and menu.position.y > sahne.arena.merkez.y,
+		"butonlar kalp merkezinin altında olmalı")
+	_dogrula(baslik_r.end.y < sahne.arena.merkez.y, "başlık kalp merkezinin üstünde olmalı")
+	sahne.bitis_ekrani.gizle()
 
 
 # Görev 8: 3 dakikalık (180 oyun sn) koşuda ok/kıvılcım düğümleri temizlenir, birikme olmaz.
@@ -753,34 +742,80 @@ func _dogrula(kosul: bool, mesaj: String) -> void:
 		hatalar.append(mesaj)
 
 
-# Kaybetme: sarsıntı + kalp kırılır + TV kapanması, ancak bittikten sonra bitiş ekranı; tekrar
-# başlayınca görüntü ve kalp eski haline döner.
-func _kaybedince_tv_kapanir_sonra_sifirlanir() -> void:
+# Kaybetme (PLAN.md §22): sarsıntı + kırık kalp kalır, ezilme yok, demo yok, Ant çalar.
+func _kaybedince_kalp_yarilir_ve_ant_calar() -> void:
+	var ses = root.get_node("Ses")
+	var onceki_rekor: int = kayit.rekor if kayit != null else 0
+	var hedef_skor := onceki_rekor + 15
 	sahne.oyunu_baslat()
+	sahne.skor = hedef_skor
 	await create_timer(0.1).timeout
 	sahne.oyunu_bitir()
 	_dogrula(sahne.kaybetme.calisiyor, "kaybedince canlandırma başlamalı")
 	_dogrula(not sahne.arena_cizim.kalp_gorunur, "canlandırma kalbi devralmalı")
-	await create_timer(0.5).timeout
+	await create_timer(0.35).timeout
 	_dogrula(not sahne.bitis_ekrani.visible, "canlandırma sürerken bitiş ekranı görünmemeli")
-	_dogrula(sahne.get_viewport().canvas_transform.get_scale().y < 0.9, "görüntü TV gibi ezilmeli")
-	await create_timer(0.8).timeout
+	_dogrula(sahne.get_viewport().canvas_transform.get_scale().is_equal_approx(Vector2.ONE),
+		"görüntü ezilmemeli (ölçek 1)")
+	var kalan: float = sahne.kaybetme.TOPLAM + sahne.KAYBETME_SONRASI - 0.35 + 0.2
+	await create_timer(kalan).timeout
 	_dogrula(sahne.bitis_ekrani.visible, "canlandırma bitince bitiş ekranı görünmeli")
-	var ekran: Vector2 = sahne.get_viewport_rect().size
-	var m: Dictionary = Yerlesim.menu(ekran)
-	var beklenen: Transform2D = Yerlesim.dunya_donusumu(ekran, m["arena_merkez"], m["arena_olcek"])
-	_dogrula(sahne.get_viewport().canvas_transform.is_equal_approx(beklenen), "bitiş ekranında dünya menü dönüşümüne dönmeli")
+	_dogrula(kayit == null or kayit.rekor == hedef_skor, "bitişte skor rekora yazılmalı")
+	_dogrula(sahne.kaybetme.gorunur(), "bitiş ekranında kırık kalp görünür kalmalı")
+	_dogrula(ses.kaybetme_caliyor(), "bitiş ekranında kaybetme melodisi (Ant) çalmalı")
+	_dogrula(not sahne.kalkan.visible, "bitiş ekranında kalkan gizli olmalı")
+	_dogrula(sahne.get_viewport().canvas_transform == Transform2D.IDENTITY,
+		"bitiş ekranında dünya kimlik dönüşümünde kalmalı")
 	_dogrula(sahne.get_node("Arayuz").transform == Transform2D.IDENTITY, "arayüz katmanı düzelmeli")
-	sahne.bitis_ekrani.tekrar_istendi.emit()
-	_dogrula(sahne.arena_cizim.kalp_gorunur, "tekrar başlayınca kalp görünmeli")
-	# Canlandırma ortasında menüye dönülürse de her şey sıfırlanmalı.
-	sahne.oyunu_bitir()
-	await create_timer(0.45).timeout
+	await create_timer(1.0).timeout
+	_dogrula(sahne.oklar.get_child_count() == 0, "bitiş ekranında hiç demo oku doğmamalı, %d var" % sahne.oklar.get_child_count())
 	sahne.ana_menuye_don()
-	_dogrula(not sahne.kaybetme.calisiyor and sahne.get_viewport().canvas_transform.is_equal_approx(beklenen),
-		"menüye dönünce canlandırma durmalı ve menü dönüşümü uygulanmalı")
-	_dogrula(sahne.get_node("Arayuz").transform == Transform2D.IDENTITY, "menüye dönünce arayüz katmanı düzelmeli")
-	_dogrula(sahne.arena_cizim.kalp_gorunur, "menüye dönünce kalp görünmeli")
+
+
+# Bitiş ekranından Tekrar: Ant susar, kırık kalp kalkar, kalkan ve sağlam kalp döner.
+func _bitisten_tekrarda_temiz() -> void:
+	var ses = root.get_node("Ses")
+	sahne.oyunu_baslat()
+	sahne.oyunu_bitir()
+	await create_timer(sahne.kaybetme.TOPLAM + sahne.KAYBETME_SONRASI + 0.2).timeout
+	sahne.bitis_ekrani.tekrar_istendi.emit()
+	await process_frame
+	_dogrula(sahne.durum == Durum.OYUN, "Tekrar oyunu başlatmalı")
+	_dogrula(not ses.kaybetme_caliyor(), "Tekrar'da kaybetme melodisi susmalı")
+	_dogrula(not sahne.kaybetme.gorunur(), "Tekrar'da kırık kalp kaybolmalı")
+	_dogrula(sahne.kalkan.visible, "Tekrar'da kalkan görünmeli")
+	_dogrula(sahne.arena_cizim.kalp_gorunur, "Tekrar'da sağlam kalp görünmeli")
+	_dogrula(sahne.get_viewport().canvas_transform == Transform2D.IDENTITY, "Tekrar birim dönüşümle başlamalı")
+	sahne.ana_menuye_don()
+
+
+# Bölüm tamamlanınca: kalp sağlam kalır, Ant çalmaz, kısık pad döner.
+func _bolum_tamamlaninca_kalp_saglam() -> void:
+	var ses = root.get_node("Ses")
+	sahne.bolumu_baslat("YAGMUR", 3)
+	sahne._bolum_bitir(true)
+	await create_timer(sahne.BITIS_GECIKMESI + 0.2).timeout
+	_dogrula(sahne.bitis_ekrani.visible, "bölüm tamamlanınca bitiş ekranı açılmalı")
+	_dogrula(sahne.arena_cizim.kalp_gorunur, "bölüm tamamlanınca kalp sağlam görünmeli")
+	_dogrula(not sahne.kaybetme.gorunur(), "bölüm tamamlanınca kırık kalp olmamalı")
+	_dogrula(not sahne.kalkan.visible, "bölüm tamamlanınca kalkan gizli olmalı")
+	_dogrula(not ses.kaybetme_caliyor(), "bölüm tamamlanınca Ant çalmamalı")
+	_dogrula(ses.pad_caliyor(), "bölüm tamamlanınca pad çalmalı")
+	sahne.ana_menuye_don()
+
+
+# İnceleme odağı 2: canlandırma sürerken menüye dönülünce Ant ve bitiş sonradan açılmamalı.
+func _canlandirmada_menuye_donus() -> void:
+	var ses = root.get_node("Ses")
+	sahne.oyunu_baslat()
+	sahne.oyunu_bitir()
+	await create_timer(0.2).timeout
+	sahne.ana_menuye_don()
+	await create_timer(sahne.kaybetme.TOPLAM + sahne.KAYBETME_SONRASI + 0.5).timeout
+	_dogrula(not ses.kaybetme_caliyor(), "canlandırmada menüye dönünce Ant sonradan başlamamalı")
+	_dogrula(not sahne.bitis_ekrani.visible, "canlandırmada menüye dönünce bitiş ekranı sonradan açılmamalı")
+	_dogrula(not sahne.kaybetme.calisiyor and not sahne.kaybetme.gorunur(), "menüye dönünce kırık kalp kalmamalı")
+	_dogrula(sahne.kalkan.visible and sahne.arena_cizim.kalp_gorunur, "menüye dönünce kalp ve kalkan görünmeli")
 
 
 func _dokunus(konum: Vector2, basili: bool) -> void:
@@ -835,11 +870,12 @@ func _olumde_pad_soner() -> void:
 	sahne.oyunu_bitir()
 	_dogrula(sesler == ["olum_am"], "ölümde o anki akorun ölüm sesi çalmalı, %s geldi" % [sesler])
 	_dogrula(not ses.pad_caliyor(), "ölümde pad sönmeye başlamalı")
-	await create_timer(ses.OLUM_SONMESI + 0.05).timeout  # Bitiş ekranı (ve menü pad'i) 1,0 sn'de.
+	await create_timer(ses.OLUM_SONMESI + 0.05).timeout  # Ölümde pad söner.
 	_dogrula(not ses._pad[0].playing and not ses._pad[1].playing, "ölümden sonra pad oynatıcıları durmuş olmalı")
-	await create_timer(1.0).timeout
+	var kalan: float = sahne.kaybetme.TOPLAM + sahne.KAYBETME_SONRASI - ses.OLUM_SONMESI + 0.15
+	await create_timer(kalan).timeout
 	_dogrula(sahne.bitis_ekrani.visible, "bitiş ekranı görünmeli")
-	_dogrula(ses.pad_caliyor() and ses.pad_seviyesi() < 1.0, "bitiş ekranında pad menü düzeyinde (kısık) dönmeli")
+	_dogrula(not ses.pad_caliyor() and ses.kaybetme_caliyor(), "ölüm bitişinde pad yerine kaybetme melodisi çalmalı")
 	sahne.ana_menuye_don()
 
 
@@ -850,7 +886,7 @@ func _tekrarda_melodi_ve_pad_bastan() -> void:
 		sahne._blok_say()
 	sahne.uretici.saldiri_basladi.emit("KUSATMA")
 	sahne.oyunu_bitir()
-	await create_timer(2.0).timeout
+	await create_timer(sahne.kaybetme.TOPLAM + sahne.KAYBETME_SONRASI + 0.2).timeout
 	sesler.clear()
 	sahne.bitis_ekrani.tekrar_istendi.emit()
 	sahne._blok_say()

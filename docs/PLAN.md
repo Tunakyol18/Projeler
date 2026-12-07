@@ -181,7 +181,7 @@ boşluk tuşu hilesi, tüm PNG arayüz ve rakam görselleri, kullanılmayan font
 - **Ses geri bildirimleri** (kullanıcı, 2026-12-07; §19'dan sonra): arka tını hız kademesiyle
   sertleşsin (daha parlak / hareketli katman); saldırı adının sesle bildirilmesi de düşünülebilir.
 - **Bitiş ekranı** (kullanıcı, 2026-12-07): arkada oynayan demo kalksın, yerine daha uygun bir
-  görüntü ve **döngüde çalan bir kaybetme melodisi** gelsin. Bitiş ekranına saldırı görseli konmaz.
+  görüntü ve **döngüde çalan bir kaybetme melodisi** gelsin. Bitiş ekranına saldırı görseli konmaz. → Tasarım: **§22**.
 - **Bölümler dizisinde sürükleme** (2026-12-07): kartlar parmağı takip etsin, bırakınca en yakın karta
   otursun (§20.2, yol 2).
 
@@ -1341,3 +1341,50 @@ Hız kademesi arttıkça arkadaki pad de sertleşsin; oyuncu hızlandığını k
   ana oyunda her karede, bölümde kademe başında bildirir. Testler: `test_ses` (+4), duman_durum
   (60. sn'de pad_x_2, 130. sn'den başlayınca _3, Tekrar'da sakin pad, bölüm kademesi).
 - [ ] Tablette deneme (kullanıcı).
+
+## 22. Bitiş ekranı — kırık kalp ve Ant melodisi (tasarım, 2026-12-07)
+
+### 22.1 Amaç ve kararlar (kullanıcı)
+Ölüm, savaşmış bir canın kaybı gibi hissettirsin ve "kalk, bir daha dene" desin.
+- Kalp ortadan **ikiye çatlar** ve ekranda kalır; **tüplü TV kapanması kalkar**. Arkadaki demo kalkar.
+- **Yan sütun/pencere yok:** başlık, skor, rekor ve butonlar oyun alanının üstünde, kırık kalbin
+  çevresinde durur (yatay ve dikey taslak aşağıda).
+- Döngüde çalan **gururlu ve hüzünlü melodi: "Ant"** (`build/ses_deneme/bitis_melodisi.html`, aday 3):
+  84 vuruş/dk, 8 ölçü, La–Sol–Fa–Mi inişi, her vuruşta atan bas. Ezgi bizim; hissi örnekten alındı.
+- Butonlar şimdilik **Tekrar dene** ve **Menü**; ileride "Devam et" / "Kalkan ile devam et" gelecek
+  (yer bırakılır, şimdi yapılmaz).
+
+```
+ yatay:   Oyun Bitti                 dikey:   Oyun Bitti
+          128     Rekor 240                      128
+              💔                              Rekor 240
+   [Tekrar dene]   [Menü]                         💔
+                                             [Tekrar dene]
+                                                [Menü]
+```
+
+### 22.2 Claude'un kararları (kullanıcı düzeltebilir)
+- **Kırık kalp** melodinin vuruşuyla hafifçe atar (her vuruşta %8 büyüyüp söner); tempo tek yerde:
+  `Muzik.KAYBETME_TEMPO` (= üreticideki `ANT_TEMPO`, 84).
+- **Ses akışı:** ölüm sesi + pad söner (bugünkü gibi) → canlandırma biter, bitiş yazıları ve butonlar
+  belirir, **aynı anda** Ant döngüsü 1 sn'de açılır ve kalp atmaya başlar. Tekrar/Menü/Bölümler'e
+  geçişte Ant 0,6 sn'de söner; menüde pad bugünkü gibi kısık başlar. Pad, Ant çalarken susar.
+  Ant, ses kapalıysa çalmaz; "arka tını" ayarından etkilenmez (o yalnızca pad).
+- **Bölüm "Tamamlandı" ile bittiyse** kalp kırılmaz: kalp sağlam ortada durur, Ant çalmaz;
+  `bolum_sonu` sesi, ardından pad menü düzeyinde (bugünkü gibi). Bölümde ölünce ana oyunla aynı.
+- Bitişte kalkan ve oklar görünmez; skor kutusu ve duraklat butonu zaten gizli (HUD BITTI'de kapalı).
+- Arka plan karartılmaz (oklar temizlendiği için alan zaten boş).
+- Ekran dönerse kırık kalp ve yazılar yeni yerleşime geçer.
+
+### 22.3 İlerleme
+- [x] Ant döngüsü (üretici) ve `Ses` (2026-12-07): `ant_dongusu()` (84 BPM, 32 vuruş, 22,86 sn dikişsiz
+  döngü, iki stil, `--denetle` 150 dosya geçti, önizleme WAV'ları kullanıcı onayladı); `Muzik.KAYBETME_TEMPO`,
+  `Ses.kaybetme_baslat()` / `kaybetme_sustur()` / `kaybetme_caliyor()` (1 sn giriş, 0,6 sn sönme,
+  stil değişiminde konum korunur, `arka_tini`'den bağımsız).
+- [x] Kırık kalp canlandırması (2026-12-07): TV kapanması kalktı; `Kaybetme.kalbi_yar()` (sivri alt uçta
+  kenarı kesmemesi için yarı genişlik sınırı + merkez girişi), `atmaya_basla()`, `atis_olcegi()`,
+  `yerlesim_guncelle()`, `gorunur()`.
+- [x] Yeni bitiş yerleşimi ve oyun akışı (2026-12-07): `Yerlesim.bitis()`, panelsiz `BitisEkrani`
+  (0,35 sn belirme), `oyun.gd`'de demo kalktı, ölümde kırık kalp + Ant, bölüm tamamlanınca sağlam
+  kalp + kısık pad. Tüm testler (232) ve iki duman testi geçti; yatay/dikey ekran görüntüleri doğrulandı.
+- [ ] Tablette deneme (kullanıcı). Plan: `docs/superpowers/plans/2026-12-07-bitis-ekrani.md`.

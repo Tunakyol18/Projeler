@@ -18,6 +18,8 @@ const NOTA_HAVUZU := 16
 const PAD_GECIS := 1.2      # Akor/stil değişiminde eski pad'in sönmesi (sn).
 const PAD_ACILIS := 1.5     # Yeni pad'in açılması (sn).
 const OLUM_SONMESI := 0.9   # Ölümde pad'in sönmesi (sn).
+const KAYBETME_ACILIS := 1.0   # Bitiş ekranı Ant melodisinin açılması (sn).
+const KAYBETME_SONMESI := 0.6  # Bitişten ayrılırken Ant'ın sönmesi (sn).
 const MENU_PAD_DB := -8.0   # Menüde pad ve notalar daha kısık (kullanıcı isteği).
 const MENU_GECISI := 1.0    # Menü ↔ oyun pad düzeyi geçişi (sn).
 const SESSIZ_DB := -80.0
@@ -45,6 +47,11 @@ var _seviye_tweeni: Tween
 var _son_dosya := ""
 var _son_nota_db := 0.0
 var _akislar := {}
+var _kaybetme: AudioStreamPlayer
+var _kaybetme_zarf := 0.0
+var _kaybetme_tween: Tween
+var _kaybetme_dosya := ""
+var _kaybetme_istendi := false
 
 
 # Oynatıcılar _init'te kurulur: mantık (melodi, akor, pad durumu, calindi) ağaçta olmadan da çalışır
@@ -59,6 +66,9 @@ func _init() -> void:
 		oynatici.volume_db = SESSIZ_DB
 		add_child(oynatici)
 		_pad.append(oynatici)
+	_kaybetme = AudioStreamPlayer.new()
+	_kaybetme.volume_db = SESSIZ_DB
+	add_child(_kaybetme)
 
 
 func _ready() -> void:
@@ -237,6 +247,88 @@ func _pad_sesi_guncelle() -> void:
 		_pad[i].volume_db = maxf(linear_to_db(dogrusal), SESSIZ_DB) if dogrusal > 0.0 else SESSIZ_DB
 
 
+# --- Bitiş melodisi (Ant döngüsü, PLAN.md §22) ---
+
+func kaybetme_baslat() -> void:
+	_kaybetme_istendi = true
+	if not acik or _kaybetme == null:
+		return
+	var yol := dosya_yolu(stil, "kaybetme_dongusu")
+	if yol == _kaybetme_dosya:
+		return
+	var akis := _akis(yol)
+	if akis == null:
+		return
+	if akis is AudioStreamOggVorbis:
+		akis.loop = true
+	var stil_gecisi := _kaybetme_dosya != "" and _kaybetme.playing
+	var konum := _kaybetme.get_playback_position() if stil_gecisi else 0.0
+	_kaybetme_dosya = yol
+	_kaybetme.stream = akis
+	if not stil_gecisi:
+		_kaybetme_zarf = 0.0
+	_kaybetme_sesi_guncelle()
+	if is_inside_tree():
+		_kaybetme.play(fmod(konum, akis.get_length()) if akis.get_length() > 0.0 else 0.0)
+	if not stil_gecisi or _kaybetme_zarf < 1.0:
+		_kaybetme_zarf_tweeni(1.0, KAYBETME_ACILIS)
+	calindi.emit("kaybetme_dongusu")
+
+
+func kaybetme_sustur(sure := KAYBETME_SONMESI) -> void:
+	_kaybetme_istendi = false
+	_kaybetme_dosya = ""
+	if sure <= 0.0 or not _kaybetme.playing:
+		_kaybetme_durdur()
+	else:
+		_kaybetme_zarf_tweeni(0.0, sure)
+
+
+func kaybetme_caliyor() -> bool:
+	return _kaybetme_dosya != ""
+
+
+func _kaybetme_zarf_tweeni(hedef: float, sure: float) -> void:
+	if _kaybetme_tween:
+		_kaybetme_tween.kill()
+	if not is_inside_tree():
+		_kaybetme_zarf = hedef
+		if hedef <= 0.0:
+			_kaybetme_durdur()
+		return
+	_kaybetme_tween = create_tween()
+	_kaybetme_tween.tween_method(func(v: float):
+		_kaybetme_zarf = v
+		_kaybetme_sesi_guncelle(), _kaybetme_zarf, hedef, sure)
+	if hedef <= 0.0:
+		_kaybetme_tween.tween_callback(_kaybetme_durdur)
+
+
+func _kaybetme_durdur() -> void:
+	if _kaybetme_tween:
+		_kaybetme_tween.kill()
+		_kaybetme_tween = null
+	_kaybetme_zarf = 0.0
+	if _kaybetme != null:
+		_kaybetme.stop()
+	_kaybetme_sesi_guncelle()
+
+
+func _kaybetme_kes() -> void:
+	var istendi := _kaybetme_istendi
+	kaybetme_sustur(0.0)
+	_kaybetme_istendi = istendi
+
+
+func _kaybetme_sesi_guncelle() -> void:
+	if _kaybetme == null:
+		return
+	if _kaybetme_zarf <= 0.0001:
+		_kaybetme.volume_db = SESSIZ_DB
+	else:
+		_kaybetme.volume_db = hacim_hesapla(linear_to_db(_kaybetme_zarf), duzey)
+
+
 # --- Ayarlar ---
 
 func acik_ayarla(yeni: bool) -> void:
@@ -245,8 +337,12 @@ func acik_ayarla(yeni: bool) -> void:
 		for oynatici in _notalar:
 			oynatici.stop()
 		_pad_kes()
-	elif _pad_istendi:
-		pad_baslat()
+		_kaybetme_kes()
+	else:
+		if _pad_istendi:
+			pad_baslat()
+		if _kaybetme_istendi:
+			kaybetme_baslat()
 
 
 func arka_tini_ayarla(yeni: bool) -> void:
@@ -267,15 +363,18 @@ func _pad_kes() -> void:
 func duzey_ayarla(yeni: float) -> void:
 	duzey = clampf(yeni, 0.0, 1.0)
 	_pad_sesi_guncelle()
+	_kaybetme_sesi_guncelle()
 
 
-# Stil değişince çalan pad hemen yeni tınıya geçer (melodi sırası bozulmaz).
+# Stil değişince çalan pad ve bitiş melodisi hemen yeni tınıya geçer (melodi sırası bozulmaz).
 func stil_sec(yeni: String) -> void:
 	if not yeni in STILLER or yeni == stil:
 		return
 	stil = yeni
 	if _pad_istendi:
 		pad_baslat()
+	if _kaybetme_istendi:
+		kaybetme_baslat()
 
 
 # --- Yer tutucu ve yardımcılar ---

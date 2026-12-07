@@ -1,7 +1,7 @@
 extends TestTemel
 
-# Kaybetme canlandırması (PLAN.md §15 parça 5): ekran sarsılır, kalp titreyip parçalanır, sonra
-# görüntü tüplü televizyon kapanır gibi yatay bir çizgiye ezilir, çizgi noktaya küçülüp söner.
+# Kaybetme canlandırması (PLAN.md §22): ekran sarsılır, kalp titreyip ortadan ikiye çatlar,
+# yarımlar hafifçe ayrılıp ekranda kalır ve Ant melodisinin vuruşuyla atar (TV kapanması yok).
 
 const BETIK := "res://scriptler/kaybetme.gd"
 const MERKEZ := Vector2(640, 400)
@@ -39,14 +39,28 @@ func _ilerlet(k: Object, sure: float) -> void:
 		t += d
 
 
+# Ayakkabı bağı (shoelace) formülüyle çokgen alanı.
+func _alan(noktalar: PackedVector2Array) -> float:
+	var toplam := 0.0
+	var n := noktalar.size()
+	for i in n:
+		var a := noktalar[i]
+		var b := noktalar[(i + 1) % n]
+		toplam += a.x * b.y - b.x * a.y
+	return absf(toplam) * 0.5
+
+
 func test_toplam_sure_yaklasik_08() -> void:
 	var b := _betik()
 	if b == null:
 		return
-	dogrula(b.TOPLAM >= 0.7 and b.TOPLAM <= 0.95, "canlandırma ~0,8 sn sürmeli, %.2f" % b.TOPLAM)
-	dogrula(b.SARSINTI_SURESI < b.EZILME_BASI and b.EZILME_BASI < b.CIZGI_ANI and b.CIZGI_ANI < b.NOKTA_ANI and b.NOKTA_ANI < b.TOPLAM,
-		"sıra: sarsıntı → ezilme → çizgi → nokta → son")
-	dogrula(b.KIRILMA_ANI < b.EZILME_BASI, "kalp TV kapanmadan önce kırılmalı")
+	if not "YARILMA_SURESI" in b:
+		dogrula(false, "Kaybetme.YARILMA_SURESI yok")
+		return
+	dogrula(b.TOPLAM >= 0.7 and b.TOPLAM <= 0.95, "canlandırma ~0,8–0,9 sn sürmeli, %.2f" % b.TOPLAM)
+	dogrula(b.KIRILMA_ANI < b.KIRILMA_ANI + b.YARILMA_SURESI and b.KIRILMA_ANI + b.YARILMA_SURESI < b.TOPLAM,
+		"sıra: kırılma → yarılma → son")
+	dogrula(b.SARSINTI_SURESI < b.TOPLAM, "sarsıntı toplamdan önce bitmeli")
 
 
 func test_sarsinti_soner() -> void:
@@ -62,69 +76,94 @@ func test_sarsinti_soner() -> void:
 	dogrula(b.genlik(b.SARSINTI_SURESI) == 0.0 and b.genlik(b.TOPLAM) == 0.0, "sarsıntı süresinden sonra sarsıntı yok")
 
 
-func test_tv_gibi_ezilir() -> void:
+func test_kalbi_ikiye_yarar() -> void:
 	var b := _betik()
 	if b == null:
 		return
-	dogrula(b.ezilme(0.0) == Vector2.ONE and b.ezilme(b.EZILME_BASI) == Vector2.ONE, "ezilmeden önce görüntü tam")
-	var onceki: float = 1.0
-	for i in range(1, 11):
-		var e: Vector2 = b.ezilme(lerpf(b.EZILME_BASI, b.CIZGI_ANI, i / 10.0))
-		dogrula(e.y < onceki and is_equal_approx(e.x, 1.0), "önce yalnızca dikeyde ezilmeli")
-		onceki = e.y
-	dogrula(b.ezilme(b.CIZGI_ANI).y <= 0.01, "çizgi anında görüntü ince bir çizgi olmalı")
-	var nokta: Vector2 = b.ezilme(b.NOKTA_ANI)
-	dogrula(nokta.x <= 0.01, "sonra çizgi yatayda noktaya küçülmeli, %s" % nokta)
-	dogrula(b.ezilme(b.TOPLAM).x <= 0.01, "sonda görüntü kalmamalı")
-
-
-func test_cizgi_parlakligi() -> void:
-	var b := _betik()
-	if b == null:
+	if not b.has_method("kalbi_yar"):
+		dogrula(false, "Kaybetme.kalbi_yar() yok")
 		return
-	dogrula(b.cizgi_parlakligi(0.0) == 0.0, "başta çizgi yok")
-	dogrula(is_equal_approx(b.cizgi_parlakligi(b.CIZGI_ANI), 1.0), "çizgi anında parlak")
-	dogrula(b.cizgi_parlakligi(b.TOPLAM) <= 0.001, "sonda nokta sönmüş olmalı")
+	var tam := _kalp()
+	var yarimlar: Array = b.kalbi_yar(tam, MERKEZ, 40.0)
+	dogrula(yarimlar.size() == 2, "kalbi_yar iki çokgen döndürmeli, %d geldi" % yarimlar.size())
+	if yarimlar.size() < 2:
+		return
+	var sol: PackedVector2Array = yarimlar[0]
+	var sag: PackedVector2Array = yarimlar[1]
+	dogrula(sol.size() >= 3 and sag.size() >= 3, "iki yarım da en az 3 nokta içermeli")
+	var pay: float = 0.12 * 40.0 + 0.01
+	for p: Vector2 in sol:
+		dogrula(p.x <= MERKEZ.x + pay, "sol yarım noktası çok sağa taşmamalı: %.2f" % p.x)
+	for p: Vector2 in sag:
+		dogrula(p.x >= MERKEZ.x - pay, "sağ yarım noktası çok sola taşmamalı: %.2f" % p.x)
+	var oran := (_alan(sol) + _alan(sag)) / maxf(_alan(tam), 0.001)
+	dogrula(oran >= 0.95 and oran <= 1.05, "iki yarımın toplam alanı tam kalple uyumlu olmalı, oran %.3f" % oran)
+	# Gerçek parametrik kalp eğrisi (sivri alt uçta kendi kendini kesmeden üçgenlenebilmeli).
+	var ac := load("res://scriptler/arena_cizim.gd")
+	var gercek: PackedVector2Array = ac.kalp_noktalari(MERKEZ, 40.0)
+	var gy: Array = b.kalbi_yar(gercek, MERKEZ, 40.0)
+	dogrula(not Geometry2D.triangulate_polygon(gy[0]).is_empty(), "gerçek kalbin sol yarısı üçgenlenebilmeli")
+	dogrula(not Geometry2D.triangulate_polygon(gy[1]).is_empty(), "gerçek kalbin sağ yarısı üçgenlenebilmeli")
+	var g_oran := (_alan(gy[0]) + _alan(gy[1])) / maxf(_alan(gercek), 0.001)
+	dogrula(g_oran >= 0.95 and g_oran <= 1.05, "gerçek kalp yarımlarının alanı tam kalple uyumlu olmalı, %.3f" % g_oran)
 
 
-func test_donusum_ekran_merkezine_ezer() -> void:
+func test_kirilinca_kalp_kalir() -> void:
 	var k = _kur()
 	if k == null:
 		return
-	dogrula(k.donusum().basis_xform(Vector2(0, 100)).length() > 99.0, "başta görüntü ezilmemeli")
-	_ilerlet(k, k.CIZGI_ANI)
-	var d: Transform2D = k.donusum()
-	dogrula((d * MERKEZ).distance_to(MERKEZ) < 0.5, "ezilme ekran merkezine doğru olmalı")
-	dogrula(absf((d * (MERKEZ + Vector2(0, 300))).y - MERKEZ.y) < 4.0, "çizgi anında dikey neredeyse sıfır")
-	k.free()
-
-
-func test_kalp_titrer_sonra_parcalanir() -> void:
-	var k = _kur()
-	if k == null:
-		return
-	_ilerlet(k, k.KIRILMA_ANI * 0.5)
-	dogrula(not k.kalp_kirildi and k.parcalar.is_empty(), "kalp önce titremeli, hemen kırılmamalı")
-	_ilerlet(k, k.KIRILMA_ANI * 0.5 + 0.02)
-	dogrula(k.kalp_kirildi, "kalp kırılmalı")
-	dogrula(k.parcalar.size() == k.KALP_PARCA_SAYISI, "kalp %d parçaya ayrılmalı, %d" % [k.KALP_PARCA_SAYISI, k.parcalar.size()])
-	if k.parcalar.is_empty():
+	if not k.has_method("gorunur"):
+		dogrula(false, "Kaybetme.gorunur() yok")
 		k.free()
 		return
-	var once: float = k.parcalar[0]["konum"].distance_to(MERKEZ)
-	_ilerlet(k, 0.1)
-	dogrula(k.parcalar[0]["konum"].distance_to(MERKEZ) > once, "parçalar dışa savrulmalı")
+	_ilerlet(k, k.TOPLAM + 1.0)
+	dogrula(not k.calisiyor, "canlandırma süresi bitince calisiyor false olmalı")
+	dogrula(k.kalp_kirildi, "kalp kırılmış olmalı")
+	dogrula(k.gorunur(), "kırılan kalp durdur() çağrılana kadar ekranda kalmalı")
 	k.free()
 
 
-func test_bitince_durur() -> void:
+func test_ezilme_yok() -> void:
 	var k = _kur()
 	if k == null:
 		return
-	dogrula(k.calisiyor, "başlayınca çalışmalı")
+	for sure in [0.0, 0.2, 0.3, 0.4]:
+		if sure > 0.0:
+			_ilerlet(k, sure)
+		var olcek: Vector2 = k.donusum().get_scale()
+		dogrula(olcek.is_equal_approx(Vector2.ONE), "görüntü ezilmemeli (ölçek 1 olmalı), %s geldi" % olcek)
+	k.free()
+
+
+func test_atis() -> void:
+	var k = _kur()
+	if k == null:
+		return
+	if not k.has_method("atmaya_basla") or not k.has_method("atis_olcegi"):
+		dogrula(false, "Kaybetme.atmaya_basla() / atis_olcegi() yok")
+		k.free()
+		return
 	_ilerlet(k, k.TOPLAM + 0.05)
-	dogrula(not k.calisiyor, "süre bitince durmalı")
-	k.baslat(_kalp(), MERKEZ, KISA, MERKEZ)
+	k.atmaya_basla()
+	_ilerlet(k, 0.01)
+	var bas_olcek: float = k.atis_olcegi()
+	dogrula(bas_olcek > 1.05, "vuruş başında atış ölçeği > 1,05 olmalı, %.3f" % bas_olcek)
+	var vurus: float = 60.0 / Muzik.KAYBETME_TEMPO
+	_ilerlet(k, vurus * 0.5)
+	var orta_olcek: float = k.atis_olcegi()
+	dogrula(orta_olcek < 1.02, "vuruş ortasında atış ölçeği < 1,02 olmalı, %.3f" % orta_olcek)
+	k.free()
+
+
+func test_durdurunca_kaybolur() -> void:
+	var k = _kur()
+	if k == null:
+		return
+	if not k.has_method("gorunur"):
+		dogrula(false, "Kaybetme.gorunur() yok")
+		k.free()
+		return
+	_ilerlet(k, k.TOPLAM + 0.05)
 	k.durdur()
-	dogrula(not k.calisiyor and k.parcalar.is_empty(), "durdur her şeyi temizlemeli")
+	dogrula(not k.calisiyor and not k.gorunur(), "durdur() kırık kalbi gizlemeli")
 	k.free()
