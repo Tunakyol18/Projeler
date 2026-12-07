@@ -40,6 +40,10 @@ func _calistir() -> void:
 		_bolumler_ekrani_ve_geri_tusu()
 		await _bolumler_dizisi()
 		await _bolumler_kaydirma_dokunusla()
+		await _bolumler_surukleme_takip()
+		await _bolumler_fiske()
+		await _bolumler_uc_lastik()
+		await _bolumler_kayarken_sayfa()
 		_saldiri_sayfasi_kademeler()
 		await _bolum_vurulunca_biter_ve_bu_hizdan_tekrar()
 		await _bolumde_pause_menu_bolumlere_doner()
@@ -317,7 +321,7 @@ func _bolumler_kaydirma_dokunusla() -> void:
 	var bas: Vector2 = b.kart_merkezi(0)
 	var bit := bas - Vector2(b.size.y * 0.3, 0.0)
 	for olay in [_dokunus_olayi(bas, true), _surukle(bas.lerp(bit, 0.5)), _surukle(bit), _dokunus_olayi(bit, false)]:
-		Input.parse_input_event(olay)
+		root.push_input(olay, true)  # Başsız modda pencere 64×64; viewport birimi için local push_input.
 		await process_frame
 	await process_frame
 	_dogrula(b.odak == 1, "sola kaydırma tek kart ilerletmeli, odak %d" % b.odak)
@@ -332,10 +336,85 @@ func _dokunus_olayi(konum: Vector2, basili: bool) -> InputEventScreenTouch:
 	return olay
 
 
-func _surukle(konum: Vector2) -> InputEventScreenDrag:
+func _surukle(konum: Vector2, hiz := Vector2.ZERO) -> InputEventScreenDrag:
 	var olay := InputEventScreenDrag.new()
 	olay.position = konum
+	olay.velocity = hiz
 	return olay
+
+
+# Sürükleme parmağı birebir takip eder (PLAN.md §24): 0,23 S sola → _kayma ≈ 0,5; yavaş bırakış → 1.
+func _bolumler_surukleme_takip() -> void:
+	sahne.bolumler_ekranini_ac()
+	var b = sahne.bolumler_ekrani
+	b.odak_ayarla(0)
+	var s := minf(b.size.x, b.size.y)
+	var bas: Vector2 = b.kart_merkezi(0)
+	var bit := bas - Vector2(0.23 * s, 0.0)
+	for olay in [_dokunus_olayi(bas, true), _surukle(bas.lerp(bit, 0.5)), _surukle(bit)]:
+		root.push_input(olay, true)
+		await process_frame
+	_dogrula(absf(b._kayma - 0.5) < 0.05, "dizi parmağı takip etmeli (_kayma %.2f)" % b._kayma)
+	root.push_input(_dokunus_olayi(bit, false), true)
+	await process_frame
+	_dogrula(b.odak == 1, "yarı yolda yavaş bırakış 1'e oturmalı, odak %d" % b.odak)
+	sahne.ana_menuye_don()
+	b.odak_ayarla(0)
+
+
+# Hızlı fiske hıza göre birden fazla kart atlatır (PLAN.md §24).
+func _bolumler_fiske() -> void:
+	sahne.bolumler_ekranini_ac()
+	var b = sahne.bolumler_ekrani
+	b.odak_ayarla(0)
+	var s := minf(b.size.x, b.size.y)
+	var bas: Vector2 = b.kart_merkezi(0)
+	var bit := bas - Vector2(0.1 * s, 0.0)
+	for olay in [_dokunus_olayi(bas, true), _surukle(bit, Vector2(-3.7 * s, 0.0)), _dokunus_olayi(bit, false)]:
+		root.push_input(olay, true)
+		await process_frame
+	_dogrula(b.odak == 3, "hızlı sola fiske 3'e atlatmalı, odak %d" % b.odak)
+	sahne.ana_menuye_don()
+	b.odak_ayarla(0)
+
+
+# İlk kartta sağa sürükleme lastik direnciyle esner, bırakınca 0'a geri oturur (PLAN.md §24).
+func _bolumler_uc_lastik() -> void:
+	sahne.bolumler_ekranini_ac()
+	var b = sahne.bolumler_ekrani
+	b.odak_ayarla(0)
+	var s := minf(b.size.x, b.size.y)
+	var bas: Vector2 = b.kart_merkezi(0)
+	var bit := bas + Vector2(0.3 * s, 0.0)
+	for olay in [_dokunus_olayi(bas, true), _surukle(bas.lerp(bit, 0.5)), _surukle(bit)]:
+		root.push_input(olay, true)
+		await process_frame
+	_dogrula(b._kayma < 0.0 and b._kayma > -0.3, "uçta esnemeli (_kayma %.2f)" % b._kayma)
+	root.push_input(_dokunus_olayi(bit, false), true)
+	await create_timer(b.KAYMA_SURESI + 0.1).timeout
+	_dogrula(b.odak == 0 and is_zero_approx(b._kayma), "uçta bırakınca 0'a geri dönmeli (odak %d, _kayma %.2f)" % [b.odak, b._kayma])
+	sahne.ana_menuye_don()
+	b.odak_ayarla(0)
+
+
+# Kayan dizide odak karta dokunup sayfa açılırsa, geri dönünce dizi kartın üstünde durmalı (yarıda değil).
+func _bolumler_kayarken_sayfa() -> void:
+	kayit.gorulen = {"YAGMUR": 2}
+	sahne.bolumler_ekranini_ac()
+	var b = sahne.bolumler_ekrani
+	b.odak_ayarla(1)
+	b.kaydir(-1)
+	await process_frame
+	await process_frame
+	var konum: Vector2 = b.kart_merkezi(0)
+	for olay in [_dokunus_olayi(konum, true), _dokunus_olayi(konum, false)]:
+		root.push_input(olay, true)
+		await process_frame
+	_dogrula(b.sayfa_acik, "kayan dizide odak karta dokunmak sayfayı açmalı")
+	b.geri()
+	_dogrula(b.odak == 0 and is_equal_approx(b._kayma, 0.0), "sayfadan dönünce dizi yarıda kalmamalı (_kayma %.2f)" % b._kayma)
+	sahne.ana_menuye_don()
+	b.odak_ayarla(0)
 
 
 # Saldırı sayfası: görülmemiş kademe basılmaz; açık kademe bölümü o kademeden başlatır.

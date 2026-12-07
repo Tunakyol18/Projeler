@@ -177,13 +177,13 @@ boşluk tuşu hilesi, tüm PNG arayüz ve rakam görselleri, kullanılmayan font
   Kullanıcı: oyunda **hem tek kişilik hem iki kişilik mod** mutlaka olmalı (ana menüde seçim).
 - **Saldırı öğreticileri** (kullanıcı, 2026-12-07): oyuncu bir saldırıyla **ilk kez** karşılaşınca
   oyun iyice yavaşlar ve o saldırı anlatılır — her saldırı için (ör. Kıskaç'ta "çift dokun → ayna").
-  "Görüldü" bilgisi zaten var (§14.6). §19'da bilinçli olarak yok.
+  "Görüldü" bilgisi zaten var (§14.6). §19'da bilinçli olarak yok. → Tasarım: **§23**.
 - **Ses geri bildirimleri** (kullanıcı, 2026-12-07; §19'dan sonra): arka tını hız kademesiyle
   sertleşsin (daha parlak / hareketli katman); saldırı adının sesle bildirilmesi de düşünülebilir.
 - **Bitiş ekranı** (kullanıcı, 2026-12-07): arkada oynayan demo kalksın, yerine daha uygun bir
-  görüntü ve **döngüde çalan bir kaybetme melodisi** gelsin. Bitiş ekranına saldırı görseli konmaz.
+  görüntü ve **döngüde çalan bir kaybetme melodisi** gelsin. Bitiş ekranına saldırı görseli konmaz. → Tasarım: **§22**.
 - **Bölümler dizisinde sürükleme** (2026-12-07): kartlar parmağı takip etsin, bırakınca en yakın karta
-  otursun (§20.2, yol 2).
+  otursun (§20.2, yol 2). → Tasarım: **§24**.
 
 ## 9. Açık konular
 - Sayısal değerler (varış süresi, aralık, eşik, yarıçaplar) test edilerek ayarlanacak.
@@ -1341,3 +1341,96 @@ Hız kademesi arttıkça arkadaki pad de sertleşsin; oyuncu hızlandığını k
   ana oyunda her karede, bölümde kademe başında bildirir. Testler: `test_ses` (+4), duman_durum
   (60. sn'de pad_x_2, 130. sn'den başlayınca _3, Tekrar'da sakin pad, bölüm kademesi).
 - [ ] Tablette deneme (kullanıcı).
+
+## 22. Bitiş ekranı — kırık kalp ve Ant melodisi (tasarım, 2026-12-07)
+
+### 22.1 Amaç ve kararlar (kullanıcı)
+Ölüm, savaşmış bir canın kaybı gibi hissettirsin ve "kalk, bir daha dene" desin.
+- Kalp ortadan **ikiye çatlar** ve ekranda kalır; **tüplü TV kapanması kalkar**. Arkadaki demo kalkar.
+- **Yan sütun/pencere yok:** başlık, skor, rekor ve butonlar oyun alanının üstünde, kırık kalbin
+  çevresinde durur (yatay ve dikey taslak aşağıda).
+- Döngüde çalan **gururlu ve hüzünlü melodi: "Ant"** (`build/ses_deneme/bitis_melodisi.html`, aday 3):
+  84 vuruş/dk, 8 ölçü, La–Sol–Fa–Mi inişi, her vuruşta atan bas. Ezgi bizim; hissi örnekten alındı.
+- Butonlar şimdilik **Tekrar dene** ve **Menü**; ileride "Devam et" / "Kalkan ile devam et" gelecek
+  (yer bırakılır, şimdi yapılmaz).
+
+```
+ yatay:   Oyun Bitti                 dikey:   Oyun Bitti
+          128     Rekor 240                      128
+              💔                              Rekor 240
+   [Tekrar dene]   [Menü]                         💔
+                                             [Tekrar dene]
+                                                [Menü]
+```
+
+### 22.2 Claude'un kararları (kullanıcı düzeltebilir)
+- **Kırık kalp** melodinin vuruşuyla hafifçe atar (her vuruşta %8 büyüyüp söner); tempo tek yerde:
+  `Muzik.KAYBETME_TEMPO` (= üreticideki `ANT_TEMPO`, 84).
+- **Ses akışı:** ölüm sesi + pad söner (bugünkü gibi) → canlandırma biter, bitiş yazıları ve butonlar
+  belirir, **aynı anda** Ant döngüsü 1 sn'de açılır ve kalp atmaya başlar. Tekrar/Menü/Bölümler'e
+  geçişte Ant 0,6 sn'de söner; menüde pad bugünkü gibi kısık başlar. Pad, Ant çalarken susar.
+  Ant, ses kapalıysa çalmaz; "arka tını" ayarından etkilenmez (o yalnızca pad).
+- **Bölüm "Tamamlandı" ile bittiyse** kalp kırılmaz: kalp sağlam ortada durur, Ant çalmaz;
+  `bolum_sonu` sesi, ardından pad menü düzeyinde (bugünkü gibi). Bölümde ölünce ana oyunla aynı.
+- Bitişte kalkan ve oklar görünmez; skor kutusu ve duraklat butonu zaten gizli (HUD BITTI'de kapalı).
+- Arka plan karartılmaz (oklar temizlendiği için alan zaten boş).
+- Ekran dönerse kırık kalp ve yazılar yeni yerleşime geçer.
+
+### 22.3 İlerleme
+- [ ] Ant döngüsü (üretici) ve `Ses` · [ ] Kırık kalp canlandırması · [ ] Yeni bitiş yerleşimi ve
+  oyun akışı · [ ] Tablette deneme (kullanıcı). Plan: `docs/superpowers/plans/2026-12-07-bitis-ekrani.md`.
+
+## 23. Saldırı öğreticileri (tasarım, 2026-12-07)
+
+### 23.1 Kararlar (kullanıcı)
+Ana oyunda bir saldırıyla ilk kez karşılaşınca **yavaş çekimde oynarken öğrenir** (yol A): adı
+kaydığı anda oyun yumuşakça ⅓ hıza iner, üstte kısa bir cümle ve kodla çizilmiş bir ipucu çıkar;
+saldırının son oku karşılanınca 0,5 sn'de normale döner. Her saldırı için bir kez. Bölümler'de çıkmaz.
+Ayarlar'da "Öğreticileri sıfırla". Öğretici sırasında ölünürse saldırı öğretilmemiş sayılır.
+İlk ayna hakkında "Ayna hazır: çift dokun" öğreticisi.
+
+| Saldırı | TR | EN | İpucu |
+|---|---|---|---|
+| Yağmur | Hep aynı yönden. Kaydır, kalkanı oraya çevir. | Always from one side. Swipe to turn your shield there. | Kalbin çevresinde kayan parmak izi |
+| Fırtına | Kısa sağanaklar, her biri başka yönden. | Short bursts, each from a new side. | En yakın okun tarafında parlayan yay |
+| Ping-Pong | Işıkların sırasını izle, oklar o sırayla gelir. | Watch the lights: arrows follow their order. | (metin; ışıklar zaten yanıyor) |
+| Girdap | Oklar dönerek gelir. Çıktığı yere değil, çarptığı yere bak. | Arrows spiral in. Watch where they hit, not where they start. | Sarmal okların çarpacağı tarafta yay |
+| Aldatmaca | Sarı yalan söylüyor: önce hızlı beyazlar çarpar. | Yellow lies: the fast white ones hit first. | Hızlı (beyaz) oklarda kısa parlama |
+| Kıskaç | İki yandan aynı anda ısırır. Çift dokun → ayna! | Bites from both sides at once. Double-tap → mirror! | Çift dokunuş halkası |
+| Kuşatma | Yavaş ama her yönden ve çok. Sırayla karşıla. | Slow but from everywhere. Block them in order. | Okların varış sırasıyla küçük numaralar (ilk 3) |
+| Ayna | Ayna hazır: çift dokun. | Mirror ready: double-tap. | Çift dokunuş halkası (yavaşlatma yok, 3 sn) |
+
+### 23.2 Claude'un kararları
+- **Ayrı kayıt:** öğretici görülenleri `Kayit.ogretilen` (`[ogretici] gorulen`) tutar; Bölümler
+  kilitlerini tutan `gorulen`e dokunulmaz (sıfırlama kilitleri geri kapatmasın, ölüm kilit açmayı
+  bozmasın). Mevcut oyuncu da her saldırının öğreticisini bir kez görür.
+- **Yavaş çekim yerel:** `Engine.time_scale` değil; `oyun._process`'te oyun deltası (`gecen_sure`,
+  oklar, üretici, ayna süresi) çarpanla küçülür. Arayüz tweenleri, saldırı adı, sesler, zamanlayıcılar
+  gerçek zamanda kalır.
+- "Saldırı bitti" = `SaldiriAkisi` `SERBEST`e döndü **ve** `kalan_varis() <= 0`.
+- Ping-Pong'un ışıklarına numara için üreticide yön bilgisi dışarı verilmiyor; ışıklar zaten
+  sırayla yandığı için ipucu yalnızca metin.
+
+### 23.3 İlerleme
+- [ ] Kayıt + `Ogretici` mantığı · [ ] Oyuna bağlama (yavaş çekim) · [ ] Metin ve ipucu çizimleri ·
+  [ ] Ayarlar'da sıfırlama · [ ] Tablette deneme (kullanıcı).
+  Plan: `docs/superpowers/plans/2026-12-07-saldiri-ogreticileri.md`.
+
+## 24. Bölümler dizisinde sürükleme (tasarım, 2026-12-07)
+
+### 24.1 Kararlar
+- Kartlar parmağı birebir takip eder; bırakınca en yakın karta oturur (0,22 sn).
+- **Fiske (kullanıcı: yol B):** hızlı fiske hıza göre 1–4 kart atlatır; yavaş bırakış en yakın karta.
+- (Claude'un kararı) Uçlarda lastik direnci (taşan kısım × 0,35), bırakınca geri gelir. Dokunuş eşiği
+  bugünkü gibi (`KAYDIRMA_ESIGI` 0,06 S); eşiği geçmeyen dokunuş kartı açar. Sayfa açıkken sürükleme
+  yok; ok tuşları bugünkü gibi birer kart.
+- (Claude'un kararı) Sayılar: fiske eşiği 1,2 S/sn; her 1,2 S/sn bir kart (en çok 4); çok kartlık
+  oturma süresi 0,22 + 0,07 × (kart − 1) sn.
+
+### 24.2 İlerleme
+- [x] Sürükleme + fiske (2026-12-07): `lastikli_kayma`, `birakma_hedefi`, parmağı birebir takip
+  eden `_input`, hızla 1–4 kart fiske, uçlarda lastik direnci ve geri oturma, çoklu dokunuş / ekran
+  dönüşü / geri tuşu koruması. Testler (230) + iki duman testi geçti. İnceleme düzeltmesi (Claude):
+  kayan diziye dokunup sayfa açılınca dönüşte dizi yarıda kalmıyor (`_bolumler_kayarken_sayfa`); iptal
+  yalnızca parmak dizideyken oturtur. · [ ] Tablette deneme (kullanıcı).
+  Plan: `docs/superpowers/plans/2026-12-07-bolumler-surukleme.md`.

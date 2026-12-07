@@ -21,7 +21,12 @@ const ARALIK := 0.46           # Komşu kartın merkeze uzaklığı.
 const YAN_ALFA := 0.35
 const KART_Y := 0.5            # Kart merkezinin yüksekliği, ekran boyunun oranı.
 const KAYMA_SURESI := 0.22
-const KAYDIRMA_ESIGI := 0.06   # Parmağın bir kart ilerletmesi için gereken yatay yol.
+const KAYDIRMA_ESIGI := 0.06   # Parmağın sürükleme sayılması için gereken yatay yol.
+const LASTIK := 0.35           # Uçtan taşan kaymanın uygulanan oranı.
+const FISKE_ESIGI := 1.2       # S/sn; bunun altı yavaş bırakış.
+const FISKE_KART_HIZI := 1.2   # S/sn başına bir kart.
+const FISKE_EN_COK := 4
+const COKLU_KAYMA_EK := 0.07   # Her ek kart için oturma süresine eklenen sn.
 const AD_YAZI := 0.055
 const IPUCU_YAZI := 0.03
 const AD_ARASI := 0.035        # Kartın alt kenarı ile ad arası.
@@ -60,7 +65,10 @@ var _kayma_tween: Tween
 var _ekran := Vector2(1280, 800)
 var _dokunus_bas := Vector2.ZERO
 var _dokunus_var := false
+var _dokunus_index := -1
 var _kaydirildi := false
+var _bas_kayma := 0.0
+var _son_hiz := 0.0
 
 
 static func kart_adlari() -> Array:
@@ -72,6 +80,26 @@ static func kart_adlari() -> Array:
 
 static func odak_sinirla(i: int, kart_sayisi: int) -> int:
 	return clampi(i, 0, kart_sayisi - 1)
+
+
+static func lastikli_kayma(ham: float, kart_sayisi: int) -> float:
+	var son := float(kart_sayisi - 1)
+	if ham < 0.0:
+		return ham * LASTIK
+	if ham > son:
+		return son + (ham - son) * LASTIK
+	return ham
+
+
+# parmak_hizi: S/sn cinsinden işaretli yatay hız (sağa +). Parmak sola = sonraki kart.
+static func birakma_hedefi(kayma: float, parmak_hizi: float, kart_sayisi: int) -> int:
+	var mutlak := absf(parmak_hizi)
+	if mutlak < FISKE_ESIGI:
+		return odak_sinirla(roundi(kayma), kart_sayisi)
+	var yon := -1 if parmak_hizi > 0.0 else 1
+	var ek := clampi(int(mutlak / FISKE_KART_HIZI), 1, FISKE_EN_COK)
+	var taban := floori(kayma) if yon > 0 else ceili(kayma)
+	return odak_sinirla(taban + yon * ek, kart_sayisi)
 
 
 func _ready() -> void:
@@ -126,7 +154,7 @@ func goster(odak_ad := "") -> void:
 
 func gizle() -> void:
 	visible = false
-	_dokunus_var = false
+	_suruklemeyi_iptal_et()
 
 
 # Odağı canlandırmasız kurar.
@@ -145,15 +173,30 @@ func kaydir(adim: int) -> void:
 	var yeni := odak_sinirla(odak + adim, _kartlar.size())
 	if yeni == odak:
 		return
-	odak = yeni
+	_oturt(yeni, KAYMA_SURESI)
+
+
+func _oturt(hedef: int, sure: float) -> void:
+	odak = hedef
 	if _kayma_tween:
 		_kayma_tween.kill()
 	if not is_inside_tree():
 		_kayma = odak
 		return
 	_kayma_tween = create_tween()
-	_kayma_tween.tween_method(_kaymayi_ayarla, _kayma, float(odak), KAYMA_SURESI) \
+	_kayma_tween.tween_method(_kaymayi_ayarla, _kayma, float(odak), sure) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+# Yalnızca parmak dizideyken oturtur; ok tuşuyla başlamış bir kayma kendi hedefine gider.
+func _suruklemeyi_iptal_et() -> void:
+	var parmak_vardi := _dokunus_var
+	_dokunus_var = false
+	_dokunus_index = -1
+	_kaydirildi = false
+	_son_hiz = 0.0
+	if parmak_vardi and not _kartlar.is_empty() and not is_equal_approx(_kayma, float(odak)):
+		odak_ayarla(roundi(_kayma))
 
 
 # Ekrandaki bir noktaya dokunuş: odaktaki açık karta → sayfası; yandaki karta → ona kayar.
@@ -192,6 +235,7 @@ func kart_merkezi(i: int) -> Vector2:
 
 func yerlesimi_uygula(ekran: Vector2) -> void:
 	_ekran = ekran
+	_suruklemeyi_iptal_et()
 	sutun.position = Vector2.ZERO
 	sutun.size = ekran
 	ArayuzStil.sayfa_stili(sutun, ekran, 1.0)
@@ -349,7 +393,7 @@ func _cerceve_ciz(merkez: Vector2, kenar: float, alfa: float, s: float) -> void:
 	_cerceve.draw_style_box(kutu, Rect2(merkez - Vector2.ONE * kenar / 2.0, Vector2.ONE * kenar))
 
 
-# Dizide parmakla kaydırma ve dokunma.
+# Dizide parmakla sürükleme (parmağı birebir takip eder), fiske ve dokunma (PLAN.md §24).
 func _input(olay: InputEvent) -> void:
 	if not is_visible_in_tree() or sayfa_acik:
 		return
@@ -357,15 +401,38 @@ func _input(olay: InputEvent) -> void:
 	if olay is InputEventScreenTouch:
 		var konum: Vector2 = make_input_local(olay).position
 		if olay.pressed:
-			_dokunus_var = true
-			_kaydirildi = false
-			_dokunus_bas = konum
-		elif _dokunus_var:
+			if not _dokunus_var:
+				_dokunus_var = true
+				_dokunus_index = olay.index
+				_kaydirildi = false
+				_dokunus_bas = konum
+				_bas_kayma = _kayma
+				_son_hiz = 0.0
+				if _kayma_tween:
+					_kayma_tween.kill()
+		elif _dokunus_var and olay.index == _dokunus_index:
 			_dokunus_var = false
+			_dokunus_index = -1
 			if not _kaydirildi and konum.distance_to(_dokunus_bas) < KAYDIRMA_ESIGI * s:
 				dokun(konum)
-	elif olay is InputEventScreenDrag and _dokunus_var and not _kaydirildi:
-		var fark: float = make_input_local(olay).position.x - _dokunus_bas.x
-		if absf(fark) >= KAYDIRMA_ESIGI * s:
+				# Hareket halindeki diziye dokunulduysa arada asılı kalmasın: sayfa açıldıysa dizi
+				# görünmezken anında, açılmadıysa kayarak en yakın karta oturur.
+				if sayfa_acik:
+					if not is_equal_approx(_kayma, float(odak)):
+						odak_ayarla(odak)
+				elif not is_equal_approx(_kayma, float(odak)) \
+						and (_kayma_tween == null or not _kayma_tween.is_running()):
+					_oturt(birakma_hedefi(_kayma, 0.0, _kartlar.size()), KAYMA_SURESI)
+			else:
+				var hedef := birakma_hedefi(_kayma, _son_hiz / maxf(s, 1.0), _kartlar.size())
+				var sure := KAYMA_SURESI + COKLU_KAYMA_EK * maxi(absi(hedef - roundi(_bas_kayma)) - 1, 0)
+				_oturt(hedef, sure)
+	elif olay is InputEventScreenDrag and _dokunus_var and olay.index == _dokunus_index:
+		var konum: Vector2 = make_input_local(olay).position
+		var fark: float = konum.x - _dokunus_bas.x
+		if not _kaydirildi and absf(fark) >= KAYDIRMA_ESIGI * s:
 			_kaydirildi = true
-			kaydir(-1 if fark > 0.0 else 1)  # Parmak sola → sonraki.
+		if _kaydirildi:
+			_son_hiz = olay.velocity.x
+			_kayma = lastikli_kayma(_bas_kayma - fark / (ARALIK * s), _kartlar.size())
+			_gorunumu_guncelle()
