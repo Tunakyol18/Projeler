@@ -16,6 +16,7 @@ const GERI_SAYIM_ADIMI := 0.6
 const GUVENLI_ALAN_KONTROL_ARALIGI := 0.5
 const GERI_TUSU_TEKRAR_MS := 250
 const KISAYOL_SANIYESI := 130.0  # Test sürümündeki menü kısayolu oyunu bu saniyeden başlatır.
+const AYNA_OGRETICI_SURESI := 3.0  # İlk ayna hakkındaki öğretici metnin süresi (sn).
 
 var arena: Arena
 var kaydirma: KaydirmaAlgilayici
@@ -23,6 +24,8 @@ var durum: int = Durum.MENU
 var skor := 0
 var gecen_sure := 0.0  # Yalnızca OYUN durumunda artar; zorluk buna bağlı.
 var cifte := CifteKalkan.new()
+var ogretici := Ogretici.new()
+var _ogretici_saldiri_gordu := false
 var bolum_adi := ""        # Boşsa ana oyun; doluysa o saldırının bölümü oynanıyor (PLAN.md §14).
 var bolum_kademe := 0      # Bölümde o an oynanan kademe (0 tabanlı).
 var bolum_akisi: BolumAkisi
@@ -47,6 +50,7 @@ var _gecis_suresi := 0.0
 @onready var ayarlar_ekrani: Control = $Arayuz/AyarlarEkrani
 @onready var fps_gostergesi: Label = $Arayuz/FpsGostergesi  # Son çocuk: tüm ekranların üstünde.
 var efektler: Node2D  # Blok kıvılcımları ve ok parçaları (kalkanın üstünde çizilir).
+var ogretici_cizim: Node2D  # Saldırı öğreticisinin oyun dünyasındaki ipucu çizimi (PLAN.md §23).
 var kaybetme: Kaybetme  # Kaybetme canlandırması (en üstte çizilir).
 
 
@@ -55,9 +59,12 @@ func _ready() -> void:
 	efektler = preload("res://scriptler/efektler.gd").new()
 	add_child(efektler)
 	move_child(efektler, kalkan.get_index() + 1)
+	ogretici_cizim = preload("res://scriptler/ogretici_cizim.gd").new()
+	add_child(ogretici_cizim)
+	move_child(ogretici_cizim, efektler.get_index() + 1)
 	kaybetme = Kaybetme.new()
 	add_child(kaybetme)
-	move_child(kaybetme, efektler.get_index() + 1)
+	move_child(kaybetme, ogretici_cizim.get_index() + 1)
 	RenderingServer.set_default_clear_color(Tema.renk("arka_plan"))
 	Tema.degisti.connect(_tema_degisti)
 	get_viewport().size_changed.connect(_ekran_degisti)
@@ -68,6 +75,10 @@ func _ready() -> void:
 		if durum == Durum.OYUN:
 			if bolum_adi == "":  # Ana oyunda görülen saldırı Bölümler'de o hıza kadar açılır (PLAN.md §20).
 				Kayit.saldiri_gordu(ad, HizOku.kademe_bul(gecen_sure))
+				if not Kayit.ogretici_gorulmus(ad) and ogretici.basla(ad):
+					_ogretici_saldiri_gordu = false
+					hud.ogretici_goster(tr("OGRETICI_" + ad))
+					ogretici_cizim.goster(ad)
 			hud.saldiri_adi_goster(tr("SALDIRI_" + ad))
 			Ses.saldiri_degisti()  # Yeni saldırı, yeni akor (PLAN.md §18).
 			Ses.an_cal("kart")
@@ -106,6 +117,10 @@ func durum_degistir(yeni: int) -> void:
 func _ekranlari_kapat() -> void:
 	_geciste = false
 	_gecis_suresi = 0.0
+	ogretici.iptal()
+	_ogretici_saldiri_gordu = false
+	hud.ogretici_gizle()
+	ogretici_cizim.gizle()
 	Ses.kaybetme_sustur()
 	kaybetme.durdur()
 	kalkan.visible = true
@@ -276,6 +291,10 @@ func devam_et() -> void:
 
 func oyunu_bitir() -> void:
 	durum_degistir(Durum.BITTI)
+	ogretici.iptal()
+	_ogretici_saldiri_gordu = false
+	hud.ogretici_gizle()
+	ogretici_cizim.gizle()
 	_olum_sesi()
 	uretici.durdur()
 	_oklari_temizle()
@@ -298,6 +317,10 @@ func oyunu_bitir() -> void:
 # Bölüm sonu: vurulunca (tamam = false) ya da son kademe geçilince (tamam = true).
 func _bolum_bitir(tamam: bool) -> void:
 	durum_degistir(Durum.BITTI)
+	ogretici.iptal()
+	_ogretici_saldiri_gordu = false
+	hud.ogretici_gizle()
+	ogretici_cizim.gizle()
 	if tamam:
 		Ses.cal("bolum_sonu")
 	else:
@@ -431,7 +454,7 @@ func _ekran_degisti() -> void:
 # Tüm çizimler renklerini Tema'dan çizim anında okur; yeniden çizdirmek yeterli.
 func _tema_degisti() -> void:
 	RenderingServer.set_default_clear_color(Tema.renk("arka_plan"))
-	for dugum in [arena_cizim, kalkan, uretici, efektler, kaybetme]:
+	for dugum in [arena_cizim, kalkan, uretici, efektler, ogretici_cizim, kaybetme]:
 		dugum.queue_redraw()
 	for ok in oklar.get_children():
 		ok.queue_redraw()
@@ -521,6 +544,7 @@ func _process(delta: float) -> void:
 	if _guvenli_alan_sayaci >= GUVENLI_ALAN_KONTROL_ARALIGI:
 		_guvenli_alan_sayaci = 0.0
 		_guvenli_alani_uygula(float(get_window().size.y) / get_viewport_rect().size.y)
+	ogretici_cizim.guncelle(arena, oklar.get_children(), delta if durum == Durum.OYUN else 0.0)
 	if kaybetme.calisiyor:
 		kaybetme.ilerle(delta)
 		_donusum_uygula(kaybetme.donusum())
@@ -543,7 +567,8 @@ func _process(delta: float) -> void:
 		return
 	if durum != Durum.OYUN:
 		return
-	gecen_sure += delta
+	var od := delta * ogretici.hiz_carpani()
+	gecen_sure += od
 	var t := gecen_sure  # Zorluk saniyesi: ana oyunda geçen süre, bölümde kademenin saniyesi.
 	if bolum_adi == "":
 		var hiz_kademesi := HizOku.kademe_bul(gecen_sure)
@@ -551,12 +576,12 @@ func _process(delta: float) -> void:
 		Ses.hiz_kademesi(hiz_kademesi)  # Pad sertleşir (PLAN.md §21); aynı kademede iş yapmaz.
 	else:
 		t = bolum_akisi.hiz_saniyesi()
-	cifte.ilerle(delta)
+	cifte.ilerle(od)
 	_karsi_kalkani_guncelle()
 	for ok: Ok in oklar.get_children():
 		if ok.is_queued_for_deletion():
 			continue
-		ok.ilerle(delta)
+		ok.ilerle(od)
 		match Carpisma.ok_kontrol(ok, ok.mesafe(arena), kalkan.yon, arena, cifte.acik):
 			Carpisma.Sonuc.BLOK:
 				_blok_efekti(ok)
@@ -585,8 +610,19 @@ func _process(delta: float) -> void:
 			_:
 				ok.guncelle(arena)
 	uretici.varis_suresi = Zorluk.varis_suresi(t)
-	uretici.ilerle(delta, t)
+	uretici.ilerle(od, t)
 	_siradaki_oku_isaretle()
+	if ogretici.aktif():
+		if uretici.akis is SaldiriAkisi and uretici.akis.asama != SaldiriAkisi.Asama.SERBEST:
+			_ogretici_saldiri_gordu = true
+		var saldiri_bitti: bool = _ogretici_saldiri_gordu and uretici.akis is SaldiriAkisi \
+			and uretici.akis.asama == SaldiriAkisi.Asama.SERBEST and uretici.akis.saldiri_kalan_varis() <= 0.0
+		var bitti: String = ogretici.ilerle(delta, saldiri_bitti)
+		if bitti != "":
+			Kayit.ogretici_gordu(bitti)
+			Kayit.kaydet()
+			hud.ogretici_gizle()
+			ogretici_cizim.gizle()
 
 
 # Menüde arkada kendi kendine oynayan demo: skora/rekora/hakka sayılmaz, ölüm yok.
@@ -632,6 +668,11 @@ func _blok_say() -> void:
 		_halkayi_goster()
 		_yetenekleri_guncelle()
 		Ses.an_cal("hak")
+		if not Kayit.ogretici_gorulmus("AYNA"):
+			hud.ogretici_goster(tr("OGRETICI_AYNA"), AYNA_OGRETICI_SURESI)
+			ogretici_cizim.goster("AYNA", AYNA_OGRETICI_SURESI)
+			Kayit.ogretici_gordu("AYNA")
+			Kayit.kaydet()
 
 
 # Hak varsa ayna kalkanını (kodda çifte kalkan) açar: çift dokunuş ya da Boşluk tuşu;

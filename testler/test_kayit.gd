@@ -230,3 +230,86 @@ func test_bozuk_gorulen() -> void:
 	dogrula(kayit.gorulen == {"YAGMUR": 4}, "geçerli girdi 4'e kırpılmalı, bozuklar atlanmalı, %s" % [kayit.gorulen])
 	kayit.free()
 	_dosyayi_sil()
+
+
+# Saldırı öğreticileri (PLAN.md §23): öğretilenler Bölümler kilitlerinden ayrı tutulur.
+func test_ogretici_gordu() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	if not kayit.has_method("ogretici_gordu"):
+		dogrula(false, "Kayit.ogretici_gordu() yok")
+		kayit.free()
+		return
+	kayit.ogretici_gordu("YAGMUR")
+	kayit.ogretici_gordu("YAGMUR")
+	var beklenen: Array[String] = ["YAGMUR"]
+	dogrula(kayit.ogretilen == beklenen, "aynı öğretici tek kez eklenmeli, %s" % [kayit.ogretilen])
+	dogrula(kayit.ogretici_gorulmus("YAGMUR"), "YAGMUR öğretilmiş olmalı")
+	dogrula(not kayit.ogretici_gorulmus("GIRDAP"), "GIRDAP öğretilmemiş olmalı")
+	kayit.free()
+	_dosyayi_sil()
+
+
+func test_ogretilen_kaydet_yukle() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	if not kayit.has_method("ogretici_gordu"):
+		dogrula(false, "Kayit.ogretici_gordu() yok")
+		kayit.free()
+		return
+	kayit.ogretici_gordu("YAGMUR")
+	kayit.ogretici_gordu("AYNA")
+	kayit.kaydet()
+	kayit.free()
+	var yeni = _yeni_kayit()
+	yeni.yukle()
+	var beklenen: Array[String] = ["YAGMUR", "AYNA"]
+	dogrula(yeni.ogretilen == beklenen, "öğretilen listesi kalıcı olmalı, %s" % [yeni.ogretilen])
+	yeni.free()
+	_dosyayi_sil()
+
+
+func test_bozuk_ogretilen() -> void:
+	_dosyayi_sil()
+	var dosya := ConfigFile.new()
+	dosya.set_value("ogretici", "gorulen", 5)
+	dosya.save(TEST_YOLU)
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	if not "ogretilen" in kayit:
+		dogrula(false, "Kayit.ogretilen yok")
+		kayit.free()
+		_dosyayi_sil()
+		return
+	kayit.yukle()
+	dogrula(kayit.ogretilen.is_empty(), "dizi olmayan değer yok sayılmalı")
+	dosya.set_value("ogretici", "gorulen", ["YAGMUR", 3, "YAGMUR"])
+	dosya.save(TEST_YOLU)
+	kayit.yukle()
+	var beklenen: Array[String] = ["YAGMUR"]
+	dogrula(kayit.ogretilen == beklenen, "yalnızca benzersiz dizgiler alınmalı, %s" % [kayit.ogretilen])
+	kayit.free()
+	_dosyayi_sil()
+
+
+func test_sifirlama_kilitlere_dokunmaz() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	if not kayit.has_method("ogreticileri_sifirla"):
+		dogrula(false, "Kayit.ogreticileri_sifirla() yok")
+		kayit.free()
+		return
+	kayit.saldiri_gordu("GIRDAP", 2)
+	kayit.ogretici_gordu("GIRDAP")
+	kayit.ogreticileri_sifirla()
+	dogrula(kayit.ogretilen.is_empty(), "sıfırlama öğretilenleri boşaltmalı")
+	dogrula(kayit.kademe_acik("GIRDAP", 2), "sıfırlama Bölümler kilitlerine dokunmamalı")
+	kayit.free()
+	_dosyayi_sil()

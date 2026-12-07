@@ -93,6 +93,13 @@ func _calistir() -> void:
 	_bolumde_kutu_tire()
 	await _ana_oyunda_60_snde_kademe_2()
 	_tekrarda_hiz_oku_sifirlanir()
+	await _ogretici_ilk_saldirida()
+	_ogretici_bir_kez()
+	_ogretici_bolumde_yok()
+	await _ogreticide_olunce_isaretlenmez()
+	_ayna_ogreticisi()
+	_ogretici_ipucu()
+	_ogretici_sifirla()
 	root.get_node("Ses").acik_ayarla(false)  # Çıkışta çalan ses akışı kalmasın (başsızda sızıntı uyarısı).
 	await create_timer(0.7).timeout  # Bekleyen await'ler bitsin, çıkışta sızıntı kalmasın.
 	for h in hatalar:
@@ -779,6 +786,9 @@ func _bitis_yerlesimi() -> void:
 
 # Görev 8: 3 dakikalık (180 oyun sn) koşuda ok/kıvılcım düğümleri temizlenir, birikme olmaz.
 func _uzun_oyunda_dugum_artmaz() -> void:
+	# Normal hızda 3 dk koşu: ilk kez görülen saldırılardaki öğretici yavaşlatması ok sayısını düşürmesin.
+	var ogretilen_yedek: Array[String] = kayit.ogretilen.duplicate()
+	kayit.ogretilen.assign(Saldirilar.SIRA + ["AYNA"])
 	sahne.oyunu_baslat()
 	await process_frame
 	var bas_cocuk: int = sahne.get_child_count()
@@ -814,6 +824,7 @@ func _uzun_oyunda_dugum_artmaz() -> void:
 	sahne.ana_menuye_don()
 	await process_frame
 	_dogrula(sahne.oklar.get_child_count() == 0, "menüye dönünce eski ok kalmamalı")
+	kayit.ogretilen.assign(ogretilen_yedek)
 
 
 func _dogrula(kosul: bool, mesaj: String) -> void:
@@ -1152,3 +1163,136 @@ func _tekrarda_hiz_oku_sifirlanir() -> void:
 	_dogrula(ses.kademe == 1 and ses.pad_dosyasi().ends_with("/pad_am.ogg"),
 		"Tekrar'da pad sakin döngüye dönmeli, %s" % ses.pad_dosyasi())
 	_dogrula(not sesler.any(func(ad: String): return ad.begins_with("kademe_")), "Tekrar'da kademe sesi çalmamalı")
+
+
+# --- Saldırı öğreticileri (PLAN.md §23) ---
+
+func _ogretici_ilk_saldirida() -> void:
+	var yedek: Array[String] = kayit.ogretilen.duplicate()
+	kayit.ogretilen.assign([])
+	sahne.oyunu_baslat()
+	if sahne.get("ogretici") == null or sahne.hud.get("ogretici_yazisi") == null:
+		_dogrula(false, "oyun.ogretici veya hud.ogretici_yazisi yok")
+		sahne.ana_menuye_don()
+		kayit.ogretilen.assign(yedek)
+		return
+	sahne.uretici.saldiri_basladi.emit("GIRDAP")
+	_dogrula(sahne.ogretici.aktif(), "ilk saldırıda öğretici başlamalı")
+	_dogrula(sahne.hud.ogretici_yazisi.visible and sahne.hud.ogretici_yazisi.text == tr("OGRETICI_GIRDAP"),
+		"öğretici yazısı GIRDAP metnini göstermeli, '%s'" % sahne.hud.ogretici_yazisi.text)
+	var cizim = sahne.get("ogretici_cizim")
+	_dogrula(cizim != null and cizim.ad == "GIRDAP" and cizim.visible, "öğretici ipucu çizimi GIRDAP göstermeli")
+	await create_timer(0.5).timeout
+	_dogrula(sahne.ogretici.hiz_carpani() < 0.4, "0,5 sn sonra oyun yavaşlamış olmalı, %.2f" % sahne.ogretici.hiz_carpani())
+	var bas_sure: float = sahne.gecen_sure
+	await create_timer(0.5).timeout
+	var artis: float = sahne.gecen_sure - bas_sure
+	_dogrula(artis < 0.25, "yavaşlamada 0,5 gerçek sn'de oyun saati < 0,25 artmalı, %.3f" % artis)
+	# İnceleme odağı 1: duraklat → devam sırasında çarpan korunmalı.
+	sahne.duraklat()
+	await create_timer(0.3).timeout
+	_dogrula(sahne.ogretici.hiz_carpani() < 0.4, "duraklamada öğretici çarpanı bozulmamalı")
+	sahne.ogretici.iptal()
+	sahne.ana_menuye_don()
+	_dogrula(cizim != null and not cizim.visible, "menüye dönünce öğretici ipucu gizlenmeli")
+	kayit.ogretilen.assign(yedek)
+
+
+func _ogretici_bir_kez() -> void:
+	var yedek: Array[String] = kayit.ogretilen.duplicate()
+	kayit.ogretilen.assign(["GIRDAP"])
+	sahne.oyunu_baslat()
+	if sahne.get("ogretici") == null:
+		_dogrula(false, "oyun.ogretici yok")
+		sahne.ana_menuye_don()
+		kayit.ogretilen.assign(yedek)
+		return
+	sahne.uretici.saldiri_basladi.emit("GIRDAP")
+	_dogrula(not sahne.ogretici.aktif(), "daha önce görülen saldırıda öğretici çıkmamalı")
+	sahne.ana_menuye_don()
+	kayit.ogretilen.assign(yedek)
+
+
+func _ogretici_bolumde_yok() -> void:
+	var yedek: Array[String] = kayit.ogretilen.duplicate()
+	kayit.ogretilen.assign([])
+	sahne.bolumu_baslat("GIRDAP", 0)
+	if sahne.get("ogretici") == null:
+		_dogrula(false, "oyun.ogretici yok")
+		sahne.ana_menuye_don()
+		kayit.ogretilen.assign(yedek)
+		return
+	sahne.uretici.saldiri_basladi.emit("GIRDAP")
+	_dogrula(not sahne.ogretici.aktif(), "bölüm modunda öğretici başlamamalı")
+	sahne.ana_menuye_don()
+	kayit.ogretilen.assign(yedek)
+
+
+func _ogreticide_olunce_isaretlenmez() -> void:
+	var yedek: Array[String] = kayit.ogretilen.duplicate()
+	kayit.ogretilen.assign([])
+	sahne.oyunu_baslat()
+	if sahne.get("ogretici") == null:
+		_dogrula(false, "oyun.ogretici yok")
+		sahne.ana_menuye_don()
+		kayit.ogretilen.assign(yedek)
+		return
+	sahne.uretici.saldiri_basladi.emit("GIRDAP")
+	await create_timer(0.35).timeout
+	sahne.oyunu_bitir()
+	_dogrula(not kayit.ogretici_gorulmus("GIRDAP"), "öğreticide ölünce saldırı öğretilmiş sayılmamalı")
+	_dogrula(is_equal_approx(sahne.ogretici.hiz_carpani(), 1.0), "ölünce hız çarpanı 1'e dönmeli")
+	sahne.ana_menuye_don()
+	kayit.ogretilen.assign(yedek)
+
+
+func _ayna_ogreticisi() -> void:
+	var yedek: Array[String] = kayit.ogretilen.duplicate()
+	kayit.ogretilen.assign([])
+	sahne.oyunu_baslat()
+	if sahne.get("ogretici") == null or sahne.hud.get("ogretici_yazisi") == null:
+		_dogrula(false, "oyun.ogretici veya hud.ogretici_yazisi yok")
+		sahne.ana_menuye_don()
+		kayit.ogretilen.assign(yedek)
+		return
+	for i in CifteKalkan.GEREKEN_BLOK:
+		sahne._blok_say()
+	_dogrula(kayit.ogretici_gorulmus("AYNA"), "40 blokta ayna öğreticisi kaydedilmeli")
+	_dogrula(sahne.hud.ogretici_yazisi.visible and sahne.hud.ogretici_yazisi.text == tr("OGRETICI_AYNA"),
+		"ayna öğreticisi görünmeli, '%s'" % sahne.hud.ogretici_yazisi.text)
+	_dogrula(is_equal_approx(sahne.ogretici.hiz_carpani(), 1.0), "ayna öğreticisinde yavaşlatma olmamalı")
+	sahne.ana_menuye_don()
+	kayit.ogretilen.assign(yedek)
+
+
+func _ogretici_ipucu() -> void:
+	var cizim = sahne.get("ogretici_cizim")
+	if cizim == null:
+		_dogrula(false, "oyun.ogretici_cizim yok")
+		return
+	cizim.goster("KISKAC")
+	_dogrula(cizim.ad == "KISKAC" and cizim.visible, "ipucu KISKAC için görünmeli")
+	cizim.gizle()
+	_dogrula(not cizim.visible, "gizle() sonrası ipucu görünmemeli")
+
+
+func _ogretici_sifirla() -> void:
+	var yedek: Array[String] = kayit.ogretilen.duplicate()
+	kayit.ogretici_gordu("YAGMUR")
+	sahne.ana_menuye_don()
+	sahne.ayarlari_ac()
+	if not sahne.ayarlar_ekrani.has_method("ogretici_sifirla_butonu"):
+		_dogrula(false, "AyarlarEkrani.ogretici_sifirla_butonu() yok")
+		sahne.ayarlari_kapat()
+		kayit.ogretilen.assign(yedek)
+		return
+	var buton: Button = sahne.ayarlar_ekrani.ogretici_sifirla_butonu()
+	_dogrula(not buton.disabled and buton.text == tr("SIFIRLA"), "Ayarlar açılınca Sıfırla etkin olmalı")
+	buton.pressed.emit()
+	_dogrula(kayit.ogretilen.is_empty(), "Sıfırla öğretilenleri boşaltmalı")
+	_dogrula(buton.disabled and buton.text == tr("SIFIRLANDI"), "Sıfırla basınca devre dışı ve 'Sıfırlandı' olmalı")
+	sahne.ayarlari_kapat()
+	sahne.ayarlari_ac()
+	_dogrula(not buton.disabled and buton.text == tr("SIFIRLA"), "Ayarlar yeniden açılınca Sıfırla tekrar etkin olmalı")
+	sahne.ayarlari_kapat()
+	kayit.ogretilen.assign(yedek)

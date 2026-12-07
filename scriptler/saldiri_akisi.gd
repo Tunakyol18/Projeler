@@ -38,6 +38,7 @@ var _duyurulu := false
 var _duyuru_no := 0
 var _saat := 0.0           # Akışın kendi saati (yalnızca ilerle() ile akar)
 var _varislar: Array = []  # Yoldaki okların kalbe varışları: { "an": float, "yon": int }
+var _saldiri_son_varis := 0.0  # Yalnızca DUYURU/SALDIRI aşamalarında doğan saldırı oklarının en geç varışı.
 var _bekleyen_tekli_yon := Yon.YOK  # Ertelenen tekli okun yönü (yeniden çekilmesin)
 var _bekleyen_tekli_yol := [OkYolu.DUZ, 0.0]  # ve yolu/sapması
 var _ayna: CifteKalkan = null  # Oyunun ayna kalkanı (Kıskaç ısırıkları ona göre gelir).
@@ -63,6 +64,11 @@ func kalan_varis() -> float:
 	for v in _varislar:
 		en_gec = maxf(en_gec, v["an"] - _saat)
 	return en_gec
+
+
+# Yalnızca aktif/son saldırının kendi oklarının en geç varışına kalan süre (serbest okları beklemez).
+func saldiri_kalan_varis() -> float:
+	return maxf(_saldiri_son_varis - _saat, 0.0)
 
 
 func ayna_bagla(ayna: CifteKalkan) -> void:
@@ -131,6 +137,8 @@ func _uyari_dene(yon: int, sure: float, t: float, olaylar: Array, yol := OkYolu.
 	if gecikme > 0.0:
 		return gecikme
 	_varislar.append({ "an": varis, "yon": yon })
+	if asama == Asama.SALDIRI or asama == Asama.DUYURU:
+		_saldiri_son_varis = maxf(_saldiri_son_varis, varis)
 	olaylar.append({
 		"tur": "uyari", "yon": yon, "sure": sure, "yol": yol, "sapma": sapma, "yalanci": yalanci,
 		"aldatmaca": aldatmaca,
@@ -149,6 +157,8 @@ func _isirik_dene(adim: Dictionary, t: float, olaylar: Array) -> float:
 		return gecikme
 	_varislar.append({ "an": varis, "yon": adim["yon"] })
 	_varislar.append({ "an": varis, "yon": adim["karsi"] })
+	if asama == Asama.SALDIRI or asama == Asama.DUYURU:
+		_saldiri_son_varis = maxf(_saldiri_son_varis, varis)
 	_cift_no += 1
 	_ayna_ciftleri.append({
 		"kalkan": _saat + UYARI_SURESI + Zorluk.varis_suresi(t) * (1.0 - Arena.KALKAN_VARIS_ORANI) + AYNA_PAYI,
@@ -190,6 +200,7 @@ func saldiri_kur(tanim: Dictionary, t: float) -> Array:
 	_adimlar = Saldiri.ac(tanim, _a_tarafi, _rng.randi_range(0, 1) == 0, _rng)
 	_adim_no = 0
 	_dogumlar.clear()
+	_saldiri_son_varis = 0.0
 	_ayna_kullanildi = false
 	_duyurulu = tanim.get("duyuru", false)
 	_duyuru_no = 0

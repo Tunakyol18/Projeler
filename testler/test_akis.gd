@@ -469,3 +469,32 @@ func test_serbest_kiskaci_hakla_secer() -> void:
 			dogrula(kiskac > 0, "hak varken Kıskaç gelmeli")
 		else:
 			dogrula(kiskac == 0, "hak yokken Kıskaç hiç gelmemeli, %d kez geldi" % kiskac)
+
+
+# Saldırı bittikten sonra serbest oklar aksa da saldırının kendi son ok varışı sıfırlanır (PLAN.md §23).
+func test_saldiri_kalan_varis_serbest_oklari_beklemez() -> void:
+	var akis = _akis()
+	if akis == null:
+		return
+	if not akis.has_method("saldiri_kalan_varis"):
+		dogrula(false, "SaldiriAkisi.saldiri_kalan_varis() yok")
+		return
+	akis.saldiri_kur(Saldirilar.bul("YAGMUR"), 0.0)
+	var t := 0.0
+	# Saldırı tamamlanıp SERBEST'e dönene kadar ilerlet.
+	while akis.asama != akis.Asama.SERBEST and t < 20.0:
+		akis.ilerle(ADIM, t)
+		t += ADIM
+	dogrula(akis.asama == akis.Asama.SERBEST, "Yağmur SERBEST'e dönmeli")
+	dogrula(akis.saldiri_kalan_varis() > 0.0, "saldırının son oku henüz varmamış olmalı")
+	# Serbest oklar doğmaya devam ederken saldırının kendi varışının sıfırlandığını gör.
+	var serbest_ok := 0
+	var bitti_serbestte := false
+	for i in 120:
+		var olaylar: Array = akis.ilerle(ADIM, t)
+		serbest_ok += _say(olaylar, "uyari")
+		t += ADIM
+		if serbest_ok >= 1 and akis.kalan_varis() > 0.0 and akis.saldiri_kalan_varis() <= 0.0:
+			bitti_serbestte = true
+			break
+	dogrula(bitti_serbestte, "serbest oklar yoldayken saldiri_kalan_varis() 0 olmalı (serbest_ok=%d)" % serbest_ok)

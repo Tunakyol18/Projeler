@@ -177,13 +177,16 @@ boşluk tuşu hilesi, tüm PNG arayüz ve rakam görselleri, kullanılmayan font
   Kullanıcı: oyunda **hem tek kişilik hem iki kişilik mod** mutlaka olmalı (ana menüde seçim).
 - **Saldırı öğreticileri** (kullanıcı, 2026-12-07): oyuncu bir saldırıyla **ilk kez** karşılaşınca
   oyun iyice yavaşlar ve o saldırı anlatılır — her saldırı için (ör. Kıskaç'ta "çift dokun → ayna").
-  "Görüldü" bilgisi zaten var (§14.6). §19'da bilinçli olarak yok. → Tasarım: **§23**.
+  "Görüldü" bilgisi zaten var (§14.6). §19'da bilinçli olarak yok. → Tasarım: **§23**, yerine
+  **§25** (hayalet gösterim).
 - **Ses geri bildirimleri** (kullanıcı, 2026-12-07; §19'dan sonra): arka tını hız kademesiyle
   sertleşsin (daha parlak / hareketli katman); saldırı adının sesle bildirilmesi de düşünülebilir.
 - **Bitiş ekranı** (kullanıcı, 2026-12-07): arkada oynayan demo kalksın, yerine daha uygun bir
   görüntü ve **döngüde çalan bir kaybetme melodisi** gelsin. Bitiş ekranına saldırı görseli konmaz. → Tasarım: **§22**.
 - **Bölümler dizisinde sürükleme** (2026-12-07): kartlar parmağı takip etsin, bırakınca en yakın karta
   otursun (§20.2, yol 2). → Tasarım: **§24**.
+- **Saldırıların daha havalı girişi** (kullanıcı, 2026-12-07): saldırı ortama daha gösterişli girsin.
+  Henüz konuşulmadı; §25'e dahil değil.
 
 ## 9. Açık konular
 - Sayısal değerler (varış süresi, aralık, eşik, yarıçaplar) test edilerek ayarlanacak.
@@ -1391,6 +1394,10 @@ Hız kademesi arttıkça arkadaki pad de sertleşsin; oyuncu hızlandığını k
 
 ## 23. Saldırı öğreticileri (tasarım, 2026-12-07)
 
+> **Değişti (2026-12-07):** Tablette yavaş çekimli öğretici işe yaramadı; yerine **§25 hayalet
+> gösterim** geldi. Kayıt (`Kayit.ogretilen`), "her saldırı bir kez", Bölümler'de yok ve Ayarlar'daki
+> sıfırlama §23'ten kalır; yavaş çekim, cümleler ve ipucu çizimleri kalkar.
+
 ### 23.1 Kararlar (kullanıcı)
 Ana oyunda bir saldırıyla ilk kez karşılaşınca **yavaş çekimde oynarken öğrenir** (yol A): adı
 kaydığı anda oyun yumuşakça ⅓ hıza iner, üstte kısa bir cümle ve kodla çizilmiş bir ipucu çıkar;
@@ -1400,7 +1407,7 @@ Ayarlar'da "Öğreticileri sıfırla". Öğretici sırasında ölünürse saldı
 
 | Saldırı | TR | EN | İpucu |
 |---|---|---|---|
-| Yağmur | Hep aynı yönden. Kaydır, kalkanı oraya çevir. | Always from one side. Swipe to turn your shield there. | Kalbin çevresinde kayan parmak izi |
+| Yağmur | Oklar hep aynı yerden yağar. Yağmur bitene kadar kalkanı oradan ayırma. | Arrows keep falling from one side. Keep your shield there until the rain stops. | Okların geldiği tarafta parlayan yay |
 | Fırtına | Kısa sağanaklar, her biri başka yönden. | Short bursts, each from a new side. | En yakın okun tarafında parlayan yay |
 | Ping-Pong | Işıkların sırasını izle, oklar o sırayla gelir. | Watch the lights: arrows follow their order. | (metin; ışıklar zaten yanıyor) |
 | Girdap | Oklar dönerek gelir. Çıktığı yere değil, çarptığı yere bak. | Arrows spiral in. Watch where they hit, not where they start. | Sarmal okların çarpacağı tarafta yay |
@@ -1421,8 +1428,19 @@ Ayarlar'da "Öğreticileri sıfırla". Öğretici sırasında ölünürse saldı
   sırayla yandığı için ipucu yalnızca metin.
 
 ### 23.3 İlerleme
-- [ ] Kayıt + `Ogretici` mantığı · [ ] Oyuna bağlama (yavaş çekim) · [ ] Metin ve ipucu çizimleri ·
-  [ ] Ayarlar'da sıfırlama · [ ] Tablette deneme (kullanıcı).
+- [x] Kayıt + `Ogretici` mantığı (2026-12-07): `Kayit.ogretilen` (`[ogretici] gorulen`, Bölümler
+  kilitlerinden ayrı); `Ogretici` (1/3 yavaşlatma, 0,3 sn iniş, 0,5 sn dönüş, 15 sn gerçek zaman
+  güvenlik sınırı); `SaldiriAkisi.saldiri_kalan_varis()` (serbest okları beklemez).
+- [x] Oyuna bağlama (yavaş çekim) (2026-12-07): `oyun.gd` yerel oyun deltası `od`, bölümde kapalı,
+  ölümde/menüde iptal ve işaretlememe, 40 blokta 3 sn'lik ayna öğreticisi.
+- [x] Metin ve ipucu çizimleri (2026-12-07): `ceviri/metinler.csv` (11 anahtar, TR+EN), `Hud`
+  saldırı adının hemen altında sola hizalı öğretici yazısı (dikeyde daha büyük + satır sarmalı),
+  `ogretici_cizim.gd` (Yağmur/Fırtına/Girdap nabız atan parlak yaylar, Aldatmaca parlak beyaz ok
+  halkaları, Kıskaç/Ayna çift dokunuş halkaları, Kuşatma büyük tam opak 1–2–3 numaraları).
+- [x] Ayarlar'da sıfırlama (2026-12-07): `AyarlarEkrani` → **Öğreticiler → Sıfırla** (basınca
+  "Sıfırlandı" ve devre dışı, yeniden açınca etkin; yatayda `ScrollContainer` ile kaydırılır,
+  dikeyde sığar). Tüm testler (247) ve iki duman testi geçti.
+- [ ] Tablette deneme (kullanıcı).
   Plan: `docs/superpowers/plans/2026-12-07-saldiri-ogreticileri.md`.
 
 ## 24. Bölümler dizisinde sürükleme (tasarım, 2026-12-07)
@@ -1443,3 +1461,55 @@ Ayarlar'da "Öğreticileri sıfırla". Öğretici sırasında ölünürse saldı
   kayan diziye dokunup sayfa açılınca dönüşte dizi yarıda kalmıyor (`_bolumler_kayarken_sayfa`); iptal
   yalnızca parmak dizideyken oturtur. · [ ] Tablette deneme (kullanıcı).
   Plan: `docs/superpowers/plans/2026-12-07-bolumler-surukleme.md`.
+
+## 25. Hayalet öğretici, Kıskaç uyarısı, Kuşatma ve ölüm müziği (tasarım, 2026-12-07)
+
+### 25.1 Kararlar (kullanıcı)
+- **Hayalet gösterim:** ana oyunda bir saldırı ilk kez gelince yarı saydam oklar gelir, yarı saydam
+  bir kalkan onları kendisi tutar, sonra ekranda **"Sıra sende!"** yazar ve gerçek saldırı başlar.
+  **Kıskaç'ta** önce kalbin üstünde yarı saydam **iki dokunuş** görünür, yarı saydam **ayna kalkanı**
+  açılır, okları yakalar, sonra "Sıra sende!".
+- **Kıskaç uyarısı:** Kıskaç her geldiğinde kalbin üstünde bir **ünlem tam 2 kez yanıp söner**, kalp
+  de onunla **eşzamanlı parlayıp söner** (4. kademede aynayı kullanman gerektiğini anlamak zordu).
+- **Kuşatma:** başta olay anlaşılmıyor; ilk seviyelere **2'şer ok** eklenir.
+- **Ölüm müziği (Ant):** **1,5 kat hızlı**; arka katmanı biraz değişir.
+- **Arka tını (pad):** ana menüde ve bitiş ekranında **çok kısık**.
+
+### 25.2 Claude'un kararları (kullanıcı düzeltebilir)
+- **Gösterim sırasında gerçek oyun durur** (hız çarpanı 0): gerçek oklar ve uyarı ışıkları soluk (alfa
+  0,2), gerçek kalkan gizli, girdi kapalı. Hayalet, saldırının **gerçek tanımıyla kendi
+  `SaldiriAkisi`'nda** ve o anki zorluk saniyesiyle oynar; gösterilen desen gerçeğin aynısıdır. Hayalet
+  katmanı (oklar, uyarılar, kalkan) alfa 0,5. Kıskaç dışında isim kartı beklemesi hayalette atlanır
+  (ilk uyarı 0,3 sn'de), boş ekran "takıldı" gibi görünmesin. Hayalet kalkan menü demosu gibi kalbe en önce varacak
+  oka döner (`Demo.kalkan_yonu`).
+- **Ses:** hayalette blok sesi yok (blok melodisi ilerlemesin). Ping-Pong'un duyuru ping/pong sesleri
+  çalar (sıra sesle de öğrenilir).
+- **Bitiş:** saldırının kendi okları (serbest oklar değil) varıp hayalet oklar bitince → "Sıra sende!"
+  0,9 sn (oyun hâlâ durur ama **girdi açık**, gerçek oklar belirir, gerçek kalkan görünür) → oyun
+  sürer. Güvenlik: gösterim en çok 14 sn.
+- **Kıskaç hayaleti:** isim kartı süresinde iki hayalet dokunuş (genişleyen halka + parmak ucu,
+  0,35 ve 0,6 sn), 0,75 sn'de hayalet ayna açılır; ısırıkların biri kalkana, eşi aynaya çarpar.
+- §23'ün **yavaş çekimi, cümleleri ve ipucu çizimleri kalkar**. "Her saldırı bir kez", Bölümler'de
+  yok ve Ayarlar → Öğreticileri sıfırla kalır. Gösterim yarıda menüye dönülürse görülmemiş sayılır.
+- **Ayna öğreticisi** (ilk 40 blok, hak dolunca): "Ayna hazır: çift dokun." yazısı + kalbin üstünde 2
+  hayalet dokunuş; oyun durmaz.
+- **Kıskaç uyarısı ayrıntısı:** ünlem Tema "vurgu" renginde, kalkan çeperinin hemen üstünde. Her
+  yanma 0,3 sn (yumuşak açılıp kapanır), arada 0,15 sn → toplam 0,75 sn; isim kartı süresine (1,5
+  sn) sığar. Sol alttaki ayna simgesi de aynı anda parlar. Ana oyunda ve bölümde **her** Kıskaç'ta.
+  O Kıskaç'ın hayalet gösterimi varsa uyarı "Sıra sende!" ile birlikte başlar.
+- 4. kademede ilk ısırığı yavaşlatma fikri şimdilik **yok**: uyarı kart süresine sığıyor. Tablette hâlâ
+  zorsa Kıskaç'ın `kart_sonrasi` süresi artırılır.
+- **Kuşatma:** 60. sn hali 5 → 7 ok, 120. sn hali 8 → 10 ok; 180. sn hali (12 ok) aynı. Bölümde 1. ve 2.
+  kademe temel hali (7), 3. kademe 10, 4. kademe 12 ok oynar.
+- **Ant:** 84 → 126 BPM; döngü 32 vuruş = 15,238 sn (672.000 örnek). Arka katman (akorlar) için üç aday
+  üretilir, kullanıcı dinleyip seçer: **aynı** (yalnızca hız), **yumuşak** (daha kısık, daha koyu,
+  sapmasız), **nabız** (sürekli akor yerine her vuruşta kısa akor vuruşu). Melodi ve bas aynı.
+- **Menü pad'i:** `MENU_PAD_DB` −8 → −22 dB (menü ve "Tamamlandı" bitişi). Menü demosunun notaları
+  ayrı sabitle −8 dB'de kalır.
+- Saldırıların "daha havalı girişi" bu işe dahil değil; ayrıca konuşulacak (§8).
+
+### 25.3 İlerleme
+- [ ] Ant 126 BPM ve arka katman (kullanıcı seçer) · [ ] Menüde pad çok kısık · [ ] Kuşatma +2 ok ·
+  [ ] Kıskaç uyarısı (ünlem + kalp + ayna simgesi) · [ ] Hayalet akış ve öğretici durum makinesi ·
+  [ ] Hayalet gösterim (oyun, HUD, temizlik) · [ ] Tablette deneme (kullanıcı).
+  Plan: `docs/superpowers/plans/2026-12-07-hayalet-ogretici.md`.

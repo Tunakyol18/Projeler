@@ -19,6 +19,8 @@ var fps_goster := false  # FPS sayacı (PLAN.md §17.4).
 var parlama := true      # Işıma efekti açık/kapalı (PLAN.md §17.4).
 # Saldırı adı → ana oyunda ya da bölümde görülen en yüksek hız kademesi (1–4) (PLAN.md §20).
 var gorulen := {}
+# Öğreticisi tamamlanan saldırı adları (ve "AYNA"); Bölümler kilitlerinden ayrıdır (PLAN.md §23).
+var ogretilen: Array[String] = []
 
 
 func _ready() -> void:
@@ -35,6 +37,7 @@ func yukle() -> void:
 	fps_goster = false
 	parlama = true
 	gorulen = {}
+	ogretilen = []
 	var dosya := ConfigFile.new()
 	if dosya.load(dosya_yolu) != OK:
 		return
@@ -68,6 +71,11 @@ func yukle() -> void:
 			var kademe = okunan_gorulen[ad]
 			if typeof(ad) == TYPE_STRING and typeof(kademe) == TYPE_INT and kademe >= 1:
 				gorulen[ad] = mini(kademe, EN_YUKSEK_KADEME)
+	var okunan_ogretilen = dosya.get_value("ogretici", "gorulen", [])
+	if typeof(okunan_ogretilen) == TYPE_ARRAY:
+		for oge in okunan_ogretilen:
+			if typeof(oge) == TYPE_STRING and not ogretilen.has(oge):
+				ogretilen.append(oge)
 
 
 func kaydet() -> void:
@@ -81,6 +89,7 @@ func kaydet() -> void:
 	dosya.set_value("ayarlar", "fps_goster", fps_goster)
 	dosya.set_value("ayarlar", "parlama", parlama)
 	dosya.set_value("bolumler", "gorulen", gorulen)
+	dosya.set_value("ogretici", "gorulen", ogretilen)
 	dosya.save(dosya_yolu)
 
 
@@ -110,3 +119,17 @@ func saldiri_acik(ad: String) -> bool:
 # kademe 1–4.
 func kademe_acik(ad: String, kademe: int) -> bool:
 	return kademe >= 1 and gorulen.get(ad, 0) >= kademe
+
+
+# Saldırı öğreticisi tamamlandı ya da ayna öğreticisi gösterildi (PLAN.md §23).
+func ogretici_gordu(ad: String) -> void:
+	if not ogretilen.has(ad):
+		ogretilen.append(ad)
+
+
+func ogretici_gorulmus(ad: String) -> bool:
+	return ogretilen.has(ad)
+
+
+func ogreticileri_sifirla() -> void:
+	ogretilen = []

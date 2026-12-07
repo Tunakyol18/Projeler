@@ -41,3 +41,14 @@ YAKINDA,Coming soon,Pek yakında
 KILITLI_IPUCU,Unlocks when you meet it in the game,Oyunda karşılaşınca açılır
 KADEME_IPUCU,Locked speeds unlock when you meet them at that speed,Kilitli hızlar oyunda o hızda karşılaşınca açılır
 KILIT_NOTU,"The next speed unlocks when\nyou meet it in the main game","Sonraki hız, ana oyunda\no hızla karşılaşınca açılır"
+OGRETICI_YAGMUR,Arrows keep falling from one side. Keep your shield there until the rain stops.,Oklar hep aynı yerden yağar. Yağmur bitene kadar kalkanı oradan ayırma.
+OGRETICI_FIRTINA,"Short bursts, each from a new side.","Kısa sağanaklar, her biri başka yönden."
+OGRETICI_PINGPONG,Watch the lights: arrows follow their order.,"Işıkların sırasını izle, oklar o sırayla gelir."
+OGRETICI_GIRDAP,"Arrows spiral in. Watch where they hit, not where they start.","Oklar dönerek gelir. Çıktığı yere değil, çarptığı yere bak."
+OGRETICI_ALDATMACA,Yellow lies: the fast white ones hit first.,Sarı yalan söylüyor: önce hızlı beyazlar çarpar.
+OGRETICI_KISKAC,Bites from both sides at once. Double-tap → mirror!,İki yandan aynı anda ısırır. Çift dokun → ayna!
+OGRETICI_KUSATMA,Slow but from everywhere. Block them in order.,Yavaş ama her yönden ve çok. Sırayla karşıla.
+OGRETICI_AYNA,Mirror ready: double-tap.,Ayna hazır: çift dokun.
+OGRETICILER,Tutorials,Öğreticiler
+SIFIRLA,Reset,Sıfırla
+SIFIRLANDI,Done,Sıfırlandı

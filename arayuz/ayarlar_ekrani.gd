@@ -22,6 +22,7 @@ var _ses_butonlari := {}     # true/false → Button
 var _stil_butonlari := {}    # ses stili → Button (PLAN.md §18)
 var _tini_butonlari := {}    # true/false → Button (arka tını)
 var _fps_butonlari := {}     # true/false → Button
+var _ogretici_sifirla_butonu: Button
 var _temel_sutun := Rect2()
 
 
@@ -32,6 +33,7 @@ func _ready() -> void:
 
 
 func goster() -> void:
+	_ogretici_sifirla_butonu.disabled = false
 	yerlesimi_uygula(get_viewport_rect().size)
 	_secimleri_goster()
 	visible = true
@@ -73,6 +75,10 @@ func fps_butonu(acik: bool) -> Button:
 	return _fps_butonlari.get(acik)
 
 
+func ogretici_sifirla_butonu() -> Button:
+	return _ogretici_sifirla_butonu
+
+
 func _kur() -> void:
 	var tema_satiri := _satir("TEMA")
 	for ad in Tema.SIRA:
@@ -102,6 +108,12 @@ func _kur() -> void:
 	var fps_satiri := _satir("FPS_SAYACI")
 	for acik in [true, false]:
 		_fps_butonlari[acik] = _secenek(fps_satiri, _fps_ac.bind(acik))
+	var ogretici_satiri := _satir("OGRETICILER")
+	_ogretici_sifirla_butonu = Button.new()
+	_ogretici_sifirla_butonu.focus_mode = Control.FOCUS_NONE
+	_ogretici_sifirla_butonu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ogretici_sifirla_butonu.pressed.connect(_ogreticileri_sifirla)
+	ogretici_satiri.add_child(_ogretici_sifirla_butonu)
 
 
 # Izgaraya bir satır ekler: solda ayarın adı, sağda seçeneklerin dizileceği kutu.
@@ -155,6 +167,9 @@ func _stil_uygula() -> void:
 	_secenek_stili(_tini_butonlari[false], "KAPALI", dugme_boy, dugme_min)
 	_secenek_stili(_fps_butonlari[true], "ACIK", dugme_boy, dugme_min)
 	_secenek_stili(_fps_butonlari[false], "KAPALI", dugme_boy, dugme_min)
+	_ogretici_sifirla_butonu.custom_minimum_size = Vector2(duzme_genisligi(dugme_min), dugme_min.y)
+	ArayuzStil.buton(_ogretici_sifirla_butonu, dugme_boy)
+	_ogretici_sifirla_butonu.text = tr("SIFIRLANDI") if _ogretici_sifirla_butonu.disabled else tr("SIFIRLA")
 	duzey_kaydirici.custom_minimum_size = Vector2(duzme_genisligi(dugme_min), dugme_min.y)
 	_kaydirici_stili()
 
@@ -260,3 +275,10 @@ func _fps_ac(acik: bool) -> void:
 	Kayit.fps_goster = acik
 	Kayit.kaydet()
 	_secimleri_goster()
+
+
+func _ogreticileri_sifirla() -> void:
+	Kayit.ogreticileri_sifirla()
+	Kayit.kaydet()
+	_ogretici_sifirla_butonu.disabled = true
+	_ogretici_sifirla_butonu.text = tr("SIFIRLANDI")

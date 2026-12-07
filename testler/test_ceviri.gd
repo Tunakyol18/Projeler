@@ -12,6 +12,9 @@ const GEREKLI := [
 	"PARLAMA",
 	"OYNA",
 	"YAKINDA", "KILITLI_IPUCU", "KADEME_IPUCU", "KILIT_NOTU",
+	"OGRETICI_YAGMUR", "OGRETICI_FIRTINA", "OGRETICI_PINGPONG", "OGRETICI_GIRDAP",
+	"OGRETICI_ALDATMACA", "OGRETICI_KISKAC", "OGRETICI_KUSATMA", "OGRETICI_AYNA",
+	"OGRETICILER", "SIFIRLA", "SIFIRLANDI",
 ]
 
 
@@ -62,6 +65,13 @@ func test_her_saldirinin_adi_cevrilmis() -> void:
 	var tablo := _tabloyu_oku()
 	for tanim in Saldirilar.LISTE:
 		var anahtar := "SALDIRI_" + String(tanim["ad"])
+		dogrula(tablo.has(anahtar), "çeviri tablosunda %s yok" % anahtar)
+
+
+func test_her_saldirinin_ogreticisi_cevrilmis() -> void:
+	var tablo := _tabloyu_oku()
+	for ad in Saldirilar.SIRA:
+		var anahtar := "OGRETICI_" + String(ad)
 		dogrula(tablo.has(anahtar), "çeviri tablosunda %s yok" % anahtar)
 
 
