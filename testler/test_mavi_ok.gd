@@ -441,5 +441,20 @@ func test_ana_menu_rekor_dikey_ortali() -> void:
 	m.yerlesimi_uygula(Vector2(1600.0, 2560.0))
 	dogrula(m.rekor.vertical_alignment == VERTICAL_ALIGNMENT_CENTER,
 		"AnaMenu.rekor dikey ortalanmalı ki yüksek çözünürlüklü dikey ekranda neon hale tam hizalı olsun")
+	# Dikey telefon (720x1600): butonlar, rekor ve mavi ok rozeti rahat dokunulacak/okunacak büyüklükte ve arenayla çakışmasın.
+	var tel := Vector2(720.0, 1600.0)
+	m.yerlesimi_uygula(tel)
+	var arena_ust: float = tel.y * 0.5 - tel.x * Yerlesim.MENU_OLCEGI * 0.5
+	var arena_alt: float = tel.y * 0.5 + tel.x * Yerlesim.MENU_OLCEGI * 0.5
+	dogrula(m.bolumler_butonu.custom_minimum_size.x >= tel.x * 0.58 and m.bolumler_butonu.custom_minimum_size.y >= tel.x * 0.11,
+		"telefonda Bölümler butonu yeterince büyük olmalı: %s" % m.bolumler_butonu.custom_minimum_size)
+	dogrula(m.rekor.label_settings.font_size >= 110,
+		"telefonda Rekor fontu büyük olmalı: %d" % m.rekor.label_settings.font_size)
+	dogrula(m.mavi_rozet.size.y >= 68.0,
+		"telefonda mavi ok rozeti yeterince büyük olmalı: %s" % m.mavi_rozet.size)
+	dogrula(m.mavi_rozet.position.y + m.mavi_rozet.size.y <= arena_ust + 1.0,
+		"üst blok (rekor + rozet) arenaya taşmamalı: %.1f vs %.1f" % [m.mavi_rozet.position.y + m.mavi_rozet.size.y, arena_ust])
+	dogrula(m.kose.position.y >= arena_alt - 1.0 and m.kose.position.y + m.kose.size.y <= tel.y + 1.0,
+		"alt butonlar arenanın altında ve ekran içinde olmalı: %.1f..%.1f" % [m.kose.position.y, m.kose.position.y + m.kose.size.y])
 	m.free()
 

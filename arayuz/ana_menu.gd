@@ -12,8 +12,9 @@ signal ayarlar_istendi
 
 const SUTUN_OPAKLIK := 0.86
 const SUTUN_CIZGI := 2
-const DIKEY_OLCU := 0.6   # Dikeyde yazı/buton ölçüsü / kısa kenar.
-const KOSE_EN := 0.44     # Dikeyde orta alt buton eni / kısa kenar.
+const DIKEY_OLCU := 0.6   # Dikeyde genel ölçü tabanı / kısa kenar.
+const KOSE_EN := 0.64     # Dikeyde orta alt buton eni / kısa kenar.
+const KOSE_BOY := 0.125   # Dikeyde orta alt buton boyu / kısa kenar.
 
 @onready var sutun: PanelContainer = $Sutun
 @onready var icerik: VBoxContainer = $Sutun/Icerik
@@ -137,21 +138,30 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 
 # Dikey: Rekor ve mavi ok rozeti orta üstte, Bölümler ve Ayarlar orta aşağıda.
 func _dikey_yerlestir(ekran: Vector2, kisa: float, pay: float) -> void:
-	var ust_y: float = _guvenli_ust + pay * 1.5
+	var arena_ust: float = ekran.y * 0.5 - kisa * Yerlesim.MENU_OLCEGI * 0.5
+	var arena_alt: float = ekran.y * 0.5 + kisa * Yerlesim.MENU_OLCEGI * 0.5
+	var ust_sinir: float = _guvenli_ust + pay
+	var baslik_h: float = maxf(rekor_baslik.get_minimum_size().y, kisa * 0.044) if _en_yuksek > 0 else 0.0
+	var rekor_h: float = maxf(rekor.get_minimum_size().y, kisa * 0.175) if _en_yuksek > 0 else 0.0
+	var rozet_boy := _rozet_boyutu(kisa)
+	var rozet_h: float = rozet_boy.y if _mavi_rozet_goster else 0.0
+	var ara_baslik: float = pay * 0.15 if _en_yuksek > 0 else 0.0
+	var ara_rozet: float = pay * 0.55 if (_en_yuksek > 0 and _mavi_rozet_goster) else 0.0
+	var toplam_ust: float = baslik_h + ara_baslik + rekor_h + ara_rozet + rozet_h
+	var ust_alan: float = maxf((arena_ust - pay * 0.4) - ust_sinir, toplam_ust)
+	var ust_y: float = ust_sinir + maxf((ust_alan - toplam_ust) * 0.45, 0.0)
+	if ust_y + toplam_ust > arena_ust - pay * 0.2:
+		ust_y = maxf(ust_sinir, arena_ust - pay * 0.2 - toplam_ust)
 	if _en_yuksek > 0:
-		var baslik_h: float = maxf(rekor_baslik.get_minimum_size().y, kisa * 0.034)
 		rekor_baslik.size = Vector2(ekran.x, baslik_h)
 		rekor_baslik.position = Vector2(0.0, ust_y)
-		var rekor_h: float = maxf(rekor.get_minimum_size().y, kisa * 0.115)
 		rekor.size = Vector2(ekran.x, rekor_h)
-		rekor.position = Vector2(0.0, ust_y + baslik_h + pay * 0.15)
-		ust_y = rekor.position.y + rekor.size.y + pay * 0.45
-	var rozet_boy := _rozet_boyutu(kisa)
+		rekor.position = Vector2(0.0, ust_y + baslik_h + ara_baslik)
+		ust_y = rekor.position.y + rekor.size.y + ara_rozet
 	mavi_rozet.size = rozet_boy
 	mavi_rozet.position = Vector2((ekran.x - rozet_boy.x) * 0.5, ust_y)
 
 	kose.size = kose.get_combined_minimum_size()
-	var arena_alt: float = ekran.y * 0.5 + kisa * Yerlesim.MENU_OLCEGI * 0.5
 	var alt_sinir: float = ekran.y - _guvenli_alt - pay
 	var bos_alan: float = maxf(alt_sinir - (arena_alt + pay * 0.5), kose.size.y)
 	var kose_y: float = minf(arena_alt + pay * 0.5 + (bos_alan - kose.size.y) * 0.5, alt_sinir - kose.size.y)
@@ -160,9 +170,9 @@ func _dikey_yerlestir(ekran: Vector2, kisa: float, pay: float) -> void:
 
 
 func _rozet_boyutu(kisa: float) -> Vector2:
-	var h: float = clampf(kisa * 0.068, 34.0, 56.0)
-	var w: float = clampf(kisa * 0.22, 108.0, 180.0)
-	return Vector2(w, h)
+	if _yatay:
+		return Vector2(clampf(kisa * 0.26, 130.0, 240.0), clampf(kisa * 0.082, 42.0, 74.0))
+	return Vector2(clampf(kisa * 0.36, 170.0, 340.0), clampf(kisa * 0.105, 56.0, 112.0))
 
 
 # Düğümü (gerekirse) yeni ebeveynine taşır ve sırasını ayarlar; bağlantılar korunur.
@@ -195,19 +205,20 @@ func _stil_uygula() -> void:
 	var kisa := maxf(minf(_ekran.x, _ekran.y), 200.0)
 	# Dikeyde sütun yok; yazı/buton boyları kısa kenardan, sütundakine yakın ölçüyle hesaplanır.
 	var olcu := maxf(minf(_temel_sutun.size.x, _temel_sutun.size.y), 200.0) if _yatay else kisa * DIKEY_OLCU
-	var rekor_baslik_boy: int = int(clampf(kisa * (0.024 if _yatay else 0.028), 13.0, 22.0))
-	var rekor_boy: int = int(clampf(kisa * (0.095 if _yatay else 0.115), 38.0, 84.0))
+	var rekor_baslik_boy: int = int(clampf(kisa * (0.028 if _yatay else 0.042), 16.0, 44.0))
+	var rekor_boy: int = int(clampf(kisa * (0.11 if _yatay else 0.175), 48.0, 160.0))
 	var oyna_boy := int(clampf(olcu * 0.07, 20.0, 36.0))
-	var dugme_boy := int(clampf(olcu * 0.055, 16.0, 28.0))
+	var dugme_boy: int = int(clampf(olcu * 0.055, 16.0, 28.0)) if _yatay else int(clampf(kisa * 0.052, 24.0, 56.0))
 
 	_sutun_paneli_stili()
 	icerik.add_theme_constant_override("separation", int(olcu * 0.024))
 	bosluk.custom_minimum_size = Vector2(0.0, olcu * 0.025)
 	oyna_butonu.custom_minimum_size = Vector2(0.0, olcu * 0.145)
-	var kose_en := 0.0 if _yatay else clampf(kisa * KOSE_EN, 180.0, 340.0)
-	bolumler_butonu.custom_minimum_size = Vector2(kose_en, olcu * 0.118)
-	ayarlar_butonu.custom_minimum_size = Vector2(kose_en, olcu * 0.118)
-	kose.add_theme_constant_override("separation", int(olcu * 0.032))
+	var kose_en := 0.0 if _yatay else clampf(kisa * KOSE_EN, 260.0, 560.0)
+	var kose_boy: float = olcu * 0.118 if _yatay else clampf(kisa * KOSE_BOY, 64.0, 128.0)
+	bolumler_butonu.custom_minimum_size = Vector2(kose_en, kose_boy)
+	ayarlar_butonu.custom_minimum_size = Vector2(kose_en, kose_boy)
+	kose.add_theme_constant_override("separation", int(olcu * 0.032) if _yatay else int(kisa * 0.032))
 
 	if rekor_baslik != null:
 		var baslik_ls := LabelSettings.new()
