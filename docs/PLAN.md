@@ -1586,3 +1586,43 @@ Ayarlar'da "Öğreticileri sıfırla". Öğretici sırasında ölünürse saldı
   (`DUMAN GECTI`) ve `duman_durum.gd` (`DUMAN DURUM GECTI`), `SCRIPT ERROR` yok. Plan:
   `docs/superpowers/plans/2026-12-07-ogretici-ek.md`.
 - [ ] Tablette deneme (kullanıcı).
+
+---
+
+## 27. Arayüz Yenilemesi ve 4 Kademeli Ok Renkleri (2026-12-08)
+
+- **Bölümler & Ekran Kilidi (`arayuz/bolumler_ekrani.gd`, `scriptler/yerlesim.gd`, `scriptler/oyun.gd`):** Bölümler ekranında Menü ve Geri butonları sağ alt köşeye (güvenli alana saygılı) alındı; telefonlar `SCREEN_SENSOR_PORTRAIT` ile dikeye kilitlendi, tablet ve masaüstü serbest bırakıldı (`Yerlesim.tablet_mi`).
+- **Skor Kutusu & Saldırı Duyurusu (`arayuz/skor_kutusu.gd`, `arayuz/saldiri_duyurusu.gd`, `arayuz/hud.gd`):** `HizOku` görsel olarak gizlendi, `SkorKutusu` büyütülüp tam yükseklik sayılara ayrıldı; dikeyde üst boşlukta eğik neon `SaldiriDuyurusu` + dışa açılan yan çizgiler eklendi (yatayda sol üstten kayan şerit korundu).
+- **4 Kademeli Ok Renkleri (`autoload/tema.gd`, `scriptler/ok.gd`):** Sıradaki (kalbe ilk varacak) ok hız kademesine göre renk değiştirir: `1 = Yeşil (#38E54D) → 2 = Sarı (#FFD166/#FFD60A) → 3 = Turuncu (#FF8C24) → 4 = Kırmızı (#FF3B3B)`. Aldatmaca açıklaması "Renkli ok" olarak güncellendi.
+
+---
+
+## 28. Dinamik Bitiş Müzikleri ve 4 Kademeli Blok Notaları (2026-12-08)
+
+- **4 Bitiş Döngüsü (`araclar/ses_uret.py`, `scriptler/muzik.gd`, `autoload/ses.gd`):** Oyun sonu durumuna göre dinamik döngü seçilir:
+  - `bitis_rekor` (**Taç**, 132 BPM) — yeni rekor,
+  - `bitis_yakin` (**Kıl Payı**, 138 BPM) — eski rekora yakın ölüm,
+  - `bitis_erken` (**Ufak Takılma**, 116 BPM) — çok erken ölüm,
+  - `kaybetme_dongusu` (**Ant**, 126 BPM) — standart ölüm ve hayal kırıklığı.
+- **42 Kademeli Blok Notası (`sesler/neon/`, `sesler/fiziksel/`):** Her iki ses stilinde de `nota_<midi>_2/3/4.ogg` dosyaları üretilerek hız kademesi arttıkça blok melodisinin tınısı sertleşip zenginleşir.
+
+---
+
+## 29. Aşama 1 — Sinematik Bitiş Ekranı, "Ama Reddetti" Kalp Tamiri ve Ayarlar (2026-12-08)
+
+- **Sinematik Bitiş Ekranı (`arayuz/bitis_ekrani.gd`, `scriptler/kaybetme.gd`):** Kenar vinyeti, eğik başlık, iki ucu şeffafa eriyen geçişli neon şerit, sert kontursuz 3 halkalı yumuşak Gauss neon parıltısı (`_etiket_neonu_ciz`), kırık kalp arkasında durum rengi halesi ve 4× yavaşlatılmış ağır kalp atışı.
+- **"BAM!" + Ağlayan Eski Rekor:** Yeni rekor kırıldığında sabit eski rekor satırı gizlenir; yeni skor yukarıdan inip eski rekoru kıvılcımlarla ezer. *"Eski Rekorun Köşede Ağlıyor!"* seçildiğinde sağ alt köşede titreyen ve mavi gözyaşı döken eski rekor görünür (butonlarla ve güvenli alanla çakışmaz).
+- **Özel Söz Motoru (`scriptler/bitis_sozleri.gd`):** 250 / 500 / 1000 / 2000+ ilk rekor eşik mesajları; ardışık tekrar etmeyen `rekor` / `yakin` / `erken` / `normal` havuzları; rekora yakın ölümde %20 nadir ücretsiz devam (*"Burdan Bırakamazsın, İzin Vermiyorum"*); devam sonrası rekor kırılmazsa ciddi kırmızı *"Beni Hayal Kırıklığına Uğrattın..."* (`Ant` müziği), kırılırsa *"BİLİYORDUM, YAPABİLECEĞİNİ BİLİYORDUM!"*.
+- **"Ama Reddetti" Kalp Tamiri (`scriptler/kaybetme.gd`, `scriptler/oyun.gd`):** Kırık kalp yarımları titreyip hızla birleşir (`tamir_birlesti` / `tamir_bitti`), parlama + halka + `ayna_ac` sesi ardından mevcut skor, süre/hız ve ayna/halka yükleri korunarak 3–2–1 geri sayımla oyun sürer.
+- **Ayarlar (`arayuz/ayarlar_ekrani.gd`, `autoload/kayit.gd`):** **Dil (`Türkçe` / `English`)** seçici ve 2 dokunuşlu **Rekor Sıfırlama (`Sıfırla` → `Emin misin?` → `Sıfırlandı`)** eklendi.
+
+---
+
+## 30. Aşama 2 — Nadir Mavi Ok ve Ana Menü Yenilemesi (2026-12-09)
+
+- **Kalıcılık, Tema & Çeviri (`autoload/kayit.gd`, `autoload/tema.gd`, `ceviri/metinler.csv`):** `Kayit.mavi_ok` (`mavi_ok_ekle`, `mavi_ok_harca`; `rekoru_sifirla` stoğa dokunmaz), her iki temada `mavi_ok` (`#38B6FF`), `mavi_ok_parilti` (`#7C4DFF`) ve `mavi_ok_cekirdek` (`#D6F5FF`) renkleri, `MAVI_OK_ADI` ve `ACIKLAMA_MAVI_OK` çevirileri.
+- **Doğma, Yavaş Hız & Adillik (`scriptler/saldiri.gd`, `scriptler/saldiri_akisi.gd`, `scriptler/ok_uretici.gd`):** Yalnızca ana sonsuz modun serbest aralıklarında hız kademesiyle artan nadir şans (`%0,5 → %1,5 → %3,0 → %5,0`, `15 sn` soğuma), `1,55×` yavaş varış (`MAVI_SURE_CARPANI`), yön fark etmeksizin `Saldiri.ASGARI_MAVI_BOSLUK = 0,35 sn` çakışma koruması (normal oklar kendi hızında akmaya devam eder ama aynı anda değmez), mavi ok yoldayken saldırı erteleme, ilk doğuşta alan boşaltıp tek seferlik `mavi_ogretici` tetikleme.
+- **Büyülü Görsel, Çarpışma & Hologram Öğretici (`scriptler/mavi_ok_cizim.gd`, `scriptler/ok.gd`, `scriptler/efektler.gd`, `scriptler/mavi_ok_akis.gd`, `scriptler/hayalet_gosterim.gd`):** Minecraft büyülü oku tarzında çapraz parlayan ortak ok çizimi (`MaviOkCizim`), `Ok.siradaki()` muafiyeti, kalbe ulaşınca aktif koruma halkasını kırmadan toplama + `Efektler.mavi_topla` + `hak` sesi (bloklanırsa toplanmadan normal blok sayılır), ilk çıkışta `"MAVI_OK"` hologram öğreticisi (hayalet kalkan bilerek kenara çekilir).
+- **HUD `+1` & Bitiş Devam Akışı (`arayuz/hud.gd`, `arayuz/bitis_ekrani.gd`, `scriptler/bitis_sozleri.gd`, `scriptler/oyun.gd`):** Oyun içinde sabit sayaç yok; toplama anında skor kutusunun altında `+1` + çapraz büyülü ok belirip yavaşça solar (yatayda saldırı duyurusuyla çakışmaz). Bitiş ekranında ücretsiz devam öncelikli (tek seferlik tepki); ücretsiz devam çıkmadığında yeterli stok varsa katlanan maliyetle (`1 → 2 → 4 → 8...`) `DEVAM [ikon ×N]` kalp tamiriyle devam edilir (`_kosu_basi_rekor` kıyaslaması korunur).
+- **Ana Menü Yenilemesi (`arayuz/ana_menu.gd`):** "Başlamak için kaydır" ipucu gizlendi (kaydırarak başlatma sürer); `Rekor` büyütülüp 3 halkalı yumuşak neon parıltıyla üst ortaya alındı, hemen altında büyülü mavi ok rozeti (stok `> 0` veya öğretici görüldüyse); dikeyde `Bölümler` ve `Ayarlar` orta aşağı taşındı; güvenli alan uygulandı.
+- **Doğrulama:** 341/341 birim testi (`TUMU GECTI`), `duman_oyun.gd` (`DUMAN GECTI`), `duman_durum.gd` (`DUMAN DURUM GECTI`), Android debug APK + Web sürümü (`theshield-web`).
