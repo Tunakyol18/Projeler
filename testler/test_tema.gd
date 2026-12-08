@@ -1,6 +1,6 @@
 extends TestTemel
 
-const ANAHTARLAR := ["arka_plan", "kilavuz", "kalp", "kalkan", "ok", "siradaki_ok", "uyari", "halka", "yazi", "vurgu", "rekor"]
+const ANAHTARLAR := ["arka_plan", "kilavuz", "kalp", "kalkan", "ok", "siradaki_ok", "siradaki_ok_1", "siradaki_ok_2", "siradaki_ok_3", "siradaki_ok_4", "uyari", "halka", "yazi", "vurgu", "rekor"]
 
 
 func test_her_temada_tum_anahtarlar() -> void:
@@ -137,4 +137,28 @@ func test_tema_secilir() -> void:
 	dogrula(sinyal[0] == 1, "aynı tema yeniden seçilince haber vermemeli")
 	tema.sec("yok_boyle_tema")
 	dogrula(tema.aktif == "siyah_beyaz", "bilinmeyen tema yok sayılmalı")
+	tema.free()
+
+
+func test_kademe_ok_renkleri_farkli() -> void:
+	var tema = ornek_olustur("res://autoload/tema.gd")
+	if tema == null:
+		return
+	for ad in tema.SIRA:
+		tema.sec(ad)
+		var renkler: Array[Color] = []
+		for k in [1, 2, 3, 4]:
+			var c: Color = tema.renk("siradaki_ok_%d" % k)
+			dogrula(not renkler.has(c), "%s temasında %d. kademe rengi benzersiz olmalı" % [ad, k])
+			renkler.append(c)
+	tema.free()
+
+
+func test_mavi_ok_renkleri_iki_temada_var() -> void:
+	var tema = ornek_olustur("res://autoload/tema.gd")
+	if tema == null:
+		return
+	for ad in tema.SIRA:
+		for anahtar: String in ["mavi_ok", "mavi_ok_parilti", "mavi_ok_cekirdek"]:
+			dogrula(tema.TEMALAR[ad].has(anahtar), "%s temasında '%s' yok" % [ad, anahtar])
 	tema.free()

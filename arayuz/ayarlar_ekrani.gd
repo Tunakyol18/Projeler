@@ -17,12 +17,15 @@ const TUTAMAK_CAPI := 32
 var duzey_kaydirici: HSlider
 var _etiketler := {}         # çeviri anahtarı → Label
 var _tema_butonlari := {}    # tema adı → Button
+var _dil_butonlari: Dictionary = {}  # dil kodu ("tr"/"en") → Button
 var _parlama_butonlari := {} # true/false → Button
 var _ses_butonlari := {}     # true/false → Button
 var _stil_butonlari := {}    # ses stili → Button (PLAN.md §18)
 var _tini_butonlari := {}    # true/false → Button (arka tını)
 var _fps_butonlari := {}     # true/false → Button
 var _ogretici_sifirla_butonu: Button
+var _rekor_sifirla_butonu: Button
+var _rekor_onay_bekliyor: bool = false
 var _temel_sutun := Rect2()
 
 
@@ -34,6 +37,8 @@ func _ready() -> void:
 
 func goster() -> void:
 	_ogretici_sifirla_butonu.disabled = false
+	_rekor_onay_bekliyor = false
+	_rekor_sifirla_butonu.disabled = Kayit.rekor <= 0
 	yerlesimi_uygula(get_viewport_rect().size)
 	_secimleri_goster()
 	visible = true
@@ -53,6 +58,10 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 
 func tema_butonu(ad: String) -> Button:
 	return _tema_butonlari.get(ad)
+
+
+func dil_butonu(kod: String) -> Button:
+	return _dil_butonlari.get(kod)
 
 
 func parlama_butonu(acik: bool) -> Button:
@@ -79,10 +88,17 @@ func ogretici_sifirla_butonu() -> Button:
 	return _ogretici_sifirla_butonu
 
 
+func rekor_sifirla_butonu() -> Button:
+	return _rekor_sifirla_butonu
+
+
 func _kur() -> void:
 	var tema_satiri := _satir("TEMA")
 	for ad in Tema.SIRA:
 		_tema_butonlari[ad] = _secenek(tema_satiri, _tema_sec.bind(ad))
+	var dil_satiri := _satir("DIL")
+	for kod: String in Kayit.DILLER:
+		_dil_butonlari[kod] = _secenek(dil_satiri, _dil_sec.bind(kod))
 	var parlama_satiri := _satir("PARLAMA")
 	for acik in [true, false]:
 		_parlama_butonlari[acik] = _secenek(parlama_satiri, _parlama_ac.bind(acik))
@@ -114,6 +130,12 @@ func _kur() -> void:
 	_ogretici_sifirla_butonu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ogretici_sifirla_butonu.pressed.connect(_ogreticileri_sifirla)
 	ogretici_satiri.add_child(_ogretici_sifirla_butonu)
+	var rekor_satiri := _satir("REKOR")
+	_rekor_sifirla_butonu = Button.new()
+	_rekor_sifirla_butonu.focus_mode = Control.FOCUS_NONE
+	_rekor_sifirla_butonu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rekor_sifirla_butonu.pressed.connect(_rekoru_sifirla)
+	rekor_satiri.add_child(_rekor_sifirla_butonu)
 
 
 # Izgaraya bir satır ekler: solda ayarın adı, sağda seçeneklerin dizileceği kutu.
@@ -157,6 +179,8 @@ func _stil_uygula() -> void:
 		_etiketler[anahtar].text = tr(anahtar)
 	for ad in _tema_butonlari:
 		_secenek_stili(_tema_butonlari[ad], "TEMA_" + ad.to_upper(), dugme_boy, dugme_min)
+	for kod: String in _dil_butonlari:
+		_secenek_stili(_dil_butonlari[kod], "DIL_" + kod.to_upper(), dugme_boy, dugme_min)
 	_secenek_stili(_parlama_butonlari[true], "ACIK", dugme_boy, dugme_min)
 	_secenek_stili(_parlama_butonlari[false], "KAPALI", dugme_boy, dugme_min)
 	_secenek_stili(_ses_butonlari[true], "ACIK", dugme_boy, dugme_min)
@@ -170,6 +194,13 @@ func _stil_uygula() -> void:
 	_ogretici_sifirla_butonu.custom_minimum_size = Vector2(duzme_genisligi(dugme_min), dugme_min.y)
 	ArayuzStil.buton(_ogretici_sifirla_butonu, dugme_boy)
 	_ogretici_sifirla_butonu.text = tr("SIFIRLANDI") if _ogretici_sifirla_butonu.disabled else tr("SIFIRLA")
+	_rekor_sifirla_butonu.custom_minimum_size = Vector2(duzme_genisligi(dugme_min), dugme_min.y)
+	if _rekor_onay_bekliyor:
+		ArayuzStil.vurgulu_buton(_rekor_sifirla_butonu, dugme_boy)
+		_rekor_sifirla_butonu.text = tr("EMIN_MISIN")
+	else:
+		ArayuzStil.buton(_rekor_sifirla_butonu, dugme_boy)
+		_rekor_sifirla_butonu.text = tr("SIFIRLANDI") if _rekor_sifirla_butonu.disabled else tr("SIFIRLA")
 	duzey_kaydirici.custom_minimum_size = Vector2(duzme_genisligi(dugme_min), dugme_min.y)
 	_kaydirici_stili()
 
@@ -216,6 +247,9 @@ func _daire_dokusu(renk: Color) -> ImageTexture:
 func _secimleri_goster() -> void:
 	for ad in _tema_butonlari:
 		_tema_butonlari[ad].set_pressed_no_signal(ad == Tema.aktif)
+	var secili_dil: String = Kayit.aktif_dil()
+	for kod: String in _dil_butonlari:
+		_dil_butonlari[kod].set_pressed_no_signal(kod == secili_dil)
 	for acik in _parlama_butonlari:
 		_parlama_butonlari[acik].set_pressed_no_signal(acik == Tema.parlama)
 	for acik in _ses_butonlari:
@@ -233,6 +267,12 @@ func _tema_sec(ad: String) -> void:
 	Tema.sec(ad)
 	Kayit.tema = Tema.aktif
 	Kayit.kaydet()
+	_stil_uygula()
+	_secimleri_goster()
+
+
+func _dil_sec(kod: String) -> void:
+	Kayit.dil_sec(kod)
 	_stil_uygula()
 	_secimleri_goster()
 
@@ -282,3 +322,16 @@ func _ogreticileri_sifirla() -> void:
 	Kayit.kaydet()
 	_ogretici_sifirla_butonu.disabled = true
 	_ogretici_sifirla_butonu.text = tr("SIFIRLANDI")
+
+
+# Yanlışlıkla sıfırlamayı önlemek için iki dokunuşlu onay: Sıfırla → Emin misin? → Sıfırlandı.
+func _rekoru_sifirla() -> void:
+	if not _rekor_onay_bekliyor:
+		_rekor_onay_bekliyor = true
+		_stil_uygula()
+		return
+	_rekor_onay_bekliyor = false
+	Kayit.rekoru_sifirla()
+	Kayit.kaydet()
+	_rekor_sifirla_butonu.disabled = true
+	_stil_uygula()

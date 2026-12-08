@@ -120,6 +120,48 @@ func test_bozuk_ses_ayarlari_varsayilana_doner() -> void:
 	_dosyayi_sil()
 
 
+func test_dil_ayari_kaydedilir_ve_bozuksa_sifirlanir() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	kayit.dil = "en"
+	kayit.kaydet()
+	kayit.free()
+
+	var yeni = _yeni_kayit()
+	yeni.yukle()
+	dogrula(yeni.dil == "en", "kaydedilen dil 'en' okunmalı, '%s'" % yeni.dil)
+	yeni.free()
+
+	var dosya := ConfigFile.new()
+	dosya.set_value("ayarlar", "dil", "zz")
+	dosya.save(TEST_YOLU)
+	var bozuk = _yeni_kayit()
+	bozuk.yukle()
+	dogrula(bozuk.dil == "", "bilinmeyen dil kodu boş varsayılana dönmeli, '%s'" % bozuk.dil)
+	bozuk.free()
+	_dosyayi_sil()
+
+
+func test_rekoru_sifirla() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	kayit.rekor = 250
+	kayit.kaydet()
+	kayit.rekoru_sifirla()
+	kayit.kaydet()
+	kayit.free()
+
+	var yeni = _yeni_kayit()
+	yeni.yukle()
+	dogrula(yeni.rekor == 0, "rekoru_sifirla() sonrası kayıtlı rekor 0 olmalı, %d" % yeni.rekor)
+	yeni.free()
+	_dosyayi_sil()
+
+
 func test_fps_goster_kaydedilir() -> void:
 	_dosyayi_sil()
 	var kayit = _yeni_kayit()
@@ -312,4 +354,42 @@ func test_sifirlama_kilitlere_dokunmaz() -> void:
 	dogrula(kayit.ogretilen.is_empty(), "sıfırlama öğretilenleri boşaltmalı")
 	dogrula(kayit.kademe_acik("GIRDAP", 2), "sıfırlama Bölümler kilitlerine dokunmamalı")
 	kayit.free()
+	_dosyayi_sil()
+
+
+func test_mavi_ok_ekle_harca_ve_kaydet() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	if not ("mavi_ok" in kayit) or not kayit.has_method("mavi_ok_ekle") or not kayit.has_method("mavi_ok_harca"):
+		dogrula(false, "Kayit.mavi_ok / mavi_ok_ekle / mavi_ok_harca yok")
+		kayit.free()
+		return
+	dogrula(kayit.mavi_ok == 0, "varsayılan mavi_ok 0 olmalı")
+	dogrula(not kayit.mavi_ok_harca(1), "0 stokla harcama false dönmeli")
+	kayit.mavi_ok_ekle(2)
+	kayit.mavi_ok_ekle(-5)
+	dogrula(kayit.mavi_ok == 2, "negatif ekleme yok sayılmalı, stok 2 olmalı")
+	dogrula(kayit.mavi_ok_harca(1), "1 harcama true dönmeli")
+	dogrula(not kayit.mavi_ok_harca(2), "yetersiz stokta harcama false dönmeli")
+	dogrula(kayit.mavi_ok == 1, "kalan stok 1 olmalı")
+	kayit.rekor = 200
+	kayit.rekoru_sifirla()
+	kayit.kaydet()
+	dogrula(kayit.mavi_ok == 1, "rekoru_sifirla mavi_ok stoğuna dokunmamalı")
+	kayit.free()
+
+	var yeni = _yeni_kayit()
+	yeni.yukle()
+	dogrula(yeni.mavi_ok == 1, "mavi_ok kalıcı okunmalı, %d" % yeni.mavi_ok)
+	yeni.free()
+
+	var dosya := ConfigFile.new()
+	dosya.set_value("oyun", "mavi_ok", -3)
+	dosya.save(TEST_YOLU)
+	var bozuk = _yeni_kayit()
+	bozuk.yukle()
+	dogrula(bozuk.mavi_ok == 0, "negatif bozuk mavi_ok 0'a dönmeli")
+	bozuk.free()
 	_dosyayi_sil()

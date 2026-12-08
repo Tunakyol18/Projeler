@@ -12,8 +12,9 @@ const GEREKLI := [
 	"PARLAMA",
 	"OYNA",
 	"YAKINDA", "KILITLI_IPUCU", "KADEME_IPUCU", "KILIT_NOTU",
-	"OGRETICI_SIRA_SENDE", "HALKA_ADI", "ACIKLAMA_HALKA",
+	"OGRETICI_SIRA_SENDE", "HALKA_ADI", "ACIKLAMA_HALKA", "MAVI_OK_ADI", "ACIKLAMA_MAVI_OK",
 	"OGRETICILER", "SIFIRLA", "SIFIRLANDI",
+	"KIL_PAYI", "DIL", "DIL_TR", "DIL_EN", "EMIN_MISIN",
 ]
 
 
@@ -85,4 +86,33 @@ func test_ceviriler_projeye_kayitli() -> void:
 	dogrula(TranslationServer.translate("OYUN_BITTI") == "Oyun Bitti", "Türkçe OYUN_BITTI 'Oyun Bitti' olmalı, '%s' geldi" % TranslationServer.translate("OYUN_BITTI"))
 	TranslationServer.set_locale("en")
 	dogrula(TranslationServer.translate("OYUN_BITTI") == "Game Over", "İngilizce OYUN_BITTI 'Game Over' olmalı, '%s' geldi" % TranslationServer.translate("OYUN_BITTI"))
+	TranslationServer.set_locale(onceki)
+
+
+func test_aldatmaca_aciklamasi_renkli_ok() -> void:
+	var tablo := _tabloyu_oku()
+	var tr_metin: String = tablo.get("ACIKLAMA_ALDATMACA", {}).get("tr", "")
+	var en_metin: String = tablo.get("ACIKLAMA_ALDATMACA", {}).get("en", "")
+	dogrula(not tr_metin.contains("Sarı"), "Aldatmaca TR artık 'Sarı' dememeli: '%s'" % tr_metin)
+	dogrula(tr_metin.contains("Renkli ok"), "Aldatmaca TR 'Renkli ok' içermeli: '%s'" % tr_metin)
+	dogrula(not en_metin.contains("Yellow"), "Aldatmaca EN artık 'Yellow' dememeli: '%s'" % en_metin)
+	dogrula(en_metin.contains("colored arrow"), "Aldatmaca EN 'colored arrow' içermeli: '%s'" % en_metin)
+
+
+func test_tum_bitis_sozleri_cevrilmis() -> void:
+	var tablo := _tabloyu_oku()
+	var onceki := TranslationServer.get_locale()
+	var anahtarlar: Array[String] = ["KIL_PAYI", "DIL", "DIL_TR", "DIL_EN", "EMIN_MISIN"]
+	anahtarlar.append_array(BitisSozleri.tum_anahtarlar())
+	for anahtar: String in anahtarlar:
+		dogrula(tablo.has(anahtar), "çeviri tablosunda %s yok" % anahtar)
+		if tablo.has(anahtar):
+			dogrula(not tablo[anahtar]["en"].strip_edges().is_empty(), "%s EN boş" % anahtar)
+			dogrula(not tablo[anahtar]["tr"].strip_edges().is_empty(), "%s TR boş" % anahtar)
+			TranslationServer.set_locale("tr")
+			dogrula(TranslationServer.translate(anahtar) == tablo[anahtar]["tr"],
+				"TR çevirisi projeye içe aktarılmış olmalı: %s" % anahtar)
+			TranslationServer.set_locale("en")
+			dogrula(TranslationServer.translate(anahtar) == tablo[anahtar]["en"],
+				"EN çevirisi projeye içe aktarılmış olmalı: %s" % anahtar)
 	TranslationServer.set_locale(onceki)

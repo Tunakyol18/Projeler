@@ -23,10 +23,17 @@ var aldatmaca := false    # Aldatmaca'nın oklarından biri (yalan yalnızca bun
 var isirik := false       # Kıskaç ısırığının oku (Carpisma.ok_kontrol).
 var cift := -1            # Isırığın numarası; eşi aynı numarayı taşır.
 var esi_bloklandi := false  # Eşini asıl kalkan durdurdu: bunu artık yalnızca ayna durdurur.
-var siradaki_mi := false:  # Kalbe ilk varacak ok sarı çizilir.
+var mavi: bool = false      # Nadir Mavi Ok: bilerek ıskalanıp kalple toplanır.
+var siradaki_mi := false:  # Kalbe ilk varacak ok hız kademesine göre renkli çizilir.
 	set(deger):
 		if deger != siradaki_mi:
 			siradaki_mi = deger
+			queue_redraw()
+var hiz_kademesi: int = 1:  # 1: yeşil, 2: sarı, 3: turuncu, 4: kırmızı.
+	set(deger):
+		var sinirli: int = clampi(deger, 1, 4)
+		if sinirli != hiz_kademesi:
+			hiz_kademesi = sinirli
 			queue_redraw()
 var _kisa_kenar := 0.0
 var _yas := 0.0
@@ -89,6 +96,8 @@ static func siradaki(oklar: Array) -> Ok:
 	var en_yakin: Ok = null
 	var yalanci_ok: Ok = null
 	for ok: Ok in oklar:
+		if ok.mavi:
+			continue
 		if en_yakin == null or ok.kalan_sure() < en_yakin.kalan_sure():
 			en_yakin = ok
 		if ok.yalanci and (yalanci_ok == null or ok.kalan_sure() < yalanci_ok.kalan_sure()):
@@ -120,9 +129,11 @@ func guncelle(arena: Arena) -> void:
 	queue_redraw()  # İz ve doğuş her karede değişir.
 
 
-# Temadaki renk anahtarı: kalbe ilk varacak ok sarı, diğerleri beyaz.
+# Temadaki renk anahtarı: mavi ok hep mavi; kalbe ilk varacak normal ok kademe renginde, diğerleri beyaz.
 func renk_anahtari() -> String:
-	return "siradaki_ok" if siradaki_mi else "ok"
+	if mavi:
+		return "mavi_ok"
+	return "siradaki_ok_%d" % hiz_kademesi if siradaki_mi else "ok"
 
 
 func _draw() -> void:
@@ -138,13 +149,25 @@ func _draw() -> void:
 	_bas[1] = Vector2(-uc * 1.4, -uc * 0.8)
 	_bas[2] = Vector2(-uc * 1.4, uc * 0.8)
 	if isima > 0.0:
-		var hale := renk
-		hale.a = 0.45 * isima
-		Isima.cizgi(self, kuyruk, Vector2.ZERO, hale, kalinlik * ISIMA_KATMANI * 2.2)
-		hale.a = 0.4 * isima
-		Isima.parilti(self, Vector2(-uc * 0.7, 0), uc * 2.4, hale)
+		var hale := Tema.renk("mavi_ok_parilti") if mavi else renk
+		hale.a = (0.58 if mavi else 0.45) * isima
+		Isima.cizgi(self, kuyruk, Vector2.ZERO, hale, kalinlik * ISIMA_KATMANI * (3.0 if mavi else 2.2))
+		hale.a = (0.52 if mavi else 0.4) * isima
+		Isima.parilti(self, Vector2(-uc * 0.7, 0), uc * (3.0 if mavi else 2.4), hale)
 	draw_line(kuyruk, Vector2(-uc, 0), renk, kalinlik * k, true)
 	draw_colored_polygon(_bas, renk)
+	if mavi:
+		var cekirdek: Color = Tema.renk("mavi_ok_cekirdek")
+		cekirdek.a = 0.88
+		draw_line(kuyruk * 0.82, Vector2(-uc * 0.35, 0.0), cekirdek, maxf(kalinlik * k * 0.42, 1.0), true)
+		var y1: float = 0.4 + 0.6 * (0.5 + 0.5 * sin(_yas * 7.0))
+		var y2: float = 0.4 + 0.6 * (0.5 + 0.5 * sin(_yas * 5.8 + 2.2))
+		var r1 := cekirdek
+		r1.a = y1
+		var r2: Color = Tema.renk("mavi_ok_parilti").lerp(Color.WHITE, 0.55)
+		r2.a = y2
+		MaviOkCizim.yildiz_ciz(self, Vector2(kuyruk.x * 0.52, -uc * 0.95), uc * 0.48 * y1, r1)
+		MaviOkCizim.yildiz_ciz(self, Vector2(kuyruk.x * 0.85, uc * 0.85), uc * 0.40 * y2, r2)
 
 
 # İz: oktan geriye incelip solan parçalar. Noktalar ekran (üst düğüm) koordinatından okun

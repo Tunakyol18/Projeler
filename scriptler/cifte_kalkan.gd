@@ -97,6 +97,10 @@ func hakki_kullan() -> bool:
 	return true
 
 
+func kapat() -> void:
+	_kapat()
+
+
 func _kapat() -> void:
 	acik = false
 	kalan_sure = 0.0

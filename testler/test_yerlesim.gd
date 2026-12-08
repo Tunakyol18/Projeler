@@ -124,8 +124,8 @@ func test_hud_kutu_sol_ustte() -> void:
 	var yetenek: Rect2 = h["yetenek"]
 	var duraklat: Rect2 = h["duraklat"]
 	dogrula(kutu.position.is_equal_approx(Vector2(0.045 * s, 0.045 * s)), "kutu sol üstte olmalı: %s" % kutu)
-	dogrula(is_equal_approx(kutu.size.x, 0.36 * s), "kutu eni 0,36·S olmalı: %s" % kutu.size.x)
-	dogrula(is_equal_approx(kutu.size.y, kutu.size.x * 0.34), "kutu boyu en × 0,34 olmalı: %s" % kutu.size.y)
+	dogrula(is_equal_approx(kutu.size.x, 0.42 * s), "kutu eni 0,42·S olmalı: %s" % kutu.size.x)
+	dogrula(is_equal_approx(kutu.size.y, kutu.size.x * 0.30), "kutu boyu en × 0,30 olmalı: %s" % kutu.size.y)
 	dogrula(is_equal_approx(duraklat.end.x, 1280.0 - 0.045 * s), "duraklat sağ kenarda olmalı: %s" % duraklat)
 	dogrula(is_equal_approx(duraklat.position.y, kutu.position.y), "duraklat kutuyla aynı üst hizada olmalı")
 	dogrula(is_equal_approx(yetenek.position.x, 0.045 * s), "yetenekler sol kenarda olmalı: %s" % yetenek)
@@ -180,3 +180,38 @@ func test_bitis_kalbin_cevresinde() -> void:
 		dogrula(Rect2(Vector2.ZERO, ekran).encloses(ust), "%s üst kutu ekranın içinde olmalı: %s" % [ekran, ust])
 		dogrula(Rect2(Vector2.ZERO, ekran).encloses(butonlar), "%s butonlar ekranın içinde olmalı: %s" % [ekran, butonlar])
 		dogrula(b["yatay"] == (ekran.x >= ekran.y), "%s yatay bayrağı yanlış" % ekran)
+
+
+func test_tablet_mi_sinirlari() -> void:
+	var y = _betik()
+	if y == null:
+		return
+	if not y.has_method("tablet_mi"):
+		dogrula(false, "Yerlesim.tablet_mi() yok")
+		return
+	dogrula(y.tablet_mi(Vector2(1080, 2400), 420) == false, "1080x2400 @420dpi telefon olmalı")
+	dogrula(y.tablet_mi(Vector2(750, 1334), 326) == false, "750x1334 @326dpi küçük telefon olmalı")
+	dogrula(y.tablet_mi(Vector2(1488, 2266), 326) == true, "iPad mini @326dpi tablet olmalı")
+	dogrula(y.tablet_mi(Vector2(1600, 2560), 249) == true, "Poco Pad @249dpi tablet olmalı")
+	dogrula(y.tablet_mi(Vector2(1080, 2400), 0) == false, "dpi=0 yedek: 20:9 oran telefon olmalı")
+	dogrula(y.tablet_mi(Vector2(1600, 2560), 0) == true, "dpi=0 yedek: 16:10 oran tablet olmalı")
+
+
+func test_hud_saldiri_ad_alani() -> void:
+	var y = _betik()
+	if y == null:
+		return
+	var dikey: Dictionary = y.hud(Vector2(1080, 2400))
+	if not dikey.has("ad_ustte") or not dikey.has("ad_alani"):
+		dogrula(false, "Yerlesim.hud() içinde ad_ustte / ad_alani yok")
+		return
+	dogrula(dikey["ad_ustte"] == true, "dikey telefonda saldırı adı üst boşlukta olmalı")
+	var alan: Rect2 = dikey["ad_alani"]
+	var ust_sinir: float = maxf(dikey["kutu"].end.y, dikey["duraklat"].end.y)
+	var arena_ust: float = 2400.0 * 0.5 - Arena.DOGMA_ORANI * 1080.0
+	dogrula(alan.position.y >= ust_sinir - 0.1 and alan.end.y <= arena_ust + 0.1,
+		"üst alan kutu ile arena arasında olmalı: %s" % alan)
+	var yatay: Dictionary = y.hud(Vector2(1280, 800))
+	dogrula(yatay["ad_ustte"] == false, "yatay ekranda saldırı adı sol tarafta olmalı")
+	var kare_dikey: Dictionary = y.hud(Vector2(760, 800))
+	dogrula(kare_dikey["ad_ustte"] == false, "dar üst boşluklu dikey ekranda sol moda düşmeli")

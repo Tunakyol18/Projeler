@@ -33,13 +33,18 @@ const AD_ARASI := 0.035        # Kartın alt kenarı ile ad arası.
 const GORSEL_PAY := 0.86       # Resmin çerçeve içindeki payı.
 # Sayfa
 const SAYFA_GORSEL := 0.34
-const SAYFA_Y := 0.38          # Resmin merkezi, ekran boyunun oranı.
+const SAYFA_Y := 0.38          # Resmin merkezi, ekran boyunun oranı (uzun dikey ekranlar).
+const SAYFA_Y_KISA := 0.32     # Yatay ve kareye yakın ekranlarda sağ alt butonlarla çakışmaması için.
 const DUGME := Vector2(0.13, 0.11)
 const DUGME_ARASI := 0.03
 const KILIT := 0.035           # Kademe butonundaki kilidin boyu.
 # Ortak
 const KENAR := 0.045
 const UST_DUGME_YAZI := 0.04
+const KOSE_DUGME_EN_DIKEY := 0.34
+const KOSE_DUGME_EN_YATAY := 0.26
+const KOSE_DUGME_BOY := 0.072
+const KOSE_ARA := 0.02
 const BASLIK_YAZI := 0.055
 const KOSE := 0.04
 const KILITLI_DUGME_ALFA := 0.4
@@ -63,6 +68,10 @@ var _kilitler: Array = []          # KilitSimgesi × KADEME_SAYISI
 var _kayma := 0.0                  # Görünen odak (kayarken ondalık).
 var _kayma_tween: Tween
 var _ekran := Vector2(1280, 800)
+var _guvenli_sol: float = 0.0
+var _guvenli_ust: float = 0.0
+var _guvenli_sag: float = 0.0
+var _guvenli_alt: float = 0.0
 var _dokunus_bas := Vector2.ZERO
 var _dokunus_var := false
 var _dokunus_index := -1
@@ -233,6 +242,18 @@ func kart_merkezi(i: int) -> Vector2:
 	return kart.position + kart.size / 2.0
 
 
+func guvenli_alan_uygula(sol: float, ust: float, sag: float, alt: float) -> void:
+	if is_equal_approx(sol, _guvenli_sol) and is_equal_approx(ust, _guvenli_ust) \
+			and is_equal_approx(sag, _guvenli_sag) and is_equal_approx(alt, _guvenli_alt):
+		return
+	_guvenli_sol = sol
+	_guvenli_ust = ust
+	_guvenli_sag = sag
+	_guvenli_alt = alt
+	if _ekran.x > 0.0 and _ekran.y > 0.0:
+		yerlesimi_uygula(_ekran)
+
+
 func yerlesimi_uygula(ekran: Vector2) -> void:
 	_ekran = ekran
 	_suruklemeyi_iptal_et()
@@ -240,25 +261,41 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	sutun.size = ekran
 	ArayuzStil.sayfa_stili(sutun, ekran, 1.0)
 	var s := minf(ekran.x, ekran.y)
+	var telefon: bool = maxf(ekran.x, ekran.y) / maxf(s, 1.0) > Yerlesim.TELEFON_ORANI
+	var kenar: float = KENAR * s
+	var sag_pay: float = kenar + _guvenli_sag
+	var alt_pay: float = kenar + (Yerlesim.TELEFON_ALT * s if telefon else 0.0) + _guvenli_alt
+	var ust_pay: float = kenar + (Yerlesim.TELEFON_UST * s if telefon else 0.0) + _guvenli_ust
 	var ust_boy := int(clampf(s * UST_DUGME_YAZI, 16.0, 30.0))
 	ArayuzStil.buton(ana_menu_butonu, ust_boy)
 	ArayuzStil.buton(geri_butonu, ust_boy)
 	ana_menu_butonu.text = tr("ANA_MENU")
 	geri_butonu.text = tr("GERI")
-	for dugme in [ana_menu_butonu, geri_butonu]:
-		dugme.size = Vector2.ZERO
-	ana_menu_butonu.position = Vector2.ONE * KENAR * s
-	geri_butonu.position = ana_menu_butonu.position + Vector2(ana_menu_butonu.size.x + KENAR * s * 0.5, 0.0)
+	var dugme_en: float = (KOSE_DUGME_EN_YATAY if ekran.x >= ekran.y else KOSE_DUGME_EN_DIKEY) * s
+	var dugme_boy_y: float = KOSE_DUGME_BOY * s
+	var ara: float = KOSE_ARA * s
+	var min_en: float = dugme_en
+	var min_boy: float = dugme_boy_y
+	for dugme: Button in [ana_menu_butonu, geri_butonu]:
+		dugme.custom_minimum_size = Vector2.ZERO
+		var dogal: Vector2 = dugme.get_minimum_size()
+		min_en = maxf(min_en, dogal.x)
+		min_boy = maxf(min_boy, dogal.y)
+	var kose_boyut := Vector2(min_en, min_boy)
+	for dugme: Button in [ana_menu_butonu, geri_butonu]:
+		dugme.size = kose_boyut
+	ana_menu_butonu.position = Vector2(ekran.x - sag_pay - kose_boyut.x, ekran.y - alt_pay - kose_boyut.y)
+	geri_butonu.position = Vector2(ana_menu_butonu.position.x, ana_menu_butonu.position.y - ara - kose_boyut.y)
 	ArayuzStil.yazi(_baslik, int(BASLIK_YAZI * s), true)
 	_baslik.text = tr("BOLUMLER")
-	_baslik.size = Vector2(ekran.x, ana_menu_butonu.size.y)
-	_baslik.position = Vector2(0.0, ana_menu_butonu.position.y)
+	_baslik.size = Vector2(ekran.x, kose_boyut.y)
+	_baslik.position = Vector2(0.0, ust_pay)
 	ArayuzStil.yazi(_ad, int(AD_YAZI * s), true)
 	ArayuzStil.yazi(_ipucu, maxi(int(IPUCU_YAZI * s), 10))
 	_ipucu.modulate.a = 0.7
 	var dugme_boy := DUGME * s
 	var satir_en := KADEME_SAYISI * dugme_boy.x + (KADEME_SAYISI - 1) * DUGME_ARASI * s
-	var sayfa_merkez := Vector2(ekran.x / 2.0, ekran.y * SAYFA_Y)
+	var sayfa_merkez := Vector2(ekran.x / 2.0, ekran.y * _sayfa_y(ekran, s))
 	var dugme_y := sayfa_merkez.y + SAYFA_GORSEL * s / 2.0 + AD_ARASI * s * 2.0 + AD_YAZI * s * 1.4
 	for k in KADEME_SAYISI:
 		var dugme: Button = _kademeler[k]
@@ -338,13 +375,17 @@ func _diziyi_yerlestir() -> void:
 	_cerceve.queue_redraw()
 
 
+func _sayfa_y(ekran: Vector2, s: float) -> float:
+	return SAYFA_Y_KISA if ekran.y <= s * 1.25 else SAYFA_Y
+
+
 func _sayfayi_yerlestir() -> void:
 	var s := minf(_ekran.x, _ekran.y)
 	_sayfa_gorseli.ad = sayfa_adi
 	_sayfa_gorseli.kilitli = false
 	_sayfa_gorseli.queue_redraw()
 	_ad.text = tr("SALDIRI_" + sayfa_adi)
-	var ad_y := _ekran.y * SAYFA_Y + SAYFA_GORSEL * s / 2.0 + AD_ARASI * s
+	var ad_y := _ekran.y * _sayfa_y(_ekran, s) + SAYFA_GORSEL * s / 2.0 + AD_ARASI * s
 	_yaziyi_yerlestir(_ad, ad_y, 1.0)
 	var kilitli_var := false
 	for k in KADEME_SAYISI:
@@ -357,6 +398,15 @@ func _sayfayi_yerlestir() -> void:
 	_ipucu.text = tr("KADEME_IPUCU") if kilitli_var else ""
 	var dugme_alti: float = _kademeler[0].position.y + _kademeler[0].size.y + AD_ARASI * s
 	_yaziyi_yerlestir(_ipucu, dugme_alti, 0.7)
+	# İpucu sağ alt butonların dikey bandına giriyorsa buton sütununun solunda tut.
+	if _ipucu.visible and dugme_alti + _ipucu.size.y > geri_butonu.position.y - KENAR * s * 0.4:
+		var kenar: float = KENAR * s
+		var sol_sinir: float = kenar + _guvenli_sol
+		var sag_sinir: float = geri_butonu.position.x - kenar * 0.6
+		var kalan_en: float = sag_sinir - sol_sinir
+		if kalan_en > 0.0:
+			_ipucu.size = Vector2(minf(_ipucu.size.x, kalan_en), 0.0)
+			_ipucu.position = Vector2(sol_sinir + (kalan_en - _ipucu.size.x) * 0.5, dugme_alti)
 
 
 # Ekran eninde ortalı, en fazla kısa kenar kadar geniş yazı.
@@ -393,6 +443,13 @@ func _cerceve_ciz(merkez: Vector2, kenar: float, alfa: float, s: float) -> void:
 	_cerceve.draw_style_box(kutu, Rect2(merkez - Vector2.ONE * kenar / 2.0, Vector2.ONE * kenar))
 
 
+func _buton_icinde_mi(konum: Vector2) -> bool:
+	for dugme: Button in [ana_menu_butonu, geri_butonu]:
+		if dugme.visible and dugme.get_rect().has_point(konum):
+			return true
+	return false
+
+
 # Dizide parmakla sürükleme (parmağı birebir takip eder), fiske ve dokunma (PLAN.md §24).
 func _input(olay: InputEvent) -> void:
 	if not is_visible_in_tree() or sayfa_acik:
@@ -401,6 +458,8 @@ func _input(olay: InputEvent) -> void:
 	if olay is InputEventScreenTouch:
 		var konum: Vector2 = make_input_local(olay).position
 		if olay.pressed:
+			if _buton_icinde_mi(konum):
+				return
 			if not _dokunus_var:
 				_dokunus_var = true
 				_dokunus_index = olay.index

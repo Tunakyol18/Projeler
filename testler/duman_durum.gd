@@ -93,6 +93,13 @@ func _calistir() -> void:
 	_bolumde_kutu_tire()
 	await _ana_oyunda_60_snde_kademe_2()
 	_tekrarda_hiz_oku_sifirlanir()
+	await _siradaki_ok_kademe_renginde()
+	_dikeyde_saldiri_adi_ust_boslukta()
+	_bolumler_sag_alt_butonlar_ve_guvenli_alan()
+	await _dinamik_bitis_ve_kademeli_blok_sesi()
+	await _ucretsiz_devam_kalp_tamiri_ve_hayal_kirikligi()
+	_mavi_ok_toplama_ve_blok()
+	_mavi_ok_devam_rekor_ve_ucretsiz_tepki()
 	await _hayalet_ilk_saldirida()
 	await _hayalet_bitince_sira_sende()
 	_hayalette_girdi_kapali()
@@ -704,8 +711,9 @@ func _dikeyde_eski_duzen() -> void:
 	for buton: Button in [sahne.ana_menu.bolumler_butonu, sahne.ana_menu.ayarlar_butonu]:
 		var kutu := buton.get_global_rect()
 		_dogrula(buton.is_visible_in_tree(), "dikeyde %s görünmeli" % buton.name)
-		_dogrula(kutu.position.x > dikey.x * 0.5 and kutu.position.y > dikey.y * 0.75 and kutu.end.y <= dikey.y,
-			"dikeyde %s sağ altta olmalı, %s" % [buton.name, kutu])
+		_dogrula(absf(kutu.get_center().x - dikey.x * 0.5) <= 2.5 and kutu.position.y > dikey.y * 0.72 and kutu.end.y <= dikey.y,
+			"dikeyde %s orta altta olmalı, %s" % [buton.name, kutu])
+	_dogrula(not sahne.ana_menu.ipucu.visible, "dikeyde kaydırma ipucu gizli olmalı")
 	sahne.ana_menu.yerlesimi_uygula(sahne.get_viewport_rect().size)
 	_dogrula(sahne.ana_menu.sutun.visible and sahne.ana_menu.oyna_butonu.is_visible_in_tree(), "yataya dönünce sütun geri gelmeli")
 
@@ -1146,6 +1154,7 @@ func _bolumde_kutu_tire() -> void:
 func _ana_oyunda_60_snde_kademe_2() -> void:
 	sahne.oyunu_baslat(59.5)
 	var ok = sahne.hud.skor_kutusu.hiz_oku
+	_dogrula(not ok.visible, "hız oku ekranda görünmemeli")
 	_dogrula(ok.kademe == 1, "59,5. sn'de 1. kademe olmalı, %d" % ok.kademe)
 	sesler.clear()
 	await create_timer(0.7).timeout
@@ -1523,3 +1532,279 @@ func _kiskac_uyarisi() -> void:
 	_dogrula(is_equal_approx(sahne.arena_cizim.uyari, 0.0), "başka saldırıda Kıskaç uyarısı çıkmamalı")
 	sahne.ana_menuye_don()
 	kayit.ogretilen.assign(yedek)
+
+
+func _siradaki_ok_kademe_renginde() -> void:
+	var ok_betik: Script = load("res://scriptler/ok.gd")
+	sahne.oyunu_baslat(130.0)
+	var ok_ana = ok_betik.new()
+	ok_ana.yon = Yon.SAG
+	ok_ana.oran = 0.3
+	ok_ana.varis_suresi = 1.6
+	sahne.oklar.add_child(ok_ana)
+	await process_frame
+	await process_frame
+	_dogrula(ok_ana.siradaki_mi and ok_ana.hiz_kademesi == 3 and ok_ana.renk_anahtari() == "siradaki_ok_3",
+		"130. sn'de sıradaki ok 3. kademe (turuncu) olmalı: %s / %d" % [ok_ana.renk_anahtari(), ok_ana.hiz_kademesi])
+	sahne.bolumu_baslat("YAGMUR", 3)
+	var ok_bolum = ok_betik.new()
+	ok_bolum.yon = Yon.SOL
+	ok_bolum.oran = 0.3
+	ok_bolum.varis_suresi = 1.6
+	sahne.oklar.add_child(ok_bolum)
+	await process_frame
+	await process_frame
+	_dogrula(ok_bolum.siradaki_mi and ok_bolum.hiz_kademesi == 4 and ok_bolum.renk_anahtari() == "siradaki_ok_4",
+		"bölüm 4. kademede sıradaki ok 4. kademe (kırmızı) olmalı: %s / %d" % [ok_bolum.renk_anahtari(), ok_bolum.hiz_kademesi])
+	sahne.ana_menuye_don()
+
+
+func _dikeyde_saldiri_adi_ust_boslukta() -> void:
+	var hud = sahne.hud
+	var eski_boyut: Vector2 = hud.size
+	var dikey := Vector2(1080, 2400)
+	hud.yerlesimi_uygula(dikey)
+	hud.saldiri_adi_goster("Fırtına")
+	var alan: Rect2 = Yerlesim.hud(dikey)["ad_alani"]
+	_dogrula(hud.saldiri_duyurusu.ustte_mod and hud.saldiri_duyurusu.visible,
+		"dikey telefonda saldırı duyurusu üst modda görünmeli")
+	var merkez: Vector2 = hud.saldiri_duyurusu.position + hud.saldiri_adi.position + hud.saldiri_adi.size * 0.5
+	_dogrula(alan.has_point(merkez), "dikey saldırı adı üst boşluk bandının içinde olmalı: %s / %s" % [merkez, alan])
+	_dogrula(absf(merkez.x - dikey.x * 0.5) < 4.0, "dikey saldırı adı yatayda ortalı olmalı: %s" % merkez.x)
+	hud.temizle()
+	_dogrula(not hud.saldiri_duyurusu.visible, "temizle() dikey saldırı duyurusunu gizlemeli")
+	hud.yerlesimi_uygula(eski_boyut)
+
+
+func _bolumler_sag_alt_butonlar_ve_guvenli_alan() -> void:
+	sahne.bolumler_ekranini_ac()
+	var b = sahne.bolumler_ekrani
+	b.guvenli_alan_uygula(0.0, 0.0, 0.0, 0.0)
+	var ekran: Vector2 = sahne.get_viewport_rect().size
+	_dogrula(b.ana_menu_butonu.position.x > ekran.x * 0.5 and b.ana_menu_butonu.position.y > ekran.y * 0.5,
+		"Bölümler'de Menü sağ altta olmalı: %s" % b.ana_menu_butonu.position)
+	var onceki_x: float = b.ana_menu_butonu.position.x
+	var onceki_y: float = b.ana_menu_butonu.position.y
+	b.guvenli_alan_uygula(0.0, 20.0, 30.0, 40.0)
+	_dogrula(b.ana_menu_butonu.position.x < onceki_x and b.ana_menu_butonu.position.y < onceki_y,
+		"güvenli alan Bölümler sağ alt butonunu içeri çekmeli")
+	b.guvenli_alan_uygula(0.0, 0.0, 0.0, 0.0)
+	sahne.ana_menuye_don()
+
+
+func _dinamik_bitis_ve_kademeli_blok_sesi() -> void:
+	var eski_rekor: int = kayit.rekor
+	# 1. Kademe 3'te blok notası nota_<midi>_3 çalmalı.
+	sahne.oyunu_baslat(130.0)
+	sesler.clear()
+	sahne._blok_say()
+	_dogrula(sesler.any(func(ad: String): return ad.begins_with("nota_") and ad.ends_with("_3")),
+		"130. sn'de blok sesi 3. kademe notası olmalı: %s" % [sesler])
+	# 2. Eski rekor (50) geçilince bitis_rekor çalmalı (eski_rekor Kayit.rekor_dene öncesi okunmalı).
+	kayit.rekor = 50
+	sahne.skor = 55
+	sesler.clear()
+	sahne.oyunu_bitir()
+	await create_timer(sahne.kaybetme.TOPLAM + sahne.KAYBETME_SONRASI + 0.15).timeout
+	_dogrula(sesler.has("bitis_rekor"), "rekor kırılınca bitis_rekor (Taç) çalmalı: %s" % [sesler])
+	# 3. Rekora %80+ (45 / 55) yaklaşınca bitis_yakin çalmalı.
+	sahne.oyunu_baslat()
+	sahne.skor = 48
+	sesler.clear()
+	sahne.oyunu_bitir()
+	await create_timer(sahne.kaybetme.TOPLAM + sahne.KAYBETME_SONRASI + 0.15).timeout
+	_dogrula(sesler.has("bitis_yakin"), "rekora çok yaklaşınca bitis_yakin (Kıl Payı) çalmalı: %s" % [sesler])
+	# 4. Skor < 15 (5) iken bitis_erken çalmalı.
+	sahne.oyunu_baslat()
+	sahne.skor = 5
+	sesler.clear()
+	sahne.oyunu_bitir()
+	await create_timer(sahne.kaybetme.TOPLAM + sahne.KAYBETME_SONRASI + 0.15).timeout
+	_dogrula(sesler.has("bitis_erken"), "çok başta yanınca bitis_erken (Ufak Takılma) çalmalı: %s" % [sesler])
+	kayit.rekor = eski_rekor
+	sahne.ana_menuye_don()
+
+
+func _ucretsiz_devam_kalp_tamiri_ve_hayal_kirikligi() -> void:
+	var eski_rekor: int = kayit.rekor
+	kayit.rekor = 100
+	sahne.oyunu_baslat(130.0)
+	sahne.skor = 95
+	sahne.cifte.hak_var = true
+	sahne.cifte.ac()
+	sahne.cifte.hak_var = true  # Açık ayna kapanırken birikmiş hak korunmalı.
+	sahne.oyunu_bitir()
+	await create_timer(sahne.kaybetme.TOPLAM + sahne.KAYBETME_SONRASI + 0.15).timeout
+	_dogrula(sahne.bitis_ekrani.visible, "ücretsiz devam öncesi bitiş ekranı açık olmalı")
+	sesler.clear()
+	sahne.bitis_ekrani.devam_et_istendi.emit()
+	_dogrula(not sahne.bitis_ekrani.visible, "ücretsiz devamda bitiş ekranı kapanmalı")
+	_dogrula(sahne.kaybetme.tamir_calisiyor, "ücretsiz devamda kalp tamiri başlamalı")
+	_dogrula(sahne.durum == Durum.DURAKLADI, "kalp tamiri sırasında durum DURAKLADI olmalı")
+	_dogrula(not sahne.cifte.acik and sahne.cifte.hak_var, "devamda açık ayna kapanmalı, birikmiş hak korunmalı")
+	_dogrula(sahne.uretici.akis._serbest_kalan < SaldiriAkisi.ILK_SERBEST,
+		"130. sn devamında serbest süre 10 sn değil serbest_suresi olmalı: %.2f" % sahne.uretici.akis._serbest_kalan)
+	await create_timer(sahne.kaybetme.TAMIR_TOPLAM + 0.15).timeout
+	_dogrula(not sahne.kaybetme.tamir_calisiyor, "TAMIR_TOPLAM sonrası tamir bitmeli")
+	_dogrula(sahne.arena_cizim.kalp_gorunur and sahne.kalkan.visible, "tamir bitince kalp ve kalkan görünmeli")
+	_dogrula(sesler.any(func(ad: String): return ad.begins_with("ayna_ac_")),
+		"kalp birleşme anında ayna_ac sesi çalmalı: %s" % [sesler])
+	await create_timer(sahne.GERI_SAYIM_ADIMI * 3.0 + 0.25).timeout
+	_dogrula(sahne.durum == Durum.OYUN, "geri sayım sonrası oyun devam etmeli, durum %d" % sahne.durum)
+	_dogrula(sahne.skor == 95, "devam sonrası skor korunmalı, %d" % sahne.skor)
+	_dogrula(sahne.gecen_sure >= 130.0, "devam sonrası hız/süre korunmalı, %.1f" % sahne.gecen_sure)
+	# Rekoru geçemeden tekrar ölünce hayal kırıklığı + ciddi normal atmosfer.
+	sahne.skor = 98
+	sesler.clear()
+	sahne.oyunu_bitir()
+	await create_timer(sahne.kaybetme.TOPLAM + sahne.KAYBETME_SONRASI + 0.15).timeout
+	_dogrula(sahne.bitis_ekrani.soz.text == tr("SOZ_HAYAL_KIRIKLIGI"),
+		"devam sonrası rekor kırılmazsa SOZ_HAYAL_KIRIKLIGI görünmeli, '%s'" % sahne.bitis_ekrani.soz.text)
+	_dogrula(sahne.bitis_ekrani.baslik.text == tr("OYUN_BITTI"),
+		"hayal kırıklığında başlık OYUN_BITTI olmalı, '%s'" % sahne.bitis_ekrani.baslik.text)
+	_dogrula(sahne.bitis_ekrani.tekrar_butonu.text == tr("YENIDEN"),
+		"hayal kırıklığında ikinci kez ücretsiz devam verilmemeli")
+	_dogrula(sesler.has("kaybetme_dongusu"),
+		"hayal kırıklığında ciddi kaybetme_dongusu çalmalı: %s" % [sesler])
+	# Kalp tamiri yarıda duraklatılırsa kalp ve kalkan temiz geri yüklenmeli.
+	sahne.oyunu_baslat(60.0)
+	sahne.skor = 90
+	sahne.oyunu_bitir()
+	await create_timer(sahne.kaybetme.TOPLAM + sahne.KAYBETME_SONRASI + 0.15).timeout
+	sahne.bitis_ekrani.devam_et_istendi.emit()
+	await create_timer(0.2).timeout
+	sahne.duraklat()
+	_dogrula(not sahne.kaybetme.tamir_calisiyor, "duraklatınca kalp tamiri durmalı")
+	_dogrula(sahne.arena_cizim.kalp_gorunur and sahne.kalkan.visible,
+		"tamir sırasında duraklatınca kalp ve kalkan görünür kalmalı")
+	_dogrula(sahne.pause_ekrani.visible, "tamir sırasında duraklatınca pause ekranı açılmalı")
+	# Devam sonrası rekoru geçince "BİLİYORDUM, YAPABİLECEĞİNİ BİLİYORDUM!" çıkmalı.
+	sahne.skor = 120
+	sahne.oyunu_bitir()
+	await create_timer(sahne.kaybetme.TOPLAM + sahne.KAYBETME_SONRASI + 0.15).timeout
+	_dogrula(sahne.bitis_ekrani.soz.text == tr("SOZ_BILIYORDUM"),
+		"devam sonrası rekor kırılınca SOZ_BILIYORDUM görünmeli, '%s'" % sahne.bitis_ekrani.soz.text)
+	# Ayarlar dil seçeneği anında çeviriyi güncellemeli.
+	var onceki_dil: String = kayit.dil
+	var onceki_locale: String = TranslationServer.get_locale()
+	sahne.ana_menuye_don()
+	sahne.ayarlari_ac()
+	sahne.ayarlar_ekrani.dil_butonu("en").pressed.emit()
+	_dogrula(sahne.ayarlar_ekrani.baslik.text == "Settings",
+		"dil EN seçilince Ayarlar başlığı 'Settings' olmalı, '%s'" % sahne.ayarlar_ekrani.baslik.text)
+	sahne.ayarlar_ekrani.dil_butonu("tr").pressed.emit()
+	_dogrula(sahne.ayarlar_ekrani.baslik.text == "Ayarlar",
+		"dil TR seçilince Ayarlar başlığı 'Ayarlar' olmalı, '%s'" % sahne.ayarlar_ekrani.baslik.text)
+	# Rekor sıfırlama iki dokunuşlu onay gerektirir.
+	kayit.rekor = 75
+	sahne.ayarlar_ekrani.goster()
+	var rb: Button = sahne.ayarlar_ekrani.rekor_sifirla_butonu()
+	_dogrula(not rb.disabled and rb.text == tr("SIFIRLA"), "rekor > 0 iken sıfırla butonu etkin olmalı")
+	rb.pressed.emit()
+	_dogrula(kayit.rekor == 75 and rb.text == tr("EMIN_MISIN"),
+		"ilk dokunuşta rekor silinmemeli, onay istemeli: rekor=%d, metin='%s'" % [kayit.rekor, rb.text])
+	rb.pressed.emit()
+	_dogrula(kayit.rekor == 0 and rb.disabled and rb.text == tr("SIFIRLANDI"),
+		"ikinci dokunuşta rekor 0 olmalı ve buton pasifleşmeli")
+	sahne.ayarlari_kapat()
+	kayit.dil = onceki_dil
+	TranslationServer.set_locale(onceki_locale)
+	kayit.rekor = eski_rekor
+	sahne.ana_menuye_don()
+
+
+func _mavi_ok_toplama_ve_blok() -> void:
+	var eski_rekor: int = kayit.rekor
+	var eski_mavi: int = kayit.mavi_ok
+	kayit.rekor = 100
+	kayit.mavi_ok = 0
+	sahne.oyunu_baslat()
+	sahne.uretici.durdur()
+	sahne.cifte.halka_var = true
+	sahne.kalkan.cevir(Yon.YUKARI)
+
+	# 1. Mavi ok kalkan dışından (SAĞ) kalbe varır -> toplanır, halka kırılmaz, ölüm olmaz.
+	var ok_betik: Script = load("res://scriptler/ok.gd")
+	var mavi_ok: Node2D = ok_betik.new()
+	mavi_ok.mavi = true
+	mavi_ok.yon = Yon.SAG
+	mavi_ok.oran = Arena.KALP_VARIS_ORANI * 0.8
+	mavi_ok.varis_suresi = 1.6
+	sahne.oklar.add_child(mavi_ok)
+	sahne._process(0.016)
+	_dogrula(sahne.durum == Durum.OYUN, "mavi ok kalbe değince oyun bitmemeli")
+	_dogrula(sahne.cifte.halka_var, "mavi ok aktif koruma halkasını kırmamalı")
+	_dogrula(kayit.mavi_ok == 1, "mavi ok kalbe değince Kayit.mavi_ok 1 olmalı, %d" % kayit.mavi_ok)
+	_dogrula(sahne.hud.mavi_bildirim.visible, "mavi ok toplanınca HUD +1 bildirimi görünmeli")
+	_dogrula(sahne.skor == 0, "toplanan mavi ok blok skoru sayılmamalı")
+
+	# 2. Mavi ok kalkanla (YUKARI) bloklanır -> toplanmaz, normal blok sayılır.
+	var mavi_blok: Node2D = ok_betik.new()
+	mavi_blok.mavi = true
+	mavi_blok.yon = Yon.YUKARI
+	mavi_blok.oran = Arena.KALKAN_VARIS_ORANI * 0.9
+	mavi_blok.varis_suresi = 1.6
+	sahne.oklar.add_child(mavi_blok)
+	sahne._process(0.016)
+	_dogrula(kayit.mavi_ok == 1, "bloklanan mavi ok toplanmamalı, stok 1 kalmalı (%d)" % kayit.mavi_ok)
+	_dogrula(sahne.skor == 1, "bloklanan mavi ok normal blok gibi skora sayılmalı, %d" % sahne.skor)
+
+	# 3. Önceki saldırı KISKAC olsa bile MAVI_OK öğreticisi bitince Kıskaç uyarısı yakmamalı.
+	sahne.uretici.baslat()
+	sahne.uretici.akis.aktif_ad = "KISKAC"
+	sahne._kiskac_uyarisi_sifirla()
+	sahne._mavi_ogretici_baslat()
+	sahne._sira_sende()
+	_dogrula(sahne.kiskac_uyarisi.parlaklik() == 0.0,
+		"MAVI_OK öğreticisi bitince önceki KISKAC aktif_ad nedeniyle Kıskaç uyarısı yanmamalı")
+
+	kayit.rekor = eski_rekor
+	kayit.mavi_ok = eski_mavi
+	sahne.ana_menuye_don()
+
+
+func _mavi_ok_devam_rekor_ve_ucretsiz_tepki() -> void:
+	var eski_rekor: int = kayit.rekor
+	var eski_mavi: int = kayit.mavi_ok
+	# Senaryo A: Rekor kır (150 > 100), mavi okla devam et, 150'de (0 yeni blok) tekrar öl.
+	kayit.rekor = 100
+	kayit.mavi_ok = 4
+	sahne.oyunu_baslat()
+	sahne.skor = 150
+	kayit.rekor_dene(150)
+	var b1: Dictionary = sahne._bitis_hazirla()
+	_dogrula(b1["tur"] == "rekor" and int(b1["mavi_devam_maliyet"]) == 1,
+		"ilk ölüm rekor ve mavi maliyet 1 olmalı: %s" % [b1])
+	sahne.durum_degistir(Durum.BITTI)
+	sahne._mavi_okla_devam_et()
+	_dogrula(kayit.mavi_ok == 3, "ilk mavi devam 1 ok harcamalı, kalan %d" % kayit.mavi_ok)
+	var b2: Dictionary = sahne._bitis_hazirla()
+	_dogrula(b2["tur"] == "rekor" and int(b2["eski_rekor"]) == 100,
+		"rekor kırıp devam sonrası 0 yeni blokta bile tur 'rekor' ve eski_rekor 100 kalmalı: %s" % [b2])
+	_dogrula(int(b2["mavi_devam_maliyet"]) == 2,
+		"2. mavi devam maliyeti 2 olmalı: %s" % [b2])
+
+	# Senaryo B: Ücretsiz devam -> ölümde tek seferlik tepki + mavi devam x1 -> tekrar ölümde tepki tekrarlanmaz.
+	kayit.rekor = 200
+	kayit.mavi_ok = 3
+	sahne.oyunu_baslat()
+	sahne.skor = 190
+	sahne.durum_degistir(Durum.BITTI)
+	sahne._ucretsiz_devam_et()
+	var u1: Dictionary = sahne._bitis_hazirla()
+	_dogrula(u1["anahtar"] == BitisSozleri.HAYAL_KIRIKLIGI_ANAHTARI,
+		"ücretsiz devam sonrası hayal kırıklığı tepkisi çıkmalı: %s" % [u1])
+	_dogrula(int(u1["mavi_devam_maliyet"]) == 1,
+		"ücretsiz devam sonrası mavi ok devam maliyeti 1'den başlamalı: %s" % [u1])
+	sahne.durum_degistir(Durum.BITTI)
+	sahne._mavi_okla_devam_et()
+	_dogrula(kayit.mavi_ok == 2, "ücretsiz devam sonrası mavi devam 1 ok harcamalı")
+	var u2: Dictionary = sahne._bitis_hazirla()
+	_dogrula(u2["anahtar"] != BitisSozleri.HAYAL_KIRIKLIGI_ANAHTARI and u2["anahtar"] != BitisSozleri.BILIYORDUM_ANAHTARI,
+		"mavi ok devamı sonrası ücretsiz devam tepkisi tekrarlanmamalı: %s" % [u2])
+	_dogrula(not bool(u2["ucretsiz_devam"]), "devam edilen koşuda yeniden ücretsiz devam çıkmamalı")
+	_dogrula(int(u2["mavi_devam_maliyet"]) == 2, "sonraki mavi devam maliyeti 2 olmalı: %s" % [u2])
+
+	kayit.rekor = eski_rekor
+	kayit.mavi_ok = eski_mavi
+	sahne.ana_menuye_don()

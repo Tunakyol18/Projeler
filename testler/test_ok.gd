@@ -274,5 +274,23 @@ func test_renk_anahtari() -> void:
 		return
 	dogrula(ok.renk_anahtari() == "ok", "sıradan ok beyaz ('ok') olmalı")
 	ok.siradaki_mi = true
-	dogrula(ok.renk_anahtari() == "siradaki_ok", "sıradaki ok sarı ('siradaki_ok') olmalı")
+	dogrula(ok.renk_anahtari() == "siradaki_ok_1", "varsayılan kademe 1 → 'siradaki_ok_1' olmalı")
+	ok.free()
+
+
+func test_renk_anahtari_kademeli() -> void:
+	var ok = _ok(Yon.SAG, 1.6)
+	if ok == null or not "hiz_kademesi" in ok:
+		dogrula(false, "Ok.hiz_kademesi yok")
+		if ok != null:
+			ok.free()
+		return
+	ok.siradaki_mi = true
+	for k in [1, 2, 3, 4]:
+		ok.hiz_kademesi = k
+		dogrula(ok.renk_anahtari() == "siradaki_ok_%d" % k, "kademe %d anahtarı yanlış: %s" % [k, ok.renk_anahtari()])
+	ok.hiz_kademesi = 0
+	dogrula(ok.hiz_kademesi == 1 and ok.renk_anahtari() == "siradaki_ok_1", "alt sınır 1'e kırpılmalı")
+	ok.hiz_kademesi = 9
+	dogrula(ok.hiz_kademesi == 4 and ok.renk_anahtari() == "siradaki_ok_4", "üst sınır 4'e kırpılmalı")
 	ok.free()

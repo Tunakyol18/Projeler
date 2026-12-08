@@ -6,11 +6,14 @@ extends Node
 const VARSAYILAN_TEMA := "neon"
 const VARSAYILAN_SES_STILI := "neon"
 const SES_STILLERI := ["fiziksel", "neon"]  # Ses.STILLER ile aynı (PLAN.md §18).
+const DILLER: Array[String] = ["tr", "en"]
 const EN_YUKSEK_KADEME := 4  # BolumAkisi.KADEMELER sayısı.
 
 var dosya_yolu := "user://ayarlar.cfg"
 var rekor: int = 0
+var mavi_ok: int = 0
 var tema: String = VARSAYILAN_TEMA
+var dil: String = ""  # Boşsa sistem dili; "tr" veya "en" seçilince kaydedilir.
 var ses_acik := true
 var ses_duzeyi := 1.0  # 0–1
 var ses_stili: String = VARSAYILAN_SES_STILI
@@ -25,11 +28,29 @@ var ogretilen: Array[String] = []
 
 func _ready() -> void:
 	yukle()
+	if dil in DILLER:
+		TranslationServer.set_locale(dil)
+
+
+func aktif_dil() -> String:
+	if dil in DILLER:
+		return dil
+	return "tr" if TranslationServer.get_locale().begins_with("tr") else "en"
+
+
+func dil_sec(kod: String) -> void:
+	if not (kod in DILLER):
+		return
+	dil = kod
+	TranslationServer.set_locale(dil)
+	kaydet()
 
 
 func yukle() -> void:
 	rekor = 0
+	mavi_ok = 0
 	tema = VARSAYILAN_TEMA
+	dil = ""
 	ses_acik = true
 	ses_duzeyi = 1.0
 	ses_stili = VARSAYILAN_SES_STILI
@@ -44,9 +65,15 @@ func yukle() -> void:
 	var okunan_rekor = dosya.get_value("oyun", "rekor", 0)
 	if typeof(okunan_rekor) == TYPE_INT and okunan_rekor >= 0:
 		rekor = okunan_rekor
+	var okunan_mavi: Variant = dosya.get_value("oyun", "mavi_ok", 0)
+	if typeof(okunan_mavi) == TYPE_INT and int(okunan_mavi) >= 0:
+		mavi_ok = int(okunan_mavi)
 	var okunan_tema = dosya.get_value("ayarlar", "tema", VARSAYILAN_TEMA)
 	if typeof(okunan_tema) == TYPE_STRING:
 		tema = okunan_tema
+	var okunan_dil: Variant = dosya.get_value("ayarlar", "dil", "")
+	if typeof(okunan_dil) == TYPE_STRING and okunan_dil in DILLER:
+		dil = String(okunan_dil)
 	var okunan_acik = dosya.get_value("ayarlar", "ses_acik", true)
 	if typeof(okunan_acik) == TYPE_BOOL:
 		ses_acik = okunan_acik
@@ -81,7 +108,9 @@ func yukle() -> void:
 func kaydet() -> void:
 	var dosya := ConfigFile.new()
 	dosya.set_value("oyun", "rekor", rekor)
+	dosya.set_value("oyun", "mavi_ok", mavi_ok)
 	dosya.set_value("ayarlar", "tema", tema)
+	dosya.set_value("ayarlar", "dil", dil)
 	dosya.set_value("ayarlar", "ses_acik", ses_acik)
 	dosya.set_value("ayarlar", "ses_duzeyi", ses_duzeyi)
 	dosya.set_value("ayarlar", "ses_stili", ses_stili)
@@ -133,3 +162,22 @@ func ogretici_gorulmus(ad: String) -> bool:
 
 func ogreticileri_sifirla() -> void:
 	ogretilen = []
+
+
+func rekoru_sifirla() -> void:
+	rekor = 0
+
+
+func mavi_ok_ekle(adet: int) -> void:
+	if adet <= 0:
+		return
+	mavi_ok += adet
+	kaydet()
+
+
+func mavi_ok_harca(adet: int) -> bool:
+	if adet <= 0 or mavi_ok < adet:
+		return false
+	mavi_ok -= adet
+	kaydet()
+	return true

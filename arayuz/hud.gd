@@ -7,13 +7,12 @@ extends Control
 
 signal duraklat_istendi
 
-# Saldırı adı: sol dışarıdan kutunun sol hizasına gelir, durur, yine sola ekrandan çıkar (sn).
-const AD_GELIS := 0.28
-const AD_DURUS := 1.4
-const AD_GIDIS := 0.35
-const AD_YAZI := 0.046          # Yazı boyu, kısa kenarın oranı.
-const AD_HARF_ARALIGI := 0.14   # Harf aralığı, yazı boyunun oranı.
-const AD_EGIM := 0.22           # Eğik yazı: harfin üstü boyunun bu oranı kadar sağa yatar.
+# Saldırı adı süreleri SaldiriDuyurusu sabitleriyle aynı tutulur.
+const AD_GELIS := SaldiriDuyurusu.GELIS
+const AD_DURUS := SaldiriDuyurusu.DURUS
+const AD_GIDIS := SaldiriDuyurusu.GIDIS
+const AD_HARF_ARALIGI := SaldiriDuyurusu.HARF_ARALIGI
+const AD_EGIM := SaldiriDuyurusu.EGIM
 const TANITIM_YUKSEKLIK := 0.3          # Ekran merkezinin bu × S üstünde (Sıra sende ile aynı).
 const TANITIM_AZAMI_EN := 1.2           # Tanıtım bloğunun azami genişliği (kısa kenar oranı).
 const TANITIM_BASLIK_YAZI := 0.085      # Tanıtım başlığı yazı boyu (kısa kenar oranı).
@@ -26,35 +25,53 @@ const SIRA_SENDE_YAZI := 0.09           # "Sıra sende!" yazı boyu (kısa kenar
 const SIRA_SENDE_YUKSEKLIK := 0.3       # Ekran merkezinin bu × S üstünde.
 const SIRA_SENDE_ACILIS := 0.25
 const SIRA_SENDE_KAPANIS := 0.25
+const MAVI_BELIRME: float = 0.25
+const MAVI_DURUS: float = 1.40
+const MAVI_SOLMA: float = 0.75
+const MAVI_TOPLAM: float = MAVI_BELIRME + MAVI_DURUS + MAVI_SOLMA
 
 @onready var skor_kutusu: SkorKutusu = $SkorKutusu
 @onready var duraklat_butonu: Button = $DuraklatButonu
 @onready var yetenekler: YetenekGostergesi = $YetenekGostergesi
 @onready var geri_sayim: Label = $GeriSayim
-@onready var saldiri_adi: Label = $SaldiriAdi
+@onready var saldiri_duyurusu: SaldiriDuyurusu = $SaldiriDuyurusu
 @onready var tanitim: Control = $Tanitim
 @onready var tanitim_baslik: Label = $Tanitim/TanitimBaslik
 @onready var tanitim_aciklama: Label = $Tanitim/TanitimAciklama
 @onready var sira_sende: Label = $SiraSende
 
-var _ad_tween: Tween
-var _ad_yazi_boyu := 0
+var saldiri_adi: Label:
+	get:
+		return saldiri_duyurusu.etiket if saldiri_duyurusu != null else null
+var mavi_bildirim: Control
 var _tanitim_tween: Tween
 var _tanitim_baslik_boyu := 0
 var _tanitim_aciklama_boyu := 0
 var _sira_tween: Tween
 var _sira_yazi_boyu := 0
+var _mavi_bildirim_adet: int = 0
+var _mavi_bildirim_sure: float = 0.0
+var _mavi_bildirim_t: float = 0.0
+var _son_hud_ekran: Vector2 = Vector2.ZERO
+var _son_hud: Dictionary = {}
 
 
 func _ready() -> void:
 	stil_uygula()
 	geri_sayim.visible = false
-	saldiri_adi.visible = false
+	saldiri_duyurusu.gizle()
 	tanitim.visible = false
 	tanitim_aciklama.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tanitim_aciklama.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tanitim_baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sira_sende.visible = false
+	mavi_bildirim = Control.new()
+	mavi_bildirim.name = "MaviOkBildirim"
+	mavi_bildirim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mavi_bildirim.visible = false
+	mavi_bildirim.draw.connect(_mavi_bildirim_ciz)
+	add_child(mavi_bildirim)
+	set_process(false)
 	duraklat_butonu.pressed.connect(duraklat_istendi.emit)
 	resized.connect(func(): yerlesimi_uygula(size))
 	yerlesimi_uygula(size)
@@ -63,18 +80,22 @@ func _ready() -> void:
 func stil_uygula() -> void:
 	skor_kutusu.stil_uygula()
 	ArayuzStil.yazi(geri_sayim, 160, true)
-	_ad_stili()
+	saldiri_duyurusu.stil_uygula()
 	_tanitim_stili()
 	_sira_sende_stili()
 	duraklat_butonu.queue_redraw()
 	yetenekler.queue_redraw()
+	if mavi_bildirim != null:
+		mavi_bildirim.queue_redraw()
 
 
 # Göstergeleri ekrana yerleştirir (ekran = HUD'un boyutu).
 func yerlesimi_uygula(ekran: Vector2) -> void:
 	if ekran.x <= 0.0 or ekran.y <= 0.0:
 		return
+	_son_hud_ekran = ekran
 	var h := Yerlesim.hud(ekran)
+	_son_hud = h
 	var kutu: Rect2 = h["kutu"]
 	skor_kutusu.position = kutu.position
 	skor_kutusu.size = kutu.size
@@ -84,14 +105,8 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	var yetenek: Rect2 = h["yetenek"]
 	yetenekler.position = yetenek.position
 	yetenekler.size = yetenek.size
+	saldiri_duyurusu.yerlesimi_uygula(ekran, h)
 	var s := minf(ekran.x, ekran.y)
-	var boy := roundi(AD_YAZI * s)
-	if boy != _ad_yazi_boyu:
-		_ad_yazi_boyu = boy
-		_ad_stili()
-	# ad_y yazının taban çizgisi; etiketin üstü yaklaşık bir yazı boyu yukarıda.
-	saldiri_adi.position.y = h["ad_y"] - boy
-	saldiri_adi.size = Vector2.ZERO  # Metne göre kendini boyutlar.
 	var yatay := ekran.x >= ekran.y
 	var baslik_boy := roundi(TANITIM_BASLIK_YAZI * s)
 	var aciklama_boy := roundi((TANITIM_ACIKLAMA_YAZI_YATAY if yatay else TANITIM_ACIKLAMA_YAZI_DIKEY) * s)
@@ -108,6 +123,7 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	sira_sende.position = Vector2(0.0, ekran.y * 0.5 - SIRA_SENDE_YUKSEKLIK * s - sira_h * 0.5)
 	sira_sende.size = Vector2(ekran.x, sira_h)
 	sira_sende.pivot_offset = sira_sende.size * 0.5
+	_mavi_bildirim_yerlestir()
 
 
 func _tanitimi_yerlestir(ekran: Vector2, kenar: float, s: float) -> void:
@@ -169,28 +185,113 @@ func geri_sayim_gizle() -> void:
 func temizle() -> void:
 	geri_sayim_gizle()
 	skor_kutusu.sifirla()
-	if _ad_tween:
-		_ad_tween.kill()
-	saldiri_adi.visible = false
+	saldiri_duyurusu.gizle()
 	tanitim_gizle()
 	sira_sende_gizle()
+	_mavi_bildirim_gizle()
 
 
-# Saldırı başlarken adı: sol dışarıdan kutunun sol hizasına yavaşlayarak gelir, durur, hızlanarak
-# yine sola ekrandan çıkar (kullanıcı, 2026-12-07). Yeni ad gelirse eskisi kesilir.
+# Mavi ok toplandığında skor kutusunun altında +1 ve çapraz büyülü mavi ok gösterir, sonra yavaşça solar.
+func mavi_ok_kazanildi() -> void:
+	if mavi_bildirim == null:
+		return
+	_mavi_bildirim_adet += 1
+	_mavi_bildirim_sure = 0.0
+	mavi_bildirim.visible = true
+	_mavi_bildirim_yerlestir()
+	mavi_bildirim.queue_redraw()
+	set_process(true)
+
+
+func _mavi_bildirim_gizle() -> void:
+	_mavi_bildirim_adet = 0
+	_mavi_bildirim_sure = 0.0
+	if mavi_bildirim != null:
+		mavi_bildirim.visible = false
+	set_process(false)
+
+
+func _mavi_bildirim_yerlestir() -> void:
+	if mavi_bildirim == null or _son_hud.is_empty():
+		return
+	var s: float = minf(_son_hud_ekran.x, _son_hud_ekran.y)
+	var kutu: Rect2 = _son_hud["kutu"]
+	var ad_ustte: bool = bool(_son_hud.get("ad_ustte", false))
+	var y: float = kutu.end.y + 0.018 * s
+	if not ad_ustte and saldiri_duyurusu != null and saldiri_duyurusu.visible:
+		y = float(_son_hud["ad_y"]) + 0.018 * s
+	var boy: float = maxf(0.082 * s, 32.0)
+	var en: float = maxf(0.24 * s, 96.0)
+	mavi_bildirim.position = Vector2(kutu.position.x, y)
+	mavi_bildirim.size = Vector2(en, boy)
+
+
+func _process(delta: float) -> void:
+	if mavi_bildirim == null or not mavi_bildirim.visible:
+		set_process(false)
+		return
+	_mavi_bildirim_sure += delta
+	_mavi_bildirim_t += delta
+	if _mavi_bildirim_sure >= MAVI_TOPLAM:
+		_mavi_bildirim_gizle()
+		return
+	mavi_bildirim.queue_redraw()
+
+
+func _mavi_bildirim_ciz() -> void:
+	if mavi_bildirim == null or not mavi_bildirim.visible or _mavi_bildirim_adet <= 0:
+		return
+	var s: float = minf(_son_hud_ekran.x, _son_hud_ekran.y) if _son_hud_ekran.x > 0.0 else 720.0
+	var alfa: float = 1.0
+	var kayma_y: float = 0.0
+	var olcek: float = 1.0
+	if _mavi_bildirim_sure < MAVI_BELIRME:
+		var p: float = clampf(_mavi_bildirim_sure / MAVI_BELIRME, 0.0, 1.0)
+		var e: float = 1.0 - pow(1.0 - p, 3.0)
+		alfa = e
+		kayma_y = lerpf(s * 0.018, 0.0, e)
+		olcek = lerpf(0.84, 1.04, e)
+	elif _mavi_bildirim_sure > MAVI_BELIRME + MAVI_DURUS:
+		var p: float = clampf((_mavi_bildirim_sure - MAVI_BELIRME - MAVI_DURUS) / MAVI_SOLMA, 0.0, 1.0)
+		alfa = 1.0 - p * p
+		kayma_y = lerpf(0.0, -s * 0.018, p)
+	else:
+		var p2: float = clampf((_mavi_bildirim_sure - MAVI_BELIRME) / 0.14, 0.0, 1.0)
+		olcek = lerpf(1.04, 1.0, p2)
+
+	var h: float = mavi_bildirim.size.y
+	var cy: float = h * 0.5 + kayma_y
+	var yazi_boy: int = maxi(roundi(h * 0.62 * olcek), 16)
+	var metin: String = "+%d" % _mavi_bildirim_adet
+	var font: Font = ArayuzStil.BASLIK_FONTU
+	var metin_boy: Vector2 = font.get_string_size(metin, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy)
+	var x0: float = h * 0.12
+	var baseline_y: float = cy + font.get_ascent(yazi_boy) * 0.36
+	var isima: float = Tema.efekt("isima")
+	var ana: Color = Tema.renk("mavi_ok")
+	var parilti: Color = Tema.renk("mavi_ok_parilti")
+	var cekirdek: Color = Tema.renk("mavi_ok_cekirdek")
+	if isima > 0.0:
+		var hale := ana
+		hale.a = 0.42 * isima * alfa
+		Isima.parilti(mavi_bildirim, Vector2(x0 + metin_boy.x * 0.5, cy), maxf(metin_boy.x * 0.72, h * 0.55), hale)
+		var yazi_hale := parilti
+		yazi_hale.a = 0.34 * isima * alfa
+		mavi_bildirim.draw_string(font, Vector2(x0, baseline_y), metin, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy, yazi_hale)
+	var yazi_renk := cekirdek
+	yazi_renk.a = alfa
+	mavi_bildirim.draw_string(font, Vector2(x0, baseline_y), metin, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy, yazi_renk)
+
+	var ikon_boy: float = h * 0.88 * olcek
+	var ikon_merkez := Vector2(x0 + metin_boy.x + ikon_boy * 0.68, cy)
+	MaviOkCizim.ikon_ciz(mavi_bildirim, ikon_merkez, ikon_boy, _mavi_bildirim_t, alfa)
+
+
+# Saldırı başlarken adı: dikeyde üst boşlukta neon başlık, yatayda sol üstten kayan yazı.
 func saldiri_adi_goster(metin: String) -> void:
-	if _ad_tween:
-		_ad_tween.kill()
-	saldiri_adi.text = metin
-	saldiri_adi.size = Vector2.ZERO
-	saldiri_adi.position.x = -saldiri_adi.size.x
-	saldiri_adi.visible = true
-	var hedef: float = Yerlesim.hud(size)["kutu"].position.x
-	_ad_tween = create_tween()
-	_ad_tween.tween_property(saldiri_adi, "position:x", hedef, AD_GELIS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_ad_tween.tween_interval(AD_DURUS)
-	_ad_tween.tween_property(saldiri_adi, "position:x", -saldiri_adi.size.x, AD_GIDIS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	_ad_tween.tween_callback(func(): saldiri_adi.visible = false)
+	saldiri_duyurusu.goster(metin)
+	if mavi_bildirim != null and mavi_bildirim.visible:
+		_mavi_bildirim_yerlestir()
 
 
 func _egik_baslik_stili(etiket: Label, boy: int) -> void:
@@ -201,10 +302,6 @@ func _egik_baslik_stili(etiket: Label, boy: int) -> void:
 	yazi_tipi.spacing_glyph = roundi(b * AD_HARF_ARALIGI)
 	yazi_tipi.variation_transform = Transform2D(Vector2(1.0, AD_EGIM), Vector2(0.0, 1.0), Vector2.ZERO)  # Godot bunu devrik uygular: x yataylığı y ile kayar.
 	etiket.add_theme_font_override("font", yazi_tipi)
-
-
-func _ad_stili() -> void:
-	_egik_baslik_stili(saldiri_adi, _ad_yazi_boyu)
 
 
 func _tanitim_stili() -> void:

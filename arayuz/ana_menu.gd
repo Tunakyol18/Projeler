@@ -1,9 +1,9 @@
 extends Control
 
-# Ana menü (PLAN.md §17.4, §17.9): yatayda sağ sütunda Rekor, Oyna (tek dolu vurgulu buton),
-# Bölümler, Ayarlar ve kaydırma ipucu. Dikeyde eski düzen: arena tam ortada, Rekor üstte, ipucu
-# arenanın altında, Bölümler ve Ayarlar sağ altta (aynı düğümler oraya taşınır). Dokunuşları
-# yalnızca butonlar alır; kalan her yerde kaydırma oyunu başlatır.
+# Ana menü: yatayda sağ sütunda büyük neon Rekor + mavi ok rozeti, Oyna, Bölümler, Ayarlar;
+# dikeyde panel yok — arena tam ortada, üst ortada büyük neon Rekor + mavi ok rozeti,
+# orta aşağıda Bölümler ve Ayarlar. "Başlamak için kaydır" ipucu kaldırıldı; ekranda
+# herhangi bir yere kaydırma oyunu başlatmaya devam eder.
 
 signal oyna_istendi
 signal kisayol_istendi
@@ -12,8 +12,8 @@ signal ayarlar_istendi
 
 const SUTUN_OPAKLIK := 0.86
 const SUTUN_CIZGI := 2
-const DIKEY_OLCU := 0.6  # Dikeyde yazı/buton ölçüsü / kısa kenar.
-const KOSE_EN := 0.34    # Dikeyde sağ alt buton eni / kısa kenar.
+const DIKEY_OLCU := 0.6   # Dikeyde yazı/buton ölçüsü / kısa kenar.
+const KOSE_EN := 0.44     # Dikeyde orta alt buton eni / kısa kenar.
 
 @onready var sutun: PanelContainer = $Sutun
 @onready var icerik: VBoxContainer = $Sutun/Icerik
@@ -27,41 +27,73 @@ const KOSE_EN := 0.34    # Dikeyde sağ alt buton eni / kısa kenar.
 @onready var dikey: Control = $Dikey
 @onready var kose: VBoxContainer = $Dikey/Kose
 
-var _nabiz: Tween
-var _en_yuksek := 0
-var _ekran := Vector2(1280, 800)
-var _temel_sutun := Rect2()
-var _yatay := true
+var rekor_baslik: Label
+var mavi_rozet: Control
+
+var _en_yuksek: int = 0
+var _mavi_ok_sayisi: int = 0
+var _mavi_rozet_goster: bool = false
+var _ekran: Vector2 = Vector2(1280, 800)
+var _temel_sutun: Rect2 = Rect2()
+var _yatay: bool = true
+var _anim_t: float = 0.0
+var _guvenli_ust: float = 0.0
+var _guvenli_alt: float = 0.0
 
 
 func _ready() -> void:
+	rekor_baslik = Label.new()
+	rekor_baslik.name = "RekorBaslik"
+	rekor_baslik.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rekor_baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	icerik.add_child(rekor_baslik)
+	rekor.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	mavi_rozet = Control.new()
+	mavi_rozet.name = "MaviOkRozet"
+	mavi_rozet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mavi_rozet.visible = false
+	mavi_rozet.draw.connect(_mavi_rozet_ciz)
+	icerik.add_child(mavi_rozet)
+	ipucu.visible = false
 	oyna_butonu.pressed.connect(oyna_istendi.emit)
 	bolumler_butonu.pressed.connect(bolumler_istendi.emit)
 	ayarlar_butonu.pressed.connect(ayarlar_istendi.emit)
 	kisayol_butonu.visible = OS.is_debug_build()
 	kisayol_butonu.pressed.connect(kisayol_istendi.emit)
+	icerik.sort_children.connect(queue_redraw)
+	set_process(false)
 
 
-func goster(en_yuksek: int) -> void:
+func goster(en_yuksek: int, mavi_ok_sayisi: int = 0, mavi_rozet_goster: bool = false) -> void:
 	_en_yuksek = en_yuksek
+	_mavi_ok_sayisi = maxi(mavi_ok_sayisi, 0)
+	_mavi_rozet_goster = mavi_rozet_goster
 	etkilesim(true)
 	gecis_uygula(1.0, Vector2.ZERO)
 	_stil_uygula()
+	if not _yatay:
+		_dikey_yerlestir(_ekran, minf(_ekran.x, _ekran.y), minf(_ekran.x, _ekran.y) * 0.03)
 	visible = true
-	if _nabiz:
-		_nabiz.kill()
-	ipucu.modulate.a = 0.7
-	_nabiz = create_tween().set_loops()
-	_nabiz.tween_property(ipucu, "modulate:a", 0.25, 0.9)
-	_nabiz.tween_property(ipucu, "modulate:a", 0.7, 0.9)
+	set_process(_mavi_rozet_goster)
+	queue_redraw()
+	if mavi_rozet != null:
+		mavi_rozet.queue_redraw()
 
 
 func gizle() -> void:
 	visible = false
+	set_process(false)
 	etkilesim(true)
 	gecis_uygula(1.0, Vector2.ZERO)
-	if _nabiz:
-		_nabiz.kill()
+
+
+func guvenli_alan_uygula(_sol: float, ust: float, _sag: float, alt: float) -> void:
+	_guvenli_ust = ust
+	_guvenli_alt = alt
+	if not _yatay and _ekran.x > 0.0 and _ekran.y > 0.0:
+		var kisa: float = minf(_ekran.x, _ekran.y)
+		_dikey_yerlestir(_ekran, kisa, kisa * 0.03)
+		queue_redraw()
 
 
 func etkilesim(acik: bool) -> void:
@@ -69,8 +101,10 @@ func etkilesim(acik: bool) -> void:
 		dugme.disabled = not acik
 
 
-# Ekran boyutuna göre sütunu (yatay) ya da alt paneli (dikey) ve tüm boyutları hesaplar.
+# Ekran boyutuna göre sütunu (yatay) ya da dikey düzeni ve tüm boyutları hesaplar.
 func yerlesimi_uygula(ekran: Vector2) -> void:
+	if ekran.x <= 0.0 or ekran.y <= 0.0:
+		return
 	_ekran = ekran
 	var m := Yerlesim.menu(ekran)
 	_temel_sutun = m["sutun"]
@@ -79,41 +113,66 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	sutun.size = _temel_sutun.size
 	sutun.visible = _yatay
 	dikey.visible = not _yatay
+	ipucu.visible = false
 	if _yatay:
-		var sira := [rekor, bosluk, oyna_butonu, bolumler_butonu, ayarlar_butonu, ipucu]
+		var sira: Array[Control] = [rekor_baslik, rekor, mavi_rozet, bosluk, oyna_butonu, bolumler_butonu, ayarlar_butonu]
 		for i in sira.size():
 			_tasi(sira[i], icerik, i)
 	else:
-		_tasi(rekor, dikey, 0)
-		_tasi(ipucu, dikey, 1)
+		_tasi(rekor_baslik, dikey, 0)
+		_tasi(rekor, dikey, 1)
+		_tasi(mavi_rozet, dikey, 2)
 		_tasi(bolumler_butonu, kose, 0)
 		_tasi(ayarlar_butonu, kose, 1)
 	var kisa := minf(ekran.x, ekran.y)
 	var kisayol_boyut := Vector2(kisa * 0.26, kisa * 0.062)
 	kisayol_butonu.size = kisayol_boyut
 	var pay := kisa * 0.03
-	kisayol_butonu.position = Vector2(pay, ekran.y - pay - kisayol_boyut.y) if _yatay else Vector2(pay, pay)
+	kisayol_butonu.position = Vector2(pay, ekran.y - pay - kisayol_boyut.y) if _yatay else Vector2(pay, _guvenli_ust + pay)
 	_stil_uygula()
 	if not _yatay:
 		_dikey_yerlestir(ekran, kisa, pay)
+	queue_redraw()
 
 
-# Dikey: Rekor üst ortada, ipucu arenanın hemen altında, buton kutusu sağ alt köşede.
+# Dikey: Rekor ve mavi ok rozeti orta üstte, Bölümler ve Ayarlar orta aşağıda.
 func _dikey_yerlestir(ekran: Vector2, kisa: float, pay: float) -> void:
-	var satir := Vector2(ekran.x, kisa * 0.08)
-	rekor.size = satir
-	rekor.position = Vector2(0.0, pay * 2.0)
-	ipucu.size = satir
-	ipucu.position = Vector2(0.0, ekran.y / 2.0 + kisa * Yerlesim.MENU_OLCEGI / 2.0 + pay)
+	var ust_y: float = _guvenli_ust + pay * 1.5
+	if _en_yuksek > 0:
+		var baslik_h: float = maxf(rekor_baslik.get_minimum_size().y, kisa * 0.034)
+		rekor_baslik.size = Vector2(ekran.x, baslik_h)
+		rekor_baslik.position = Vector2(0.0, ust_y)
+		var rekor_h: float = maxf(rekor.get_minimum_size().y, kisa * 0.115)
+		rekor.size = Vector2(ekran.x, rekor_h)
+		rekor.position = Vector2(0.0, ust_y + baslik_h + pay * 0.15)
+		ust_y = rekor.position.y + rekor.size.y + pay * 0.45
+	var rozet_boy := _rozet_boyutu(kisa)
+	mavi_rozet.size = rozet_boy
+	mavi_rozet.position = Vector2((ekran.x - rozet_boy.x) * 0.5, ust_y)
+
 	kose.size = kose.get_combined_minimum_size()
-	kose.position = ekran - kose.size - Vector2(pay, pay)
+	var arena_alt: float = ekran.y * 0.5 + kisa * Yerlesim.MENU_OLCEGI * 0.5
+	var alt_sinir: float = ekran.y - _guvenli_alt - pay
+	var bos_alan: float = maxf(alt_sinir - (arena_alt + pay * 0.5), kose.size.y)
+	var kose_y: float = minf(arena_alt + pay * 0.5 + (bos_alan - kose.size.y) * 0.5, alt_sinir - kose.size.y)
+	kose_y = maxf(kose_y, arena_alt)
+	kose.position = Vector2((ekran.x - kose.size.x) * 0.5, kose_y)
+
+
+func _rozet_boyutu(kisa: float) -> Vector2:
+	var h: float = clampf(kisa * 0.068, 34.0, 56.0)
+	var w: float = clampf(kisa * 0.22, 108.0, 180.0)
+	return Vector2(w, h)
 
 
 # Düğümü (gerekirse) yeni ebeveynine taşır ve sırasını ayarlar; bağlantılar korunur.
 func _tasi(dugum: Control, ebeveyn: Control, sira: int) -> void:
+	if dugum == null or ebeveyn == null:
+		return
 	if dugum.get_parent() != ebeveyn:
+		dugum.owner = null
 		dugum.reparent(ebeveyn, false)
-	ebeveyn.move_child(dugum, sira)
+	ebeveyn.move_child(dugum, mini(sira, ebeveyn.get_child_count() - 1))
 
 
 func gecis_uygula(alfa: float, kayma: Vector2) -> void:
@@ -121,40 +180,146 @@ func gecis_uygula(alfa: float, kayma: Vector2) -> void:
 	sutun.position = _temel_sutun.position + kayma
 	dikey.modulate.a = alfa
 	kisayol_butonu.modulate.a = alfa
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if not visible or mavi_rozet == null or not mavi_rozet.visible:
+		set_process(false)
+		return
+	_anim_t += delta
+	mavi_rozet.queue_redraw()
 
 
 func _stil_uygula() -> void:
 	var kisa := maxf(minf(_ekran.x, _ekran.y), 200.0)
 	# Dikeyde sütun yok; yazı/buton boyları kısa kenardan, sütundakine yakın ölçüyle hesaplanır.
 	var olcu := maxf(minf(_temel_sutun.size.x, _temel_sutun.size.y), 200.0) if _yatay else kisa * DIKEY_OLCU
-	var rekor_boy := int(clampf(olcu * 0.052, 16.0, 28.0))
+	var rekor_baslik_boy: int = int(clampf(kisa * (0.024 if _yatay else 0.028), 13.0, 22.0))
+	var rekor_boy: int = int(clampf(kisa * (0.095 if _yatay else 0.115), 38.0, 84.0))
 	var oyna_boy := int(clampf(olcu * 0.07, 20.0, 36.0))
 	var dugme_boy := int(clampf(olcu * 0.055, 16.0, 28.0))
-	var ipucu_boy := int(clampf(olcu * 0.038, 13.0, 20.0))
 
 	_sutun_paneli_stili()
-	icerik.add_theme_constant_override("separation", int(olcu * 0.032))
+	icerik.add_theme_constant_override("separation", int(olcu * 0.024))
 	bosluk.custom_minimum_size = Vector2(0.0, olcu * 0.025)
 	oyna_butonu.custom_minimum_size = Vector2(0.0, olcu * 0.145)
-	var kose_en := 0.0 if _yatay else kisa * KOSE_EN
+	var kose_en := 0.0 if _yatay else clampf(kisa * KOSE_EN, 180.0, 340.0)
 	bolumler_butonu.custom_minimum_size = Vector2(kose_en, olcu * 0.118)
 	ayarlar_butonu.custom_minimum_size = Vector2(kose_en, olcu * 0.118)
 	kose.add_theme_constant_override("separation", int(olcu * 0.032))
 
-	ArayuzStil.yazi(rekor, rekor_boy)
-	ArayuzStil.yazi(ipucu, ipucu_boy)
+	if rekor_baslik != null:
+		var baslik_ls := LabelSettings.new()
+		baslik_ls.font_size = rekor_baslik_boy
+		baslik_ls.font_color = Tema.renk("rekor")
+		baslik_ls.outline_size = 0
+		baslik_ls.shadow_size = 0
+		rekor_baslik.label_settings = baslik_ls
+		rekor_baslik.text = tr("REKOR").to_upper()
+		rekor_baslik.visible = _en_yuksek > 0
+
+	var rekor_ls := LabelSettings.new()
+	rekor_ls.font = ArayuzStil.BASLIK_FONTU
+	rekor_ls.font_size = rekor_boy
+	rekor_ls.font_color = Tema.renk("yazi")
+	rekor_ls.outline_size = 0
+	rekor_ls.shadow_size = 0
+	rekor.label_settings = rekor_ls
+	rekor.text = str(_en_yuksek)
+	rekor.visible = _en_yuksek > 0
+
+	if mavi_rozet != null:
+		var rb := _rozet_boyutu(kisa)
+		mavi_rozet.custom_minimum_size = rb
+		mavi_rozet.visible = _mavi_rozet_goster
+		mavi_rozet.queue_redraw()
+
 	ArayuzStil.vurgulu_buton(oyna_butonu, oyna_boy)
 	ArayuzStil.buton(bolumler_butonu, dugme_boy)
 	ArayuzStil.buton(ayarlar_butonu, dugme_boy)
 	ArayuzStil.buton(kisayol_butonu, int(clampf(kisa * 0.025, 14.0, 22.0)))
 
-	rekor.text = "%s: %d" % [tr("REKOR"), _en_yuksek]
-	rekor.visible = _en_yuksek > 0
 	oyna_butonu.text = tr("OYNA")
 	bolumler_butonu.text = tr("BOLUMLER")
 	ayarlar_butonu.text = tr("AYARLAR")
-	ipucu.text = tr("BASLA_IPUCU")
+	ipucu.visible = false
 	kisayol_butonu.text = tr("KISAYOL")
+	queue_redraw()
+
+
+func _draw() -> void:
+	if not visible or _en_yuksek <= 0 or not rekor.visible:
+		return
+	var isima: float = Tema.efekt("isima")
+	if isima <= 0.0:
+		return
+	var alfa_kat: float = (sutun.modulate.a if _yatay else dikey.modulate.a) * isima
+	if alfa_kat <= 0.01 or rekor.label_settings == null or rekor.size.x <= 1.0 or rekor.size.y <= 1.0:
+		return
+	var konum: Vector2 = (sutun.position + icerik.position + rekor.position) if _yatay else rekor.position
+	var ls: LabelSettings = rekor.label_settings
+	var font: Font = ls.font if ls.font != null else ArayuzStil.BASLIK_FONTU
+	var boyut: int = ls.font_size
+	var neon: Color = Tema.renk("rekor")
+	var merkez: Vector2 = konum + rekor.size * 0.5
+	Isima.parilti(self, merkez, maxf(float(boyut) * 1.45, 48.0), Color(neon.r, neon.g, neon.b, 0.22 * alfa_kat))
+	var paragraf := TextParagraph.new()
+	paragraf.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	paragraf.width = rekor.size.x
+	paragraf.add_string(rekor.text, font, boyut)
+	var metin_boy: Vector2 = paragraf.get_size()
+	var temel: Vector2 = konum + Vector2(0.0, (rekor.size.y - metin_boy.y) * 0.5)
+	var halkalar: Array[Dictionary] = [
+		{ "r": maxf(float(boyut) * 0.032, 1.8), "n": 8, "faz": 0.0, "a": 0.16 },
+		{ "r": maxf(float(boyut) * 0.075, 3.6), "n": 8, "faz": PI / 8.0, "a": 0.08 },
+		{ "r": maxf(float(boyut) * 0.135, 6.2), "n": 12, "faz": 0.0, "a": 0.035 },
+	]
+	for h: Dictionary in halkalar:
+		var r: float = float(h["r"])
+		var n: int = int(h["n"])
+		var faz: float = float(h["faz"])
+		var c := Color(neon.r, neon.g, neon.b, clampf(float(h["a"]) * alfa_kat, 0.0, 1.0))
+		for i in n:
+			var aci: float = faz + TAU * float(i) / float(n)
+			paragraf.draw(get_canvas_item(), temel + Vector2.from_angle(aci) * r, c)
+
+
+func _mavi_rozet_ciz() -> void:
+	if mavi_rozet == null or not mavi_rozet.visible:
+		return
+	var r_boy: Vector2 = mavi_rozet.size
+	if r_boy.x <= 4.0 or r_boy.y <= 4.0:
+		return
+	var ana: Color = Tema.renk("mavi_ok")
+	var parilti: Color = Tema.renk("mavi_ok_parilti")
+	var cekirdek: Color = Tema.renk("mavi_ok_cekirdek")
+	var isima: float = Tema.efekt("isima")
+	var font: Font = ArayuzStil.BASLIK_FONTU
+	var yazi_boy: int = maxi(roundi(r_boy.y * 0.52), 15)
+	var metin: String = str(_mavi_ok_sayisi)
+	var olcu: Vector2 = font.get_string_size(metin, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy)
+	var ikon_boy: float = r_boy.y * 0.72
+	var ara: float = maxf(r_boy.y * 0.22, 6.0)
+	var ic_en: float = ikon_boy + ara + olcu.x
+	var kapsul_en: float = clampf(ic_en + r_boy.y * 0.75, r_boy.y * 2.0, r_boy.x)
+	var kapsul_x: float = (r_boy.x - kapsul_en) * 0.5
+	var kapsul := Rect2(kapsul_x, 0.0, kapsul_en, r_boy.y)
+
+	var kutu := StyleBoxFlat.new()
+	kutu.bg_color = Color(ana.r, ana.g, ana.b, 0.14)
+	kutu.border_color = Color(ana.r, ana.g, ana.b, 0.65)
+	kutu.set_border_width_all(2)
+	kutu.set_corner_radius_all(int(r_boy.y * 0.5))
+	if isima > 0.0:
+		Isima.parilti(mavi_rozet, kapsul.get_center(), kapsul_en * 0.55, Color(parilti.r, parilti.g, parilti.b, 0.25 * isima))
+	mavi_rozet.draw_style_box(kutu, kapsul)
+
+	var bas_x: float = kapsul.position.x + (kapsul.size.x - ic_en) * 0.5
+	var cy: float = r_boy.y * 0.5
+	MaviOkCizim.ikon_ciz(mavi_rozet, Vector2(bas_x + ikon_boy * 0.5, cy), ikon_boy, _anim_t, 1.0)
+	var baseline_y: float = cy + font.get_ascent(yazi_boy) * 0.36
+	mavi_rozet.draw_string(font, Vector2(bas_x + ikon_boy + ara, baseline_y), metin, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy, cekirdek)
 
 
 func _sutun_paneli_stili() -> void:

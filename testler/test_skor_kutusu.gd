@@ -58,3 +58,16 @@ func test_bolumde_tire() -> void:
 	k.skor_goster(3, 5)
 	dogrula(not k.bolumde and k.rekor_etiketi.text == "5" and k.skor_etiketi.text == "3", "ana oyunda sayılar geri gelmeli")
 	k.free()
+
+
+func test_hiz_oku_gizli_ve_islemsiz() -> void:
+	var k = ornek_olustur(YOL)
+	if k == null:
+		return
+	k.size = Vector2(240, 72)
+	k._yerlestir()
+	dogrula(not k.hiz_oku.visible, "hız oku ekrandan gizli olmalı")
+	dogrula(not k.hiz_oku.is_processing(), "gizli hız oku _process çalıştırmamalı")
+	dogrula(k.skor_etiketi.size.y >= k.size.y * 0.7, "skor yazısı kutunun yüksekliğini doldurmalı")
+	dogrula(k.rekor_etiketi.size.y >= k.size.y * 0.7, "rekor yazısı kutunun yüksekliğini doldurmalı")
+	k.free()

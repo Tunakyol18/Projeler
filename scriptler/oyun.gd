@@ -33,6 +33,12 @@ var bolum_adi := ""        # Boşsa ana oyun; doluysa o saldırının bölümü 
 var bolum_kademe := 0      # Bölümde o an oynanan kademe (0 tabanlı).
 var bolum_akisi: BolumAkisi
 var _bolum_rng := RandomNumberGenerator.new()
+var _bitis_sozleri: BitisSozleri = BitisSozleri.new()
+var _bitis_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _ucretsiz_devam_kullanildi: bool = false
+var _ucretsiz_tepki_bekliyor: bool = false
+var _mavi_devam_sayisi: int = 0
+var _kosu_basi_rekor: int = 0
 var _geri_sayim_no := 0  # Değişince süren geri sayım iptal olur.
 var _son_guvenli_alan := Rect2()
 var _son_ekran_boyutu := Vector2()
@@ -59,6 +65,7 @@ var kaybetme: Kaybetme  # Kaybetme canlandırması (en üstte çizilir).
 
 func _ready() -> void:
 	get_tree().set_quit_on_go_back(false)
+	_yon_kilidini_uygula()
 	efektler = preload("res://scriptler/efektler.gd").new()
 	add_child(efektler)
 	move_child(efektler, kalkan.get_index() + 1)
@@ -68,12 +75,16 @@ func _ready() -> void:
 	kaybetme = Kaybetme.new()
 	add_child(kaybetme)
 	move_child(kaybetme, hayalet.get_index() + 1)
+	kaybetme.tamir_birlesti.connect(_tamir_birlesti)
+	kaybetme.tamir_bitti.connect(_tamir_tamamlandi)
 	RenderingServer.set_default_clear_color(Tema.renk("arka_plan"))
 	Tema.degisti.connect(_tema_degisti)
 	get_viewport().size_changed.connect(_ekran_degisti)
 	_ekran_degisti()
 	uretici.ok_dogdu.connect(_ok_dogdu)
+	uretici.mavi_ogretici_istendi.connect(_mavi_ogretici_baslat)
 	_bolum_rng.randomize()
+	_bitis_rng.randomize()
 	uretici.saldiri_basladi.connect(func(ad: String):
 		if durum == Durum.OYUN:
 			var ogretici_acildi := false
@@ -101,6 +112,8 @@ func _ready() -> void:
 	pause_ekrani.menu_istendi.connect(_menuye_don)
 	bitis_ekrani.tekrar_istendi.connect(_tekrar)
 	bitis_ekrani.menu_istendi.connect(_menuye_don)
+	bitis_ekrani.devam_et_istendi.connect(_ucretsiz_devam_et)
+	bitis_ekrani.mavi_devam_istendi.connect(_mavi_okla_devam_et)
 	ana_menu.oyna_istendi.connect(gecisi_baslat)
 	ana_menu.kisayol_istendi.connect(func(): oyunu_baslat(KISAYOL_SANIYESI))
 	ana_menu.bolumler_istendi.connect(bolumler_ekranini_ac)
@@ -143,8 +156,11 @@ func _ekranlari_kapat() -> void:
 func ana_menuye_don() -> void:
 	_ekranlari_kapat()
 	bolum_adi = ""
+	_ucretsiz_devam_kullanildi = false
+	_ucretsiz_tepki_bekliyor = false
+	_mavi_devam_sayisi = 0
 	durum_degistir(Durum.MENU)
-	ana_menu.goster(Kayit.rekor)
+	ana_menu.goster(Kayit.rekor, Kayit.mavi_ok, Kayit.mavi_ok > 0 or Kayit.ogretici_gorulmus("MAVI_OK"))
 	_menu_yerlesimini_uygula()
 	uretici.baslat()  # Arkada demo (PLAN.md §17.4).
 	_menu_muzigi()
@@ -174,10 +190,12 @@ func ayarlari_ac() -> void:
 func ayarlari_kapat() -> void:
 	ayarlar_ekrani.gizle()
 	if ana_menu.visible:
-		ana_menu.goster(Kayit.rekor)
+		ana_menu.goster(Kayit.rekor, Kayit.mavi_ok, Kayit.mavi_ok > 0 or Kayit.ogretici_gorulmus("MAVI_OK"))
 		_menu_yerlesimini_uygula()
 	if pause_ekrani.visible:
 		pause_ekrani.goster()
+		if bolum_adi == "":
+			hud.skor_goster(skor)
 
 
 # odak_ad verilirse o saldırının sayfası açılır (bitiş/pause'dan dönüş).
@@ -194,6 +212,10 @@ func oyunu_baslat(baslangic := 0.0) -> void:
 	_ekranlari_kapat()
 	bolum_adi = ""
 	bolum_akisi = null
+	_ucretsiz_devam_kullanildi = false
+	_ucretsiz_tepki_bekliyor = false
+	_mavi_devam_sayisi = 0
+	_kosu_basi_rekor = Kayit.rekor
 	skor = 0
 	gecen_sure = baslangic
 	cifte = CifteKalkan.new()
@@ -201,8 +223,11 @@ func oyunu_baslat(baslangic := 0.0) -> void:
 	hud.hiz_kademesi(HizOku.kademe_bul(baslangic), false)
 	uretici.baslat()
 	uretici.akis.ayna_bagla(cifte)
+	uretici.akis.mavi_ok_acik = true
 	uretici.akis.ogretici_bekle = func(ad: String) -> bool:
 		return bolum_adi == "" and (_halka_ogretici_hazir() or not Kayit.ogretici_gorulmus(ad))
+	uretici.akis.mavi_ogretici_bekle = func() -> bool:
+		return bolum_adi == "" and not Kayit.ogretici_gorulmus("MAVI_OK")
 	durum_degistir(Durum.OYUN)
 	Ses.kosu_basladi(HizOku.kademe_bul(baslangic))  # Pad hız kademesinde (PLAN.md §21).
 
@@ -212,6 +237,7 @@ func bolumu_baslat(ad: String, kademe: int) -> void:
 	_ekranlari_kapat()
 	bolum_adi = ad
 	bolum_kademe = kademe
+	_ucretsiz_devam_kullanildi = false
 	skor = 0
 	gecen_sure = 0.0
 	cifte = CifteKalkan.new()
@@ -277,6 +303,11 @@ func duraklat() -> void:
 	if durum != Durum.OYUN and durum != Durum.DURAKLADI:
 		return
 	_geri_sayim_no += 1
+	if kaybetme.tamir_calisiyor:
+		kaybetme.durdur()
+		_donusum_uygula(Transform2D.IDENTITY)
+		arena_cizim.kalp_gorunur = true
+		kalkan.visible = true
 	hud.geri_sayim_gizle()
 	hud.tanitim_duraklat(true)
 	pause_ekrani.goster()
@@ -285,6 +316,10 @@ func duraklat() -> void:
 
 func devam_et() -> void:
 	pause_ekrani.gizle()
+	if bolum_adi == "" and not Ses.pad_caliyor():
+		Ses.menu_modu(false)
+		Ses.hiz_kademesi(HizOku.kademe_bul(gecen_sure))
+		Ses.pad_baslat()
 	_geri_sayim_no += 1
 	var no := _geri_sayim_no
 	for sayi in [3, 2, 1]:
@@ -299,6 +334,95 @@ func devam_et() -> void:
 	durum_degistir(Durum.OYUN)
 
 
+static func mavi_devam_maliyeti(devam_sayisi: int) -> int:
+	return 1 << clampi(devam_sayisi, 0, 20)
+
+
+# "Ama reddetti" nadir ücretsiz devam: kırık kalp tamir olur, yetenekler korunur ve 3-2-1 ile sürer.
+func _ucretsiz_devam_et() -> void:
+	if durum != Durum.BITTI or bolum_adi != "":
+		return
+	_ucretsiz_devam_kullanildi = true
+	_ucretsiz_tepki_bekliyor = true
+	_kalp_tamiriyle_devam_et()
+
+
+# Harcanabilir mavi oklarla devam: maliyet 1 -> 2 -> 4 -> ... katlanır; ücretsiz devam tepkisini tetiklemez.
+func _mavi_okla_devam_et() -> void:
+	if durum != Durum.BITTI or bolum_adi != "":
+		return
+	var maliyet: int = mavi_devam_maliyeti(_mavi_devam_sayisi)
+	if not Kayit.mavi_ok_harca(maliyet):
+		return
+	_mavi_devam_sayisi += 1
+	_kalp_tamiriyle_devam_et()
+
+
+func _kalp_tamiriyle_devam_et() -> void:
+	bitis_ekrani.gizle()
+	Ses.kaybetme_sustur(0.25)
+	if cifte.acik:
+		cifte.kapat()
+	kalkan.sifirla()
+	_karsi_kalkani_guncelle()
+	_halkayi_goster()
+	hud.skor_goster(skor)
+	hud.hiz_kademesi(HizOku.kademe_bul(gecen_sure), false)
+	uretici.baslat(null, SaldiriAkisi.serbest_suresi(gecen_sure))
+	uretici.akis.ayna_bagla(cifte)
+	uretici.akis.mavi_ok_acik = true
+	uretici.akis.ogretici_bekle = func(ad: String) -> bool:
+		return bolum_adi == "" and (_halka_ogretici_hazir() or not Kayit.ogretici_gorulmus(ad))
+	uretici.akis.mavi_ogretici_bekle = func() -> bool:
+		return bolum_adi == "" and not Kayit.ogretici_gorulmus("MAVI_OK")
+	durum_degistir(Durum.DURAKLADI)
+	_geri_sayim_no += 1
+	kaybetme.tamir_baslat()
+
+
+func _tamir_birlesti() -> void:
+	if durum == Durum.DURAKLADI and not pause_ekrani.visible:
+		Ses.an_cal("ayna_ac")
+
+
+func _tamir_tamamlandi() -> void:
+	if durum != Durum.DURAKLADI or pause_ekrani.visible:
+		return
+	kaybetme.durdur()
+	_donusum_uygula(Transform2D.IDENTITY)
+	arena_cizim.kalp_gorunur = true
+	kalkan.visible = true
+	Ses.menu_modu(false)
+	Ses.hiz_kademesi(HizOku.kademe_bul(gecen_sure))
+	Ses.pad_baslat()
+	devam_et()
+
+
+func _bitis_hazirla() -> Dictionary:
+	var eski_rekor: int = _kosu_basi_rekor
+	var yeni_rekor: bool = skor > _kosu_basi_rekor
+	var bitis_turu: String = Muzik.bitis_turu(skor, eski_rekor, yeni_rekor)
+	var ucretsiz_hak_var: bool = not _ucretsiz_devam_kullanildi and _mavi_devam_sayisi == 0
+	var secim: Dictionary = _bitis_sozleri.sec(bitis_turu, skor, eski_rekor, yeni_rekor,
+			_ucretsiz_tepki_bekliyor, _bitis_rng, ucretsiz_hak_var)
+	_ucretsiz_tepki_bekliyor = false
+	var etkin_tur: String = "normal" if bool(secim["hayal_kirikligi"]) else bitis_turu
+	var ucretsiz_devam: bool = bool(secim["ucretsiz_devam"])
+	var maliyet: int = mavi_devam_maliyeti(_mavi_devam_sayisi)
+	var mavi_maliyet: int = maliyet if (not ucretsiz_devam and Kayit.mavi_ok >= maliyet) else 0
+	return {
+		"tur": etkin_tur,
+		"eski_rekor": eski_rekor,
+		"yeni_rekor": yeni_rekor,
+		"anahtar": String(secim["anahtar"]),
+		"soz_metni": tr(String(secim["anahtar"])),
+		"ucretsiz_devam": ucretsiz_devam,
+		"aglayan_rekor": bool(secim["aglayan_rekor"]),
+		"mavi_devam_maliyet": mavi_maliyet,
+		"mavi_ok_stok": Kayit.mavi_ok,
+	}
+
+
 func oyunu_bitir() -> void:
 	durum_degistir(Durum.BITTI)
 	_gosterimi_temizle()
@@ -309,15 +433,17 @@ func oyunu_bitir() -> void:
 	kalkan.visible = false
 	arena_cizim.halka_sifirla()
 	_kaybetmeyi_baslat()
-	var yeni_rekor: bool = Kayit.rekor_dene(skor)
+	Kayit.rekor_dene(skor)
 	var no := _geri_sayim_no
 	await get_tree().create_timer(Kaybetme.TOPLAM + KAYBETME_SONRASI).timeout
 	if no == _geri_sayim_no and durum == Durum.BITTI:
 		_donusum_uygula(Transform2D.IDENTITY)
-		bitis_ekrani.goster(skor, Kayit.rekor, yeni_rekor)
-		bitis_ekrani.yerlesimi_uygula(get_viewport_rect().size)
-		Ses.kaybetme_baslat()
-		kaybetme.atmaya_basla()
+		var secenekler: Dictionary = _bitis_hazirla()
+		var etkin_tur: String = String(secenekler["tur"])
+		var yeni_rekor: bool = bool(secenekler["yeni_rekor"])
+		bitis_ekrani.goster(skor, Kayit.rekor, yeni_rekor, secenekler)
+		Ses.kaybetme_baslat(etkin_tur)
+		kaybetme.atmaya_basla(Muzik.bitis_temposu(etkin_tur), bitis_ekrani.durum_rengi(etkin_tur))
 		if yeni_rekor:
 			Ses.an_cal("rekor")
 
@@ -345,12 +471,11 @@ func _bolum_bitir(tamam: bool) -> void:
 		_donusum_uygula(Transform2D.IDENTITY)
 		bitis_ekrani.bolum_goster(tr("SALDIRI_" + bolum_adi), bolum_kademe, tamam,
 				tamam and not bolum_akisi.tum_kademeler())
-		bitis_ekrani.yerlesimi_uygula(get_viewport_rect().size)
 		if tamam:
 			_menu_muzigi()
 		else:
 			Ses.kaybetme_baslat()
-			kaybetme.atmaya_basla()
+			kaybetme.atmaya_basla(Muzik.KAYBETME_TEMPO, bitis_ekrani.durum_rengi("normal"))
 
 
 # Menüde (ve bölüm tamamlanınca) pad ve demo notaları kısık çalar (PLAN.md §18).
@@ -409,8 +534,23 @@ func _halka_ogretici_hazir() -> bool:
 	return bolum_adi == "" and cifte.halka_var and not Kayit.ogretici_gorulmus("HALKA")
 
 
+func _mavi_ogretici_baslat() -> void:
+	if durum != Durum.OYUN or bolum_adi != "":
+		return
+	if ogretici.basla("MAVI_OK"):
+		_ogretici_saldiri = ""
+		_tanitimi_baslat("MAVI_OK")
+		Ses.an_cal("kart")
+
+
 func _tanitimi_baslat(ad: String) -> void:
-	var baslik := tr("HALKA_ADI") if ad == "HALKA" else tr("SALDIRI_" + ad)
+	var baslik: String
+	if ad == "HALKA":
+		baslik = tr("HALKA_ADI")
+	elif ad == "MAVI_OK":
+		baslik = tr("MAVI_OK_ADI")
+	else:
+		baslik = tr("SALDIRI_" + ad)
 	hud.tanitim_goster(baslik, tr("ACIKLAMA_" + ad))
 
 
@@ -434,11 +574,12 @@ func _sira_sende() -> void:
 	_soluk_tween.tween_property(oklar, "modulate:a", 1.0, GERCEK_BELIRME)
 	_soluk_tween.tween_property(uretici, "modulate:a", 1.0, GERCEK_BELIRME)
 	hud.sira_sende_goster()
-	var gercek_ad: String = uretici.akis.aktif_ad if (uretici.akis != null and "aktif_ad" in uretici.akis and uretici.akis.aktif_ad != "") else _ogretici_saldiri
-	if ogretici.ad == "HALKA" and gercek_ad != "":
-		hud.saldiri_adi_goster(tr("SALDIRI_" + gercek_ad))
-	if gercek_ad == "KISKAC":
-		_kiskac_uyarisi_baslat()
+	if ogretici.ad != "MAVI_OK":
+		var gercek_ad: String = uretici.akis.aktif_ad if (uretici.akis != null and "aktif_ad" in uretici.akis and uretici.akis.aktif_ad != "") else _ogretici_saldiri
+		if ogretici.ad == "HALKA" and gercek_ad != "":
+			hud.saldiri_adi_goster(tr("SALDIRI_" + gercek_ad))
+		if gercek_ad == "KISKAC":
+			_kiskac_uyarisi_baslat()
 
 
 func _gosterimi_temizle() -> void:
@@ -514,7 +655,7 @@ func _ekran_degisti() -> void:
 		ana_menu.gecis_uygula(g["sutun_alfa"], g["sutun_kayma"])
 	else:
 		_menu_yerlesimini_uygula()
-	if durum == Durum.BITTI and kaybetme.gorunur():
+	if (durum == Durum.BITTI or kaybetme.tamir_calisiyor) and kaybetme.gorunur():
 		kaybetme.yerlesim_guncelle(arena_cizim.kalp_noktalari(arena.merkez, arena.kalp_yaricapi),
 			arena.merkez, arena.kisa_kenar)
 	# Oyun sırasında (veya devam geri sayımında) ekran dönerse oyuncu hazırlıksız kalmasın.
@@ -525,6 +666,8 @@ func _ekran_degisti() -> void:
 # Tüm çizimler renklerini Tema'dan çizim anında okur; yeniden çizdirmek yeterli.
 func _tema_degisti() -> void:
 	RenderingServer.set_default_clear_color(Tema.renk("arka_plan"))
+	if durum == Durum.BITTI and kaybetme.hale_rengi.a > 0.0:
+		kaybetme.hale_rengi = bitis_ekrani.durum_rengi(bitis_ekrani.aktif_tur())
 	for dugum in [arena_cizim, kalkan, uretici, efektler, kaybetme]:
 		dugum.queue_redraw()
 	if hayalet != null:
@@ -546,6 +689,14 @@ func _guvenli_alani_uygula(olcek: float) -> void:
 	)
 
 
+# Telefonlarda dikeye kilitler; tabletlerde (ve masaüstünde) yatay mod serbest kalır.
+func _yon_kilidini_uygula() -> void:
+	if not OS.has_feature("mobile"):
+		return
+	if not Yerlesim.tablet_mi(Vector2(DisplayServer.screen_get_size()), DisplayServer.screen_get_dpi()):
+		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_PORTRAIT)
+
+
 # Yalnızca güvenli alan değiştiyse HUD'u yeniden yerleştirir. Yatay ↔ ters yatay dönüşte
 # ekran boyutu değişmez (size_changed gelmez) ama çentik karşı kenara geçer; bu yüzden
 # _process içinde düzenli aralıklarla da çağrılır.
@@ -554,18 +705,15 @@ func _guvenli_alani_kontrol_et(guvenli: Rect2, ekran: Vector2, olcek: float) -> 
 		return
 	_son_guvenli_alan = guvenli
 	_son_ekran_boyutu = ekran
-	hud.guvenli_alan_uygula(
-		guvenli.position.x / olcek,
-		guvenli.position.y / olcek,
-		(ekran.x - guvenli.end.x) / olcek,
-		(ekran.y - guvenli.end.y) / olcek
-	)
-	fps_gostergesi.guvenli_alan_uygula(
-		guvenli.position.x / olcek,
-		guvenli.position.y / olcek,
-		(ekran.x - guvenli.end.x) / olcek,
-		(ekran.y - guvenli.end.y) / olcek
-	)
+	var sol: float = guvenli.position.x / olcek
+	var ust: float = guvenli.position.y / olcek
+	var sag: float = (ekran.x - guvenli.end.x) / olcek
+	var alt: float = (ekran.y - guvenli.end.y) / olcek
+	hud.guvenli_alan_uygula(sol, ust, sag, alt)
+	fps_gostergesi.guvenli_alan_uygula(sol, ust, sag, alt)
+	bolumler_ekrani.guvenli_alan_uygula(sol, ust, sag, alt)
+	bitis_ekrani.guvenli_alan_uygula(sol, ust, sag, alt)
+	ana_menu.guvenli_alan_uygula(sol, ust, sag, alt)
 
 
 func _notification(bildirim: int) -> void:
@@ -617,10 +765,10 @@ func _process(delta: float) -> void:
 	if _guvenli_alan_sayaci >= GUVENLI_ALAN_KONTROL_ARALIGI:
 		_guvenli_alan_sayaci = 0.0
 		_guvenli_alani_uygula(float(get_window().size.y) / get_viewport_rect().size.y)
-	if kaybetme.calisiyor:
+	if kaybetme.calisiyor or kaybetme.tamir_calisiyor:
 		kaybetme.ilerle(delta)
 		_donusum_uygula(kaybetme.donusum())
-		if not kaybetme.calisiyor:
+		if not kaybetme.calisiyor and not kaybetme.tamir_calisiyor:
 			_donusum_uygula(Transform2D.IDENTITY)
 	elif kaybetme.gorunur():
 		kaybetme.ilerle(delta)
@@ -673,7 +821,12 @@ func _process(delta: float) -> void:
 				_blok_say()
 			Carpisma.Sonuc.VURUS:
 				ok.queue_free()
-				if cifte.hakki_kullan():
+				if ok.mavi:
+					Kayit.mavi_ok_ekle(1)
+					efektler.mavi_topla(arena.merkez, arena.kisa_kenar)
+					Ses.an_cal("hak")
+					hud.mavi_ok_kazanildi()
+				elif cifte.hakki_kullan():
 					arena_cizim.halka_kirildi()
 					_yetenekleri_guncelle()
 					Ses.an_cal("ayna_kir")
@@ -687,7 +840,8 @@ func _process(delta: float) -> void:
 				ok.guncelle(arena)
 	uretici.varis_suresi = Zorluk.varis_suresi(t)
 	uretici.ilerle(od, t)
-	_siradaki_oku_isaretle()
+	var aktif_kademe: int = HizOku.kademe_bul(gecen_sure) if bolum_adi == "" else bolum_kademe + 1
+	_siradaki_oku_isaretle(aktif_kademe)
 	if ogretici.aktif():
 		if ogretici.asama == Ogretici.Asama.GOSTERIM:
 			hayalet.ilerle(delta, t)
@@ -725,7 +879,7 @@ func _demo_ilerle(delta: float) -> void:
 				ok.guncelle(arena)
 	uretici.varis_suresi = Zorluk.varis_suresi(Demo.HIZ_SANIYESI)
 	uretici.ilerle(delta, Demo.HIZ_SANIYESI)
-	_siradaki_oku_isaretle()
+	_siradaki_oku_isaretle(HizOku.kademe_bul(Demo.HIZ_SANIYESI))
 
 
 # Asıl kalkan bir ısırık okunu durdurdu: eşini artık yalnızca ayna durdurabilir.
@@ -768,8 +922,8 @@ func _yetenekleri_guncelle() -> void:
 			cifte.kalan_sure / CifteKalkan.SURE, cifte.halka_var)
 
 
-# Kalbe ilk varacak ok sarı çizilir; oyuncu kalabalıkta hangisinin önce geleceğini görür.
-func _siradaki_oku_isaretle() -> void:
+# Kalbe ilk varacak ok aktif hız kademesinin renginde çizilir (yeşil→sarı→turuncu→kırmızı).
+func _siradaki_oku_isaretle(kademe: int) -> void:
 	if oklar.get_child_count() == 0:
 		return
 	var yoldakiler: Array = []
@@ -779,6 +933,8 @@ func _siradaki_oku_isaretle() -> void:
 	var siradaki := Ok.siradaki(yoldakiler)
 	for ok: Ok in yoldakiler:
 		ok.siradaki_mi = ok == siradaki
+		if ok.siradaki_mi:
+			ok.hiz_kademesi = kademe
 
 
 func _ok_dogdu(ok: Ok) -> void:

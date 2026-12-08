@@ -5,6 +5,9 @@ extends Node2D
 # titreyip ortadan zikzak bir çatlakla ikiye yarılır, yarımlar hafifçe ayrılıp ekranda kalır
 # ve Ant melodisinin vuruşuyla atar. Renkler yalnızca Tema'dan gelir.
 
+signal tamir_birlesti
+signal tamir_bitti
+
 const SARSINTI_SURESI := 0.3
 const SARSINTI_GENLIGI := 0.02    # Kısa kenar oranı; sönerek sıfıra iner.
 const KIRILMA_ANI := 0.18         # Kalp bu ana kadar titrer, sonra ikiye çatlar.
@@ -15,14 +18,28 @@ const YARIM_EGIM := 0.12          # Yarımların dışa dönmesi (radyan).
 const CATLAK_GENLIGI := 0.12      # Zikzak çatlağın yatay genliği (kalp yarıçapı oranı).
 const CATLAK_KIRIM := 4           # Zikzaktaki iç kırık sayısı.
 const TOPLAM := KIRILMA_ANI + YARILMA_SURESI + 0.25
-const ATIS_GENLIGI := 0.08        # Her vuruşta kalbin büyüme oranı.
-const ATIS_SONUMU := 4.0
+const ATIS_GENLIGI := 0.08        # Her ağır atışta kalbin büyüme oranı.
+const ATIS_BOLENI: float = 4.0    # 4 vuruşta 1 (ölçü başı, ~1,75–2,05 sn): sakin, ağır kalp atışı.
+const ATIS_SONUMU: float = 2.6
+const TAMIR_TITREME: float = 0.35
+const TAMIR_BIRLESME: float = 0.38
+const TAMIR_PARLAMA: float = 0.35
+const TAMIR_BIRLESME_ANI: float = TAMIR_TITREME + TAMIR_BIRLESME
+const TAMIR_TOPLAM: float = TAMIR_BIRLESME_ANI + TAMIR_PARLAMA
+const TAMIR_SARSINTI_SURESI: float = 0.20
+const TAMIR_SARSINTI_GENLIGI: float = 0.011
+const TAMIR_TITREME_ORANI: float = 0.009
 
 var calisiyor := false
 var kalp_kirildi := false
+var tamir_calisiyor: bool = false
+var hale_rengi: Color = Color(0.0, 0.0, 0.0, 0.0)
 
 var _t := 0.0
+var _tamir_t: float = 0.0
+var _tamir_birlesti_bildirildi: bool = false
 var _kalp := PackedVector2Array()
+var _kalp_yerel := PackedVector2Array()
 var _sol_yerel := PackedVector2Array()
 var _sag_yerel := PackedVector2Array()
 var _kalp_merkezi := Vector2.ZERO
@@ -32,6 +49,7 @@ var _sarsinti_yonu := Vector2.ZERO
 var _titreme := Vector2.ZERO
 var _atıyor := false
 var _atis_suresi := 0.0
+var _atis_temposu: float = Muzik.KAYBETME_TEMPO
 var _rng := RandomNumberGenerator.new()
 
 
@@ -40,10 +58,15 @@ func baslat(kalp_noktalari: PackedVector2Array, kalp_merkezi: Vector2, kisa_kena
 	_kalp_merkezi = kalp_merkezi
 	_kisa_kenar = kisa_kenar
 	_ekran_merkezi = ekran_merkezi
+	_kalp_yerel = _yerele_cevir(_kalp)
 	_t = 0.0
+	_tamir_t = 0.0
+	_tamir_birlesti_bildirildi = false
 	kalp_kirildi = false
+	tamir_calisiyor = false
 	_atıyor = false
 	_atis_suresi = 0.0
+	hale_rengi = Color(0.0, 0.0, 0.0, 0.0)
 	_sol_yerel = PackedVector2Array()
 	_sag_yerel = PackedVector2Array()
 	_rng.randomize()
@@ -55,29 +78,71 @@ func baslat(kalp_noktalari: PackedVector2Array, kalp_merkezi: Vector2, kisa_kena
 func durdur() -> void:
 	calisiyor = false
 	kalp_kirildi = false
+	tamir_calisiyor = false
 	_atıyor = false
 	_atis_suresi = 0.0
+	_tamir_t = 0.0
+	_tamir_birlesti_bildirildi = false
+	hale_rengi = Color(0.0, 0.0, 0.0, 0.0)
 	_kalp = PackedVector2Array()
+	_kalp_yerel = PackedVector2Array()
 	_sol_yerel = PackedVector2Array()
 	_sag_yerel = PackedVector2Array()
 	queue_redraw()
 
 
 func gorunur() -> bool:
-	return kalp_kirildi and not _sol_yerel.is_empty()
+	return (kalp_kirildi and not _sol_yerel.is_empty()) or tamir_calisiyor
 
 
-func atmaya_basla() -> void:
+func atmaya_basla(tempo: float = Muzik.KAYBETME_TEMPO, renk: Color = Color(0.0, 0.0, 0.0, 0.0)) -> void:
 	_atıyor = true
 	_atis_suresi = 0.0
+	_atis_temposu = tempo if tempo > 0.0 else Muzik.KAYBETME_TEMPO
+	hale_rengi = renk
 	queue_redraw()
+
+
+# "Ama reddetti" kalp tamiri: kırık yarımlar titrer, hızlanarak merkezde birleşir ve parlar.
+func tamir_baslat() -> void:
+	if _kalp.is_empty():
+		return
+	calisiyor = false
+	_atıyor = false
+	_atis_suresi = 0.0
+	hale_rengi = Color(0.0, 0.0, 0.0, 0.0)
+	_tamir_t = 0.0
+	_tamir_birlesti_bildirildi = false
+	tamir_calisiyor = true
+	if _sol_yerel.is_empty():
+		_yarimlari_kur()
+	if _kalp_yerel.is_empty():
+		_kalp_yerel = _yerele_cevir(_kalp)
+	_sarsinti_yonu = Vector2.from_angle(_rng.randf() * TAU)
+	queue_redraw()
+
+
+# Tamir sırasında yarımların ayrılma oranı (1 = tam ayrık, 0 = birleşti).
+func tamir_ayrilma() -> float:
+	if not tamir_calisiyor:
+		return 0.0
+	if _tamir_t < TAMIR_TITREME:
+		return 1.0
+	if _tamir_t < TAMIR_BIRLESME_ANI:
+		var p: float = clampf((_tamir_t - TAMIR_TITREME) / TAMIR_BIRLESME, 0.0, 1.0)
+		return 1.0 - p * p * p
+	return 0.0
+
+
+static func atis_suresi(tempo: float) -> float:
+	return 60.0 * ATIS_BOLENI / maxf(tempo, 1.0)
 
 
 func atis_olcegi() -> float:
 	if not _atıyor:
 		return 1.0
-	var vurus := 60.0 / Muzik.KAYBETME_TEMPO
-	var evre := fposmod(_atis_suresi, vurus) / vurus
+	var vurus: float = atis_suresi(_atis_temposu)
+	var evre: float = fposmod(_atis_suresi, vurus) / vurus
 	return 1.0 + ATIS_GENLIGI * exp(-evre * ATIS_SONUMU)
 
 
@@ -86,7 +151,8 @@ func yerlesim_guncelle(kalp_noktalari: PackedVector2Array, kalp_merkezi: Vector2
 	_kalp = kalp_noktalari
 	_kalp_merkezi = kalp_merkezi
 	_kisa_kenar = kisa_kenar
-	if kalp_kirildi and not _kalp.is_empty():
+	_kalp_yerel = _yerele_cevir(_kalp)
+	if (kalp_kirildi or tamir_calisiyor) and not _kalp.is_empty():
 		_yarimlari_kur()
 	queue_redraw()
 
@@ -101,6 +167,18 @@ func ilerle(delta: float) -> void:
 			_yarimlari_kur()
 		if _t >= TOPLAM:
 			calisiyor = false
+		queue_redraw()
+	elif tamir_calisiyor:
+		_tamir_t += delta
+		_sarsinti_yonu = Vector2.from_angle(_rng.randf() * TAU)
+		_titreme = Vector2.from_angle(_rng.randf() * TAU) * TAMIR_TITREME_ORANI * _kisa_kenar
+		if not _tamir_birlesti_bildirildi and _tamir_t >= TAMIR_BIRLESME_ANI:
+			_tamir_birlesti_bildirildi = true
+			tamir_birlesti.emit()
+		if _tamir_t >= TAMIR_TOPLAM:
+			tamir_calisiyor = false
+			kalp_kirildi = false
+			tamir_bitti.emit()
 		queue_redraw()
 	elif gorunur() and _atıyor:
 		_atis_suresi += delta
@@ -117,8 +195,16 @@ static func genlik(t: float) -> float:
 
 # Görüntüye uygulanacak dönüşüm: yalnızca sarsıntı kayması (ezilme yok, ölçek her zaman 1).
 func donusum() -> Transform2D:
-	var kayma := _sarsinti_yonu * genlik(_t) * _kisa_kenar
-	return Transform2D(0.0, Vector2.ONE, 0.0, kayma)
+	if calisiyor:
+		var kayma := _sarsinti_yonu * genlik(_t) * _kisa_kenar
+		return Transform2D(0.0, Vector2.ONE, 0.0, kayma)
+	if tamir_calisiyor and _tamir_t >= TAMIR_BIRLESME_ANI:
+		var dt_birlesme: float = _tamir_t - TAMIR_BIRLESME_ANI
+		if dt_birlesme < TAMIR_SARSINTI_SURESI:
+			var kalan: float = 1.0 - dt_birlesme / TAMIR_SARSINTI_SURESI
+			var kayma: Vector2 = _sarsinti_yonu * (TAMIR_SARSINTI_GENLIGI * kalan * kalan) * _kisa_kenar
+			return Transform2D(0.0, Vector2.ONE, 0.0, kayma)
+	return Transform2D.IDENTITY
 
 
 # Kalbi üst çentikten alt uca giden zikzak bir çatlakla iki çokgene böler.
@@ -233,6 +319,9 @@ func _draw() -> void:
 		return
 	var kalp_rengi := Tema.renk("kalp")
 	var isima := Tema.efekt("isima")
+	if tamir_calisiyor:
+		_tamir_ciz(kalp_rengi, isima)
+		return
 	if not kalp_kirildi:
 		if _kalp.is_empty():
 			return
@@ -251,11 +340,59 @@ func _draw() -> void:
 	var kayma := YARIM_ARALIK * _kisa_kenar * e * olcek
 	var egim := YARIM_EGIM * e
 	if isima > 0.0:
-		var hale := kalp_rengi
-		hale.a = 0.45 * isima
-		Isima.parilti(self, _kalp_merkezi, _kisa_kenar * Arena.KALP_ORANI * 2.6 * olcek, hale)
+		var ozel_hale: bool = hale_rengi.a > 0.0
+		var dis_hale: Color = hale_rengi if ozel_hale else kalp_rengi
+		dis_hale.a = (0.55 if ozel_hale else 0.45) * isima
+		var yaricap_kati: float = 3.6 if ozel_hale else 2.6
+		Isima.parilti(self, _kalp_merkezi, _kisa_kenar * Arena.KALP_ORANI * yaricap_kati * olcek, dis_hale)
+		if ozel_hale:
+			var ic_hale: Color = kalp_rengi
+			ic_hale.a = 0.30 * isima
+			Isima.parilti(self, _kalp_merkezi, _kisa_kenar * Arena.KALP_ORANI * 2.0 * olcek, ic_hale)
 	draw_set_transform(_kalp_merkezi + Vector2(-kayma, 0.0), -egim, Vector2.ONE * olcek)
 	draw_colored_polygon(_sol_yerel, kalp_rengi)
 	draw_set_transform(_kalp_merkezi + Vector2(kayma, 0.0), egim, Vector2.ONE * olcek)
 	draw_colored_polygon(_sag_yerel, kalp_rengi)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+func _tamir_ciz(kalp_rengi: Color, isima: float) -> void:
+	var kalp_r: float = _kisa_kenar * Arena.KALP_ORANI
+	if _tamir_t < TAMIR_BIRLESME_ANI:
+		var ayrilma: float = tamir_ayrilma()
+		var titreme_katsayi: float = lerpf(0.25, 1.0, clampf(_tamir_t / TAMIR_TITREME, 0.0, 1.0)) if _tamir_t < TAMIR_TITREME else (1.0 - clampf((_tamir_t - TAMIR_TITREME) / TAMIR_BIRLESME, 0.0, 1.0)) * 0.45
+		var t_sol: Vector2 = _titreme * titreme_katsayi
+		var t_sag: Vector2 = -_titreme * titreme_katsayi
+		var kayma: float = YARIM_ARALIK * _kisa_kenar * ayrilma
+		var egim: float = YARIM_EGIM * ayrilma
+		var enerji: float = clampf(_tamir_t / TAMIR_BIRLESME_ANI, 0.0, 1.0)
+		if isima > 0.0:
+			var cekirdek: Color = kalp_rengi.lerp(Color.WHITE, enerji * 0.75)
+			cekirdek.a = lerpf(0.35, 0.85, enerji) * isima
+			Isima.parilti(self, _kalp_merkezi, kalp_r * lerpf(2.2, 3.2, enerji), cekirdek)
+		var yarim_renk: Color = kalp_rengi.lerp(Color.WHITE, enerji * 0.35)
+		draw_set_transform(_kalp_merkezi + Vector2(-kayma, 0.0) + t_sol, -egim, Vector2.ONE)
+		draw_colored_polygon(_sol_yerel, yarim_renk)
+		draw_set_transform(_kalp_merkezi + Vector2(kayma, 0.0) + t_sag, egim, Vector2.ONE)
+		draw_colored_polygon(_sag_yerel, yarim_renk)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+		return
+	var p: float = clampf((_tamir_t - TAMIR_BIRLESME_ANI) / TAMIR_PARLAMA, 0.0, 1.0)
+	var e_out: float = 1.0 - pow(1.0 - p, 3.0)
+	var olcek: float = 1.0 + 0.18 * (1.0 - e_out)
+	var parlama_alfa: float = (1.0 - p) * (1.0 - p)
+	var halka_r: float = kalp_r * lerpf(1.15, 3.8, e_out)
+	var halka_renk: Color = Color.WHITE.lerp(kalp_rengi, p * 0.7)
+	halka_renk.a = parlama_alfa * 0.9
+	if isima > 0.0:
+		var flas: Color = Color.WHITE.lerp(kalp_rengi, p * 0.6)
+		flas.a = lerpf(0.95, 0.0, p) * isima
+		Isima.parilti(self, _kalp_merkezi, kalp_r * lerpf(4.2, 2.4, e_out), flas)
+		var yay_renk: Color = halka_renk
+		yay_renk.a = parlama_alfa * 0.6 * isima
+		Isima.yay(self, _kalp_merkezi, halka_r, 0.0, TAU, 48, yay_renk, maxf(_kisa_kenar * 0.018, 4.0))
+	draw_arc(_kalp_merkezi, halka_r, 0.0, TAU, 48, halka_renk, maxf(_kisa_kenar * 0.004, 2.0), true)
+	var butun_renk: Color = kalp_rengi.lerp(Color.WHITE, (1.0 - p) * 0.6)
+	draw_set_transform(_kalp_merkezi, 0.0, Vector2.ONE * olcek)
+	draw_colored_polygon(_kalp_yerel, butun_renk)
 	draw_set_transform_matrix(Transform2D.IDENTITY)

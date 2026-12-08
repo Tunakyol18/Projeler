@@ -47,10 +47,38 @@ ACIKLAMA_YAGMUR,Arrows keep falling from one side.,Oklar hep aynı yerden yağar
 ACIKLAMA_FIRTINA,"Short bursts, each from a new side.","Kısa sağanaklar, her biri başka yönden."
 ACIKLAMA_PINGPONG,The lights call the order; arrows follow it.,"Işıklar sırayı söyler, oklar o sırayla gelir."
 ACIKLAMA_GIRDAP,Arrows spiral in; watch where they hit.,Oklar dönerek gelir; çarptığı yere bak.
-ACIKLAMA_ALDATMACA,Yellow lies: the fast white ones hit first.,Sarı yalan söyler: önce hızlı beyazlar çarpar.
+ACIKLAMA_ALDATMACA,The colored arrow lies: the fast white ones hit first.,Renkli ok yalan söyler: önce hızlı beyazlar çarpar.
 ACIKLAMA_KISKAC,Bites from both sides at once. Double-tap → mirror shield.,İki yandan aynı anda ısırır. Çift dokun → ayna kalkanı.
 ACIKLAMA_KUSATMA,"Slow, but from every side, and many.",Yavaş ama her yönden ve çok.
 ACIKLAMA_HALKA,Takes one hit for you.,Bir oku senin yerine karşılar.
 OGRETICILER,Tutorials,Öğreticiler
 SIFIRLA,Reset,Sıfırla
 SIFIRLANDI,Done,Sıfırlandı
+KIL_PAYI,So Close!,Kıl Payı!
+SOZ_HAYAL_KIRIKLIGI,You disappointed me...,Beni Hayal Kırıklığına Uğrattın...
+SOZ_IZIN_VERMIYORUM,"You can't stop here, I won't allow it","Burdan Bırakamazsın, İzin Vermiyorum"
+SOZ_ESIK_250,250! No joking around with that shield.,250! Artık bu kalkanla şaka olmaz.
+SOZ_ESIK_500,500! Your reflexes passed human limits.,500! Reflekslerin insan sınırını aştı.
+SOZ_ESIK_1000,1000! Legends whisper your name.,1000! Efsaneler adını fısıldıyor.
+SOZ_ESIK_2000,"2000+! You broke the game, I'm speechless.","2000+! Oyunu kırdın, sana diyecek sözüm kalmadı."
+SOZ_REKOR_1,New Peak! You're a Legend,Yeni Zirve! Bir Efsanesin
+SOZ_REKOR_2,Your Old Best Is Crying in the Corner!,Eski Rekorun Köşede Ağlıyor!
+SOZ_REKOR_3,For a Second I Thought You'd Never Get Hit!,Bir An Hiç Vurulmayacaksın Sandım!
+SOZ_YAKIN_1,So close — Keep Going!,Kıl payı kaçtı — Devam Devam!
+SOZ_YAKIN_2,"You almost had it, don't stop!","Neredeyse kırıyordun, bırakma!"
+SOZ_YAKIN_3,Smash Right Through Those Arrows!,Kıy Gitsin Şu Oklara!
+SOZ_YAKIN_4,"A Breath Away, Go! Again!","Bir Nefes Kala, Hemen! Tekrar!"
+SOZ_ERKEN_1,Warm-up round doesn't count.,Isınma turu sayılmaz.
+SOZ_ERKEN_2,Must have blinked — run it back.,"Gözünü kırpmışsın, hadi baştan."
+SOZ_ERKEN_3,It Shouldn't Be This Hard.,Bu Kadar Zor Olmamalı.
+SOZ_ERKEN_4,I'll Pretend I Didn't See That...,Görmemiş Sayıyorum...
+SOZ_NORMAL_1,Well fought. Rise again!,İyi direndin. Tekrar kalk!
+SOZ_NORMAL_2,Every fall sharpens your reflex.,Her yenilgi refleksini keskinleştirir.
+SOZ_NORMAL_3,"The heart cracks, the will holds.","Kalp kırılır, irade kırılmaz."
+SOZ_BILIYORDUM,"I KNEW IT, I KNEW YOU COULD DO IT!","BİLİYORDUM, YAPABİLECEĞİNİ BİLİYORDUM!"
+DIL,Language,Dil
+DIL_TR,Türkçe,Türkçe
+DIL_EN,English,English
+EMIN_MISIN,Sure?,Emin misin?
+MAVI_OK_ADI,Blue Arrow,Mavi Ok
+ACIKLAMA_MAVI_OK,Don't block it! Let it hit your heart to collect.,"Bloklama! Kalbine gelsin, devam hakkı kazan."

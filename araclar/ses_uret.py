@@ -70,6 +70,9 @@ ANT_AKORLAR = {
     "G":  {"kok": 43, "uclu": [55, 59, 62]},
     "F":  {"kok": 41, "uclu": [53, 57, 60]},
     "E":  {"kok": 40, "uclu": [56, 59, 64]},
+    "C":  {"kok": 48, "uclu": [55, 60, 64]},
+    "Dm": {"kok": 50, "uclu": [53, 57, 62]},
+    "Em": {"kok": 40, "uclu": [55, 59, 64]},
 }
 ANT_MELODI = [
     (69, 1.5), (69, 0.5), (72, 1), (76, 1),
@@ -81,6 +84,41 @@ ANT_MELODI = [
     (77, 1), (76, 1), (74, 1), (72, 1),
     (71, 2), (71, 1), (68, 1),
 ]
+
+# --- Dinamik bitiş müzikleri (build/ses_deneme/bitis_ve_ok_adaylari.html; kullanıcı seçimi, 2026-12-08) ---
+NOTA_KADEMELERI = [2, 3, 4]  # 1. kademe bugünkü nota_<midi>.
+BITIS_TANIMLARI = {
+    "bitis_rekor": {  # R1 · Taç (yeni rekor kırıldığında, eski_rekor > 0)
+        "tempo": 132.0, "vurus_sayisi": 32, "bas": "atis", "arpej": True,
+        "akorlar": ["C", "G", "Am", "F", "C", "G", "F", "G"],
+        "melodi": [
+            (72, 1.5), (76, 0.5), (79, 1), (84, 1), (83, 1.5), (79, 0.5), (74, 1), (79, 1),
+            (81, 1.5), (79, 0.5), (76, 1), (72, 1), (74, 1.5), (76, 0.5), (77, 1), (79, 1),
+            (84, 1.5), (84, 0.5), (83, 1), (81, 1), (79, 1.5), (76, 0.5), (74, 1), (79, 1),
+            (81, 1), (79, 1), (77, 1), (76, 1),     (74, 2), (79, 1), (83, 1),
+        ],
+    },
+    "bitis_yakin": {  # Y3 · Kıl Payı (rekora %80+ veya <=10 blok kala)
+        "tempo": 138.0, "vurus_sayisi": 32, "bas": "atis", "arpej": True,
+        "akorlar": ["Am", "C", "G", "F", "Am", "C", "Dm", "E"],
+        "melodi": [
+            (76, 0.5), (72, 0.5), (76, 0.5), (79, 0.5), (81, 2), (79, 0.5), (76, 0.5), (79, 0.5), (81, 0.5), (84, 2),
+            (83, 1), (79, 1), (74, 1), (79, 1),                  (77, 1.5), (76, 0.5), (72, 2),
+            (76, 0.5), (79, 0.5), (81, 0.5), (83, 0.5), (84, 2), (83, 1), (81, 1), (79, 1), (76, 1),
+            (77, 0.5), (76, 0.5), (74, 1), (77, 1), (81, 1),     (79, 1), (76, 1), (74, 1), (71, 1),
+        ],
+    },
+    "bitis_erken": {  # E2 · Ufak Takılma (skor < 15)
+        "tempo": 116.0, "vurus_sayisi": 16, "bas": "hafif", "arpej": False,
+        "akorlar": ["Am", "Dm", "E", "Am"],
+        "melodi": [
+            (76, 0.5), (72, 0.5), (69, 1), (72, 0.5), (76, 0.5), (72, 1),
+            (74, 0.5), (77, 0.5), (81, 1), (77, 1), (74, 1),
+            (76, 0.5), (74, 0.5), (71, 1), (68, 1), (71, 1),
+            (69, 1.5), (72, 0.5), (69, 2),
+        ],
+    },
+}
 
 
 def midi_hz(m):
@@ -226,30 +264,67 @@ def gurultu(sure):
     return _GURULTU.random(int(sure * SR)) * 2 - 1
 
 
-# --- Tınılar (sayfadaki can() / synth()) ---
-def can(k, midi, t, guc=1.0):
+# --- Tınılar (sayfadaki can() / synth(); kademe 2–4 blok kuvvetlenmesi) ---
+def can(k, midi, t, guc=1.0, kademe=1):
     f = midi_hz(midi + 12)
-    for oran, gen, sure in [(1, 1, 1.6), (2.0, 0.45, 0.9), (2.76, 0.3, 0.6), (5.4, 0.16, 0.3), (8.93, 0.08, 0.15)]:
+    guc_carpan = [0.0, 1.0, 1.07, 1.13, 1.20][kademe]
+    ust_carpan = [0.0, 1.0, 1.25, 1.55, 1.85][kademe]
+    for idx, (oran, gen, sure) in enumerate([(1, 1, 1.6), (2.0, 0.45, 0.9), (2.76, 0.3, 0.6), (5.4, 0.16, 0.3), (8.93, 0.08, 0.15)]):
         n = int((sure + 0.05) * SR)
-        z = Zarf().set(0, 0).lin(0.003, gen).exp(sure, 0.0001).ornekle(n)
-        k.ekle(osilator("sine", f * oran, n) * z, t, 0.22 * guc)
+        son_gen = gen * ust_carpan if idx >= 2 else gen
+        z = Zarf().set(0, 0).lin(0.003, son_gen).exp(sure, 0.0001).ornekle(n)
+        k.ekle(osilator("sine", f * oran, n) * z, t, 0.22 * guc * guc_carpan)
+    tik_f = [0, 3200, 3700, 4400, 5400][kademe]
+    tik_g = [0.0, 0.50, 0.64, 0.80, 0.98][kademe]
     n = int(0.03 * SR)
-    tik = suzgec("bandpass", gurultu(0.03), 3200, 2) * Zarf().set(0, 0.5).exp(0.03, 0.001).ornekle(n)
-    k.ekle(tik, t, 0.22 * guc)
+    tik = suzgec("bandpass", gurultu(0.03), tik_f, 2) * Zarf().set(0, tik_g).exp(0.03, 0.001).ornekle(n)
+    k.ekle(tik, t, 0.22 * guc * guc_carpan)
+    if kademe >= 3:
+        n = int(0.42 * SR)
+        d = 0.34 if kademe == 4 else 0.24
+        z = Zarf().set(0, 0).lin(0.004, d).exp(0.38, 0.0001).ornekle(n)
+        k.ekle(osilator("triangle", midi_hz(midi), n) * z, t, 0.22 * guc * guc_carpan)
+    if kademe >= 4:
+        n = int(0.28 * SR)
+        z = Zarf().set(0, 0).lin(0.002, 0.24).exp(0.24, 0.0001).ornekle(n)
+        k.ekle(osilator("sine", midi_hz(midi + 24), n) * z, t, 0.22 * guc * guc_carpan)
 
 
-def synth(k, midi, t, guc=1.0, sure=0.55, kesim_suresi=0.28):
+def synth(k, midi, t, guc=1.0, sure=0.55, kesim_suresi=0.28, kademe=1):
     f = midi_hz(midi)
+    guc_carpan = [0.0, 1.0, 1.07, 1.13, 1.20][kademe]
+    kesim_bas = [0, 7000, 9200, 11800, 14500][kademe]
+    kesim_son = [0, 700, 1100, 1650, 2300][kademe]
+    q_val = [0.0, 6.0, 6.4, 7.0, 7.6][kademe]
     n = int((sure + 0.05) * SR)
     kaynak = sum(osilator(tur, f, n, sapma) for sapma, tur in [(-7, "sawtooth"), (7, "sawtooth"), (0, "square")])
-    kesim = Zarf().set(0, 7000).exp(kesim_suresi, 700).ornekle(n)
-    suzulmus = degisen_alcak_geciren(kaynak, kesim, 6)
+    kesim = Zarf().set(0, kesim_bas).exp(kesim_suresi, kesim_son).ornekle(n)
+    suzulmus = degisen_alcak_geciren(kaynak, kesim, q_val)
     z = Zarf().set(0, 0).lin(0.004, 1).exp(sure, 0.0001).ornekle(n)
-    k.ekle(suzulmus * z, t, 0.13 * guc, 1.3)
+    duzey = 0.13 * guc * guc_carpan
+    k.ekle(suzulmus * z, t, duzey, 1.3)
+    if kademe >= 2:
+        n2 = int(0.025 * SR)
+        d2 = [0.0, 0.0, 0.12, 0.18, 0.26][kademe]
+        cit = suzgec("highpass", gurultu(0.025), 5500, 1) * Zarf().set(0, d2).exp(0.022, 0.001).ornekle(n2)
+        k.ekle(cit, t, duzey, 1.3)
+    if kademe >= 3:
+        n3 = int(0.30 * SR)
+        d3 = 0.85 if kademe == 4 else 0.55
+        sub = osilator("triangle", midi_hz(midi - 12), n3) * Zarf().set(0, 0).lin(0.005, d3).exp(0.26, 0.0001).ornekle(n3)
+        k.ekle(sub, t, duzey, 1.3)
+    if kademe >= 4:
+        n4 = int(0.26 * SR)
+        hi = suzgec("lowpass", osilator("sawtooth", midi_hz(midi + 12), n4), 9000, 1)
+        hi *= Zarf().set(0, 0).lin(0.003, 0.32).exp(0.22, 0.0001).ornekle(n4)
+        k.ekle(hi, t, duzey, 1.3)
 
 
-def nota(k, stil, midi, t, guc=1.0):
-    (can if stil == "fiziksel" else synth)(k, midi, t, guc)
+def nota(k, stil, midi, t, guc=1.0, kademe=1):
+    if stil == "fiziksel":
+        can(k, midi, t, guc, kademe)
+    else:
+        synth(k, midi, t, guc, kademe=kademe)
 
 
 def _pad_katmanlari(k, stil, akor, kesim, q, sapma, zarf=None):
@@ -450,9 +525,9 @@ def tek(stil, ad):
     return k.bitir()
 
 
-def tek_nota(stil, midi):
+def tek_nota(stil, midi, kademe=1):
     k = Karisim(1.7 + YANKI_SURESI)
-    nota(k, stil, midi, 0.0)
+    nota(k, stil, midi, 0.0, 1.0, kademe)
     return k.bitir()
 
 
@@ -522,6 +597,62 @@ def ant_dongusu(stil, arka=ANT_ARKA):
                 can(k, m - 12, t_nota, 1.1)
             vurus += uz
     return k.bitir()[n_tur : 2 * n_tur]
+
+
+def _bitis_bas(k, akor, t, vurus, bicim):
+    vuruslar = [0, 1, 2, 3] if bicim == "atis" else ([0, 2] if bicim == "hafif" else [0])
+    uzun = vurus * (0.7 if bicim == "atis" else (1.1 if bicim == "hafif" else 3.8))
+    n = int((uzun + 0.05) * SR)
+    for v in vuruslar:
+        b = t + v * vurus
+        tepe = (0.16 if v % 2 else 0.22) if bicim == "atis" else 0.15
+        ses = suzgec("lowpass", osilator("triangle", midi_hz(akor["kok"]), n), 260, 1)
+        zarf = Zarf().set(0, 0).lin(0.02, tepe).exp(uzun, 0.001).ornekle(n)
+        k.ekle(ses * zarf, b, 1.0, yanki_payi=0.3)
+
+
+def _bitis_arpej(k, stil, akor, t, vurus):
+    sira = [akor["uclu"][0], akor["uclu"][1], akor["uclu"][2], akor["uclu"][0] + 12]
+    for j in range(8):
+        bt = t + j * (vurus / 2.0)
+        m = sira[j % 4]
+        if stil == "neon":
+            synth(k, m, bt, 0.22, 0.22, 0.11)
+        else:
+            can(k, m - 12, bt, 0.18)
+
+
+def bitis_dongusu(stil, ad):
+    """Duruma özel bitiş döngüleri (Taç, Kıl Payı, Ufak Takılma): 3 turdan ortadaki tur (dikişsiz)."""
+    tanim = BITIS_TANIMLARI[ad]
+    vurus = 60.0 / tanim["tempo"]
+    dongu_suresi = tanim["vurus_sayisi"] * vurus
+    n_tur = round(dongu_suresi * SR)
+    k = Karisim(3 * dongu_suresi)
+    olcu_suresi = 4 * vurus
+    for tur in range(3):
+        t_tur = tur * dongu_suresi
+        for no, akor_adi in enumerate(tanim["akorlar"]):
+            t_olcu = t_tur + no * olcu_suresi
+            akor = ANT_AKORLAR[akor_adi]
+            _ant_pad(k, stil, akor, t_olcu, olcu_suresi, ANT_ARKA)
+            _bitis_bas(k, akor, t_olcu, vurus, tanim["bas"])
+            if tanim["arpej"]:
+                _bitis_arpej(k, stil, akor, t_olcu, vurus)
+        v_sayac = 0.0
+        for m, uz in tanim["melodi"]:
+            t_nota = t_tur + v_sayac * vurus
+            if stil == "neon":
+                s = min(max(uz * vurus * 0.95, 0.35), 1.8)
+                synth(k, m, t_nota, 1.1, s, s * 0.5)
+            else:
+                can(k, m - 12, t_nota, 1.1)
+            v_sayac += uz
+    parca = k.bitir()[n_tur : 2 * n_tur]
+    tepe = np.abs(parca).max()
+    if tepe * ANA_KAZANC > 0.94:
+        parca = parca * (0.94 / (tepe * ANA_KAZANC))
+    return parca
 
 
 def kirp(x):
@@ -667,6 +798,13 @@ def uret():
         for m in sorted(set(MELODI)):
             tohumla(f"{stil}/nota_{m}")
             dosyalar[f"nota_{m}"] = kirp(tek_nota(stil, m))
+            for kademe in NOTA_KADEMELERI:
+                tohumla(f"{stil}/nota_{m}_{kademe}")
+                x_k = kirp(tek_nota(stil, m, kademe))
+                tepe_k = np.abs(x_k).max()
+                if tepe_k * ANA_KAZANC > 0.94:
+                    x_k = x_k * (0.94 / (tepe_k * ANA_KAZANC))
+                dosyalar[f"nota_{m}_{kademe}"] = x_k
         for akor in AKOR_SIRASI:
             tohumla(f"{stil}/pad_{akor}")
             dosyalar[f"pad_{akor}"] = pad_dongusu(stil, akor)
@@ -681,6 +819,9 @@ def uret():
             dosyalar[ad] = kirp(tek(stil, ad))
         tohumla(f"{stil}/kaybetme_dongusu")
         dosyalar["kaybetme_dongusu"] = ant_dongusu(stil)
+        for ad in BITIS_TANIMLARI:
+            tohumla(f"{stil}/{ad}")
+            dosyalar[ad] = bitis_dongusu(stil, ad)
         dosyalar = {ad: x * ANA_KAZANC for ad, x in dosyalar.items()}
         for ad, x in dosyalar.items():
             yaz(os.path.join(CIKIS, stil, ad + ".ogg"), x)
@@ -704,9 +845,10 @@ def denetle():
     hatalar, sayi = [], 0
     for stil in STILLER:
         beklenen = [f"nota_{m}" for m in sorted(set(MELODI))]
+        beklenen += [f"nota_{m}_{k}" for m in sorted(set(MELODI)) for k in NOTA_KADEMELERI]
         beklenen += [f"pad_{a}" for a in AKOR_SIRASI] + [f"{ad}_{a}" for ad in ANLAR for a in AKOR_SIRASI]
         beklenen += [f"pad_{a}_{k}" for a in AKOR_SIRASI for k in PAD_KADEMELERI]
-        beklenen += TEKLER + ["kaybetme_dongusu"]
+        beklenen += TEKLER + ["kaybetme_dongusu"] + list(BITIS_TANIMLARI.keys())
         for ad in beklenen:
             yol = os.path.join(CIKIS, stil, ad + ".ogg")
             if not os.path.exists(yol):
@@ -728,6 +870,13 @@ def denetle():
                     hatalar.append(f"kaybetme uzunluğu: {stil}/{ad} {len(x)} örnek")
                 if abs(x[-1] - x[0]) >= 0.02:
                     hatalar.append(f"kaybetme dikişi: {stil}/{ad} sıçrama {abs(x[-1] - x[0]):.4f}")
+            if ad in BITIS_TANIMLARI:
+                tanim = BITIS_TANIMLARI[ad]
+                beklenen_n = round(tanim["vurus_sayisi"] * (60.0 / tanim["tempo"]) * SR)
+                if abs(len(x) - beklenen_n) > 1:
+                    hatalar.append(f"{ad} uzunluğu: {stil}/{ad} {len(x)} örnek (beklenen {beklenen_n})")
+                if abs(x[-1] - x[0]) >= 0.02:
+                    hatalar.append(f"{ad} dikişi: {stil}/{ad} sıçrama {abs(x[-1] - x[0]):.4f}")
     print(f"{sayi} dosya denetlendi")
     for h in hatalar:
         print("  - " + h)

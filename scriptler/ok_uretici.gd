@@ -6,6 +6,7 @@ extends Node2D
 
 signal ok_dogdu(ok: Ok)
 signal saldiri_basladi(ad: String)
+signal mavi_ogretici_istendi
 signal kademe_basladi(kademe: int, hak: bool)  # Yalnızca bölümde (BolumAkisi).
 signal hak_verildi  # Bölümde ayna şartlı saldırı (Kıskaç) tekrarı öncesi.
 signal bolum_tamamlandi
@@ -35,9 +36,9 @@ func _ready() -> void:
 
 # Her çağrı yeni bir akış kurar: oyun yine serbest bölümle başlar. kaynak verilirse (bölüm)
 # akış odur.
-func baslat(kaynak = null) -> void:
+func baslat(kaynak = null, ilk_serbest: float = SaldiriAkisi.ILK_SERBEST) -> void:
 	_calisiyor = true
-	akis = kaynak if kaynak != null else SaldiriAkisi.new(_rng)
+	akis = kaynak if kaynak != null else SaldiriAkisi.new(_rng, ilk_serbest)
 	_uyarilar.clear()
 	_duyurular.clear()
 
@@ -71,8 +72,11 @@ func ilerle(delta: float, t: float) -> void:
 					"yol": olay.get("yol", OkYolu.DUZ), "sapma": olay.get("sapma", 0.0),
 					"yalanci": olay.get("yalanci", false), "aldatmaca": olay.get("aldatmaca", false),
 					"isirik": olay.get("isirik", false), "cift": olay.get("cift", -1),
+					"mavi": olay.get("mavi", false),
 				})
 				cizim_gerekli = true
+			"mavi_ogretici":
+				mavi_ogretici_istendi.emit()
 			"duyuru":
 				_duyurular.append({ "yon": olay["yon"], "kalan": DUYURU_ISIK_SURESI })
 				duyuru_yandi.emit(olay["a"])
@@ -98,6 +102,7 @@ func _ok_olustur(uyari: Dictionary, gecen_sure: float) -> void:
 	ok.aldatmaca = uyari["aldatmaca"]
 	ok.isirik = uyari["isirik"]
 	ok.cift = uyari["cift"]
+	ok.mavi = bool(uyari.get("mavi", false))
 	ok.varis_suresi = uyari["varis"]
 	ok.ilerle(gecen_sure)
 	ok_dogdu.emit(ok)
@@ -109,7 +114,8 @@ func _draw() -> void:
 	for uyari in _uyarilar:
 		# Işık okun gerçekten doğacağı yerde (yolun kayması ile).
 		var kayma := OkYolu.kayma(uyari["yol"], uyari["sapma"], 1.0)
-		_parilti_ciz(arena.dogma_noktasi(uyari["yon"], kayma), uyari["kalan"])
+		var renk_adi: String = "mavi_ok" if bool(uyari.get("mavi", false)) else "uyari"
+		_parilti_ciz(arena.dogma_noktasi(uyari["yon"], kayma), uyari["kalan"], renk_adi)
 	for duyuru in _duyurular:
 		var renk := Tema.renk("uyari")
 		var oran: float = duyuru["kalan"] / DUYURU_ISIK_SURESI
@@ -136,8 +142,8 @@ static func halka_orani(ilerleme: float) -> float:
 	return lerpf(HALKA_BAS_ORANI, CEKIRDEK_ORANI, x * x)
 
 
-func _parilti_ciz(nokta: Vector2, kalan: float) -> void:
-	var renk := Tema.renk("uyari")
+func _parilti_ciz(nokta: Vector2, kalan: float, renk_anahtari: String = "uyari") -> void:
+	var renk := Tema.renk(renk_anahtari)
 	var isima := Tema.efekt("isima")
 	var kk := arena.kisa_kenar
 	var ilerleme: float = clampf(1.0 - kalan / UYARI_SURESI, 0.0, 1.0)

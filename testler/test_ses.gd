@@ -345,3 +345,71 @@ func test_menude_notalar_ayri_kisik() -> void:
 	dogrula(is_equal_approx(ses.son_nota_db(), beklenen_oyun),
 		"oyunda notalar tam düzeyde olmalı: %.2f beklenen, %.2f geldi" % [beklenen_oyun, ses.son_nota_db()])
 	ses.free()
+
+
+func test_nota_adi_kademeye_gore() -> void:
+	var s = _ses_betigi()
+	if s == null or not s.has_method("nota_adi"):
+		dogrula(false, "Ses.nota_adi() yok")
+		return
+	dogrula(s.nota_adi(64, 1) == "nota_64", "1. kademe nota_64 olmalı")
+	dogrula(s.nota_adi(64, 2) == "nota_64_2", "2. kademe nota_64_2 olmalı")
+	dogrula(s.nota_adi(64, 4) == "nota_64_4", "4. kademe nota_64_4 olmalı")
+	dogrula(s.nota_adi(64, 9) == "nota_64_4", "üst sınır 4'e kırpılmalı")
+
+
+func test_blok_kademe_notasi_calar() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	var calinanlar := _dinle(ses)
+	ses.kosu_basladi(3)
+	ses.blok()
+	dogrula(calinanlar == ["pad_am_3", "nota_64_3"], "3. kademede blok nota_64_3 çalmalı, %s geldi" % [calinanlar])
+	calinanlar.clear()
+	ses.menu_modu(true)
+	ses.blok()
+	dogrula(calinanlar.has("nota_62") and not calinanlar.has("nota_62_3"), "menüde kademe 1'e inip sakin nota_62 çalmalı, %s geldi" % [calinanlar])
+	ses.free()
+
+
+func test_dinamik_bitis_muzigi_ve_stil_gecisi() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	if not ses.has_method("bitis_dosya_adi"):
+		dogrula(false, "Ses.bitis_dosya_adi() yok")
+		ses.free()
+		return
+	var calinanlar := _dinle(ses)
+	ses.kaybetme_baslat("rekor")
+	dogrula(calinanlar == ["bitis_rekor"] and ses.kaybetme_caliyor(), "rekor türü bitis_rekor çalmalı: %s" % [calinanlar])
+	calinanlar.clear()
+	ses.stil_sec("fiziksel")
+	dogrula(calinanlar == ["bitis_rekor"] and ses.kaybetme_caliyor(), "stil değişince aynı rekor türü yeni stille sürmeli: %s" % [calinanlar])
+	calinanlar.clear()
+	ses.kaybetme_baslat("yakin")
+	dogrula(calinanlar == ["bitis_yakin"], "yakin türü bitis_yakin çalmalı: %s" % [calinanlar])
+	calinanlar.clear()
+	ses.kaybetme_baslat("erken")
+	dogrula(calinanlar == ["bitis_erken"], "erken türü bitis_erken çalmalı: %s" % [calinanlar])
+	ses.kaybetme_sustur(0.0)
+	ses.free()
+
+
+func test_yeni_bitis_ve_kademe_dosyalari_var() -> void:
+	var muzik = load("res://scriptler/muzik.gd")
+	for stil: String in ["neon", "fiziksel"]:
+		for tur: String in ["rekor", "yakin", "erken"]:
+			var dosya: String = "bitis_" + tur
+			var yol: String = "res://sesler/%s/%s.ogg" % [stil, dosya]
+			dogrula(ResourceLoader.exists(yol), "bitiş dosyası olmalı: " + yol)
+			if ResourceLoader.exists(yol):
+				var akis: AudioStream = load(yol)
+				var beklenen: float = float(muzik.BITIS_VURUSLARI[tur]) * 60.0 / float(muzik.BITIS_TEMPOLARI[tur])
+				dogrula(akis != null and absf(akis.get_length() - beklenen) < 0.015,
+					"%s/%s uzunluğu %.3f sn olmalı, %.3f geldi" % [stil, dosya, beklenen, akis.get_length() if akis else -1.0])
+		for k: int in [2, 3, 4]:
+			for m: int in [57, 59, 60, 62, 64, 67, 69]:
+				var yol: String = "res://sesler/%s/nota_%d_%d.ogg" % [stil, m, k]
+				dogrula(ResourceLoader.exists(yol), "kademe notası olmalı: " + yol)

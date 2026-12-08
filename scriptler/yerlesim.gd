@@ -19,13 +19,16 @@ const KUCUK_PENCERE_BOY := 0.95
 # Oyun ekranı göstergeleri (PLAN.md §19.5); hepsi kısa kenar oranı.
 const HUD_KENAR := 0.045
 const TELEFON_ORANI := 1.8   # Uzun kenar / kısa kenar bundan büyükse telefon.
+const TABLET_KISA_INC := 4.5 # Fiziksel kısa kenar bu inç ve üstüyse tablet.
+const TABLET_DIYAGONAL_INC := 7.0  # Fiziksel köşegen bu inç ve üstüyse tablet.
 const TELEFON_UST := 0.05    # Telefonda kutu ve duraklat bu kadar aşağıda (çentik, yuvarlak köşe).
 const TELEFON_ALT := 0.06    # Telefonda yetenekler bu kadar yukarıda.
-const KUTU_EN := 0.36
-const KUTU_ORAN := 0.34      # Kutu boyu / eni.
+const KUTU_EN := 0.42
+const KUTU_ORAN := 0.30      # Kutu boyu / eni (hız oku gizli; sayılar tam yüksekliği kullanır).
 const YETENEK_EN := 0.28
 const YETENEK_ORAN := 26.0 / 60.0
-const AD_ARALIGI := 0.065    # Saldırı adının satırı: kutunun altından.
+const AD_ARALIGI := 0.065    # Saldırı adının satırı: kutunun altından (yatayda).
+const AD_UST_ASGARI := 0.12  # Dikeyde üst boşluk bu orandan darsa sol moda düşer.
 const DURAKLAT_BOY := 0.122
 
 # Panelsiz bitiş ekranı (PLAN.md §22): kırık kalbin üstünde başlık/skor, altında butonlar.
@@ -76,11 +79,17 @@ static func hud(ekran: Vector2) -> Dictionary:
 	var kutu := Rect2(kenar, ust, KUTU_EN * s, KUTU_EN * s * KUTU_ORAN)
 	var d := DURAKLAT_BOY * s
 	var yetenek_boyu := Vector2(YETENEK_EN * s, YETENEK_EN * s * YETENEK_ORAN)
+	var ust_sinir: float = maxf(kutu.end.y, ust + d)
+	var arena_ust: float = ekran.y * 0.5 - Arena.DOGMA_ORANI * s
+	var ad_ustte: bool = ekran.y > ekran.x and (arena_ust - ust_sinir) >= AD_UST_ASGARI * s
+	var ad_alani: Rect2 = Rect2(kenar, ust_sinir, ekran.x - 2.0 * kenar, arena_ust - ust_sinir) if ad_ustte else Rect2()
 	return {
 		"kutu": kutu,
 		"duraklat": Rect2(ekran.x - kenar - d, ust, d, d),
 		"yetenek": Rect2(Vector2(kenar, ekran.y - alt - yetenek_boyu.y), yetenek_boyu),
 		"ad_y": kutu.end.y + AD_ARALIGI * s,
+		"ad_ustte": ad_ustte,
+		"ad_alani": ad_alani,
 		"telefon": telefon,
 	}
 
@@ -142,3 +151,14 @@ static func bitis(ekran: Vector2) -> Dictionary:
 			"kucuk": maxi(int(BITIS_YAZI_KUCUK * s), 14),
 		},
 	}
+
+
+# Fiziksel ekran ölçüsüne göre tablet/telefon ayrımı; DPI yoksa en-boy oranına düşer.
+static func tablet_mi(ekran_piksel: Vector2, dpi: int) -> bool:
+	var kisa: float = minf(ekran_piksel.x, ekran_piksel.y)
+	var uzun: float = maxf(ekran_piksel.x, ekran_piksel.y)
+	if dpi > 0:
+		var kisa_inc: float = kisa / float(dpi)
+		var diyagonal_inc: float = ekran_piksel.length() / float(dpi)
+		return kisa_inc >= TABLET_KISA_INC or diyagonal_inc >= TABLET_DIYAGONAL_INC
+	return uzun / maxf(kisa, 1.0) <= TELEFON_ORANI

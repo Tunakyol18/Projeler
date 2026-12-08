@@ -5,6 +5,7 @@ class_name Saldiri
 
 const ASGARI_FARKLI_YON := 0.25
 const ASGARI_AYNI_YON := 0.12
+const ASGARI_MAVI_BOSLUK: float = 0.35
 
 
 # Saldırının t. saniyedeki hali: "haller"den t'ye ulaşılmış en sonuncusu tanımın üstüne yazılır.
@@ -90,13 +91,13 @@ static func _sapma(yol: int, saat_yonu: bool, rng: RandomNumberGenerator) -> flo
 # Yeni okun kalbe varışı, yoldaki okların varışlarından biriyle sınır altında yakınsa
 # varışı ileri iterek (hiç geri çekmeden) çakışma kalmayana kadar tekrarlar; toplam
 # gereken ertelemeyi döner. varislar: [{ "an": float, "yon": int }, ...]
-static func gereken_gecikme(varis: float, yon: int, varislar: Array) -> float:
+static func gereken_gecikme(varis: float, yon: int, varislar: Array, mavi: bool = false) -> float:
 	var yeni := varis
 	var degisti := true
 	while degisti:
 		degisti = false
 		for v in varislar:
-			var sinir := ASGARI_AYNI_YON if v["yon"] == yon else ASGARI_FARKLI_YON
+			var sinir: float = ASGARI_MAVI_BOSLUK if (mavi or bool(v.get("mavi", false))) else (ASGARI_AYNI_YON if v["yon"] == yon else ASGARI_FARKLI_YON)
 			if absf(yeni - v["an"]) < sinir - 0.000001:
 				yeni = v["an"] + sinir
 				degisti = true

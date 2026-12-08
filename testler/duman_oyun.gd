@@ -90,8 +90,8 @@ func _saldiri_basladi(ad: String) -> void:
 		_dogrula(sahne.hud.tanitim_baslik.text == beklenen,
 			"tanıtım başlığı '%s' olmalı, '%s' geldi" % [beklenen, sahne.hud.tanitim_baslik.text])
 	else:
-		var etiket = sahne.hud.get_node_or_null("SaldiriAdi")
-		_dogrula(etiket != null and etiket.visible, "%s saldırısında adı görünmeli" % ad)
+		var etiket = sahne.hud.saldiri_adi
+		_dogrula(etiket != null and sahne.hud.saldiri_duyurusu.visible and etiket.visible, "%s saldırısında adı görünmeli" % ad)
 		if etiket != null:
 			_dogrula(etiket.text == sahne.tr("SALDIRI_" + ad), "ad metni SALDIRI_%s çevirisi olmalı, '%s' geldi" % [ad, etiket.text])
 

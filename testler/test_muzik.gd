@@ -71,3 +71,30 @@ func test_kaybetme_temposu() -> void:
 		return
 	dogrula(is_equal_approx(m.KAYBETME_TEMPO, 126.0), "KAYBETME_TEMPO 126.0 olmalı, %s geldi" % m.KAYBETME_TEMPO)
 	dogrula(m.KAYBETME_VURUS == 32, "KAYBETME_VURUS 32 olmalı, %s geldi" % m.KAYBETME_VURUS)
+
+
+func test_bitis_turu_secimi() -> void:
+	var m = load(YOL)
+	if not m.has_method("bitis_turu"):
+		dogrula(false, "Muzik.bitis_turu() yok")
+		return
+	dogrula(m.bitis_turu(55, 50, true) == "rekor", "eski rekor geçilince 'rekor' olmalı")
+	dogrula(m.bitis_turu(5, 0, true) == "erken", "ilk koşuda (eski_rekor=0) düşük skor 'erken' olmalı")
+	dogrula(m.bitis_turu(25, 0, true) == "normal", "ilk koşuda (eski_rekor=0) 25 skor 'normal' olmalı")
+	dogrula(m.bitis_turu(42, 50, false) == "yakin", "rekorun %80+'ı 'yakin' olmalı")
+	dogrula(m.bitis_turu(16, 25, false) == "yakin", "rekora <=10 blok kala (eski>=20) 'yakin' olmalı")
+	dogrula(m.bitis_turu(8, 50, false) == "erken", "skor < 15 'erken' olmalı")
+	dogrula(m.bitis_turu(25, 50, false) == "normal", "aradaki normal koşu 'normal' olmalı")
+	dogrula(m.bitis_turu(14, 15, false) == "erken", "eski_rekor < 20 iken yakın değil, skor < 15 ise 'erken' olmalı")
+
+
+func test_bitis_tempolari() -> void:
+	var m = load(YOL)
+	if not m.has_method("bitis_temposu"):
+		dogrula(false, "Muzik.bitis_temposu() yok")
+		return
+	dogrula(is_equal_approx(m.bitis_temposu("rekor"), 132.0), "rekor temposu 132 olmalı")
+	dogrula(is_equal_approx(m.bitis_temposu("yakin"), 138.0), "yakin temposu 138 olmalı")
+	dogrula(is_equal_approx(m.bitis_temposu("erken"), 116.0), "erken temposu 116 olmalı")
+	dogrula(is_equal_approx(m.bitis_temposu("normal"), 126.0), "normal temposu 126 olmalı")
+	dogrula(is_equal_approx(m.bitis_temposu("bilinmeyen"), 126.0), "bilinmeyen tür varsayılan 126 olmalı")

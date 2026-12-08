@@ -17,6 +17,7 @@ const SURTUNME := 4.0              # Hız her saniye e^-4 katına iner.
 
 var kivilcimlar: Array[Dictionary] = []  # { konum, hiz, yas, omur, renk }
 var parcalar: Array[Dictionary] = []     # { konum, hiz, yas, omur, aci, donus, tur, renk }
+var halkalar: Array[Dictionary] = []     # { konum, yas, omur, bas_r, son_r, renk, hale_renk }
 
 var _rng := RandomNumberGenerator.new()
 var _kisa_kenar := 720.0
@@ -57,16 +58,42 @@ func blok(nokta: Vector2, aci: float, adet: int, kisa_kenar: float, renk := "ok"
 	queue_redraw()
 
 
+# Mavi ok kalple toplandığında merkezden dışa açılan büyülü halka ve kıvılcımlar.
+func mavi_topla(merkez: Vector2, kisa_kenar: float) -> void:
+	_kisa_kenar = kisa_kenar
+	halkalar.append({
+		"konum": merkez,
+		"yas": 0.0,
+		"omur": 0.48,
+		"bas_r": kisa_kenar * 0.04,
+		"son_r": kisa_kenar * 0.22,
+		"renk": "mavi_ok",
+		"hale_renk": "mavi_ok_parilti",
+	})
+	var renkler: Array[String] = ["mavi_ok", "mavi_ok_parilti", "mavi_ok_cekirdek"]
+	for i in 14:
+		var a: float = TAU * float(i) / 14.0 + _rng.randf_range(-0.18, 0.18)
+		kivilcimlar.append({
+			"konum": merkez,
+			"hiz": Vector2.from_angle(a) * kisa_kenar * _rng.randf_range(0.45, 1.05),
+			"yas": 0.0,
+			"omur": _rng.randf_range(0.28, 0.48),
+			"renk": renkler[i % renkler.size()],
+		})
+	queue_redraw()
+
+
 func temizle() -> void:
-	if kivilcimlar.is_empty() and parcalar.is_empty():
+	if kivilcimlar.is_empty() and parcalar.is_empty() and halkalar.is_empty():
 		return
 	kivilcimlar.clear()
 	parcalar.clear()
+	halkalar.clear()
 	queue_redraw()
 
 
 func _process(delta: float) -> void:
-	if not kivilcimlar.is_empty() or not parcalar.is_empty():
+	if not kivilcimlar.is_empty() or not parcalar.is_empty() or not halkalar.is_empty():
 		ilerle(delta)
 
 
@@ -83,12 +110,30 @@ func ilerle(delta: float) -> void:
 			k["hiz"] *= yavaslama
 			if k.has("aci"):
 				k["aci"] += k["donus"] * delta
+	for i in range(halkalar.size() - 1, -1, -1):
+		var h: Dictionary = halkalar[i]
+		h["yas"] = float(h["yas"]) + delta
+		if float(h["yas"]) >= float(h["omur"]):
+			halkalar.remove_at(i)
 	queue_redraw()
 
 
 func _draw() -> void:
 	var isima := Tema.efekt("isima")
 	var kk := _kisa_kenar
+	for h in halkalar:
+		var p: float = clampf(float(h["yas"]) / float(h["omur"]), 0.0, 1.0)
+		var e: float = 1.0 - (1.0 - p) * (1.0 - p)
+		var kalan: float = 1.0 - p
+		var r: float = lerpf(float(h["bas_r"]), float(h["son_r"]), e)
+		var kalinlik: float = maxf(kk * 0.011 * kalan, 1.2)
+		if isima > 0.0:
+			var hale: Color = Tema.renk(String(h["hale_renk"]))
+			hale.a = 0.5 * isima * kalan
+			Isima.yay(self, Vector2(h["konum"]), r, 0.0, TAU, 48, hale, kalinlik * 4.5)
+		var c: Color = Tema.renk(String(h["renk"]))
+		c.a = kalan
+		draw_arc(Vector2(h["konum"]), r, 0.0, TAU, 48, c, kalinlik, true)
 	for k in kivilcimlar:
 		var kalan: float = 1.0 - k["yas"] / k["omur"]
 		var bas: Vector2 = k["konum"]

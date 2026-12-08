@@ -53,6 +53,7 @@ var _kaybetme: AudioStreamPlayer
 var _kaybetme_zarf := 0.0
 var _kaybetme_tween: Tween
 var _kaybetme_dosya := ""
+var _kaybetme_turu: String = "normal"
 var _kaybetme_istendi := false
 
 
@@ -86,7 +87,7 @@ func _ready() -> void:
 
 func blok() -> void:
 	if acik:
-		_cal("nota_%d" % muzik.blok_notasi())
+		_cal(nota_adi(muzik.blok_notasi(), kademe))
 
 
 # an: "ayna_ac", "ayna_kir", "hak", "olum" — o anki akorla.
@@ -250,13 +251,15 @@ func _pad_sesi_guncelle() -> void:
 		_pad[i].volume_db = maxf(linear_to_db(dogrusal), SESSIZ_DB) if dogrusal > 0.0 else SESSIZ_DB
 
 
-# --- Bitiş melodisi (Ant döngüsü, PLAN.md §22) ---
+# --- Bitiş melodileri (Ant, Taç, Kıl Payı, Ufak Takılma) ---
 
-func kaybetme_baslat() -> void:
+func kaybetme_baslat(tur: String = "normal") -> void:
+	_kaybetme_turu = tur
 	_kaybetme_istendi = true
 	if not acik or _kaybetme == null:
 		return
-	var yol := dosya_yolu(stil, "kaybetme_dongusu")
+	var ad: String = bitis_dosya_adi(_kaybetme_turu)
+	var yol: String = dosya_yolu(stil, ad)
 	if yol == _kaybetme_dosya:
 		return
 	var akis := _akis(yol)
@@ -264,7 +267,8 @@ func kaybetme_baslat() -> void:
 		return
 	if akis is AudioStreamOggVorbis:
 		akis.loop = true
-	var stil_gecisi := _kaybetme_dosya != "" and _kaybetme.playing
+	var ayni_tur: bool = _kaybetme_dosya.ends_with("/" + ad + ".ogg")
+	var stil_gecisi: bool = ayni_tur and _kaybetme.playing
 	var konum := _kaybetme.get_playback_position() if stil_gecisi else 0.0
 	_kaybetme_dosya = yol
 	_kaybetme.stream = akis
@@ -275,7 +279,7 @@ func kaybetme_baslat() -> void:
 		_kaybetme.play(fmod(konum, akis.get_length()) if akis.get_length() > 0.0 else 0.0)
 	if not stil_gecisi or _kaybetme_zarf < 1.0:
 		_kaybetme_zarf_tweeni(1.0, KAYBETME_ACILIS)
-	calindi.emit("kaybetme_dongusu")
+	calindi.emit(ad)
 
 
 func kaybetme_sustur(sure := KAYBETME_SONMESI) -> void:
@@ -345,7 +349,7 @@ func acik_ayarla(yeni: bool) -> void:
 		if _pad_istendi:
 			pad_baslat()
 		if _kaybetme_istendi:
-			kaybetme_baslat()
+			kaybetme_baslat(_kaybetme_turu)
 
 
 func arka_tini_ayarla(yeni: bool) -> void:
@@ -377,7 +381,7 @@ func stil_sec(yeni: String) -> void:
 	if _pad_istendi:
 		pad_baslat()
 	if _kaybetme_istendi:
-		kaybetme_baslat()
+		kaybetme_baslat(_kaybetme_turu)
 
 
 # --- Yer tutucu ve yardımcılar ---
@@ -409,6 +413,24 @@ func _akis(yol: String) -> AudioStream:
 static func pad_adi(akor: String, kademe_: int) -> String:
 	var k := clampi(kademe_, 1, EN_YUKSEK_KADEME)
 	return "pad_" + akor if k == 1 else "pad_%s_%d" % [akor, k]
+
+
+# 1. kademe bugünkü nota_<midi>; 2–4 nota_<midi>_<kademe>.
+static func nota_adi(midi: int, kademe_: int) -> String:
+	var k: int = clampi(kademe_, 1, EN_YUKSEK_KADEME)
+	return "nota_%d" % midi if k == 1 else "nota_%d_%d" % [midi, k]
+
+
+static func bitis_dosya_adi(tur: String) -> String:
+	match tur:
+		"rekor":
+			return "bitis_rekor"
+		"yakin":
+			return "bitis_yakin"
+		"erken":
+			return "bitis_erken"
+		_:
+			return "kaybetme_dongusu"
 
 
 static func dosya_yolu(stil_: String, ad: String) -> String:

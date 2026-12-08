@@ -23,10 +23,15 @@ const DUYURU_SONRASI := 0.6  # Son duyuru ışığından ilk oka kadar.
 const AYNA_YOKLAMA := 0.1    # Kıskaç aynayı beklerken ne sıklıkla yeniden bakar.
 const AYNA_PAYI := 0.1       # Çift kalkana değdikten sonra bu kadar daha yolda sayılır (blok o karede
                              # sayılmamış olabilir; payın yokluğu kapanacak aynaya fazladan çift yollardı).
+const MAVI_OLASILIK: Array[float] = [0.005, 0.015, 0.03, 0.05]  # Hız kademesine göre serbest tekli okta mavi şansı.
+const MAVI_SOGUMA: float = 15.0        # İki mavi ok arası asgari bekleme (sn).
+const MAVI_SURE_CARPANI: float = 1.55  # Mavi ok normal oktan %55 daha yavaş gelir.
 
 var asama: int = Asama.SERBEST
 var aktif_ad := ""
 var ogretici_bekle: Callable  # func(ad: String) -> bool; true ise alan boşalana dek kartı tutar.
+var mavi_ok_acik: bool = false  # Yalnızca ana sonsuz modda true; demo/bölüm/testlerde kapalı.
+var mavi_ogretici_bekle: Callable  # func() -> bool; true ise ilk mavi oktan önce hologram öğretici açılır.
 
 var _rng: RandomNumberGenerator
 var _bekleyen_tanim := {}     # Serbest bölüm sonunda bir kez seçilen, alanı bekleyen saldırı.
@@ -43,6 +48,12 @@ var _varislar: Array = []  # Yoldaki okların kalbe varışları: { "an": float,
 var _saldiri_son_varis := 0.0  # Yalnızca DUYURU/SALDIRI aşamalarında doğan saldırı oklarının en geç varışı.
 var _bekleyen_tekli_yon := Yon.YOK  # Ertelenen tekli okun yönü (yeniden çekilmesin)
 var _bekleyen_tekli_yol := [OkYolu.DUZ, 0.0]  # ve yolu/sapması
+var _bekleyen_tekli_mavi: bool = false
+var _mavi_soguma_bitis: float = 0.0
+var _mavi_varis: float = 0.0
+var _mavi_ogretici_bekliyor: bool = false
+var _mavi_ogretici_oynuyor: bool = false
+var _zorunlu_mavi: bool = false
 var _ayna: CifteKalkan = null  # Oyunun ayna kalkanı (Kıskaç ısırıkları ona göre gelir).
 var _cift_no := 0          # Isırık numarası (iki ok eşini bununla bulur).
 var _ayna_kullanildi := false  # Bu Kıskaç'ta açık ayna ısırık karşıladı mı (bitince saldırı biter).
@@ -50,8 +61,9 @@ var _ayna_ciftleri: Array = []  # Yoldaki ısırıklar: { "kalkan": kalkana değ
 var _dogumlar := {}        # Saldırıda çıkan oklar: adım no → { "an": uyarı anı, "yol": kalbe varış süresi }
 
 
-func _init(rng: RandomNumberGenerator) -> void:
+func _init(rng: RandomNumberGenerator, ilk_serbest: float = ILK_SERBEST) -> void:
 	_rng = rng
+	_serbest_kalan = ilk_serbest
 
 
 static func serbest_suresi(t: float) -> float:
@@ -133,17 +145,20 @@ func ilerle(delta: float, t: float) -> Array:
 
 # Oku şimdi doğurmayı dener. Varışı adilse olayı ekler ve 0 döner; değilse gereken
 # ertelemeyi döner (olay eklenmez).
-func _uyari_dene(yon: int, sure: float, t: float, olaylar: Array, yol := OkYolu.DUZ, sapma := 0.0, yalanci := false, aldatmaca := false) -> float:
+func _uyari_dene(yon: int, sure: float, t: float, olaylar: Array, yol := OkYolu.DUZ, sapma := 0.0, yalanci := false, aldatmaca := false, mavi: bool = false) -> float:
 	var varis := _saat + UYARI_SURESI + Zorluk.varis_suresi(t) * sure * Arena.KALP_YOL_ORANI
-	var gecikme := Saldiri.gereken_gecikme(varis, yon, _varislar)
+	var gecikme := Saldiri.gereken_gecikme(varis, yon, _varislar, mavi)
 	if gecikme > 0.0:
 		return gecikme
-	_varislar.append({ "an": varis, "yon": yon })
+	_varislar.append({ "an": varis, "yon": yon, "mavi": mavi })
+	if mavi:
+		_mavi_varis = varis
+		_mavi_soguma_bitis = _saat + MAVI_SOGUMA
 	if asama == Asama.SALDIRI or asama == Asama.DUYURU:
 		_saldiri_son_varis = maxf(_saldiri_son_varis, varis)
 	olaylar.append({
 		"tur": "uyari", "yon": yon, "sure": sure, "yol": yol, "sapma": sapma, "yalanci": yalanci,
-		"aldatmaca": aldatmaca,
+		"aldatmaca": aldatmaca, "mavi": mavi,
 	})
 	return 0.0
 
@@ -174,20 +189,64 @@ func _isirik_dene(adim: Dictionary, t: float, olaylar: Array) -> float:
 	return 0.0
 
 
+const MAVI_KADEME_ESIKLERI: Array[float] = [0.0, 60.0, 120.0, 180.0]
+
+
+func _mavi_olasilik(t: float) -> float:
+	var idx: int = 0
+	for i in range(1, MAVI_KADEME_ESIKLERI.size()):
+		if t >= MAVI_KADEME_ESIKLERI[i]:
+			idx = i
+	return MAVI_OLASILIK[clampi(idx, 0, MAVI_OLASILIK.size() - 1)]
+
+
 func _serbest_ilerle(delta: float, t: float, olaylar: Array) -> void:
+	if _mavi_ogretici_oynuyor:
+		if mavi_ogretici_bekle.is_valid() and mavi_ogretici_bekle.call():
+			return
+		_mavi_ogretici_oynuyor = false
 	_serbest_kalan -= delta
+	if _mavi_ogretici_bekliyor:
+		if kalan_varis() <= 0.0:
+			_mavi_ogretici_bekliyor = false
+			_mavi_ogretici_oynuyor = true
+			_zorunlu_mavi = true
+			_tekli_sayac = 0.0
+			olaylar.append({ "tur": "mavi_ogretici" })
+		return
 	_tekli_sayac -= delta
-	while _tekli_sayac <= 0.0 and _serbest_kalan > 0.0:
+	while _tekli_sayac <= 0.0 and (_serbest_kalan > 0.0 or _mavi_varis > _saat or _zorunlu_mavi or _bekleyen_tekli_mavi):
 		if _bekleyen_tekli_yon == Yon.YOK:
 			_bekleyen_tekli_yon = Yon.HEPSI[_rng.randi_range(0, 3)]
-			_bekleyen_tekli_yol = Saldiri.hafif_acili(_rng)
-		var gecikme := _uyari_dene(_bekleyen_tekli_yon, 1.0, t, olaylar, _bekleyen_tekli_yol[0], _bekleyen_tekli_yol[1])
+			var mavi_secildi: bool = false
+			if _zorunlu_mavi:
+				_zorunlu_mavi = false
+				mavi_secildi = true
+			elif mavi_ok_acik and _saat >= _mavi_soguma_bitis and _saat >= _mavi_varis:
+				mavi_secildi = _rng.randf() < _mavi_olasilik(t)
+			if mavi_secildi and mavi_ogretici_bekle.is_valid() and mavi_ogretici_bekle.call():
+				_bekleyen_tekli_yon = Yon.YOK
+				_bekleyen_tekli_mavi = false
+				_mavi_ogretici_bekliyor = true
+				if kalan_varis() <= 0.0:
+					_mavi_ogretici_bekliyor = false
+					_mavi_ogretici_oynuyor = true
+					_zorunlu_mavi = true
+					_tekli_sayac = 0.0
+					olaylar.append({ "tur": "mavi_ogretici" })
+				return
+			_bekleyen_tekli_mavi = mavi_secildi
+			_bekleyen_tekli_yol = [OkYolu.DUZ, 0.0] if mavi_secildi else Saldiri.hafif_acili(_rng)
+		var sure_carpani: float = MAVI_SURE_CARPANI if _bekleyen_tekli_mavi else 1.0
+		var gecikme := _uyari_dene(_bekleyen_tekli_yon, sure_carpani, t, olaylar,
+			_bekleyen_tekli_yol[0], _bekleyen_tekli_yol[1], false, false, _bekleyen_tekli_mavi)
 		if gecikme > 0.0:
 			_tekli_sayac = gecikme
 			break
 		_bekleyen_tekli_yon = Yon.YOK
+		_bekleyen_tekli_mavi = false
 		_tekli_sayac += Zorluk.aralik(t)
-	if _serbest_kalan <= 0.0:
+	if _serbest_kalan <= 0.0 and _saat >= _mavi_varis and not _mavi_ogretici_bekliyor and not _mavi_ogretici_oynuyor and not _zorunlu_mavi and not _bekleyen_tekli_mavi:
 		if _bekleyen_tanim.is_empty():
 			var ayna_var := _ayna != null and _ayna.hak_var
 			_bekleyen_tanim = Saldiri.sec(t, aktif_ad, _rng, ayna_var)
@@ -214,6 +273,7 @@ func saldiri_kur(tanim: Dictionary, t: float) -> Array:
 	_duyurulu = tanim.get("duyuru", false)
 	_duyuru_no = 0
 	_bekleyen_tekli_yon = Yon.YOK
+	_bekleyen_tekli_mavi = false
 	_sayac = KART_SURESI + tanim.get("kart_sonrasi", 0.0)
 	asama = Asama.KART
 	return [{ "tur": "kart", "ad": aktif_ad }]

@@ -148,8 +148,9 @@ func test_atis() -> void:
 	_ilerlet(k, 0.01)
 	var bas_olcek: float = k.atis_olcegi()
 	dogrula(bas_olcek > 1.05, "vuruş başında atış ölçeği > 1,05 olmalı, %.3f" % bas_olcek)
-	var vurus: float = 60.0 / Muzik.KAYBETME_TEMPO
-	_ilerlet(k, vurus * 0.5)
+	var vurus: float = k.atis_suresi(Muzik.KAYBETME_TEMPO)
+	dogrula(vurus >= 1.5, "ölüm ekranında kalp atışı sakin ve yavaş (>= 1,5 sn) olmalı, %.2f" % vurus)
+	_ilerlet(k, vurus * 0.65)
 	var orta_olcek: float = k.atis_olcegi()
 	dogrula(orta_olcek < 1.02, "vuruş ortasında atış ölçeği < 1,02 olmalı, %.3f" % orta_olcek)
 	k.free()
@@ -166,4 +167,87 @@ func test_durdurunca_kaybolur() -> void:
 	_ilerlet(k, k.TOPLAM + 0.05)
 	k.durdur()
 	dogrula(not k.calisiyor and not k.gorunur(), "durdur() kırık kalbi gizlemeli")
+	k.free()
+
+
+func test_atis_verilen_tempoya_uyar() -> void:
+	var k = _kur()
+	if k == null:
+		return
+	_ilerlet(k, k.TOPLAM + 0.05)
+	k.atmaya_basla(138.0)
+	var vurus: float = k.atis_suresi(138.0)
+	_ilerlet(k, vurus + 0.005)
+	dogrula(k.atis_olcegi() > 1.05, "138 BPM ölçü başında atış > 1,05 olmalı, %.3f" % k.atis_olcegi())
+	k.free()
+
+
+func test_tamir_evreleri_ve_bitis() -> void:
+	var k = _kur()
+	if k == null:
+		return
+	if not k.has_method("tamir_baslat"):
+		dogrula(false, "Kaybetme.tamir_baslat() yok")
+		k.free()
+		return
+	_ilerlet(k, k.TOPLAM + 0.05)
+	k.atmaya_basla(138.0, Color(1.0, 0.55, 0.1))
+	var birlesti_sayisi := [0]
+	var bitti_sayisi := [0]
+	k.tamir_birlesti.connect(func(): birlesti_sayisi[0] += 1)
+	k.tamir_bitti.connect(func(): bitti_sayisi[0] += 1)
+	k.tamir_baslat()
+	dogrula(k.tamir_calisiyor, "tamir_baslat() sonrası tamir_calisiyor true olmalı")
+	dogrula(is_equal_approx(k.atis_olcegi(), 1.0), "tamir sırasında kalp atışı durmalı")
+	# Evre 1 (titreme): yarımlar hâlâ ayrı.
+	_ilerlet(k, k.TAMIR_TITREME * 0.5)
+	dogrula(is_equal_approx(k.tamir_ayrilma(), 1.0), "titreme evresinde ayrılma 1.0 olmalı, %.3f" % k.tamir_ayrilma())
+	dogrula(birlesti_sayisi[0] == 0 and bitti_sayisi[0] == 0, "titreme evresinde sinyaller henüz yayılmamalı")
+	# Evre 2 (birleşme ortası): yarımlar birbirine yaklaşmalı.
+	_ilerlet(k, k.TAMIR_TITREME * 0.5 + k.TAMIR_BIRLESME * 0.5)
+	var orta: float = k.tamir_ayrilma()
+	dogrula(orta > 0.05 and orta < 0.95, "birleşme ortasında ayrılma 0..1 arasında olmalı, %.3f" % orta)
+	# Evre 3 (birleşme anı sonrası parlama): yarımlar tamamen birleşmiş, hafif sarsıntı var.
+	_ilerlet(k, k.TAMIR_BIRLESME * 0.5 + 0.03)
+	dogrula(is_equal_approx(k.tamir_ayrilma(), 0.0), "parlama evresinde ayrılma 0.0 olmalı, %.3f" % k.tamir_ayrilma())
+	dogrula(k.tamir_calisiyor, "parlama sürerken tamir_calisiyor true kalmalı")
+	dogrula(birlesti_sayisi[0] == 1 and bitti_sayisi[0] == 0, "birleşme anında tamir_birlesti bir kez yayılmalı")
+	dogrula(k.donusum().origin.length() > 0.0, "birleşme anında kısa mikro sarsıntı olmalı")
+	# Bitiş: tamir biter, kırılma ve tamir temizlenir.
+	_ilerlet(k, k.TAMIR_PARLAMA + 0.05)
+	dogrula(not k.tamir_calisiyor, "TAMIR_TOPLAM sonrası tamir_calisiyor false olmalı")
+	dogrula(not k.kalp_kirildi, "tamir bitince kalp_kirildi false olmalı")
+	dogrula(not k.gorunur(), "tamir bitince gorunur() false olmalı")
+	dogrula(birlesti_sayisi[0] == 1 and bitti_sayisi[0] == 1, "tamir bitince tamir_bitti bir kez yayılmalı")
+	k.free()
+
+
+func test_tamir_durdurunca_temizlenir() -> void:
+	var k = _kur()
+	if k == null:
+		return
+	if not k.has_method("tamir_baslat"):
+		dogrula(false, "Kaybetme.tamir_baslat() yok")
+		k.free()
+		return
+	_ilerlet(k, k.TOPLAM + 0.05)
+	k.tamir_baslat()
+	_ilerlet(k, 0.2)
+	k.durdur()
+	dogrula(not k.tamir_calisiyor and not k.kalp_kirildi and not k.gorunur(),
+		"durdur() tamir durumunu tamamen sıfırlamalı")
+	dogrula(k.donusum() == Transform2D.IDENTITY, "durdur() sonrası dönüşüm birim olmalı")
+	k.free()
+
+
+func test_hale_rengi_ayarlanir() -> void:
+	var k = _kur()
+	if k == null:
+		return
+	_ilerlet(k, k.TOPLAM + 0.05)
+	var altin := Color(1.0, 0.85, 0.2, 1.0)
+	k.atmaya_basla(132.0, altin)
+	dogrula(k.hale_rengi == altin, "hale_rengi atmaya_basla ile ayarlanmalı")
+	k.durdur()
+	dogrula(is_equal_approx(k.hale_rengi.a, 0.0), "durdur() sonrası hale_rengi sıfırlanmalı")
 	k.free()

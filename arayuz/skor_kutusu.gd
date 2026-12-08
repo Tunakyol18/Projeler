@@ -1,31 +1,26 @@
 class_name SkorKutusu
 extends Control
 
-# Sol üstteki skor kutusu (PLAN.md §19.5): yatay, üçe bölünmüş — üst satırda solda rekor (mavi),
-# sağda skor (beyaz; kullanıcı, 2026-12-07), alt satırda hız oku. Bölümde rekor ve skor yerinde
-# "–" (PLAN.md §20).
-# İç düzen 100×34 birimlik kutuya göre (taslak: build/ses_deneme/yerlesim2.html).
+# Sol üstteki skor kutusu: yatay, ikiye bölünmüş — solda rekor (mavi), sağda skor (beyaz).
+# Hız oku görsel olarak gizlidir (kod ve kademe sesi saklanır). Bölümde rekor ve skor yerinde "–".
+# İç düzen 100×30 birimlik kutuya göre.
 
 const BIRIM_EN := 100.0
-const KOSE := 6.0
+const KOSE := 7.0
 const CERCEVE_ALFA := 0.55
 const CERCEVE_KALINLIK := 1.1
-const DOLGU_ALFA := 0.35
-const AYRAC_ALFA := 0.3
-const AYRAC_KALINLIK := 0.6
-const YATAY_AYRAC := [Vector2(8, 19), Vector2(92, 19)]
-const DIKEY_AYRAC := [Vector2(50, 4.5), Vector2(50, 15.5)]
-const UST_SATIR_Y := 3.0
-const UST_SATIR_BOY := 15.0
-const YAZI_BOYU := 11.0         # Birim (kutu eni 100).
-const BOS := "–"               # Bölümde rekor ve skor yerine.
-const OK_ALANI := Rect2(22, 20, 56, 13.5)
+const DOLGU_ALFA := 0.38
+const AYRAC_ALFA := 0.32
+const AYRAC_KALINLIK := 0.7
+const DIKEY_AYRAC := [Vector2(50.0, 5.5), Vector2(50.0, 24.5)]
+const YAZI_BOYU := 17.5          # Birim (kutu eni 100).
+const BOS := "–"                 # Bölümde rekor ve skor yerine.
 const PARLAMA_SURESI := 0.4
-const PARLAMA_GUCU := 1.9       # Rekor geçilince rekor yazısının ilk parlaklığı.
+const PARLAMA_GUCU := 1.9        # Rekor geçilince rekor yazısının ilk parlaklığı.
 
 var skor_etiketi := Label.new()
 var rekor_etiketi := Label.new()
-var hiz_oku := HizOku.new()  # Alt satırdaki hız oku; OK_ALANI'na yerleşir.
+var hiz_oku := HizOku.new()  # Görsel olarak gizli; kademe hesabı ve kademe sesi için saklanır.
 var bolumde := false
 
 var _rekor_gecildi := false
@@ -40,6 +35,8 @@ func _init() -> void:
 		etiket.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		etiket.clip_text = true
 		add_child(etiket)
+	hiz_oku.visible = false
+	hiz_oku.set_process(false)
 	add_child(hiz_oku)
 	skor_etiketi.text = "0"
 	rekor_etiketi.text = "0"
@@ -85,7 +82,6 @@ func stil_uygula() -> void:
 	var k := _birim()
 	ArayuzStil.yazi(skor_etiketi, maxi(int(YAZI_BOYU * k), 8), true, "yazi")
 	ArayuzStil.yazi(rekor_etiketi, maxi(int(YAZI_BOYU * k), 8), true, "rekor")
-	hiz_oku.queue_redraw()
 	queue_redraw()
 
 
@@ -106,15 +102,11 @@ func _birim() -> float:
 
 
 func _yerlestir() -> void:
-	var k := _birim()
-	var y := UST_SATIR_Y * k
-	var boy := UST_SATIR_BOY * k
-	rekor_etiketi.position = Vector2(0.0, y)
-	rekor_etiketi.size = Vector2(BIRIM_EN * k / 2.0, boy)
-	skor_etiketi.position = Vector2(BIRIM_EN * k / 2.0, y)
-	skor_etiketi.size = Vector2(BIRIM_EN * k / 2.0, boy)
-	hiz_oku.position = OK_ALANI.position * k
-	hiz_oku.size = OK_ALANI.size * k
+	var yari_en: float = size.x * 0.5
+	rekor_etiketi.position = Vector2.ZERO
+	rekor_etiketi.size = Vector2(yari_en, size.y)
+	skor_etiketi.position = Vector2(yari_en, 0.0)
+	skor_etiketi.size = Vector2(yari_en, size.y)
 	stil_uygula()
 
 
@@ -131,5 +123,4 @@ func _draw() -> void:
 	draw_style_box(kutu, Rect2(Vector2.ZERO, size))
 	var ayrac := Tema.renk("kalkan")
 	ayrac.a = AYRAC_ALFA
-	draw_line(YATAY_AYRAC[0] * k, YATAY_AYRAC[1] * k, ayrac, AYRAC_KALINLIK * k, true)
 	draw_line(DIKEY_AYRAC[0] * k, DIKEY_AYRAC[1] * k, ayrac, AYRAC_KALINLIK * k, true)
