@@ -51,9 +51,11 @@ var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	visible = false
-	_katman = Node2D.new()
-	_katman.name = "HayaletKatman"
-	_katman.modulate.a = HAYALET_ALFA
+	var grup := CanvasGroup.new()
+	grup.name = "HayaletKatman"
+	grup.fit_margin = 36.0
+	grup.self_modulate.a = HAYALET_ALFA
+	_katman = grup
 	add_child(_katman)
 	_halka = Node2D.new()
 	_halka.name = "Halka"
@@ -160,6 +162,8 @@ func ilerle(delta: float, t: float) -> void:
 			Carpisma.Sonuc.BLOK:
 				ok.queue_free()
 				kalkan.parla()
+				if ok.pingpong_ses != "":
+					Ses.an_cal(ok.pingpong_ses)
 				if ok.isirik:
 					_esini_isaretle(ok)
 			Carpisma.Sonuc.KARSI_BLOK:

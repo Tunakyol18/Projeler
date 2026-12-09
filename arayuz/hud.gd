@@ -6,6 +6,7 @@ extends Control
 # içindeki) boyutuna göre; boyut değişince yeniden yerleşir.
 
 signal duraklat_istendi
+signal kademe_atla_istendi
 
 # Saldırı adı süreleri SaldiriDuyurusu sabitleriyle aynı tutulur.
 const AD_GELIS := SaldiriDuyurusu.GELIS
@@ -44,6 +45,7 @@ var saldiri_adi: Label:
 	get:
 		return saldiri_duyurusu.etiket if saldiri_duyurusu != null else null
 var mavi_bildirim: Control
+var kademe_atla_butonu: Button
 var _tanitim_tween: Tween
 var _tanitim_baslik_boyu := 0
 var _tanitim_aciklama_boyu := 0
@@ -52,6 +54,9 @@ var _sira_yazi_boyu := 0
 var _mavi_bildirim_adet: int = 0
 var _mavi_bildirim_sure: float = 0.0
 var _mavi_bildirim_t: float = 0.0
+var _kademe_atla_maliyet: int = 0
+var _kademe_atla_istenen: bool = false
+var _kademe_atla_yazi_boyu: int = 24
 var _son_hud_ekran: Vector2 = Vector2.ZERO
 var _son_hud: Dictionary = {}
 
@@ -71,6 +76,15 @@ func _ready() -> void:
 	mavi_bildirim.visible = false
 	mavi_bildirim.draw.connect(_mavi_bildirim_ciz)
 	add_child(mavi_bildirim)
+	kademe_atla_butonu = Button.new()
+	kademe_atla_butonu.name = "KademeAtlaButonu"
+	kademe_atla_butonu.focus_mode = Control.FOCUS_NONE
+	kademe_atla_butonu.text = ""
+	kademe_atla_butonu.visible = false
+	kademe_atla_butonu.pressed.connect(kademe_atla_istendi.emit)
+	kademe_atla_butonu.draw.connect(_kademe_atla_ciz)
+	add_child(kademe_atla_butonu)
+	_kademe_atla_stili()
 	set_process(false)
 	duraklat_butonu.pressed.connect(duraklat_istendi.emit)
 	resized.connect(func(): yerlesimi_uygula(size))
@@ -87,6 +101,9 @@ func stil_uygula() -> void:
 	yetenekler.queue_redraw()
 	if mavi_bildirim != null:
 		mavi_bildirim.queue_redraw()
+	_kademe_atla_stili()
+	if kademe_atla_butonu != null:
+		kademe_atla_butonu.queue_redraw()
 
 
 # Göstergeleri ekrana yerleştirir (ekran = HUD'un boyutu).
@@ -124,6 +141,7 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	sira_sende.size = Vector2(ekran.x, sira_h)
 	sira_sende.pivot_offset = sira_sende.size * 0.5
 	_mavi_bildirim_yerlestir()
+	_kademe_atla_yerlestir()
 
 
 func _tanitimi_yerlestir(ekran: Vector2, kenar: float, s: float) -> void:
@@ -159,6 +177,9 @@ func bolumde_goster() -> void:
 func duraklat_butonu_goster(goster: bool) -> void:
 	duraklat_butonu.visible = goster
 	yetenekler.visible = goster
+	if kademe_atla_butonu != null:
+		kademe_atla_butonu.visible = goster and _kademe_atla_istenen
+	_process_guncelle()
 
 
 # Sol alttaki yetenekler: ayna "hazir"/"acik"/"yok", açıkken kalan süre oranı, halka var mı.
@@ -189,6 +210,7 @@ func temizle() -> void:
 	tanitim_gizle()
 	sira_sende_gizle()
 	_mavi_bildirim_gizle()
+	kademe_atla_gizle()
 
 
 # Mavi ok toplandığında skor kutusunun altında +1 ve çapraz büyülü mavi ok gösterir, sonra yavaşça solar.
@@ -200,7 +222,7 @@ func mavi_ok_kazanildi() -> void:
 	mavi_bildirim.visible = true
 	_mavi_bildirim_yerlestir()
 	mavi_bildirim.queue_redraw()
-	set_process(true)
+	_process_guncelle()
 
 
 func _mavi_bildirim_gizle() -> void:
@@ -208,7 +230,119 @@ func _mavi_bildirim_gizle() -> void:
 	_mavi_bildirim_sure = 0.0
 	if mavi_bildirim != null:
 		mavi_bildirim.visible = false
-	set_process(false)
+	_process_guncelle()
+
+
+func kademe_atla_goster(maliyet: int) -> void:
+	if kademe_atla_butonu == null or maliyet <= 0:
+		kademe_atla_gizle()
+		return
+	_kademe_atla_maliyet = maliyet
+	_kademe_atla_istenen = true
+	kademe_atla_butonu.visible = duraklat_butonu == null or duraklat_butonu.visible
+	_kademe_atla_yerlestir()
+	kademe_atla_butonu.queue_redraw()
+	_process_guncelle()
+
+
+func kademe_atla_gizle() -> void:
+	_kademe_atla_maliyet = 0
+	_kademe_atla_istenen = false
+	if kademe_atla_butonu != null:
+		kademe_atla_butonu.visible = false
+	_process_guncelle()
+
+
+func _process_guncelle() -> void:
+	var mavi_acik: bool = mavi_bildirim != null and mavi_bildirim.visible
+	var atla_acik: bool = kademe_atla_butonu != null and kademe_atla_butonu.visible
+	set_process(mavi_acik or atla_acik)
+
+
+func _kademe_atla_stili() -> void:
+	if kademe_atla_butonu == null:
+		return
+	ArayuzStil.buton(kademe_atla_butonu, _kademe_atla_yazi_boyu)
+	var ana: Color = Tema.renk("mavi_ok")
+	var parilti: Color = Tema.renk("mavi_ok_parilti")
+	var cekirdek: Color = Tema.renk("mavi_ok_cekirdek")
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = ana.lerp(parilti, 0.35)
+	normal.bg_color.a = 0.88
+	normal.border_color = cekirdek
+	normal.set_border_width_all(2)
+	normal.set_corner_radius_all(14)
+	var basili: StyleBoxFlat = normal.duplicate()
+	basili.bg_color = parilti.lerp(ana, 0.35)
+	basili.bg_color.a = 0.96
+	kademe_atla_butonu.add_theme_stylebox_override("normal", normal)
+	kademe_atla_butonu.add_theme_stylebox_override("hover", normal)
+	kademe_atla_butonu.add_theme_stylebox_override("pressed", basili)
+
+
+func _kademe_atla_yerlestir() -> void:
+	if kademe_atla_butonu == null or _son_hud.is_empty():
+		return
+	var ekran: Vector2 = _son_hud_ekran
+	var s: float = minf(ekran.x, ekran.y)
+	var kenar: float = Yerlesim.HUD_KENAR * s
+	var telefon: bool = bool(_son_hud.get("telefon", false))
+	var alt: float = kenar + (Yerlesim.TELEFON_ALT * s if telefon else 0.0)
+	var yetenek: Rect2 = _son_hud["yetenek"]
+	var yatay: bool = ekran.x >= ekran.y
+	var en: float
+	var boy: float
+	var konum: Vector2
+	if yatay:
+		en = clampf(0.36 * s, 180.0, minf(ekran.x * 0.32, ekran.x - 2.0 * kenar))
+		boy = maxf(0.095 * s, 44.0)
+		konum = Vector2(ekran.x - kenar - en, ekran.y - alt - boy)
+	else:
+		en = clampf(0.56 * s, 180.0, ekran.x - 2.0 * kenar)
+		boy = maxf(0.105 * s, 44.0)
+		var arena_alt: float = ekran.y * 0.5 + Arena.DOGMA_ORANI * s
+		var ust_sinir: float = arena_alt + 0.03 * s
+		var alt_sinir: float = minf(yetenek.position.y - 0.025 * s, ekran.y - alt)
+		var y: float = ust_sinir + maxf((alt_sinir - ust_sinir - boy) * 0.5, 0.0)
+		konum = Vector2((ekran.x - en) * 0.5, y)
+	kademe_atla_butonu.position = konum
+	kademe_atla_butonu.size = Vector2(en, boy)
+	_kademe_atla_yazi_boyu = maxi(roundi(boy * 0.38), 14)
+	_kademe_atla_stili()
+
+
+func _kademe_atla_ciz() -> void:
+	if kademe_atla_butonu == null or not kademe_atla_butonu.visible or _kademe_atla_maliyet <= 0:
+		return
+	var b_boy: Vector2 = kademe_atla_butonu.size
+	if b_boy.x <= 4.0 or b_boy.y <= 4.0:
+		return
+	var font: Font = ArayuzStil.BASLIK_FONTU
+	var yazi_boy: int = maxi(roundi(b_boy.y * 0.38), 13)
+	var sol_metin: String = tr("KADEME_ATLA")
+	var sag_metin: String = "×%d" % _kademe_atla_maliyet
+	var sol_olcu: Vector2 = font.get_string_size(sol_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy)
+	var sag_olcu: Vector2 = font.get_string_size(sag_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy)
+	var ikon_boy: float = minf(b_boy.y * 0.56, float(yazi_boy) * 1.45)
+	var ara: float = maxf(b_boy.y * 0.14, 5.0)
+	var toplam_en: float = sol_olcu.x + ara + ikon_boy + ara * 0.45 + sag_olcu.x
+	var max_en: float = maxf(b_boy.x - 24.0, 40.0)
+	if toplam_en > max_en and toplam_en > 0.0:
+		var olcek: float = max_en / toplam_en
+		yazi_boy = maxi(roundi(float(yazi_boy) * olcek), 11)
+		sol_olcu = font.get_string_size(sol_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy)
+		sag_olcu = font.get_string_size(sag_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy)
+		ikon_boy *= olcek
+		ara *= olcek
+		toplam_en = sol_olcu.x + ara + ikon_boy + ara * 0.45 + sag_olcu.x
+	var bas_x: float = (b_boy.x - toplam_en) * 0.5
+	var cy: float = b_boy.y * 0.5
+	var baseline_y: float = cy + font.get_ascent(yazi_boy) * 0.36
+	kademe_atla_butonu.draw_string(font, Vector2(bas_x, baseline_y), sol_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy, Tema.renk("yazi"))
+	var ikon_x: float = bas_x + sol_olcu.x + ara + ikon_boy * 0.5
+	MaviOkCizim.ikon_ciz(kademe_atla_butonu, Vector2(ikon_x, cy), ikon_boy, _mavi_bildirim_t, 1.0)
+	var sag_x: float = ikon_x + ikon_boy * 0.5 + ara * 0.45
+	kademe_atla_butonu.draw_string(font, Vector2(sag_x, baseline_y), sag_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy, Tema.renk("mavi_ok_cekirdek"))
 
 
 func _mavi_bildirim_yerlestir() -> void:
@@ -227,15 +361,16 @@ func _mavi_bildirim_yerlestir() -> void:
 
 
 func _process(delta: float) -> void:
-	if mavi_bildirim == null or not mavi_bildirim.visible:
-		set_process(false)
-		return
-	_mavi_bildirim_sure += delta
 	_mavi_bildirim_t += delta
-	if _mavi_bildirim_sure >= MAVI_TOPLAM:
-		_mavi_bildirim_gizle()
-		return
-	mavi_bildirim.queue_redraw()
+	if mavi_bildirim != null and mavi_bildirim.visible:
+		_mavi_bildirim_sure += delta
+		if _mavi_bildirim_sure >= MAVI_TOPLAM:
+			_mavi_bildirim_gizle()
+		else:
+			mavi_bildirim.queue_redraw()
+	if kademe_atla_butonu != null and kademe_atla_butonu.visible:
+		kademe_atla_butonu.queue_redraw()
+	_process_guncelle()
 
 
 func _mavi_bildirim_ciz() -> void:

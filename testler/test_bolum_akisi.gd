@@ -52,7 +52,7 @@ func test_ilk_olay_kademe() -> void:
 	if olaylar.size() > 0:
 		dogrula(olaylar[0]["tur"] == "kademe" and olaylar[0]["kademe"] == 2 and olaylar[0]["hak"] == false,
 			"ilk olay {kademe 2, hak yok} olmalı, %s geldi" % olaylar[0])
-	dogrula(is_equal_approx(bolum.hiz_saniyesi(), 120.0), "3. kademenin hızı 120. saniyeninki olmalı")
+	dogrula(is_equal_approx(bolum.hiz_saniyesi(), 100.0), "3. kademenin hızı 100. saniyeninki olmalı")
 
 
 func test_olay_sirasi() -> void:

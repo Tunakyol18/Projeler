@@ -14,6 +14,8 @@ config/name="TheShield"
 run/main_scene="res://sahneler/oyun.tscn"
 run/max_fps=60
 config/features=PackedStringArray("4.7", "GL Compatibility")
+boot_splash/bg_color=Color(0.0588235, 0.0627451, 0.141176, 1)
+boot_splash/show_image=false
 config/icon="res://ikon.svg"
 
 [autoload]

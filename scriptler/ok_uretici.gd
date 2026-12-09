@@ -72,7 +72,7 @@ func ilerle(delta: float, t: float) -> void:
 					"yol": olay.get("yol", OkYolu.DUZ), "sapma": olay.get("sapma", 0.0),
 					"yalanci": olay.get("yalanci", false), "aldatmaca": olay.get("aldatmaca", false),
 					"isirik": olay.get("isirik", false), "cift": olay.get("cift", -1),
-					"mavi": olay.get("mavi", false),
+					"mavi": olay.get("mavi", false), "pingpong_ses": String(olay.get("pingpong_ses", "")),
 				})
 				cizim_gerekli = true
 			"mavi_ogretici":
@@ -103,6 +103,7 @@ func _ok_olustur(uyari: Dictionary, gecen_sure: float) -> void:
 	ok.isirik = uyari["isirik"]
 	ok.cift = uyari["cift"]
 	ok.mavi = bool(uyari.get("mavi", false))
+	ok.pingpong_ses = String(uyari.get("pingpong_ses", ""))
 	ok.varis_suresi = uyari["varis"]
 	ok.ilerle(gecen_sure)
 	ok_dogdu.emit(ok)

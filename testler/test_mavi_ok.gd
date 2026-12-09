@@ -458,3 +458,57 @@ func test_ana_menu_rekor_dikey_ortali() -> void:
 		"alt butonlar arenanın altında ve ekran içinde olmalı: %.1f..%.1f" % [m.kose.position.y, m.kose.position.y + m.kose.size.y])
 	m.free()
 
+
+func test_kademe_atla_maliyeti() -> void:
+	var oyun_betik: Script = load("res://scriptler/oyun.gd")
+	if not oyun_betik.has_method("kademe_atla_maliyeti"):
+		dogrula(false, "Oyun.kademe_atla_maliyeti() yok")
+		return
+	dogrula(oyun_betik.kademe_atla_maliyeti(1) == 1, "1. kademeden atlama maliyeti 1 olmalı")
+	dogrula(oyun_betik.kademe_atla_maliyeti(2) == 2, "2. kademeden atlama maliyeti 2 olmalı")
+	dogrula(oyun_betik.kademe_atla_maliyeti(3) == 0, "3. kademeden atlama olmamalı (0)")
+	dogrula(oyun_betik.kademe_atla_maliyeti(4) == 0, "4. kademeden atlama olmamalı (0)")
+
+
+func test_hud_kademe_atla_butonu_yerlesim_ve_sinyal() -> void:
+	var ekran_dikey := Vector2(720.0, 1600.0)
+	var hud := _hud_kur(ekran_dikey)
+	if not ("kademe_atla_butonu" in hud) or not hud.has_method("kademe_atla_goster"):
+		dogrula(false, "Hud.kademe_atla_butonu veya kademe_atla_goster() yok")
+		hud.free()
+		return
+	dogrula(not hud.kademe_atla_butonu.visible, "kademe atla butonu varsayılan gizli olmalı")
+	var tiklandi := [false]
+	hud.kademe_atla_istendi.connect(func(): tiklandi[0] = true)
+	hud.kademe_atla_goster(1)
+	dogrula(hud.kademe_atla_butonu.visible, "kademe_atla_goster(1) butonu görünür yapmalı")
+	hud.kademe_atla_butonu.pressed.emit()
+	dogrula(tiklandi[0], "buton basılınca kademe_atla_istendi sinyali yayılmalı")
+
+	# Dikey telefon yerleşimi: doğma çemberinin altında, yeteneklerle ve ekran sınırlarıyla çakışmamalı.
+	var r_dikey := Rect2(hud.kademe_atla_butonu.position, hud.kademe_atla_butonu.size)
+	var arena_dikey_alt: float = ekran_dikey.y * 0.5 + Arena.DOGMA_ORANI * minf(ekran_dikey.x, ekran_dikey.y)
+	var yetenek_dikey := Rect2(hud.yetenekler.position, hud.yetenekler.size)
+	dogrula(r_dikey.position.y >= arena_dikey_alt - 1.0,
+		"dikeyde kademe atla butonu doğma çemberinin altında olmalı: %.1f vs %.1f" % [r_dikey.position.y, arena_dikey_alt])
+	dogrula(not r_dikey.intersects(yetenek_dikey), "dikeyde kademe atla butonu yeteneklerle çakışmamalı")
+	dogrula(r_dikey.end.x <= ekran_dikey.x + 1.0 and r_dikey.end.y <= ekran_dikey.y + 1.0,
+		"dikeyde kademe atla butonu ekran içinde kalmalı")
+
+	# Yatay tablet yerleşimi: sağ altta, doğma çemberi dışına taşmalı ve diğer öğelerle çakışmamalı.
+	var ekran_yatay := Vector2(1280.0, 800.0)
+	hud.yerlesimi_uygula(ekran_yatay)
+	var r_yatay := Rect2(hud.kademe_atla_butonu.position, hud.kademe_atla_butonu.size)
+	var merkez_y := ekran_yatay * 0.5
+	var yaricap_y: float = Arena.DOGMA_ORANI * minf(ekran_yatay.x, ekran_yatay.y)
+	dogrula(r_yatay.position.distance_to(merkez_y) >= yaricap_y,
+		"yatayda kademe atla butonu doğma çemberi dışında kalmalı")
+	dogrula(not r_yatay.intersects(Rect2(hud.duraklat_butonu.position, hud.duraklat_butonu.size)),
+		"yatayda kademe atla butonu duraklat ile çakışmamalı")
+	dogrula(not r_yatay.intersects(Rect2(hud.yetenekler.position, hud.yetenekler.size)),
+		"yatayda kademe atla butonu yeteneklerle çakışmamalı")
+
+	hud.temizle()
+	dogrula(not hud.kademe_atla_butonu.visible, "hud.temizle() kademe atla butonunu gizlemeli")
+	hud.free()
+

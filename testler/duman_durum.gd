@@ -100,6 +100,9 @@ func _calistir() -> void:
 	await _ucretsiz_devam_kalp_tamiri_ve_hayal_kirikligi()
 	_mavi_ok_toplama_ve_blok()
 	_mavi_ok_devam_rekor_ve_ucretsiz_tepki()
+	_pingpong_blok_sesi_duyuru_ile_ayni()
+	_kademe_atlama_butonu_akisi()
+	_skinler_ekrani_ve_secim()
 	await _hayalet_ilk_saldirida()
 	await _hayalet_bitince_sira_sende()
 	_hayalette_girdi_kapali()
@@ -108,6 +111,7 @@ func _calistir() -> void:
 	await _ogretici_alan_bos()
 	await _tanitim_karti()
 	await _halka_ogreticisi()
+	await _halka_ve_kiskac_hologrami_karismaz()
 	_halka_kirildiysa_ogretici_yok()
 	_ogretici_bir_kez()
 	_ogretici_bolumde_yok()
@@ -708,11 +712,14 @@ func _dikeyde_eski_duzen() -> void:
 	sahne.ana_menu.yerlesimi_uygula(dikey)
 	await process_frame  # Konteyner dizilimi bir kare sonra oturur.
 	_dogrula(not sahne.ana_menu.sutun.visible, "dikeyde menü sütunu görünmemeli")
-	for buton: Button in [sahne.ana_menu.bolumler_butonu, sahne.ana_menu.ayarlar_butonu]:
+	var kose_kutu: Rect2 = sahne.ana_menu.kose.get_global_rect()
+	_dogrula(absf(kose_kutu.get_center().x - dikey.x * 0.5) <= 2.5 and kose_kutu.position.y > dikey.y * 0.72 and kose_kutu.end.y <= dikey.y,
+		"dikeyde menü butonları orta altta olmalı, %s" % kose_kutu)
+	for buton: Button in [sahne.ana_menu.bolumler_butonu, sahne.ana_menu.skinler_butonu, sahne.ana_menu.ayarlar_butonu]:
 		var kutu := buton.get_global_rect()
 		_dogrula(buton.is_visible_in_tree(), "dikeyde %s görünmeli" % buton.name)
-		_dogrula(absf(kutu.get_center().x - dikey.x * 0.5) <= 2.5 and kutu.position.y > dikey.y * 0.72 and kutu.end.y <= dikey.y,
-			"dikeyde %s orta altta olmalı, %s" % [buton.name, kutu])
+		_dogrula(kutu.position.y > dikey.y * 0.72 and kutu.end.y <= dikey.y and kutu.position.x >= 0.0 and kutu.end.x <= dikey.x,
+			"dikeyde %s alt alanda ve ekran içinde olmalı, %s" % [buton.name, kutu])
 	_dogrula(not sahne.ana_menu.ipucu.visible, "dikeyde kaydırma ipucu gizli olmalı")
 	sahne.ana_menu.yerlesimi_uygula(sahne.get_viewport_rect().size)
 	_dogrula(sahne.ana_menu.sutun.visible and sahne.ana_menu.oyna_butonu.is_visible_in_tree(), "yataya dönünce sütun geri gelmeli")
@@ -1150,15 +1157,15 @@ func _bolumde_kutu_tire() -> void:
 	_dogrula(not kutu.bolumde and kutu.skor_etiketi.visible, "ana oyunda kutu skoru göstermeli")
 
 
-# Hız oku (PLAN.md §19.5): ana oyunda 60. sn'de 2. kademe ve kademe sesi.
+# Hız oku (PLAN.md §19.5): ana oyunda 40. sn'de 2. kademe ve kademe sesi.
 func _ana_oyunda_60_snde_kademe_2() -> void:
-	sahne.oyunu_baslat(59.5)
+	sahne.oyunu_baslat(39.5)
 	var ok = sahne.hud.skor_kutusu.hiz_oku
 	_dogrula(not ok.visible, "hız oku ekranda görünmemeli")
-	_dogrula(ok.kademe == 1, "59,5. sn'de 1. kademe olmalı, %d" % ok.kademe)
+	_dogrula(ok.kademe == 1, "39,5. sn'de 1. kademe olmalı, %d" % ok.kademe)
 	sesler.clear()
 	await create_timer(0.7).timeout
-	_dogrula(ok.kademe == 2, "60. sn geçince 2. kademe olmalı, %d" % ok.kademe)
+	_dogrula(ok.kademe == 2, "40. sn geçince 2. kademe olmalı, %d" % ok.kademe)
 	_dogrula(sesler.any(func(ad: String): return ad.begins_with("kademe_")), "kademe atlayınca kademe sesi çalmalı: %s" % [sesler])
 	var ses = root.get_node("Ses")
 	_dogrula(ses.kademe == 2 and ses.pad_dosyasi().ends_with("_2.ogg"),
@@ -1204,8 +1211,8 @@ func _hayalet_ilk_saldirida() -> void:
 	_dogrula(sahne.ogretici.asama == Ogretici.Asama.GOSTERIM, "tanıtım bitince GOSTERIM aşamasına geçmeli, %d" % sahne.ogretici.asama)
 	_dogrula(is_equal_approx(sahne.ogretici.hiz_carpani(), 0.0), "gösterimde hız çarpanı 0 olmalı")
 	_dogrula(sahne.hayalet.visible, "gösterimde hayalet görünür olmalı")
-	_dogrula(sahne.hayalet.get("_katman") != null and is_equal_approx(sahne.hayalet._katman.modulate.a, sahne.hayalet.HAYALET_ALFA),
-		"hayalet katmanı 0,5 saydam olmalı")
+	_dogrula(sahne.hayalet.get("_katman") != null and sahne.hayalet._katman is CanvasGroup and is_equal_approx(sahne.hayalet._katman.self_modulate.a, sahne.hayalet.HAYALET_ALFA),
+		"hayalet katmanı CanvasGroup olmalı ve 0,5 saydam birleştirme yapmalı")
 	_dogrula(is_equal_approx(sahne.hayalet.modulate.a, 1.0), "dokunuşların tam parlak olması için hayalet kök alfası 1 olmalı")
 	_dogrula(not sahne.kalkan.visible, "gösterimde gerçek kalkan gizli olmalı")
 	_dogrula(sahne.oklar.modulate.a < 0.5, "gösterimde gerçek oklar soluk olmalı, %.2f" % sahne.oklar.modulate.a)
@@ -1426,6 +1433,36 @@ func _halka_ogreticisi() -> void:
 	_dogrula(not sahne.ogretici.aktif(), "HALKA öğreticisi bitip YOK aşamasına dönmeli")
 	_dogrula(kayit.ogretici_gorulmus("HALKA"), "tamamlanan HALKA öğreticisi kaydedilmeli")
 	_dogrula(not kayit.ogretici_gorulmus("YAGMUR"), "HALKA sırasında alttaki saldırı henüz öğretilmiş sayılmamalı")
+	sahne.ana_menuye_don()
+	kayit.ogretilen.assign(yedek)
+
+
+func _halka_ve_kiskac_hologrami_karismaz() -> void:
+	var yedek: Array[String] = kayit.ogretilen.duplicate()
+	kayit.ogretilen.assign([])
+	sahne.oyunu_baslat()
+	sahne.cifte.hak_ver()
+	sahne._halkayi_goster()
+	sahne.uretici.saldiri_basladi.emit("KISKAC")
+	_dogrula(sahne.ogretici.asama == Ogretici.Asama.TANITIM and sahne.ogretici.ad == "KISKAC",
+		"halka varken KISKAC ilk kez gelirse KISKAC öğreticisi öncelikli olmalı (ad=%s)" % sahne.ogretici.ad)
+	Engine.time_scale = 4.0
+	var kare := 0
+	var gosterimde_halka_gizli := false
+	while sahne.ogretici.aktif() and kare < 1500:
+		await process_frame
+		kare += 1
+		if sahne.ogretici.asama == Ogretici.Asama.GOSTERIM and sahne.arena_cizim.halka_gizli:
+			gosterimde_halka_gizli = true
+	Engine.time_scale = 1.0
+	_dogrula(gosterimde_halka_gizli, "KISKAC hologram gösterimi sırasında oyuncunun gerçek tam kalkan halkası gizlenmeli")
+	_dogrula(not sahne.arena_cizim.halka_gizli, "hologram bitince gerçek tam kalkan halkası yeniden görünmeli")
+	_dogrula(kayit.ogretici_gorulmus("KISKAC") and not kayit.ogretici_gorulmus("HALKA"),
+		"KISKAC tamamlanmalı, HALKA sonraki karta ertelenmeli")
+	# Sonraki saldırıda HALKA öğreticisi temiz biçimde başlamalı.
+	sahne.uretici.saldiri_basladi.emit("YAGMUR")
+	_dogrula(sahne.ogretici.asama == Ogretici.Asama.TANITIM and sahne.ogretici.ad == "HALKA",
+		"KISKAC sonrası sonraki kartta HALKA öğreticisi başlamalı (ad=%s)" % sahne.ogretici.ad)
 	sahne.ana_menuye_don()
 	kayit.ogretilen.assign(yedek)
 
@@ -1807,4 +1844,132 @@ func _mavi_ok_devam_rekor_ve_ucretsiz_tepki() -> void:
 
 	kayit.rekor = eski_rekor
 	kayit.mavi_ok = eski_mavi
+	sahne.ana_menuye_don()
+
+
+func _pingpong_blok_sesi_duyuru_ile_ayni() -> void:
+	sahne.oyunu_baslat()
+	sahne.uretici.durdur()
+	sahne.kalkan.cevir(Yon.SAG)
+	var ok_betik: Script = load("res://scriptler/ok.gd")
+	var ok_ping: Node2D = ok_betik.new()
+	if not ("pingpong_ses" in ok_ping):
+		_dogrula(false, "Ok.pingpong_ses alanı yok")
+		ok_ping.free()
+		sahne.ana_menuye_don()
+		return
+	ok_ping.yon = Yon.SAG
+	ok_ping.oran = Arena.KALKAN_VARIS_ORANI * 0.9
+	ok_ping.varis_suresi = 1.6
+	ok_ping.pingpong_ses = "ping"
+	sahne.oklar.add_child(ok_ping)
+	sesler.clear()
+	sahne._process(0.016)
+	_dogrula(sesler.any(func(ad: String): return ad.begins_with("ping_")),
+		"Ping-Pong 'ping' oku bloklanınca ping sesi çalmalı: %s" % [sesler])
+
+	sahne.kalkan.cevir(Yon.SOL)
+	var ok_pong: Node2D = ok_betik.new()
+	ok_pong.yon = Yon.SOL
+	ok_pong.oran = Arena.KALKAN_VARIS_ORANI * 0.9
+	ok_pong.varis_suresi = 1.6
+	ok_pong.pingpong_ses = "pong"
+	sahne.oklar.add_child(ok_pong)
+	sesler.clear()
+	sahne._process(0.016)
+	_dogrula(sesler.any(func(ad: String): return ad.begins_with("pong_")),
+		"Ping-Pong 'pong' oku bloklanınca pong sesi çalmalı: %s" % [sesler])
+	sahne.ana_menuye_don()
+
+
+func _kademe_atlama_butonu_akisi() -> void:
+	var eski_mavi: int = kayit.mavi_ok
+	if not ("kademe_atla_butonu" in sahne.hud):
+		_dogrula(false, "Hud.kademe_atla_butonu yok")
+		return
+
+	# 1. Mavi ok yokken buton gizli.
+	kayit.mavi_ok = 0
+	sahne.oyunu_baslat()
+	_dogrula(not sahne.hud.kademe_atla_butonu.visible, "mavi ok 0 iken kademe atla butonu gizli olmalı")
+
+	# 2. 3 mavi ok varken: 1. kademe -> 1 okla 2. kademe, 2. kademe -> 2 okla 3. kademe, sonra gizlenir.
+	kayit.mavi_ok = 3
+	sahne.oyunu_baslat()
+	_dogrula(sahne.hud.kademe_atla_butonu.visible, "oyun başında 3 mavi okla kademe atla butonu görünmeli")
+	sahne.hud.kademe_atla_istendi.emit()
+	_dogrula(kayit.mavi_ok == 2, "1. kademe atlayınca 1 mavi ok harcanmalı, kalan %d" % kayit.mavi_ok)
+	_dogrula(sahne.hud.skor_kutusu.hiz_oku.kademe == 2 and sahne.gecen_sure >= 40.0,
+		"1. kademe atlayınca 2. kademeye (40+ sn) geçmeli: %.1f" % sahne.gecen_sure)
+	_dogrula(sahne.skor == 0, "kademe atlayınca skor 0 kalmalı")
+	_dogrula(sahne.hud.kademe_atla_butonu.visible, "2 mavi ok varken 2. kademe atlama butonu açık kalmalı")
+
+	sahne.hud.kademe_atla_istendi.emit()
+	_dogrula(kayit.mavi_ok == 0, "2. kademe atlayınca 2 mavi ok harcanmalı, kalan %d" % kayit.mavi_ok)
+	_dogrula(sahne.hud.skor_kutusu.hiz_oku.kademe == 3 and sahne.gecen_sure >= 100.0,
+		"2. kademe atlayınca 3. kademeye (100+ sn) geçmeli: %.1f" % sahne.gecen_sure)
+	_dogrula(not sahne.hud.kademe_atla_butonu.visible, "3. kademeye geçince kademe atla butonu gizlenmeli")
+
+	# 3. İlk saldırı başlayınca buton kendiliğinden gizlenir.
+	kayit.mavi_ok = 3
+	sahne.oyunu_baslat()
+	_dogrula(sahne.hud.kademe_atla_butonu.visible, "yeni koşuda kademe atla butonu görünmeli")
+	sahne.uretici.saldiri_basladi.emit("YAGMUR")
+	_dogrula(not sahne.hud.kademe_atla_butonu.visible, "saldırı başlayınca kademe atla butonu gizlenmeli")
+
+	kayit.mavi_ok = eski_mavi
+	sahne.ana_menuye_don()
+
+
+func _skinler_ekrani_ve_secim() -> void:
+	var eski_skin: String = kayit.skin
+	var eski_kalkan: String = kayit.kalkan_skin
+	var eski_ok: String = kayit.ok_skin
+	var eski_mavi: int = kayit.mavi_ok
+	var eski_acik_c: Array[String] = kayit.acik_skinler.duplicate()
+	var eski_acik_k: Array[String] = kayit.acik_kalkanlar.duplicate()
+	var eski_acik_o: Array[String] = kayit.acik_oklar.duplicate()
+	kayit.acik_skinler.assign(["kalp"])
+	kayit.acik_kalkanlar.assign(["kalp"])
+	kayit.acik_oklar.assign(["kalp"])
+	kayit.skin = "kalp"
+	kayit.kalkan_skin = "kalp"
+	kayit.ok_skin = "kalp"
+	kayit.mavi_ok = 20
+
+	sahne.ana_menuye_don()
+	_dogrula(sahne.skinler_ekrani != null and not sahne.skinler_ekrani.visible,
+		"ana menüde Skinler ekranı başlangıçta gizli olmalı")
+	sahne.ana_menu.skinler_butonu.pressed.emit()
+	_dogrula(sahne.skinler_ekrani.visible, "Skinler butonuna basınca Skinler ekranı açılmalı")
+	sahne.gecisi_baslat()
+	_dogrula(not sahne._geciste, "Skinler açıkken kaydırma/geçiş oyunu başlatmamalı")
+	# 2 dokunuşla 'kristal' çekirdek (5 ok), 'alev' kalkan (4 ok), 'su' ok (4 ok) açılır ve takılır.
+	sahne.skinler_ekrani.sekme_sec("cekirdek")
+	sahne.skinler_ekrani.kart_butonu("kristal").pressed.emit()
+	sahne.skinler_ekrani.kart_butonu("kristal").pressed.emit()
+	sahne.skinler_ekrani.sekme_sec("kalkan")
+	sahne.skinler_ekrani.kart_butonu("alev").pressed.emit()
+	sahne.skinler_ekrani.kart_butonu("alev").pressed.emit()
+	sahne.skinler_ekrani.sekme_sec("ok")
+	sahne.skinler_ekrani.kart_butonu("su").pressed.emit()
+	sahne.skinler_ekrani.kart_butonu("su").pressed.emit()
+	_dogrula(kayit.mavi_ok == 7, "5+4+4=13 mavi ok harcanıp 7 kalmalı, %d" % kayit.mavi_ok)
+	_dogrula(sahne.arena_cizim.skin == "kristal" and sahne.kalkan.skin == "alev" and kayit.ok_skin == "su",
+		"satın alınan skinler anında sahneye uygulanmalı (%s / %s / %s)" % [sahne.arena_cizim.skin, sahne.kalkan.skin, kayit.ok_skin])
+	sahne._geri_tusu()
+	_dogrula(not sahne.skinler_ekrani.visible and sahne.durum == Durum.MENU,
+		"geri tuşu Skinler ekranını kapatıp ana menüde bırakmalı")
+	sahne.oyunu_baslat()
+	sahne._kaybetmeyi_baslat()
+	_dogrula(sahne.kaybetme.skin == "kristal", "kaybetme animasyonu seçili skini ('kristal') almalı, '%s'" % sahne.kaybetme.skin)
+
+	kayit.skin = eski_skin
+	kayit.kalkan_skin = eski_kalkan
+	kayit.ok_skin = eski_ok
+	kayit.mavi_ok = eski_mavi
+	kayit.acik_skinler.assign(eski_acik_c)
+	kayit.acik_kalkanlar.assign(eski_acik_k)
+	kayit.acik_oklar.assign(eski_acik_o)
+	sahne._skinleri_uygula()
 	sahne.ana_menuye_don()

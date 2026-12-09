@@ -18,6 +18,7 @@ const GERI_TUSU_TEKRAR_MS := 250
 const KISAYOL_SANIYESI := 130.0  # Test sürümündeki menü kısayolu oyunu bu saniyeden başlatır.
 const GERCEK_SOLUK := 0.2          # Hayalet gösterimde gerçek ok/uyarı saydamlığı.
 const GERCEK_BELIRME := 0.3        # "Sıra sende!"de gerçek okların tekrar belirme süresi (sn).
+const KADEME_ATLA_SURESI: float = 8.0  # Oyun başında kademe atlama butonunun açık kalma penceresi (sn).
 
 var arena: Arena
 var kaydirma: KaydirmaAlgilayici
@@ -39,6 +40,9 @@ var _ucretsiz_devam_kullanildi: bool = false
 var _ucretsiz_tepki_bekliyor: bool = false
 var _mavi_devam_sayisi: int = 0
 var _kosu_basi_rekor: int = 0
+var _kademe_atla_acik: bool = false
+var _kademe_atla_kalan: float = 0.0
+var _kademe_atla_son_kademe: int = 0
 var _geri_sayim_no := 0  # Değişince süren geri sayım iptal olur.
 var _son_guvenli_alan := Rect2()
 var _son_ekran_boyutu := Vector2()
@@ -58,6 +62,7 @@ var _gecis_suresi := 0.0
 @onready var bitis_ekrani: Control = $Arayuz/BitisEkrani
 @onready var ayarlar_ekrani: Control = $Arayuz/AyarlarEkrani
 @onready var fps_gostergesi: Label = $Arayuz/FpsGostergesi  # Son çocuk: tüm ekranların üstünde.
+var skinler_ekrani: Control
 var efektler: Node2D  # Blok kıvılcımları ve ok parçaları (kalkanın üstünde çizilir).
 var hayalet: Node2D  # Hayalet gösterim katmanı (PLAN.md §25; efektlerin hemen üstünde).
 var kaybetme: Kaybetme  # Kaybetme canlandırması (en üstte çizilir).
@@ -77,6 +82,10 @@ func _ready() -> void:
 	move_child(kaybetme, hayalet.get_index() + 1)
 	kaybetme.tamir_birlesti.connect(_tamir_birlesti)
 	kaybetme.tamir_bitti.connect(_tamir_tamamlandi)
+	skinler_ekrani = preload("res://arayuz/skinler_ekrani.gd").new()
+	$Arayuz.add_child(skinler_ekrani)
+	$Arayuz.move_child(skinler_ekrani, fps_gostergesi.get_index())
+	_skinleri_uygula()
 	RenderingServer.set_default_clear_color(Tema.renk("arka_plan"))
 	Tema.degisti.connect(_tema_degisti)
 	get_viewport().size_changed.connect(_ekran_degisti)
@@ -87,10 +96,12 @@ func _ready() -> void:
 	_bitis_rng.randomize()
 	uretici.saldiri_basladi.connect(func(ad: String):
 		if durum == Durum.OYUN:
+			_kademe_atla_kapat()
 			var ogretici_acildi := false
 			if bolum_adi == "":  # Ana oyunda görülen saldırı Bölümler'de o hıza kadar açılır (PLAN.md §20).
 				Kayit.saldiri_gordu(ad, HizOku.kademe_bul(gecen_sure))
-				var hedef := "HALKA" if _halka_ogretici_hazir() else (ad if not Kayit.ogretici_gorulmus(ad) else "")
+				var kiskac_once: bool = ad == "KISKAC" and not Kayit.ogretici_gorulmus("KISKAC")
+				var hedef := ad if kiskac_once else ("HALKA" if _halka_ogretici_hazir() else (ad if not Kayit.ogretici_gorulmus(ad) else ""))
 				if hedef != "" and ogretici.basla(hedef):
 					ogretici_acildi = true
 					_ogretici_saldiri = ad
@@ -107,6 +118,7 @@ func _ready() -> void:
 	uretici.bolum_tamamlandi.connect(func(): _bolum_bitir(true))
 	uretici.duyuru_yandi.connect(func(a: bool): Ses.an_cal("ping" if a else "pong"))
 	hud.duraklat_istendi.connect(duraklat)
+	hud.kademe_atla_istendi.connect(_kademe_atla)
 	pause_ekrani.devam_istendi.connect(devam_et)
 	pause_ekrani.tekrar_istendi.connect(_tekrar)
 	pause_ekrani.menu_istendi.connect(_menuye_don)
@@ -120,6 +132,9 @@ func _ready() -> void:
 	bolumler_ekrani.bolum_secildi.connect(bolumu_baslat)
 	bolumler_ekrani.ana_menu_istendi.connect(ana_menuye_don)
 	ana_menu.ayarlar_istendi.connect(ayarlari_ac)
+	ana_menu.skinler_istendi.connect(skinleri_ac)
+	skinler_ekrani.geri_istendi.connect(skinleri_kapat)
+	skinler_ekrani.skin_degisti.connect(_skin_degisti)
 	pause_ekrani.ayarlar_istendi.connect(ayarlari_ac)
 	ayarlar_ekrani.geri_istendi.connect(ayarlari_kapat)
 	ana_menuye_don()
@@ -138,6 +153,7 @@ func durum_degistir(yeni: int) -> void:
 func _ekranlari_kapat() -> void:
 	_geciste = false
 	_gecis_suresi = 0.0
+	_kademe_atla_kapat()
 	_gosterimi_temizle()
 	_kiskac_uyarisi_sifirla()
 	Ses.kaybetme_sustur()
@@ -151,6 +167,8 @@ func _ekranlari_kapat() -> void:
 	pause_ekrani.gizle()
 	bitis_ekrani.gizle()
 	ayarlar_ekrani.gizle()
+	if skinler_ekrani != null:
+		skinler_ekrani.gizle()
 
 
 func ana_menuye_don() -> void:
@@ -159,6 +177,8 @@ func ana_menuye_don() -> void:
 	_ucretsiz_devam_kullanildi = false
 	_ucretsiz_tepki_bekliyor = false
 	_mavi_devam_sayisi = 0
+	_skinleri_uygula()
+	arena_cizim.hiz_kademesi = 1
 	durum_degistir(Durum.MENU)
 	ana_menu.goster(Kayit.rekor, Kayit.mavi_ok, Kayit.mavi_ok > 0 or Kayit.ogretici_gorulmus("MAVI_OK"))
 	_menu_yerlesimini_uygula()
@@ -168,7 +188,7 @@ func ana_menuye_don() -> void:
 
 # Ana menüden oyuna geçiş: demo okları silinir, arena büyüyüp merkeze kayar, sütun solarak çıkar.
 func gecisi_baslat() -> void:
-	if durum != Durum.MENU or _geciste or ayarlar_ekrani.visible:
+	if durum != Durum.MENU or _geciste or ayarlar_ekrani.visible or (skinler_ekrani != null and skinler_ekrani.visible):
 		return
 	_geciste = true
 	_gecis_suresi = 0.0
@@ -184,6 +204,35 @@ func ayarlari_ac() -> void:
 	ayarlar_ekrani.goster()
 	if durum == Durum.MENU:
 		_menu_yerlesimini_uygula()
+
+
+func skinleri_ac() -> void:
+	if skinler_ekrani == null:
+		return
+	skinler_ekrani.goster()
+	if durum == Durum.MENU:
+		_menu_yerlesimini_uygula()
+
+
+func skinleri_kapat() -> void:
+	if skinler_ekrani != null:
+		skinler_ekrani.gizle()
+	if ana_menu.visible:
+		ana_menu.goster(Kayit.rekor, Kayit.mavi_ok, Kayit.mavi_ok > 0 or Kayit.ogretici_gorulmus("MAVI_OK"))
+		_menu_yerlesimini_uygula()
+
+
+func _skin_degisti(_ad: String) -> void:
+	_skinleri_uygula()
+
+
+func _skinleri_uygula() -> void:
+	arena_cizim.skin = Kayit.skin
+	kalkan.skin = Kayit.kalkan_skin
+	for ok: Ok in oklar.get_children():
+		if not ok.is_queued_for_deletion():
+			ok.skin = Kayit.ok_skin
+			ok.queue_redraw()
 
 
 # Altta kalan ekran, ayarlarda değişmiş olabilecek tema ve dille yeniden çizilir.
@@ -220,16 +269,79 @@ func oyunu_baslat(baslangic := 0.0) -> void:
 	gecen_sure = baslangic
 	cifte = CifteKalkan.new()
 	hud.skor_goster(skor)
-	hud.hiz_kademesi(HizOku.kademe_bul(baslangic), false)
-	uretici.baslat()
+	var bas_kademe: int = HizOku.kademe_bul(baslangic)
+	_skinleri_uygula()
+	arena_cizim.hiz_kademesi = bas_kademe
+	hud.hiz_kademesi(bas_kademe, false)
+	_ana_oyun_akisini_kur()
+	durum_degistir(Durum.OYUN)
+	_kademe_atla_baslat()
+	Ses.kosu_basladi(HizOku.kademe_bul(baslangic))  # Pad hız kademesinde (PLAN.md §21).
+
+
+func _ana_oyun_akisini_kur(ilk_serbest: float = SaldiriAkisi.ILK_SERBEST) -> void:
+	uretici.baslat(null, ilk_serbest)
 	uretici.akis.ayna_bagla(cifte)
 	uretici.akis.mavi_ok_acik = true
 	uretici.akis.ogretici_bekle = func(ad: String) -> bool:
 		return bolum_adi == "" and (_halka_ogretici_hazir() or not Kayit.ogretici_gorulmus(ad))
 	uretici.akis.mavi_ogretici_bekle = func() -> bool:
 		return bolum_adi == "" and not Kayit.ogretici_gorulmus("MAVI_OK")
-	durum_degistir(Durum.OYUN)
-	Ses.kosu_basladi(HizOku.kademe_bul(baslangic))  # Pad hız kademesinde (PLAN.md §21).
+
+
+static func kademe_atla_maliyeti(kademe: int) -> int:
+	if kademe == 1:
+		return 1
+	if kademe == 2:
+		return 2
+	return 0
+
+
+func _kademe_atla_baslat() -> void:
+	_kademe_atla_acik = true
+	_kademe_atla_kalan = KADEME_ATLA_SURESI
+	_kademe_atla_guncelle()
+
+
+func _kademe_atla_kapat() -> void:
+	_kademe_atla_acik = false
+	_kademe_atla_kalan = 0.0
+	_kademe_atla_son_kademe = 0
+	if hud != null and hud.has_method("kademe_atla_gizle"):
+		hud.kademe_atla_gizle()
+
+
+func _kademe_atla_guncelle() -> void:
+	if not _kademe_atla_acik or bolum_adi != "" or durum != Durum.OYUN or ogretici.aktif():
+		_kademe_atla_kapat()
+		return
+	var kademe: int = HizOku.kademe_bul(gecen_sure)
+	_kademe_atla_son_kademe = kademe
+	var maliyet: int = kademe_atla_maliyeti(kademe)
+	if maliyet <= 0 or Kayit.mavi_ok < maliyet:
+		_kademe_atla_kapat()
+		return
+	hud.kademe_atla_goster(maliyet)
+
+
+func _kademe_atla() -> void:
+	if durum != Durum.OYUN or bolum_adi != "" or not _kademe_atla_acik or ogretici.aktif():
+		return
+	var kademe: int = HizOku.kademe_bul(gecen_sure)
+	var maliyet: int = kademe_atla_maliyeti(kademe)
+	if maliyet <= 0 or not Kayit.mavi_ok_harca(maliyet):
+		_kademe_atla_guncelle()
+		return
+	var yeni_kademe: int = kademe + 1
+	gecen_sure = float(BolumAkisi.KADEMELER[kademe])
+	_oklari_temizle()
+	_ana_oyun_akisini_kur(SaldiriAkisi.serbest_suresi(gecen_sure))
+	hud.hiz_kademesi(yeni_kademe, true)
+	arena_cizim.hiz_kademesi = yeni_kademe
+	Ses.hiz_kademesi(yeni_kademe)
+	efektler.mavi_topla(arena.merkez, arena.kisa_kenar)
+	_kademe_atla_kalan = KADEME_ATLA_SURESI
+	_kademe_atla_guncelle()
 
 
 # Bir saldırının bölümünü verilen kademeden (0 tabanlı) başlatır (PLAN.md §14.4).
@@ -243,6 +355,8 @@ func bolumu_baslat(ad: String, kademe: int) -> void:
 	cifte = CifteKalkan.new()
 	bolum_akisi = BolumAkisi.new(_bolum_rng, Saldirilar.bul(ad), kademe, _son_acik_kademe(ad, kademe))
 	hud.bolumde_goster()
+	_skinleri_uygula()
+	arena_cizim.hiz_kademesi = kademe + 1
 	hud.hiz_kademesi(kademe + 1, false)
 	uretici.baslat(bolum_akisi)
 	bolum_akisi.ayna_bagla(cifte)
@@ -279,6 +393,7 @@ func _kademe_basladi(kademe: int, hak: bool) -> void:
 	bolum_kademe = kademe
 	Kayit.saldiri_gordu(bolum_adi, kademe + 1)  # Bölümde ulaşılan kademe de açılır.
 	hud.bolumde_goster()
+	arena_cizim.hiz_kademesi = kademe + 1
 	hud.hiz_kademesi(kademe + 1, false)  # Ses aşağıda (bölümde kademe sesi buradan).
 	Ses.an_cal("kademe")
 	Ses.hiz_kademesi(kademe + 1)
@@ -368,13 +483,7 @@ func _kalp_tamiriyle_devam_et() -> void:
 	_halkayi_goster()
 	hud.skor_goster(skor)
 	hud.hiz_kademesi(HizOku.kademe_bul(gecen_sure), false)
-	uretici.baslat(null, SaldiriAkisi.serbest_suresi(gecen_sure))
-	uretici.akis.ayna_bagla(cifte)
-	uretici.akis.mavi_ok_acik = true
-	uretici.akis.ogretici_bekle = func(ad: String) -> bool:
-		return bolum_adi == "" and (_halka_ogretici_hazir() or not Kayit.ogretici_gorulmus(ad))
-	uretici.akis.mavi_ogretici_bekle = func() -> bool:
-		return bolum_adi == "" and not Kayit.ogretici_gorulmus("MAVI_OK")
+	_ana_oyun_akisini_kur(SaldiriAkisi.serbest_suresi(gecen_sure))
 	durum_degistir(Durum.DURAKLADI)
 	_geri_sayim_no += 1
 	kaybetme.tamir_baslat()
@@ -424,6 +533,7 @@ func _bitis_hazirla() -> Dictionary:
 
 
 func oyunu_bitir() -> void:
+	_kademe_atla_kapat()
 	durum_degistir(Durum.BITTI)
 	_gosterimi_temizle()
 	_kiskac_uyarisi_sifirla()
@@ -493,7 +603,7 @@ func _olum_sesi() -> void:
 func _kaybetmeyi_baslat() -> void:
 	arena_cizim.kalp_gorunur = false
 	kaybetme.baslat(arena_cizim.kalp_noktalari(arena.merkez, arena.kalp_yaricapi), arena.merkez,
-		arena.kisa_kenar, get_viewport_rect().size / 2.0)
+		arena.kisa_kenar, get_viewport_rect().size / 2.0, Kayit.skin)
 
 
 # Sarsıntı dönüşümü oyun görüntüsüne ve arayüz katmanına uygulanır.
@@ -511,6 +621,8 @@ func _menu_yerlesimini_uygula() -> void:
 	var ekran := get_viewport_rect().size
 	for ekran_dugumu in [ana_menu, bolumler_ekrani, ayarlar_ekrani, pause_ekrani, bitis_ekrani]:
 		ekran_dugumu.yerlesimi_uygula(ekran)
+	if skinler_ekrani != null:
+		skinler_ekrani.yerlesimi_uygula(ekran)
 	if _geciste:
 		return
 	if durum == Durum.MENU:
@@ -538,6 +650,7 @@ func _mavi_ogretici_baslat() -> void:
 	if durum != Durum.OYUN or bolum_adi != "":
 		return
 	if ogretici.basla("MAVI_OK"):
+		_kademe_atla_kapat()
 		_ogretici_saldiri = ""
 		_tanitimi_baslat("MAVI_OK")
 		Ses.an_cal("kart")
@@ -557,7 +670,7 @@ func _tanitimi_baslat(ad: String) -> void:
 func _gosterimi_baslat(ad: String) -> void:
 	if _soluk_tween:
 		_soluk_tween.kill()
-	arena_cizim.halka_gizli = ad == "HALKA"
+	arena_cizim.halka_gizli = true
 	hayalet.baslat(ad, gecen_sure, arena)
 	kalkan.visible = false
 	oklar.modulate.a = GERCEK_SOLUK
@@ -628,7 +741,8 @@ func _oklari_temizle() -> void:
 
 # Blokta kıvılcım, parçalanan ok ve kalkan parlaması (yalnızca görüntü).
 func _blok_efekti(ok: Ok) -> void:
-	efektler.blok(ok.konum(arena), ok.aci(), int(Tema.efekt("kivilcim")), arena.kisa_kenar, ok.renk_anahtari())
+	efektler.blok(ok.konum(arena), ok.aci(), int(Tema.efekt("kivilcim")), arena.kisa_kenar,
+		ok.renk_anahtari(), ok.skin, Kayit.kalkan_skin)
 	kalkan.parla()
 
 
@@ -679,6 +793,8 @@ func _tema_degisti() -> void:
 	for ekran_dugumu in [ana_menu, bolumler_ekrani, pause_ekrani, bitis_ekrani]:
 		if ekran_dugumu.visible:
 			ekran_dugumu.yerlesimi_uygula(boyut)
+	if skinler_ekrani != null and skinler_ekrani.visible:
+		skinler_ekrani.yerlesimi_uygula(boyut)
 
 
 func _guvenli_alani_uygula(olcek: float) -> void:
@@ -738,6 +854,9 @@ func _geri_tusu() -> void:
 	if ayarlar_ekrani.visible:
 		ayarlari_kapat()
 		return
+	if skinler_ekrani != null and skinler_ekrani.visible:
+		skinleri_kapat()
+		return
 	if _geciste:
 		ana_menuye_don()  # Geçişte yarım dönüşüm kalmasın, uygulamadan çıkmasın.
 		return
@@ -796,8 +915,18 @@ func _process(delta: float) -> void:
 	var t := gecen_sure  # Zorluk saniyesi: ana oyunda geçen süre, bölümde kademenin saniyesi.
 	if bolum_adi == "":
 		var hiz_kademesi := HizOku.kademe_bul(gecen_sure)
+		arena_cizim.hiz_kademesi = hiz_kademesi
 		hud.hiz_kademesi(hiz_kademesi, true)  # Yükselişte kademe sesi (PLAN.md §19).
 		Ses.hiz_kademesi(hiz_kademesi)  # Pad sertleşir (PLAN.md §21); aynı kademede iş yapmaz.
+		if _kademe_atla_acik:
+			if ogretici.aktif():
+				_kademe_atla_kapat()
+			else:
+				_kademe_atla_kalan -= od
+				if _kademe_atla_kalan <= 0.0:
+					_kademe_atla_kapat()
+				elif _kademe_atla_son_kademe != hiz_kademesi:
+					_kademe_atla_guncelle()
 	else:
 		t = bolum_akisi.hiz_saniyesi()
 	cifte.ilerle(od)
@@ -810,7 +939,7 @@ func _process(delta: float) -> void:
 			Carpisma.Sonuc.BLOK:
 				_blok_efekti(ok)
 				ok.queue_free()
-				_blok_say()
+				_blok_say(ok.pingpong_ses)
 				if ok.isirik:
 					_esini_isaretle(ok)
 			Carpisma.Sonuc.KARSI_BLOK:
@@ -818,7 +947,7 @@ func _process(delta: float) -> void:
 				ok.queue_free()
 				cifte.karsi_blok()
 				_karsi_kalkani_guncelle()
-				_blok_say()
+				_blok_say(ok.pingpong_ses)
 			Carpisma.Sonuc.VURUS:
 				ok.queue_free()
 				if ok.mavi:
@@ -871,7 +1000,10 @@ func _demo_ilerle(delta: float) -> void:
 			Carpisma.Sonuc.BLOK:
 				_blok_efekti(ok)
 				ok.queue_free()
-				Ses.blok()  # Kalbe gelen demo okları da melodiyi çalar, menü düzeyinde kısık.
+				if ok.pingpong_ses != "":
+					Ses.an_cal(ok.pingpong_ses)
+				else:
+					Ses.blok()  # Kalbe gelen demo okları da melodiyi çalar, menü düzeyinde kısık.
 			Carpisma.Sonuc.VURUS:
 				ok.queue_free()
 				Ses.blok()
@@ -889,8 +1021,11 @@ func _esini_isaretle(ok: Ok) -> void:
 			diger.esi_bloklandi = true
 
 
-func _blok_say() -> void:
-	Ses.blok()  # Her blok melodinin sıradaki notası (PLAN.md §18).
+func _blok_say(ses_anahtari: String = "") -> void:
+	if ses_anahtari != "":
+		Ses.an_cal(ses_anahtari)
+	else:
+		Ses.blok()  # Her blok melodinin sıradaki notası (PLAN.md §18).
 	if bolum_adi != "":  # Bölümde skor ve blokla hak kazanma yok (PLAN.md §14.4).
 		return
 	skor += 1
@@ -938,6 +1073,7 @@ func _siradaki_oku_isaretle(kademe: int) -> void:
 
 
 func _ok_dogdu(ok: Ok) -> void:
+	ok.skin = Kayit.ok_skin
 	oklar.add_child(ok)
 	ok.guncelle(arena)
 	if durum == Durum.OYUN and ok.yol == OkYolu.SARMAL:
@@ -965,7 +1101,7 @@ func _unhandled_input(olay: InputEvent) -> void:
 
 
 func _yon_girdisi(yon: int) -> void:
-	if yon == Yon.YOK or ayarlar_ekrani.visible:  # Ayarlarda kaydırıcı sürüklemek oyunu başlatmasın.
+	if yon == Yon.YOK or ayarlar_ekrani.visible or (skinler_ekrani != null and skinler_ekrani.visible):  # Ayarlar/Skinler açıkken oyunu başlatmasın.
 		return
 	match durum:
 		Durum.OYUN:

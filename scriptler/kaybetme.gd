@@ -33,10 +33,12 @@ const TAMIR_TITREME_ORANI: float = 0.009
 var calisiyor := false
 var kalp_kirildi := false
 var tamir_calisiyor: bool = false
+var skin: String = "kalp"
 var hale_rengi: Color = Color(0.0, 0.0, 0.0, 0.0)
 
 var _t := 0.0
 var _tamir_t: float = 0.0
+var _anim_zaman: float = 0.0
 var _tamir_birlesti_bildirildi: bool = false
 var _kalp := PackedVector2Array()
 var _kalp_yerel := PackedVector2Array()
@@ -53,14 +55,17 @@ var _atis_temposu: float = Muzik.KAYBETME_TEMPO
 var _rng := RandomNumberGenerator.new()
 
 
-func baslat(kalp_noktalari: PackedVector2Array, kalp_merkezi: Vector2, kisa_kenar: float, ekran_merkezi: Vector2) -> void:
+func baslat(kalp_noktalari: PackedVector2Array, kalp_merkezi: Vector2, kisa_kenar: float,
+		ekran_merkezi: Vector2, skin_: String = "kalp") -> void:
 	_kalp = kalp_noktalari
 	_kalp_merkezi = kalp_merkezi
 	_kisa_kenar = kisa_kenar
 	_ekran_merkezi = ekran_merkezi
+	skin = skin_ if CekirdekCizim.gecerli_mi(skin_) else "kalp"
 	_kalp_yerel = _yerele_cevir(_kalp)
 	_t = 0.0
 	_tamir_t = 0.0
+	_anim_zaman = 0.0
 	_tamir_birlesti_bildirildi = false
 	kalp_kirildi = false
 	tamir_calisiyor = false
@@ -158,6 +163,8 @@ func yerlesim_guncelle(kalp_noktalari: PackedVector2Array, kalp_merkezi: Vector2
 
 
 func ilerle(delta: float) -> void:
+	if calisiyor or tamir_calisiyor or gorunur():
+		_anim_zaman += delta
 	if calisiyor:
 		_t += delta
 		_sarsinti_yonu = Vector2.from_angle(_rng.randf() * TAU)
@@ -182,6 +189,8 @@ func ilerle(delta: float) -> void:
 		queue_redraw()
 	elif gorunur() and _atıyor:
 		_atis_suresi += delta
+		queue_redraw()
+	elif gorunur() and skin != "kalp":
 		queue_redraw()
 
 
@@ -319,20 +328,19 @@ func _draw() -> void:
 		return
 	var kalp_rengi := Tema.renk("kalp")
 	var isima := Tema.efekt("isima")
+	var kalp_r: float = _kisa_kenar * Arena.KALP_ORANI
 	if tamir_calisiyor:
 		_tamir_ciz(kalp_rengi, isima)
+		return
+	if skin != "kalp":
+		var ilerleme: float = clampf(_t / (KIRILMA_ANI + YARILMA_SURESI), 0.0, 1.0) if calisiyor else 1.0
+		var sars: Vector2 = _titreme if (calisiyor and _t < KIRILMA_ANI) else Vector2.ZERO
+		CekirdekCizim.olum_ciz(self, skin, _kalp_merkezi, kalp_r, ilerleme, _anim_zaman, atis_olcegi(), sars, hale_rengi)
 		return
 	if not kalp_kirildi:
 		if _kalp.is_empty():
 			return
-		var titreyen := PackedVector2Array()
-		for nokta in _kalp:
-			titreyen.append(nokta + _titreme)
-		if isima > 0.0:
-			var hale := kalp_rengi
-			hale.a = 0.45 * isima
-			Isima.parilti(self, _kalp_merkezi + _titreme, _kisa_kenar * Arena.KALP_ORANI * 2.4, hale)
-		draw_colored_polygon(titreyen, kalp_rengi)
+		CekirdekCizim.ciz(self, "kalp", _kalp_merkezi + _titreme, kalp_r, _anim_zaman, 1, 0.12)
 		return
 	var x := clampf((_t - KIRILMA_ANI) / YARILMA_SURESI, 0.0, 1.0)
 	var e := 1.0 - pow(1.0 - x, 3.0)
@@ -344,37 +352,52 @@ func _draw() -> void:
 		var dis_hale: Color = hale_rengi if ozel_hale else kalp_rengi
 		dis_hale.a = (0.55 if ozel_hale else 0.45) * isima
 		var yaricap_kati: float = 3.6 if ozel_hale else 2.6
-		Isima.parilti(self, _kalp_merkezi, _kisa_kenar * Arena.KALP_ORANI * yaricap_kati * olcek, dis_hale)
+		Isima.parilti(self, _kalp_merkezi, kalp_r * yaricap_kati * olcek, dis_hale)
 		if ozel_hale:
 			var ic_hale: Color = kalp_rengi
 			ic_hale.a = 0.30 * isima
-			Isima.parilti(self, _kalp_merkezi, _kisa_kenar * Arena.KALP_ORANI * 2.0 * olcek, ic_hale)
-	draw_set_transform(_kalp_merkezi + Vector2(-kayma, 0.0), -egim, Vector2.ONE * olcek)
-	draw_colored_polygon(_sol_yerel, kalp_rengi)
-	draw_set_transform(_kalp_merkezi + Vector2(kayma, 0.0), egim, Vector2.ONE * olcek)
-	draw_colored_polygon(_sag_yerel, kalp_rengi)
+			Isima.parilti(self, _kalp_merkezi, kalp_r * 2.0 * olcek, ic_hale)
+	_kalp_yarimi_ciz(_sol_yerel, _kalp_merkezi + Vector2(-kayma, 0.0), -egim, olcek, kalp_rengi, kalp_r, true)
+	_kalp_yarimi_ciz(_sag_yerel, _kalp_merkezi + Vector2(kayma, 0.0), egim, olcek, kalp_rengi, kalp_r, false)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+func _kalp_yarimi_ciz(yerel: PackedVector2Array, konum: Vector2, egim: float, olcek: float,
+		ana: Color, r: float, sol_mu: bool) -> void:
+	if yerel.is_empty():
+		return
+	draw_set_transform(konum, egim, Vector2.ONE * olcek)
+	draw_colored_polygon(yerel, ana)
+	if sol_mu:
+		draw_arc(Vector2(-0.42, -0.30) * r, 0.33 * r, PI * 1.05, PI * 1.52, 10,
+			Color(1.0, 1.0, 1.0, 0.72), maxf(r * 0.11, 2.0), true)
+		draw_circle(Vector2(-0.68, -0.02) * r, maxf(r * 0.055, 1.3), Color(1.0, 1.0, 1.0, 0.78))
+	var kapali := yerel.duplicate()
+	kapali.append(yerel[0])
+	draw_polyline(kapali, Color(1.0, 0.86, 0.93, 0.52), maxf(r * 0.042, 1.3), true)
 
 
 func _tamir_ciz(kalp_rengi: Color, isima: float) -> void:
 	var kalp_r: float = _kisa_kenar * Arena.KALP_ORANI
+	var ana: Color = CekirdekCizim.ana_renk(skin) if skin != "kalp" else kalp_rengi
 	if _tamir_t < TAMIR_BIRLESME_ANI:
 		var ayrilma: float = tamir_ayrilma()
 		var titreme_katsayi: float = lerpf(0.25, 1.0, clampf(_tamir_t / TAMIR_TITREME, 0.0, 1.0)) if _tamir_t < TAMIR_TITREME else (1.0 - clampf((_tamir_t - TAMIR_TITREME) / TAMIR_BIRLESME, 0.0, 1.0)) * 0.45
+		var enerji: float = clampf(_tamir_t / TAMIR_BIRLESME_ANI, 0.0, 1.0)
+		if skin != "kalp":
+			CekirdekCizim.tamir_ciz(self, skin, _kalp_merkezi, kalp_r, ayrilma, enerji, _anim_zaman, _titreme * titreme_katsayi)
+			return
 		var t_sol: Vector2 = _titreme * titreme_katsayi
 		var t_sag: Vector2 = -_titreme * titreme_katsayi
 		var kayma: float = YARIM_ARALIK * _kisa_kenar * ayrilma
 		var egim: float = YARIM_EGIM * ayrilma
-		var enerji: float = clampf(_tamir_t / TAMIR_BIRLESME_ANI, 0.0, 1.0)
 		if isima > 0.0:
 			var cekirdek: Color = kalp_rengi.lerp(Color.WHITE, enerji * 0.75)
 			cekirdek.a = lerpf(0.35, 0.85, enerji) * isima
 			Isima.parilti(self, _kalp_merkezi, kalp_r * lerpf(2.2, 3.2, enerji), cekirdek)
 		var yarim_renk: Color = kalp_rengi.lerp(Color.WHITE, enerji * 0.35)
-		draw_set_transform(_kalp_merkezi + Vector2(-kayma, 0.0) + t_sol, -egim, Vector2.ONE)
-		draw_colored_polygon(_sol_yerel, yarim_renk)
-		draw_set_transform(_kalp_merkezi + Vector2(kayma, 0.0) + t_sag, egim, Vector2.ONE)
-		draw_colored_polygon(_sag_yerel, yarim_renk)
+		_kalp_yarimi_ciz(_sol_yerel, _kalp_merkezi + Vector2(-kayma, 0.0) + t_sol, -egim, 1.0, yarim_renk, kalp_r, true)
+		_kalp_yarimi_ciz(_sag_yerel, _kalp_merkezi + Vector2(kayma, 0.0) + t_sag, egim, 1.0, yarim_renk, kalp_r, false)
 		draw_set_transform_matrix(Transform2D.IDENTITY)
 		return
 	var p: float = clampf((_tamir_t - TAMIR_BIRLESME_ANI) / TAMIR_PARLAMA, 0.0, 1.0)
@@ -382,17 +405,14 @@ func _tamir_ciz(kalp_rengi: Color, isima: float) -> void:
 	var olcek: float = 1.0 + 0.18 * (1.0 - e_out)
 	var parlama_alfa: float = (1.0 - p) * (1.0 - p)
 	var halka_r: float = kalp_r * lerpf(1.15, 3.8, e_out)
-	var halka_renk: Color = Color.WHITE.lerp(kalp_rengi, p * 0.7)
+	var halka_renk: Color = Color.WHITE.lerp(ana, p * 0.7)
 	halka_renk.a = parlama_alfa * 0.9
 	if isima > 0.0:
-		var flas: Color = Color.WHITE.lerp(kalp_rengi, p * 0.6)
+		var flas: Color = Color.WHITE.lerp(ana, p * 0.6)
 		flas.a = lerpf(0.95, 0.0, p) * isima
 		Isima.parilti(self, _kalp_merkezi, kalp_r * lerpf(4.2, 2.4, e_out), flas)
 		var yay_renk: Color = halka_renk
 		yay_renk.a = parlama_alfa * 0.6 * isima
 		Isima.yay(self, _kalp_merkezi, halka_r, 0.0, TAU, 48, yay_renk, maxf(_kisa_kenar * 0.018, 4.0))
 	draw_arc(_kalp_merkezi, halka_r, 0.0, TAU, 48, halka_renk, maxf(_kisa_kenar * 0.004, 2.0), true)
-	var butun_renk: Color = kalp_rengi.lerp(Color.WHITE, (1.0 - p) * 0.6)
-	draw_set_transform(_kalp_merkezi, 0.0, Vector2.ONE * olcek)
-	draw_colored_polygon(_kalp_yerel, butun_renk)
-	draw_set_transform_matrix(Transform2D.IDENTITY)
+	CekirdekCizim.ciz(self, skin, _kalp_merkezi, kalp_r, _anim_zaman, 1, (1.0 - p) * 0.6, olcek)

@@ -8,7 +8,7 @@ const VARIS_BASLANGIC := 1.6
 const VARIS_TABAN := 0.7
 const ARALIK_BASLANGIC := 1.1
 const ARALIK_TABAN := 0.4
-const TABAN_SURESI := 180.0
+const TABAN_SURESI := 160.0
 const ASGARI_BOSLUK := 0.25
 
 

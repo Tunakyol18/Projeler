@@ -8,6 +8,7 @@ extends Control
 signal oyna_istendi
 signal kisayol_istendi
 signal bolumler_istendi
+signal skinler_istendi
 signal ayarlar_istendi
 
 const SUTUN_OPAKLIK := 0.86
@@ -30,6 +31,8 @@ const KOSE_BOY := 0.125   # Dikeyde orta alt buton boyu / kısa kenar.
 
 var rekor_baslik: Label
 var mavi_rozet: Control
+var skinler_butonu: Button
+var _dikey_alt_satir: HBoxContainer
 
 var _en_yuksek: int = 0
 var _mavi_ok_sayisi: int = 0
@@ -55,6 +58,15 @@ func _ready() -> void:
 	mavi_rozet.visible = false
 	mavi_rozet.draw.connect(_mavi_rozet_ciz)
 	icerik.add_child(mavi_rozet)
+	skinler_butonu = Button.new()
+	skinler_butonu.name = "SkinlerButonu"
+	skinler_butonu.focus_mode = Control.FOCUS_NONE
+	skinler_butonu.pressed.connect(skinler_istendi.emit)
+	icerik.add_child(skinler_butonu)
+	_dikey_alt_satir = HBoxContainer.new()
+	_dikey_alt_satir.name = "AltSatir"
+	_dikey_alt_satir.alignment = BoxContainer.ALIGNMENT_CENTER
+	kose.add_child(_dikey_alt_satir)
 	ipucu.visible = false
 	oyna_butonu.pressed.connect(oyna_istendi.emit)
 	bolumler_butonu.pressed.connect(bolumler_istendi.emit)
@@ -98,8 +110,9 @@ func guvenli_alan_uygula(_sol: float, ust: float, _sag: float, alt: float) -> vo
 
 
 func etkilesim(acik: bool) -> void:
-	for dugme in [oyna_butonu, bolumler_butonu, ayarlar_butonu, kisayol_butonu]:
-		dugme.disabled = not acik
+	for dugme in [oyna_butonu, bolumler_butonu, skinler_butonu, ayarlar_butonu, kisayol_butonu]:
+		if dugme != null:
+			dugme.disabled = not acik
 
 
 # Ekran boyutuna göre sütunu (yatay) ya da dikey düzeni ve tüm boyutları hesaplar.
@@ -116,15 +129,19 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	dikey.visible = not _yatay
 	ipucu.visible = false
 	if _yatay:
-		var sira: Array[Control] = [rekor_baslik, rekor, mavi_rozet, bosluk, oyna_butonu, bolumler_butonu, ayarlar_butonu]
+		_dikey_alt_satir.visible = false
+		var sira: Array[Control] = [rekor_baslik, rekor, mavi_rozet, bosluk, oyna_butonu, bolumler_butonu, skinler_butonu, ayarlar_butonu]
 		for i in sira.size():
 			_tasi(sira[i], icerik, i)
 	else:
+		_dikey_alt_satir.visible = true
 		_tasi(rekor_baslik, dikey, 0)
 		_tasi(rekor, dikey, 1)
 		_tasi(mavi_rozet, dikey, 2)
 		_tasi(bolumler_butonu, kose, 0)
-		_tasi(ayarlar_butonu, kose, 1)
+		_tasi(_dikey_alt_satir, kose, 1)
+		_tasi(skinler_butonu, _dikey_alt_satir, 0)
+		_tasi(ayarlar_butonu, _dikey_alt_satir, 1)
 	var kisa := minf(ekran.x, ekran.y)
 	var kisayol_boyut := Vector2(kisa * 0.26, kisa * 0.062)
 	kisayol_butonu.size = kisayol_boyut
@@ -208,17 +225,25 @@ func _stil_uygula() -> void:
 	var rekor_baslik_boy: int = int(clampf(kisa * (0.028 if _yatay else 0.042), 16.0, 44.0))
 	var rekor_boy: int = int(clampf(kisa * (0.11 if _yatay else 0.175), 48.0, 160.0))
 	var oyna_boy := int(clampf(olcu * 0.07, 20.0, 36.0))
-	var dugme_boy: int = int(clampf(olcu * 0.055, 16.0, 28.0)) if _yatay else int(clampf(kisa * 0.052, 24.0, 56.0))
+	var dugme_boy: int = int(clampf(olcu * 0.055, 16.0, 28.0)) if _yatay else int(clampf(kisa * 0.050, 22.0, 52.0))
+	var alt_dugme_boy: int = dugme_boy if _yatay else int(clampf(kisa * 0.044, 18.0, 44.0))
 
 	_sutun_paneli_stili()
-	icerik.add_theme_constant_override("separation", int(olcu * 0.024))
-	bosluk.custom_minimum_size = Vector2(0.0, olcu * 0.025)
-	oyna_butonu.custom_minimum_size = Vector2(0.0, olcu * 0.145)
+	icerik.add_theme_constant_override("separation", int(olcu * 0.020))
+	bosluk.custom_minimum_size = Vector2(0.0, olcu * 0.018)
+	oyna_butonu.custom_minimum_size = Vector2(0.0, olcu * 0.135)
 	var kose_en := 0.0 if _yatay else clampf(kisa * KOSE_EN, 260.0, 560.0)
-	var kose_boy: float = olcu * 0.118 if _yatay else clampf(kisa * KOSE_BOY, 64.0, 128.0)
+	var kose_boy: float = olcu * 0.105 if _yatay else clampf(kisa * KOSE_BOY, 64.0, 128.0)
+	var satir_ara: int = int(kisa * 0.026)
+	var yarim_en: float = 0.0 if _yatay else maxf((kose_en - float(satir_ara)) * 0.5, 120.0)
 	bolumler_butonu.custom_minimum_size = Vector2(kose_en, kose_boy)
-	ayarlar_butonu.custom_minimum_size = Vector2(kose_en, kose_boy)
-	kose.add_theme_constant_override("separation", int(olcu * 0.032) if _yatay else int(kisa * 0.032))
+	skinler_butonu.custom_minimum_size = Vector2(yarim_en, kose_boy)
+	ayarlar_butonu.custom_minimum_size = Vector2(yarim_en, kose_boy)
+	skinler_butonu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ayarlar_butonu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_dikey_alt_satir.add_theme_constant_override("separation", satir_ara)
+	_dikey_alt_satir.custom_minimum_size = Vector2(kose_en, kose_boy)
+	kose.add_theme_constant_override("separation", int(olcu * 0.032) if _yatay else int(kisa * 0.030))
 
 	if rekor_baslik != null:
 		var baslik_ls := LabelSettings.new()
@@ -248,11 +273,13 @@ func _stil_uygula() -> void:
 
 	ArayuzStil.vurgulu_buton(oyna_butonu, oyna_boy)
 	ArayuzStil.buton(bolumler_butonu, dugme_boy)
-	ArayuzStil.buton(ayarlar_butonu, dugme_boy)
+	ArayuzStil.buton(skinler_butonu, alt_dugme_boy)
+	ArayuzStil.buton(ayarlar_butonu, alt_dugme_boy)
 	ArayuzStil.buton(kisayol_butonu, int(clampf(kisa * 0.025, 14.0, 22.0)))
 
 	oyna_butonu.text = tr("OYNA")
 	bolumler_butonu.text = tr("BOLUMLER")
+	skinler_butonu.text = tr("SKINLER")
 	ayarlar_butonu.text = tr("AYARLAR")
 	ipucu.visible = false
 	kisayol_butonu.text = tr("KISAYOL")

@@ -9,6 +9,17 @@ const UNLEM_KALINLIK_ORANI := 0.017  # Ünlem çizgisi kalınlığı.
 const KALP_PARLAMA_KATI := 2.4       # Kıskaç uyarısında kalp ardındaki parıltı yarıçapı (kalp yarıçapı katı).
 
 var arena: Arena
+var skin: String = CekirdekCizim.VARSAYILAN:
+	set(deger):
+		var gecerli: String = deger if CekirdekCizim.gecerli_mi(deger) else CekirdekCizim.VARSAYILAN
+		if gecerli != skin:
+			skin = gecerli
+			queue_redraw()
+var hiz_kademesi: int = 1:
+	set(deger):
+		var sinirli: int = clampi(deger, 1, 4)
+		if sinirli != hiz_kademesi:
+			hiz_kademesi = sinirli
 var halka_var := false
 var halka_gizli := false:  # Hayalet "HALKA" gösteriminde gerçek halka geçici olarak gizlenir.
 	set(deger):
@@ -33,7 +44,7 @@ var _halka_tween: Tween
 
 
 func _process(delta: float) -> void:
-	if halka_var or _kirilma < 1.0:
+	if kalp_gorunur or halka_var or _kirilma < 1.0:
 		_zaman += delta
 		queue_redraw()
 
@@ -86,14 +97,7 @@ func _draw() -> void:
 		return
 	var isima := Tema.efekt("isima")
 	if kalp_gorunur:
-		var kalp_rengi := Tema.renk("kalp")
-		if uyari > 0.0:
-			if isima > 0.0:
-				var hale := kalp_rengi
-				hale.a = 0.85 * uyari * isima
-				Isima.parilti(self, arena.merkez, arena.kalp_yaricapi * KALP_PARLAMA_KATI, hale)
-			kalp_rengi = kalp_rengi.lerp(Tema.renk("yazi"), 0.45 * uyari)
-		draw_colored_polygon(kalp_noktalari(arena.merkez, arena.kalp_yaricapi), kalp_rengi)
+		CekirdekCizim.ciz(self, skin, arena.merkez, arena.kalp_yaricapi, _zaman, hiz_kademesi, uyari)
 	if uyari > 0.0:
 		_unlem_ciz(isima)
 	if not halka_gizli:
@@ -135,13 +139,6 @@ func _unlem_ciz(isima: float) -> void:
 	draw_circle(Vector2(merkez.x, nokta_y), nokta_r, renk, true, -1.0, true)
 
 
-# Klasik parametrik kalp eğrisi; en geniş yeri ~17 birim olduğundan yarıçapa ölçeklenir.
+# Yumuşak uçlu, simetrik cam kalp silüeti (CekirdekCizim üzerinden).
 static func kalp_noktalari(merkez: Vector2, yaricap: float) -> PackedVector2Array:
-	var noktalar := PackedVector2Array()
-	var olcek := yaricap / 17.0
-	for i in KALP_NOKTA_SAYISI:
-		var t := TAU * i / KALP_NOKTA_SAYISI
-		var x := 16.0 * pow(sin(t), 3)
-		var y := 13.0 * cos(t) - 5.0 * cos(2 * t) - 2.0 * cos(3 * t) - cos(4 * t)
-		noktalar.append(merkez + Vector2(x, -y - 2.5) * olcek)
-	return noktalar
+	return CekirdekCizim.kalp_noktalari(merkez, yaricap)

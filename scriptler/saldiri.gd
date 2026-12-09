@@ -26,6 +26,7 @@ static func ac(tanim: Dictionary, a_tarafi: int, saat_yonu: bool, rng: RandomNum
 		adimlar = adimlar.slice(0, rng.randi_range(tanim["adet"][0], tanim["adet"][1]))
 	var yalanci_sari: bool = tanim.get("yalanci_sari", false)
 	var isirik: bool = tanim.get("isirik", false)
+	var duyuru: bool = tanim.get("duyuru", false)
 	for i in adimlar.size():
 		var adim: Array = adimlar[i]
 		var goreli: int = adim[0]
@@ -38,14 +39,27 @@ static func ac(tanim: Dictionary, a_tarafi: int, saat_yonu: bool, rng: RandomNum
 			var kayma := goreli if saat_yonu else (4 - goreli) % 4
 			yon = (a_tarafi + kayma) % 4
 		var sure := float(adim[2]) if adim.size() > 2 else 1.0
-		var yol_sapma := _yol_ve_sapma(tanim.get("yol", OkYolu.DUZ), saat_yonu, rng)
+		var yol_sapma := _yol_ve_sapma(tanim.get("yol", OkYolu.DUZ), saat_yonu, rng, isirik)
 		sonuc.append({
 			"yon": yon, "carpan": float(adim[1]), "sure": sure, "yol": yol_sapma[0],
 			"sapma": yol_sapma[1], "yalanci": yalanci_sari and sure > 1.0, "aldatmaca": yalanci_sari,
 			"capa": adim[3] if adim.size() > 3 else null, "isirik": isirik,
 		})
-		if isirik:  # Eş ok karşıdan, aynı sapmayla: iki ok tam 180° karşı, aynı doğru üzerinde.
+		if isirik:  # Eş ok karşıdan, tam 90° dik eksende karşılıklı.
 			sonuc[-1]["karsi"] = (yon + 2) % 4
+	if duyuru and sonuc.size() >= 2:
+		var ilk_yon: int = sonuc[0]["yon"]
+		var hepsi_ayni: bool = true
+		for adim_soz: Dictionary in sonuc:
+			if adim_soz["yon"] != ilk_yon:
+				hepsi_ayni = false
+				break
+		if hepsi_ayni:
+			var degisecek: int = rng.randi_range(0, sonuc.size() - 1)
+			sonuc[degisecek]["yon"] = (ilk_yon + 2) % 4
+	if duyuru:
+		for adim_soz: Dictionary in sonuc:
+			adim_soz["pingpong_ses"] = "ping" if adim_soz["yon"] == a_tarafi else "pong"
 	return sonuc
 
 
@@ -71,7 +85,9 @@ static func hafif_acili(rng: RandomNumberGenerator) -> Array:
 	return [OkYolu.ACILI, rng.randf_range(-OkYolu.ACILI_HAFIF, OkYolu.ACILI_HAFIF)]
 
 
-static func _yol_ve_sapma(yol: int, saat_yonu: bool, rng: RandomNumberGenerator) -> Array:
+static func _yol_ve_sapma(yol: int, saat_yonu: bool, rng: RandomNumberGenerator, tam_duz: bool = false) -> Array:
+	if tam_duz:
+		return [OkYolu.DUZ, 0.0]
 	if yol == OkYolu.DUZ:
 		return hafif_acili(rng)
 	return [yol, _sapma(yol, saat_yonu, rng)]
@@ -124,10 +140,10 @@ static func sec(t: float, onceki_ad: String, rng: RandomNumberGenerator, ayna_va
 		adaylar = adaylar.filter(func(tanim): return tanim["ad"] != onceki_ad)
 	var toplam := 0.0
 	for tanim in adaylar:
-		toplam += tanim.get("agirlik", 1.0)
+		toplam += float(hal(tanim, t).get("agirlik", 1.0))
 	var cekilis := rng.randf() * toplam
 	for tanim in adaylar:
-		cekilis -= tanim.get("agirlik", 1.0)
+		cekilis -= float(hal(tanim, t).get("agirlik", 1.0))
 		if cekilis < 0.0:
 			return tanim
 	return adaylar[-1]

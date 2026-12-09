@@ -52,13 +52,18 @@ const LISTE := [
 	{
 		"ad": "YAGMUR", "giris": 0.0, "agirlik": 1.0, "yol": OkYolu.ACILI,
 		"adimlar": [[0, 0.35], [0, 0.35], [0, 0.35], [0, 0.35], [0, 0.35], [0, 0.35], [0, 0.35], [0, 0.35], [0, 0.35]],
+		"haller": [
+			{ "den": 40.0, "agirlik": 0.7 },
+			{ "den": 100.0, "agirlik": 0.45 },
+			{ "den": 160.0, "agirlik": 0.25 },
+		],
 	},
 	{
-		"ad": "GIRDAP", "giris": 45.0, "agirlik": 1.0, "yol": OkYolu.SARMAL,
+		"ad": "GIRDAP", "giris": 35.0, "agirlik": 1.0, "yol": OkYolu.SARMAL,
 		"adimlar": [[0, 0.7, 1.5], [1, 0.7, 1.5], [2, 0.7, 1.5], [3, 0.7, 1.5], [0, 0.7, 1.5], [1, 0.7, 1.5]],
 	},
 	{
-		"ad": "PINGPONG", "giris": 45.0, "agirlik": 1.0, "duyuru": true, "adet": [3, 5],
+		"ad": "PINGPONG", "giris": 35.0, "agirlik": 1.0, "duyuru": true, "adet": [3, 5],
 		"adimlar": [
 			[EKSEN, 0.45, 0.65], [EKSEN, 0.4, 0.65], [EKSEN, 0.35, 0.65],
 			[EKSEN, 0.3, 0.65], [EKSEN, 0.25, 0.65],
@@ -67,14 +72,14 @@ const LISTE := [
 	{
 		# Kullanıcı (2026-12-06): üç halde zorlaşır, her halde daha yavaş, daha çok ve daha sık ok
 		# (aynı anda yoldaki ok ~3 → ~5 → ~7-8). Sıklık adillik sınırına (0,25 sn) kadar iner.
-		"ad": "KUSATMA", "giris": 60.0, "agirlik": 0.5, "cifte_kalkan": true,
-		"adimlar": [  # 60. sn: 1,5 kat yavaş, 7 ok, geniş aralık
+		"ad": "KUSATMA", "giris": 40.0, "agirlik": 0.5, "cifte_kalkan": true,
+		"adimlar": [  # 40. sn: 1,5 kat yavaş, 7 ok, geniş aralık
 			[0, 0.65, 1.5], [2, 0.65, 1.5], [1, 0.65, 1.5], [3, 0.65, 1.5],
 			[0, 0.65, 1.5], [2, 0.65, 1.5], [1, 0.65, 1.5],
 		],
 		"haller": [
 			{
-				"den": 120.0,  # 2 kat yavaş, 10 ok
+				"den": 100.0,  # 2 kat yavaş, 10 ok
 				"adimlar": [
 					[0, 0.6, 2.0], [2, 0.6, 2.0], [1, 0.6, 2.0], [3, 0.6, 2.0],
 					[0, 0.6, 2.0], [1, 0.6, 2.0], [2, 0.6, 2.0], [3, 0.6, 2.0],
@@ -82,7 +87,7 @@ const LISTE := [
 				],
 			},
 			{
-				"den": 180.0,  # 3 kat yavaş ama en sık (0,25 sn) ve en çok ok
+				"den": 160.0,  # 3 kat yavaş ama en sık (0,25 sn) ve en çok ok
 				"adimlar": [
 					[0, 0.6, 3.0], [2, 0.6, 3.0], [1, 0.6, 3.0], [3, 0.6, 3.0],
 					[0, 0.6, 3.0], [1, 0.6, 3.0], [2, 0.6, 3.0], [3, 0.6, 3.0],
@@ -96,7 +101,7 @@ const LISTE := [
 		# 1/4'ündeyken onu sollayan normal hızda 3 ok (ilki aynı taraftan). 2. yavaş ok, 1. yavaş
 		# ok kalbe vardığında yolun 1/4'ünde olacak anda (1. ok yolun 3/4'ündeyken) karşıdan çıkar;
 		# böylece 1. yavaş ok çarparken 2. turun hızlıları yola çıkar.
-		"ad": "ALDATMACA", "giris": 60.0, "agirlik": 1.0, "yalanci_sari": true,
+		"ad": "ALDATMACA", "giris": 40.0, "agirlik": 1.0, "yalanci_sari": true,
 		"adimlar": [
 			[0, 0.0, 3.2], [0, 0.35, 1.0, [0, 0.25]], [2, 0.35, 1.0], [1, 0.0, 1.0],
 			[2, 0.0, 3.2, [0, 0.75]], [2, 0.35, 1.0, [4, 0.25]], [0, 0.35, 1.0], [3, 0.0, 1.0],
@@ -105,7 +110,7 @@ const LISTE := [
 	{
 		# Kullanıcı (2026-12-06): karışık taraflardan Yağmur'umsu sağanaklar; 2, 3 ya da 4 ok aynı
 		# taraftan hızlı hızlı; biraz uzun (12–24 ok).
-		"ad": "FIRTINA", "giris": 30.0, "agirlik": 1.0, "yol": OkYolu.ACILI,
+		"ad": "FIRTINA", "giris": 25.0, "agirlik": 1.0, "yol": OkYolu.ACILI,
 		"saganak": { "sayi": 6, "boyut": [2, 4], "ici": 0.35, "arasi": 0.9 },
 	},
 ]

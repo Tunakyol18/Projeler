@@ -12,11 +12,18 @@ const PARLAMA_SURESI := 0.18   # Blok parlamasının sönme süresi.
 const PARLAMA_SISME := 0.35    # Parlarken kalınlık bu oranda artar.
 
 var arena: Arena
+var skin: String = KalkanCizim.VARSAYILAN:
+	set(deger):
+		var gecerli: String = deger if KalkanCizim.gecerli_mi(deger) else KalkanCizim.VARSAYILAN
+		if gecerli != skin:
+			skin = gecerli
+			queue_redraw()
 var yon: int = Yon.YUKARI
 var karsi_oran := 0.0  # 0 = karşı kalkan yok, 1 = tam
 var gorunen_aci := Yon.aci(Yon.YUKARI)
 var parlama := 0.0     # 1 = blok anı, 0 = söndü
 
+var _zaman: float = 0.0
 var _donus_bas := gorunen_aci
 var _donus_hedef := gorunen_aci
 var _donus_gecen := DONUS_SURESI
@@ -70,7 +77,10 @@ func parla() -> void:
 
 
 func _process(delta: float) -> void:
+	_zaman += delta
 	gorunum_ilerle(delta)
+	if skin != KalkanCizim.VARSAYILAN and arena != null:
+		queue_redraw()
 
 
 # Dönüşü ve parlamayı ilerletir (oyun duraklasa da kısa animasyonlar biter).
@@ -96,34 +106,7 @@ func _draw() -> void:
 	if arena == null:
 		return
 	var kalinlik := arena.kisa_kenar * KALINLIK_ORANI * (1.0 + PARLAMA_SISME * parlama)
-	_yay_ciz(gorunen_aci, Tema.renk("kalkan"), kalinlik, 1.0)
+	KalkanCizim.ciz(self, skin, arena.merkez, arena.kalkan_yaricapi, gorunen_aci, kalinlik, parlama, _zaman, 1.0)
 	if karsi_oran > 0.0:
-		var renk := Tema.renk("kalkan")
-		renk.a = 0.35 + 0.65 * karsi_oran
-		_yay_ciz(gorunen_aci + PI, renk, kalinlik * (0.5 + 0.5 * karsi_oran), karsi_oran)
-
-
-# Işımalı temada yayın altına saydam, kalın bir katman; blokta güçlenir.
-func _yay_ciz(aci: float, renk: Color, kalinlik: float, guc: float) -> void:
-	var isima := Tema.efekt("isima")
-	if isima > 0.0:
-		var hale := renk
-		hale.a = (0.35 + 0.5 * parlama) * isima * guc
-		# Işıma yayı biraz taşar; uçları sönerken yayın kendisi tam parlak kalır.
-		var tasma := YAY_GENISLIGI * 0.2
-		Isima.yay(self, arena.merkez, arena.kalkan_yaricapi, aci - YAY_GENISLIGI / 2.0 - tasma,
-			aci + YAY_GENISLIGI / 2.0 + tasma, NOKTA_SAYISI, hale, kalinlik * (3.2 + 1.6 * parlama))
-	_yay(aci, renk, kalinlik)
-
-
-func _yay(aci: float, renk: Color, kalinlik: float) -> void:
-	draw_arc(
-		arena.merkez,
-		arena.kalkan_yaricapi,
-		aci - YAY_GENISLIGI / 2.0,
-		aci + YAY_GENISLIGI / 2.0,
-		NOKTA_SAYISI,
-		renk,
-		kalinlik,
-		true
-	)
+		KalkanCizim.ciz(self, skin, arena.merkez, arena.kalkan_yaricapi, gorunen_aci + PI,
+			kalinlik * (0.5 + 0.5 * karsi_oran), parlama * 0.5, _zaman, 0.35 + 0.65 * karsi_oran)

@@ -145,7 +145,7 @@ func ilerle(delta: float, t: float) -> Array:
 
 # Oku şimdi doğurmayı dener. Varışı adilse olayı ekler ve 0 döner; değilse gereken
 # ertelemeyi döner (olay eklenmez).
-func _uyari_dene(yon: int, sure: float, t: float, olaylar: Array, yol := OkYolu.DUZ, sapma := 0.0, yalanci := false, aldatmaca := false, mavi: bool = false) -> float:
+func _uyari_dene(yon: int, sure: float, t: float, olaylar: Array, yol := OkYolu.DUZ, sapma := 0.0, yalanci := false, aldatmaca := false, mavi: bool = false, pingpong_ses: String = "") -> float:
 	var varis := _saat + UYARI_SURESI + Zorluk.varis_suresi(t) * sure * Arena.KALP_YOL_ORANI
 	var gecikme := Saldiri.gereken_gecikme(varis, yon, _varislar, mavi)
 	if gecikme > 0.0:
@@ -158,7 +158,7 @@ func _uyari_dene(yon: int, sure: float, t: float, olaylar: Array, yol := OkYolu.
 		_saldiri_son_varis = maxf(_saldiri_son_varis, varis)
 	olaylar.append({
 		"tur": "uyari", "yon": yon, "sure": sure, "yol": yol, "sapma": sapma, "yalanci": yalanci,
-		"aldatmaca": aldatmaca, "mavi": mavi,
+		"aldatmaca": aldatmaca, "mavi": mavi, "pingpong_ses": pingpong_ses,
 	})
 	return 0.0
 
@@ -189,7 +189,7 @@ func _isirik_dene(adim: Dictionary, t: float, olaylar: Array) -> float:
 	return 0.0
 
 
-const MAVI_KADEME_ESIKLERI: Array[float] = [0.0, 60.0, 120.0, 180.0]
+const MAVI_KADEME_ESIKLERI: Array[float] = [0.0, 40.0, 100.0, 160.0]
 
 
 func _mavi_olasilik(t: float) -> float:
@@ -306,7 +306,7 @@ func _saldiri_ilerle(delta: float, t: float, olaylar: Array) -> void:
 					_sayac = AYNA_YOKLAMA
 					break
 		var gecikme := _isirik_dene(adim, t, olaylar) if adim["isirik"] \
-			else _uyari_dene(adim["yon"], adim["sure"], t, olaylar, adim["yol"], adim["sapma"], adim["yalanci"], adim["aldatmaca"])
+			else _uyari_dene(adim["yon"], adim["sure"], t, olaylar, adim["yol"], adim["sapma"], adim["yalanci"], adim["aldatmaca"], false, String(adim.get("pingpong_ses", "")))
 		if gecikme > 0.0:
 			_sayac = gecikme
 			break

@@ -314,10 +314,10 @@ func test_havuz_kademeleri() -> void:
 		return sonuc
 	# Kıskaç ayna şartlı: hak yokken havuzda değil (test_kiskac_yalniz_ayna_hakkiyla).
 	dogrula(adlar.call(0.0) == ["YAGMUR"], "0. sn havuzu (haksız) Yağmur olmalı, %s geldi" % [adlar.call(0.0)])
-	# Fırtına 30. saniyede girer (PLAN.md §20).
-	dogrula(adlar.call(30.0) == ["FIRTINA", "YAGMUR"], "30. sn havuzu Yağmur ve Fırtına olmalı, %s geldi" % [adlar.call(30.0)])
-	dogrula(adlar.call(45.0).size() == 4, "45. sn havuzu 4 saldırı olmalı")
-	dogrula(adlar.call(60.0).size() == 6, "60. sn havuzu 6 saldırı olmalı (Kuşatma ve Aldatmaca dahil)")
+	# Fırtına 25. saniyede girer (1. kademe 40 sn).
+	dogrula(adlar.call(25.0) == ["FIRTINA", "YAGMUR"], "25. sn havuzu Yağmur ve Fırtına olmalı, %s geldi" % [adlar.call(25.0)])
+	dogrula(adlar.call(35.0).size() == 4, "35. sn havuzu 4 saldırı olmalı")
+	dogrula(adlar.call(40.0).size() == 6, "40. sn havuzu 6 saldırı olmalı (Kuşatma ve Aldatmaca dahil)")
 	dogrula(adlar.call(150.0).size() == 6, "150. sn'de yeni saldırı yok")
 
 
@@ -338,7 +338,7 @@ func test_secim_agirliga_uyar() -> void:
 		return
 	var agirlik := {}
 	for tanim in liste.LISTE:
-		agirlik[tanim["ad"]] = tanim.get("agirlik", 1.0)
+		agirlik[tanim["ad"]] = float(s.hal(tanim, 200.0).get("agirlik", 1.0))
 	var rng := _rng()
 	var sayim := {}
 	var onceki := ""
@@ -346,10 +346,10 @@ func test_secim_agirliga_uyar() -> void:
 		var secilen: Dictionary = s.sec(200.0, onceki, rng)
 		onceki = secilen["ad"]
 		sayim[onceki] = sayim.get(onceki, 0) + 1
-	var oran := float(sayim.get("KUSATMA", 0)) / float(sayim.get("YAGMUR", 1))
-	var beklenen: float = agirlik["KUSATMA"] / agirlik["YAGMUR"]
+	var oran := float(sayim.get("KUSATMA", 0)) / float(sayim.get("GIRDAP", 1))
+	var beklenen: float = agirlik["KUSATMA"] / agirlik["GIRDAP"]
 	dogrula(absf(oran - beklenen) < 0.15,
-		"Kuşatma/Yağmur oranı ~%.2f olmalı, %.2f geldi" % [beklenen, oran])
+		"Kuşatma/Girdap oranı ~%.2f olmalı, %.2f geldi" % [beklenen, oran])
 
 
 func test_art_arda_ayni_saldiri_yok() -> void:
@@ -413,7 +413,7 @@ func test_kusatma_halleri() -> void:
 	if not s.has_method("hal"):
 		dogrula(false, "Saldiri.hal yok")
 		return
-	var anlar := [60.0, 120.0, 180.0]
+	var anlar := [40.0, 100.0, 160.0]
 	var onceki := { "adet": 0, "sure": 0.0, "yoldaki": 0.0 }
 	for i in anlar.size():
 		var t: float = anlar[i]
@@ -431,8 +431,8 @@ func test_kusatma_halleri() -> void:
 		dogrula(sure > onceki["sure"], "%.0f. sn: oklar daha yavaş olmalı (%.2f)" % [t, sure])
 		dogrula(yoldaki > onceki["yoldaki"], "%.0f. sn: aynı anda yoldaki ok artmalı (%.1f)" % [t, yoldaki])
 		onceki = { "adet": adimlar.size(), "sure": sure, "yoldaki": yoldaki }
-	dogrula(s.hal(tanim, 119.0)["adimlar"].size() == s.hal(tanim, 60.0)["adimlar"].size(), "119. sn'de hâlâ ilk hal")
-	dogrula(s.hal(_tanim("YAGMUR"), 200.0)["adimlar"] == _tanim("YAGMUR")["adimlar"], "halsiz saldırı değişmemeli")
+	dogrula(s.hal(tanim, 99.0)["adimlar"].size() == s.hal(tanim, 40.0)["adimlar"].size(), "99. sn'de hâlâ ilk hal")
+	dogrula(s.hal(_tanim("GIRDAP"), 200.0) == _tanim("GIRDAP"), "halsiz saldırı değişmemeli")
 
 
 # Bölümler dizisinin zorluk sırası (PLAN.md §20): her saldırı bir kez.
@@ -454,6 +454,68 @@ func test_kusatma_ok_sayilari() -> void:
 	var haller: Array = tanim.get("haller", [])
 	dogrula(tanim["adimlar"].size() == 7, "Kuşatma temel hal 7 ok olmalı, %d" % tanim["adimlar"].size())
 	dogrula(haller.size() >= 2 and haller[0]["adimlar"].size() == 10,
-		"Kuşatma 120. sn hali 10 ok olmalı, %d" % (haller[0]["adimlar"].size() if haller.size() >= 1 else -1))
+		"Kuşatma 100. sn hali 10 ok olmalı, %d" % (haller[0]["adimlar"].size() if haller.size() >= 1 else -1))
 	dogrula(haller.size() >= 2 and haller[1]["adimlar"].size() == 12,
-		"Kuşatma 180. sn hali 12 ok olmalı, %d" % (haller[1]["adimlar"].size() if haller.size() >= 2 else -1))
+		"Kuşatma 160. sn hali 12 ok olmalı, %d" % (haller[1]["adimlar"].size() if haller.size() >= 2 else -1))
+
+
+func test_yagmur_agirligi_kademeyle_azalir() -> void:
+	var s = _betik(SALDIRI)
+	var tanim := _tanim("YAGMUR")
+	if s == null or tanim.is_empty():
+		return
+	var w1: float = float(s.hal(tanim, 0.0).get("agirlik", 1.0))
+	var w2: float = float(s.hal(tanim, 40.0).get("agirlik", 1.0))
+	var w3: float = float(s.hal(tanim, 100.0).get("agirlik", 1.0))
+	var w4: float = float(s.hal(tanim, 160.0).get("agirlik", 1.0))
+	dogrula(w1 > w2 and w2 > w3 and w3 > w4 and w4 > 0.0,
+		"Yağmur ağırlığı kademeyle azalmalı (w1=%.2f, w2=%.2f, w3=%.2f, w4=%.2f)" % [w1, w2, w3, w4])
+	# 4. kademede Yağmur, ağırlığı 1.0 olan Girdap'tan belirgin şekilde daha seyrek seçilmeli.
+	var rng := _rng()
+	var yagmur := 0
+	var girdap := 0
+	var onceki := ""
+	for i in 6000:
+		var secilen: Dictionary = s.sec(180.0, onceki, rng)
+		onceki = secilen["ad"]
+		if onceki == "YAGMUR":
+			yagmur += 1
+		elif onceki == "GIRDAP":
+			girdap += 1
+	dogrula(yagmur < girdap * 0.45,
+		"4. kademede Yağmur Girdap'tan çok daha seyrek seçilmeli (yagmur=%d, girdap=%d)" % [yagmur, girdap])
+
+
+func test_pingpong_asla_tek_taraftan_gelmez() -> void:
+	var s = _betik(SALDIRI)
+	var tanim := _tanim("PINGPONG")
+	if s == null or tanim.is_empty():
+		return
+	for tohum in 200:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = tohum
+		var a_tarafi: int = tohum % 4
+		var adimlar: Array = s.ac(tanim, a_tarafi, true, rng)
+		var yonler := {}
+		for adim: Dictionary in adimlar:
+			yonler[adim["yon"]] = true
+			var beklenen_ses: String = "ping" if adim["yon"] == a_tarafi else "pong"
+			dogrula(adim.get("pingpong_ses", "") == beklenen_ses,
+				"Ping-Pong adımı duyuruyla aynı ses anahtarını (%s) taşımalı, '%s' geldi" % [beklenen_ses, adim.get("pingpong_ses", "")])
+		dogrula(yonler.size() == 2,
+			"Ping-Pong tohum %d'de asla tek taraftan gelmemeli (yonler=%s)" % [tohum, yonler.keys()])
+
+
+func test_kiskac_tam_90_derece_dik() -> void:
+	var s = _betik(SALDIRI)
+	var tanim := _tanim("KISKAC")
+	if s == null or tanim.is_empty():
+		return
+	for tohum in 50:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = tohum
+		for adim: Dictionary in s.ac(tanim, tohum % 4, tohum % 2 == 0, rng):
+			dogrula(int(adim["yol"]) == OkYolu.DUZ,
+				"Kıskaç okları düz (90°) eksenden gelmeli, yol=%s" % adim["yol"])
+			dogrula(is_equal_approx(float(adim["sapma"]), 0.0),
+				"Kıskaç oklarında açı sapması 0.0 olmalı, sapma=%.4f" % float(adim["sapma"]))

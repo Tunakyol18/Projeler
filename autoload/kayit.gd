@@ -4,6 +4,13 @@ extends Node
 # kullanılır.
 
 const VARSAYILAN_TEMA := "neon"
+const VARSAYILAN_SKIN: String = "kalp"
+const SKINLER: Array[String] = ["kalp", "alev", "kristal", "reaktor", "nova", "hilal"]
+const KALKAN_SKINLERI: Array[String] = ["kalp", "alev", "kristal", "reaktor", "nova", "hilal"]
+const OK_SKINLERI: Array[String] = [
+	"kalp", "su", "sonik", "glitch", "karadelik", "gunes", "diken",
+	"alev", "kristal", "reaktor", "nova", "hilal",
+]
 const VARSAYILAN_SES_STILI := "neon"
 const SES_STILLERI := ["fiziksel", "neon"]  # Ses.STILLER ile aynı (PLAN.md §18).
 const DILLER: Array[String] = ["tr", "en"]
@@ -13,6 +20,12 @@ var dosya_yolu := "user://ayarlar.cfg"
 var rekor: int = 0
 var mavi_ok: int = 0
 var tema: String = VARSAYILAN_TEMA
+var skin: String = VARSAYILAN_SKIN
+var kalkan_skin: String = VARSAYILAN_SKIN
+var ok_skin: String = VARSAYILAN_SKIN
+var acik_skinler: Array[String] = [VARSAYILAN_SKIN]
+var acik_kalkanlar: Array[String] = [VARSAYILAN_SKIN]
+var acik_oklar: Array[String] = [VARSAYILAN_SKIN]
 var dil: String = ""  # Boşsa sistem dili; "tr" veya "en" seçilince kaydedilir.
 var ses_acik := true
 var ses_duzeyi := 1.0  # 0–1
@@ -46,10 +59,97 @@ func dil_sec(kod: String) -> void:
 	kaydet()
 
 
+func skin_acik(kategori: String, ad: String) -> bool:
+	if ad == VARSAYILAN_SKIN:
+		return true
+	match kategori:
+		"cekirdek":
+			return acik_skinler.has(ad)
+		"kalkan":
+			return acik_kalkanlar.has(ad)
+		"ok":
+			return acik_oklar.has(ad)
+	return false
+
+
+func skin_sec(ad: String) -> void:
+	if not (ad in SKINLER) or not skin_acik("cekirdek", ad):
+		return
+	skin = ad
+	kaydet()
+
+
+func kalkan_skin_sec(ad: String) -> void:
+	if not (ad in KALKAN_SKINLERI) or not skin_acik("kalkan", ad):
+		return
+	kalkan_skin = ad
+	kaydet()
+
+
+func ok_skin_sec(ad: String) -> void:
+	if not (ad in OK_SKINLERI) or not skin_acik("ok", ad):
+		return
+	ok_skin = ad
+	kaydet()
+
+
+func skin_satin_al(kategori: String, ad: String, fiyat: int) -> bool:
+	var gecerli_liste: Array[String] = _kategori_listesi(kategori)
+	if not (ad in gecerli_liste):
+		return false
+	if not skin_acik(kategori, ad):
+		var bedel: int = maxi(fiyat, 0)
+		if mavi_ok < bedel:
+			return false
+		mavi_ok -= bedel
+		match kategori:
+			"cekirdek":
+				acik_skinler.append(ad)
+			"kalkan":
+				acik_kalkanlar.append(ad)
+			"ok":
+				acik_oklar.append(ad)
+	match kategori:
+		"cekirdek":
+			skin = ad
+		"kalkan":
+			kalkan_skin = ad
+		"ok":
+			ok_skin = ad
+	kaydet()
+	return true
+
+
+func _kategori_listesi(kategori: String) -> Array[String]:
+	match kategori:
+		"cekirdek":
+			return SKINLER
+		"kalkan":
+			return KALKAN_SKINLERI
+		"ok":
+			return OK_SKINLERI
+	return []
+
+
+func _acik_liste_yukle(deger: Variant, gecerli: Array[String]) -> Array[String]:
+	var sonuc: Array[String] = [VARSAYILAN_SKIN]
+	if typeof(deger) == TYPE_ARRAY:
+		for oge in deger:
+			if typeof(oge) == TYPE_STRING and String(oge) in gecerli and not sonuc.has(String(oge)):
+				sonuc.append(String(oge))
+	return sonuc
+
+
 func yukle() -> void:
 	rekor = 0
 	mavi_ok = 0
 	tema = VARSAYILAN_TEMA
+	skin = VARSAYILAN_SKIN
+	kalkan_skin = VARSAYILAN_SKIN
+	ok_skin = VARSAYILAN_SKIN
+	acik_skinler = [VARSAYILAN_SKIN]
+	acik_kalkanlar = [VARSAYILAN_SKIN]
+	acik_oklar = [VARSAYILAN_SKIN]
 	dil = ""
 	ses_acik = true
 	ses_duzeyi = 1.0
@@ -71,6 +171,18 @@ func yukle() -> void:
 	var okunan_tema = dosya.get_value("ayarlar", "tema", VARSAYILAN_TEMA)
 	if typeof(okunan_tema) == TYPE_STRING:
 		tema = okunan_tema
+	acik_skinler = _acik_liste_yukle(dosya.get_value("skinler", "cekirdek", [VARSAYILAN_SKIN]), SKINLER)
+	acik_kalkanlar = _acik_liste_yukle(dosya.get_value("skinler", "kalkan", [VARSAYILAN_SKIN]), KALKAN_SKINLERI)
+	acik_oklar = _acik_liste_yukle(dosya.get_value("skinler", "ok", [VARSAYILAN_SKIN]), OK_SKINLERI)
+	var okunan_skin: Variant = dosya.get_value("ayarlar", "skin", VARSAYILAN_SKIN)
+	if typeof(okunan_skin) == TYPE_STRING and String(okunan_skin) in SKINLER and skin_acik("cekirdek", String(okunan_skin)):
+		skin = String(okunan_skin)
+	var okunan_kalkan: Variant = dosya.get_value("ayarlar", "kalkan_skin", VARSAYILAN_SKIN)
+	if typeof(okunan_kalkan) == TYPE_STRING and String(okunan_kalkan) in KALKAN_SKINLERI and skin_acik("kalkan", String(okunan_kalkan)):
+		kalkan_skin = String(okunan_kalkan)
+	var okunan_ok: Variant = dosya.get_value("ayarlar", "ok_skin", VARSAYILAN_SKIN)
+	if typeof(okunan_ok) == TYPE_STRING and String(okunan_ok) in OK_SKINLERI and skin_acik("ok", String(okunan_ok)):
+		ok_skin = String(okunan_ok)
 	var okunan_dil: Variant = dosya.get_value("ayarlar", "dil", "")
 	if typeof(okunan_dil) == TYPE_STRING and okunan_dil in DILLER:
 		dil = String(okunan_dil)
@@ -110,6 +222,12 @@ func kaydet() -> void:
 	dosya.set_value("oyun", "rekor", rekor)
 	dosya.set_value("oyun", "mavi_ok", mavi_ok)
 	dosya.set_value("ayarlar", "tema", tema)
+	dosya.set_value("ayarlar", "skin", skin)
+	dosya.set_value("ayarlar", "kalkan_skin", kalkan_skin)
+	dosya.set_value("ayarlar", "ok_skin", ok_skin)
+	dosya.set_value("skinler", "cekirdek", acik_skinler)
+	dosya.set_value("skinler", "kalkan", acik_kalkanlar)
+	dosya.set_value("skinler", "ok", acik_oklar)
 	dosya.set_value("ayarlar", "dil", dil)
 	dosya.set_value("ayarlar", "ses_acik", ses_acik)
 	dosya.set_value("ayarlar", "ses_duzeyi", ses_duzeyi)

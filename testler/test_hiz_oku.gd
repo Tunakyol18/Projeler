@@ -10,7 +10,7 @@ func test_kademe_bul() -> void:
 		dogrula(false, "Script bulunamadı: " + YOL)
 		return
 	var h = load(YOL)
-	for ornek in [[0.0, 1], [59.9, 1], [60.0, 2], [119.9, 2], [120.0, 3], [180.0, 4], [500.0, 4]]:
+	for ornek in [[0.0, 1], [39.9, 1], [40.0, 2], [99.9, 2], [100.0, 3], [160.0, 4], [500.0, 4]]:
 		dogrula(h.kademe_bul(ornek[0]) == ornek[1], "%s sn → %d. kademe olmalı, %d geldi" % [ornek[0], ornek[1], h.kademe_bul(ornek[0])])
 
 

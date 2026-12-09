@@ -1,16 +1,12 @@
 class_name Logo
 extends Control
 
-# TheShield logosu (PLAN.md §17.3–17.4, İşaret A):
-# Çaprazdan gelen ok kalkan yayına çarpıp ikiye kırılır, kıvılcımlar saçılır; altında kalp.
+# TheShield logosu (Neon Arma Kalkan):
+# Cam dokulu altıgen enerji kalkanı, tam merkezde yumuşak uçlu parlak cam kalp ve tepe yıldızı.
 # Yanında Archivo Black ile "THE" (yazi) + "SHIELD" (kalkan). Renkler yalnızca Tema'dan.
 
-const KALP_NOKTA_SAYISI := 40
-const YAY_NOKTA_SAYISI := 32
-const CARPISMA_ACISI := -PI / 4.0      # Sağ-üst çapraz (−45°).
-const YAY_YARIM_ACISI := deg_to_rad(50.0)
-const OK_KALINLIK_ORANI := 0.036
-const KIVILCIM_KALINLIK_ORANI := 0.022
+const KALP_NOKTA_SAYISI := 44
+const KALKAN_KALINLIK_ORANI := 0.043
 
 
 func _ready() -> void:
@@ -21,63 +17,94 @@ func _ready() -> void:
 # İşaretin saf geometrisi (k = kenar uzunluğu, [0, k] × [0, k] kutusu içinde).
 # Hem _draw() hem SVG uygulama ikonu üreticisi bu tek kaynaktan çizer.
 static func isaret(k: float) -> Dictionary:
-	var merkez := Vector2(0.38 * k, 0.62 * k)
-	var yaricap := 0.245 * k
-	var kalinlik := 0.062 * k
-	var bas_aci := CARPISMA_ACISI - YAY_YARIM_ACISI
-	var son_aci := CARPISMA_ACISI + YAY_YARIM_ACISI
-
-	var kalp := _kalp_noktalari(merkez, 0.135 * k)
-
-	var geri := Vector2.from_angle(CARPISMA_ACISI)
-	var dik := Vector2(-geri.y, geri.x)
-	var dis_yaricap := yaricap + kalinlik * 0.5
-	var p_uc := merkez + geri * (dis_yaricap + 0.018 * k)
-
-	var uc_boy := 0.082 * k
-	var uc_en := 0.052 * k
-	var uc := PackedVector2Array([
-		p_uc,
-		p_uc + geri * uc_boy + dik * uc_en,
-		p_uc + geri * uc_boy - dik * uc_en,
-	])
-
-	# Gövde ikiye kırılıp ters açılara savrulur; aralarında belirgin kırık boşluk vardır.
-	var p1_a := p_uc + geri * (uc_boy * 0.92) + dik * (0.012 * k)
-	var p1_b := p1_a + Vector2.from_angle(CARPISMA_ACISI + 0.24) * (0.108 * k)
-	var p2_a := p1_b + geri * (0.046 * k) - dik * (0.034 * k)
-	var p2_b := p2_a + Vector2.from_angle(CARPISMA_ACISI - 0.28) * (0.105 * k)
-	var ok_parcalari := [
-		[p1_a, p1_b],
-		[p2_a, p2_b],
-	]
-
-	# Çarpışma noktasından iki yana fırlayan 4 kıvılcım.
-	var kivilcimlar := [
-		[p_uc + dik * (0.045 * k) + geri * (0.015 * k), p_uc + dik * (0.125 * k) + geri * (0.038 * k)],
-		[p_uc + dik * (0.060 * k) + geri * (0.055 * k), p_uc + dik * (0.120 * k) + geri * (0.112 * k)],
-		[p_uc - dik * (0.045 * k) + geri * (0.015 * k), p_uc - dik * (0.125 * k) + geri * (0.038 * k)],
-		[p_uc - dik * (0.060 * k) + geri * (0.055 * k), p_uc - dik * (0.120 * k) + geri * (0.112 * k)],
-	]
-
+	var merkez := Vector2(0.5 * k, 0.5 * k)
+	var kalinlik := k * KALKAN_KALINLIK_ORANI
+	var kalkan := _kalkan_noktalari(k)
+	var cam_yansima := _cam_yansima_noktalari(k)
+	var kalp := _kalp_noktalari(Vector2(0.5 * k, 0.505 * k), 0.18 * k)
+	var tepe_yildiz_merkez := Vector2(0.5 * k, 0.125 * k)
+	var tepe_yildiz := _yildiz_noktalari(tepe_yildiz_merkez, 0.056 * k)
 	return {
+		"merkez": merkez,
+		"kalinlik": kalinlik,
+		"kalkan": kalkan,
+		"cam_yansima": cam_yansima,
 		"kalp": kalp,
-		"yay": [merkez, yaricap, bas_aci, son_aci, kalinlik],
-		"ok_parcalari": ok_parcalari,
-		"uc": uc,
-		"kivilcimlar": kivilcimlar,
+		"tepe_yildiz": tepe_yildiz,
+		"tepe_yildiz_merkez": tepe_yildiz_merkez,
+		"kalp_parlama": [Vector2(0.435 * k, 0.445 * k), 0.036 * k, 0.020 * k],
+		"kalp_nokta": [Vector2(0.460 * k, 0.418 * k), 0.012 * k],
 	}
 
 
-static func _kalp_noktalari(merkez: Vector2, yaricap: float) -> PackedVector2Array:
-	var noktalar := PackedVector2Array()
-	var olcek := yaricap / 17.0
-	for i in KALP_NOKTA_SAYISI:
-		var t := TAU * i / KALP_NOKTA_SAYISI
-		var x := 16.0 * pow(sin(t), 3)
-		var y := 13.0 * cos(t) - 5.0 * cos(2 * t) - 2.0 * cos(3 * t) - cos(4 * t)
-		noktalar.append(merkez + Vector2(x, -y - 2.5) * olcek)
+static func _kalkan_noktalari(k: float) -> PackedVector2Array:
+	var s := k / 256.0
+	var p_tepe := Vector2(128.0, 32.0) * s
+	var p_sag_ust := Vector2(208.0, 64.0) * s
+	var p_sag_orta := Vector2(198.0, 144.0) * s
+	var p_alt := Vector2(128.0, 226.0) * s
+	var p_sol_orta := Vector2(58.0, 144.0) * s
+	var p_sol_ust := Vector2(48.0, 64.0) * s
+	var noktalar := PackedVector2Array([p_tepe, p_sag_ust, p_sag_orta])
+	var adim := 12
+	for i in range(1, adim + 1):
+		var t := float(i) / float(adim)
+		noktalar.append(_bezier(p_sag_orta, Vector2(192.0, 184.0) * s, Vector2(166.0, 210.0) * s, p_alt, t))
+	for i in range(1, adim + 1):
+		var t := float(i) / float(adim)
+		noktalar.append(_bezier(p_alt, Vector2(90.0, 210.0) * s, Vector2(64.0, 184.0) * s, p_sol_orta, t))
+	noktalar.append(p_sol_ust)
 	return noktalar
+
+
+static func _cam_yansima_noktalari(k: float) -> PackedVector2Array:
+	var s := k / 256.0
+	var p_ust := Vector2(128.0, 46.0) * s
+	var p_alt := Vector2(128.0, 210.0) * s
+	var p_sol_orta := Vector2(68.0, 140.0) * s
+	var p_sol_ust := Vector2(60.0, 72.0) * s
+	var noktalar := PackedVector2Array([p_sol_ust, p_ust, p_alt])
+	var adim := 10
+	for i in range(1, adim + 1):
+		var t := float(i) / float(adim)
+		noktalar.append(_bezier(p_alt, Vector2(96.0, 196.0) * s, Vector2(74.0, 174.0) * s, p_sol_orta, t))
+	return noktalar
+
+
+static func _kalp_noktalari(merkez: Vector2, yaricap: float) -> PackedVector2Array:
+	var s := yaricap / 50.0
+	var p_alt := Vector2(0.0, 40.0)
+	var p_tepe := Vector2(0.0, -17.0)
+	var noktalar := PackedVector2Array()
+	var adim := 11
+	for i in adim:
+		var t := float(i) / float(adim)
+		noktalar.append(merkez + _bezier(p_alt, Vector2(-50.0, 18.0), Vector2(-54.0, -34.0), Vector2(-23.0, -38.0), t) * s)
+	for i in adim:
+		var t := float(i) / float(adim)
+		noktalar.append(merkez + _bezier(Vector2(-23.0, -38.0), Vector2(-7.0, -40.0), Vector2(0.0, -22.0), p_tepe, t) * s)
+	for i in adim:
+		var t := float(i) / float(adim)
+		noktalar.append(merkez + _bezier(p_tepe, Vector2(0.0, -22.0), Vector2(7.0, -40.0), Vector2(23.0, -38.0), t) * s)
+	for i in adim:
+		var t := float(i) / float(adim)
+		noktalar.append(merkez + _bezier(Vector2(23.0, -38.0), Vector2(54.0, -34.0), Vector2(50.0, 18.0), p_alt, t) * s)
+	return noktalar
+
+
+static func _yildiz_noktalari(merkez: Vector2, r: float) -> PackedVector2Array:
+	var ic := r * 0.28
+	return PackedVector2Array([
+		merkez + Vector2(0.0, -r), merkez + Vector2(ic, -ic),
+		merkez + Vector2(r, 0.0), merkez + Vector2(ic, ic),
+		merkez + Vector2(0.0, r), merkez + Vector2(-ic, ic),
+		merkez + Vector2(-r, 0.0), merkez + Vector2(-ic, -ic),
+	])
+
+
+static func _bezier(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, t: float) -> Vector2:
+	var u := 1.0 - t
+	return u * u * u * p0 + 3.0 * u * u * t * p1 + 3.0 * u * t * t * p2 + t * t * t * p3
 
 
 func _draw() -> void:
@@ -114,43 +141,44 @@ func _draw() -> void:
 func _isareti_ciz(kayma: Vector2, k: float) -> void:
 	var s := isaret(k)
 	var isima := Tema.efekt("isima")
-	var yay: Array = s["yay"]
-	var merkez: Vector2 = yay[0] + kayma
-	var yaricap: float = yay[1]
-	var bas_aci: float = yay[2]
-	var son_aci: float = yay[3]
-	var kalinlik: float = yay[4]
-
-	var kalp_noktalari := PackedVector2Array()
-	for p: Vector2 in s["kalp"]:
-		kalp_noktalari.append(p + kayma)
-	draw_colored_polygon(kalp_noktalari, Tema.renk("kalp"))
-
 	var kalkan_rengi := Tema.renk("kalkan")
+	var kalinlik: float = float(s["kalinlik"])
+
+	var kalkan := _kaydir(s["kalkan"], kayma)
+	var kalkan_kapali := kalkan.duplicate()
+	kalkan_kapali.append(kalkan[0])
+
+	var cam_dolgu := Color(kalkan_rengi.r, kalkan_rengi.g, kalkan_rengi.b, 0.10)
+	draw_colored_polygon(kalkan, cam_dolgu)
+	draw_colored_polygon(_kaydir(s["cam_yansima"], kayma), Color(1.0, 1.0, 1.0, 0.07))
+
 	if isima > 0.0:
 		var hale := kalkan_rengi
-		hale.a = 0.4 * isima
-		Isima.yay(self, merkez, yaricap, bas_aci - 0.1, son_aci + 0.1, YAY_NOKTA_SAYISI, hale, kalinlik * 2.6)
-	draw_arc(merkez, yaricap, bas_aci, son_aci, YAY_NOKTA_SAYISI, kalkan_rengi, kalinlik, true)
+		hale.a = 0.34 * isima
+		for i in kalkan_kapali.size() - 1:
+			Isima.cizgi(self, kalkan_kapali[i], kalkan_kapali[i + 1], hale, kalinlik * 2.4)
+	draw_polyline(kalkan_kapali, kalkan_rengi, kalinlik, true)
 
-	var ok_rengi := Tema.renk("ok")
-	var ok_kalinlik := k * OK_KALINLIK_ORANI
-	for parca in s["ok_parcalari"]:
-		var a: Vector2 = parca[0] + kayma
-		var b: Vector2 = parca[1] + kayma
-		draw_line(a, b, ok_rengi, ok_kalinlik, true)
-	var uc_noktalari := PackedVector2Array()
-	for p: Vector2 in s["uc"]:
-		uc_noktalari.append(p + kayma)
-	draw_colored_polygon(uc_noktalari, ok_rengi)
+	var kalp_rengi := Tema.renk("kalp")
+	var merkez: Vector2 = Vector2(s["merkez"]) + kayma
+	if isima > 0.0:
+		var kh := kalp_rengi
+		kh.a = 0.42 * isima
+		Isima.parilti(self, merkez, 0.28 * k, kh)
+	var kalp := _kaydir(s["kalp"], kayma)
+	draw_colored_polygon(kalp, kalp_rengi)
+	var kalp_kapali := kalp.duplicate()
+	kalp_kapali.append(kalp[0])
+	draw_polyline(kalp_kapali, Color(1.0, 1.0, 1.0, 0.45), maxf(kalinlik * 0.22, 1.2), true)
 
-	var kivilcim_rengi := Tema.renk("siradaki_ok")
-	var kiv_kalinlik := k * KIVILCIM_KALINLIK_ORANI
-	for kiv in s["kivilcimlar"]:
-		var a: Vector2 = kiv[0] + kayma
-		var b: Vector2 = kiv[1] + kayma
-		if isima > 0.0:
-			var kh := kivilcim_rengi
-			kh.a = 0.55 * isima
-			Isima.cizgi(self, a, b, kh, kiv_kalinlik * 2.8)
-		draw_line(a, b, kivilcim_rengi, kiv_kalinlik, true)
+	var nokta: Array = s["kalp_nokta"]
+	draw_circle(Vector2(nokta[0]) + kayma, float(nokta[1]), Color(1.0, 1.0, 1.0, 0.85))
+	draw_colored_polygon(_kaydir(s["tepe_yildiz"], kayma), Tema.renk("ok"))
+
+
+static func _kaydir(noktalar: PackedVector2Array, kayma: Vector2) -> PackedVector2Array:
+	var sonuc := PackedVector2Array()
+	sonuc.resize(noktalar.size())
+	for i in noktalar.size():
+		sonuc[i] = noktalar[i] + kayma
+	return sonuc

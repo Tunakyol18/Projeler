@@ -1626,3 +1626,37 @@ Ayarlar'da "Öğreticileri sıfırla". Öğretici sırasında ölünürse saldı
 - **HUD `+1` & Bitiş Devam Akışı (`arayuz/hud.gd`, `arayuz/bitis_ekrani.gd`, `scriptler/bitis_sozleri.gd`, `scriptler/oyun.gd`):** Oyun içinde sabit sayaç yok; toplama anında skor kutusunun altında `+1` + çapraz büyülü ok belirip yavaşça solar (yatayda saldırı duyurusuyla çakışmaz). Bitiş ekranında ücretsiz devam öncelikli (tek seferlik tepki); ücretsiz devam çıkmadığında yeterli stok varsa katlanan maliyetle (`1 → 2 → 4 → 8...`) `DEVAM [ikon ×N]` kalp tamiriyle devam edilir (`_kosu_basi_rekor` kıyaslaması korunur).
 - **Ana Menü Yenilemesi (`arayuz/ana_menu.gd`):** "Başlamak için kaydır" ipucu gizlendi (kaydırarak başlatma sürer); `Rekor` büyütülüp 3 halkalı yumuşak neon parıltıyla üst ortaya alındı, hemen altında büyülü mavi ok rozeti (stok `> 0` veya öğretici görüldüyse); dikeyde `Bölümler` ve `Ayarlar` orta aşağı taşındı; güvenli alan uygulandı.
 - **Doğrulama:** 341/341 birim testi (`TUMU GECTI`), `duman_oyun.gd` (`DUMAN GECTI`), `duman_durum.gd` (`DUMAN DURUM GECTI`), Android debug APK + Web sürümü (`theshield-web`).
+
+---
+
+## 31. Oynanış Dengeleme, Hologram Düzeltmesi ve Kademe Atlama (2026-12-09)
+
+- **Godot Açılış Ekranı Kaldırıldı (`project.godot`, `export_presets.cfg`):** `boot_splash/show_image=false`, arka plan `#0f1024`; Android `disable_godot_boot_splash=true`, Web `#status-splash` / `#status-progress` gizli.
+- **Yağmur Sıklığı Kademeyle Azalır (`scriptler/saldirilar.gd`, `scriptler/saldiri.gd`):** `Saldiri.sec()` saldırının o saniyedeki hal ağırlığını (`Saldiri.hal(tanim, t)["agirlik"]`) okur; Yağmur ağırlığı kademeler boyunca düşer (`1,0 → 0,7 → 0,45 → 0,25`).
+- **Ping-Pong Tek Taraftan Gelmez & Blok Sesi Eşleşir (`scriptler/saldiri.gd`, `scriptler/saldiri_akisi.gd`, `scriptler/ok.gd`, `scriptler/ok_uretici.gd`, `scriptler/oyun.gd`, `scriptler/hayalet_gosterim.gd`):** `Saldiri.ac()` tüm adımların aynı yöne düşmesini engeller (en az bir adımı karşı yöne çevirir) ve her adıma `"ping"` / `"pong"` ses anahtarı ekler; kalkana çarpınca duyuru noktasıyla aynı ses çalar.
+- **Kıskaç 90° Dik Geliş (`scriptler/saldiri.gd`):** Isırık (`KISKAC`) okları `OkYolu.DUZ` ve `sapma = 0.0` ile tam 90° eksenlerden gelir.
+- **Tam Kalkan vs Kıskaç Hologram Düzeltmesi (`scriptler/oyun.gd`):** Tüm hologram gösterimleri sırasında oyuncunun gerçek tam kalkan halkası gizlenir (`arena_cizim.halka_gizli = true`), ilk kez Kıskaç geldiğinde Kıskaç öğreticisi Tam Kalkan'dan öncelikli oynar (Tam Kalkan bir sonraki karta ertelenir).
+- **1. Kademe Kısaldı (`scriptler/bolum_akisi.gd`, `scriptler/zorluk.gd`, `scriptler/saldiri_akisi.gd`, `scriptler/saldirilar.gd`):** Kademe sınırları `[0, 40, 100, 160]` sn, `Zorluk.TABAN_SURESI = 160` sn; saldırı giriş ve hal eşikleri buna hizalandı (`FIRTINA: 25`, `GIRDAP/PINGPONG: 35`, `KUSATMA/ALDATMACA: 40`, `KUSATMA` halleri `100 / 160`).
+- **Oyun Başında Kademe Atlama Tuşu (`arayuz/hud.gd`, `scriptler/oyun.gd`, `ceviri/metinler.csv`):** Ana oyunun başında (8 sn pencere, ilk saldırıya kadar) yeterli mavi ok varsa `Kademe Atla [mavi ok ×1 / ×2]` butonu görünür. 1. kademe 1 okla (→ 40 sn / 2. kademe), 2. kademe 2 okla (→ 100 sn / 3. kademe) geçilir; skor 0 kalır, hız, ses ve efekt anında güncellenir.
+
+---
+
+## 32. 3 Sekmeli "Skinler" Mağazası — 6 Çekirdek, 6 Kalkan, 12 Ok ve Mavi Ok Fiyatlandırması (2026-12-09)
+
+- **Ortak Çizim Modülleri (`scriptler/cekirdek_cizim.gd`, `scriptler/kalkan_cizim.gd`, `scriptler/ok_cizim.gd`):**
+  - **6 Çekirdek:** `kalp` (Yumuşak uçlu Parlak Cam Kalp, ücretsiz), `alev` (`5`), `kristal` (`5`), `reaktor` (`6`), `nova` (`8`), `hilal` (`8`) — her birinin kendi özel ölüm + *"Ama reddetti"* tamir animasyonu var (`scriptler/kaybetme.gd`).
+  - **6 Kalkan:** `kalp` (Klasik Cam, ücretsiz), `alev` (`4`), `kristal` (`4`), `reaktor` (`5`), `nova` (`6`), `hilal` (`6`) — 90° çarpışma alanı ve Ayna Kalkanı uyumu korunur (`scriptler/kalkan.gd`).
+  - **12 Ok:** `kalp` (Klasik Neon, ücretsiz), **6 Zıt / Nemesis Ok** (`su: 4`, `sonik: 4`, `glitch: 5`, `karadelik: 5`, `gunes: 5`, `diken: 4`) ve **5 Tematik Ok** (`alev: 3`, `kristal: 3`, `reaktor: 4`, `nova: 4`, `hilal: 4`) — hız kademesi renkleri ve büyülü Mavi Ok %100 korunur (`scriptler/ok.gd`).
+- **Kalıcı Envanter & 2 Dokunuşlu Satın Alma (`autoload/kayit.gd`, `arayuz/skinler_ekrani.gd`, `arayuz/ana_menu.gd`, `scriptler/oyun.gd`, `ceviri/metinler.csv`):** `skin`, `kalkan_skin`, `ok_skin` seçimleri ve açılan listeler (`acik_skinler`, `acik_kalkanlar`, `acik_oklar`) kalıcı kaydedilir. 3 sekmeli (**Çekirdek | Kalkan | Ok**) kaydırılabilir Skinler ekranında üstte Mavi Ok bakiyesi görünür; kilitli skinler 2 dokunuşla (`Aç? ×N`) açılıp otomatik takılır ve menü demosuna anında yansır.
+- **Görsel Cila (`scriptler/kalkan_cizim.gd`, `scriptler/hayalet_gosterim.gd`, `scriptler/cekirdek_cizim.gd`, `scriptler/ok.gd`, `autoload/tema.gd`, `arayuz/skinler_ekrani.gd`):** Kalkanların içindeki sert beyaz şeritler ve uç ek yerleri temizlendi; hologram öğreticiler tek arabellekli `CanvasGroup` ile üst üste binme izi olmadan yarı saydam çizilir; Damla/Su oku (`su`) açık mavi (`#7CE0FF`) gelip sıradaki ok olunca kademe rengine döner; 1. kademe ok yeşili yumuşatıldı (`#8CF29E`); Enerji Reaktörü halkaları iç çekirdek küresinin üstünde dış katmanda çizilir.
+
+---
+
+## 33. Skin Bazlı Parçalanma & Darbe Animasyonları + Kalkan Uç Cilası (2026-12-09)
+
+- **12 Ok Parçalanması + 6 Kalkan Darbesi + 6 Özel Zıt (Nemesis) Tepkisi (`scriptler/efektler.gd`, `scriptler/oyun.gd`, `testler/test_efektler.gd`):**
+  - Blok anında `oyun.gd` artık `ok.skin` ve `Kayit.kalkan_skin` bilgisini `Efektler.blok()` çağrısına iletir.
+  - Her ok skini kendi malzemesine göre ve kademe rengini koruyarak dağılır (`su` damlacıklar + su yayı, `sonik` 3 ses halkası, `glitch` 90° piksel blokları, `karadelik` içe çöken çekirdek + vakum halkası, `gunes` flaş + keskin ışınlar, `diken` diken kıymıkları, `alev` yükselen korlar, `kristal` elmas fasetleri, `reaktor` plazma arkları, `nova` yıldızcıklar, `hilal` ay bıçağı parçaları, `kalp` klasik).
+  - Her kalkan skini çarpma noktasında kendi kısa darbe imzasını ekler; 6 zıt çiftte (`su+alev` buhar bulutu, `sonik+kristal` buz çatlakları, `glitch+reaktor` kısa devre arkları + tarama şeritleri, `karadelik+nova` süpernova diski, `gunes+hilal` güneş tutulması, `diken+kalp` yoğun sektirme yelpazesi) özel birleşik tepki tetiklenir.
+- **Kalkan Uç Tasarımları (`scriptler/kalkan_cizim.gd`):** Alev kalkanındaki yüzen uç noktaları kıvrılan sivri alev dilleriyle, Enerji Reaktörü uçlarındaki yuvarlak düğümler açılı ray şevron kapaklarıyla, Hilal kalkanı uçlarındaki yıldızlar ise keskin hilal boynuzları ve merkezde tek ay parıltısıyla değiştirildi.
+- **Yeni Uygulama İkonu ve Logo — Neon Arma Kalkan (`scriptler/logo.gd`, `araclar/ikon_uret.gd`, `ikon.svg`, `testler/test_logo.gd`):** Eski kırılan ok ikonu, cam dokulu altıgen neon kalkanın merkezinde yumuşak uçlu parlak cam kalp ve tepe yıldızı bulunan **Neon Arma Kalkan** tasarımıyla yenilendi; Android ve iPhone/Web PWA ikonları otomatik güncellendi.

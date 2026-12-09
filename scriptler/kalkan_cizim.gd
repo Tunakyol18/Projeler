@@ -1,0 +1,244 @@
+class_name KalkanCizim
+
+# 6 kalkan görünümünün saf 2D vektör çizimi (_draw + Isima). 90° çarpışma yayı her skinde birebir korunur;
+# ayna kalkanı (karşı yay) da aynı stilin yarı saydam/incelmiş halini çizer.
+
+const VARSAYILAN: String = "kalp"
+const SIRA: Array[String] = ["kalp", "alev", "kristal", "reaktor", "nova", "hilal"]
+const FIYATLAR: Dictionary = {
+	"kalp": 0, "alev": 4, "kristal": 4, "reaktor": 5, "nova": 6, "hilal": 6,
+}
+const YAY_GENISLIGI: float = PI * 0.5
+const NOKTA_SAYISI: int = 32
+
+
+static func gecerli_mi(ad: String) -> bool:
+	return SIRA.has(ad)
+
+
+static func fiyat(ad: String) -> int:
+	return int(FIYATLAR.get(ad, 0))
+
+
+static func ceviri_anahtari(ad: String) -> String:
+	return "KALKAN_" + ad.to_upper()
+
+
+static func ciz(tuval: CanvasItem, stil: String, merkez: Vector2, yaricap: float, aci: float,
+		kalinlik: float, parlama: float, zaman: float, guc: float = 1.0) -> void:
+	if yaricap <= 1.0 or guc <= 0.01:
+		return
+	var isima: float = Tema.efekt("isima")
+	match stil:
+		"alev":
+			_alev_ciz(tuval, merkez, yaricap, aci, kalinlik, parlama, zaman, guc, isima)
+		"kristal":
+			_kristal_ciz(tuval, merkez, yaricap, aci, kalinlik, parlama, guc, isima)
+		"reaktor":
+			_reaktor_ciz(tuval, merkez, yaricap, aci, kalinlik, parlama, zaman, guc, isima)
+		"nova":
+			_nova_ciz(tuval, merkez, yaricap, aci, kalinlik, parlama, guc, isima)
+		"hilal":
+			_hilal_ciz(tuval, merkez, yaricap, aci, kalinlik, parlama, guc, isima)
+		_:
+			_klasik_ciz(tuval, merkez, yaricap, aci, kalinlik, parlama, guc, isima)
+
+
+static func _klasik_ciz(tuval: CanvasItem, merkez: Vector2, r: float, aci: float,
+		kalinlik: float, parlama: float, guc: float, isima: float) -> void:
+	var half: float = YAY_GENISLIGI * 0.5
+	var renk: Color = Tema.renk("kalkan")
+	renk.a *= guc
+	if isima > 0.0:
+		var hale := renk
+		hale.a = (0.35 + 0.5 * parlama) * isima * guc
+		var tasma: float = YAY_GENISLIGI * 0.2
+		Isima.yay(tuval, merkez, r, aci - half - tasma, aci + half + tasma, NOKTA_SAYISI, hale, kalinlik * (3.2 + 1.6 * parlama))
+	tuval.draw_arc(merkez, r, aci - half, aci + half, NOKTA_SAYISI, renk, kalinlik, true)
+
+
+static func _alev_ciz(tuval: CanvasItem, merkez: Vector2, r: float, aci: float,
+		kalinlik: float, parlama: float, zaman: float, guc: float, isima: float) -> void:
+	var half: float = YAY_GENISLIGI * 0.5
+	var turuncu: Color = Tema.renk("siradaki_ok_3")
+	var kirmizi: Color = Tema.renk("siradaki_ok_4")
+	var altin: Color = Tema.renk("siradaki_ok_2")
+	turuncu.a *= guc
+	kirmizi.a *= guc
+	altin.a *= guc
+	if isima > 0.0:
+		var hale := turuncu
+		hale.a = (0.42 + 0.48 * parlama) * isima * guc
+		Isima.yay(tuval, merkez, r, aci - half - 0.18, aci + half + 0.18, 28, hale, kalinlik * (3.5 + 1.6 * parlama))
+	var dis := PackedVector2Array()
+	var ic := PackedVector2Array()
+	var adim: int = 24
+	for i in adim + 1:
+		var u: float = float(i) / float(adim)
+		var a: float = aci - half + u * YAY_GENISLIGI
+		var env: float = sin(u * PI)
+		var tit: float = sin(zaman * 14.0 + u * 16.0) * kalinlik * 0.24 * env
+		var r_dis: float = r + kalinlik * (0.68 * env + 0.14) + tit + parlama * kalinlik * 0.25
+		var r_ic: float = r - kalinlik * (0.48 * env + 0.08)
+		dis.append(merkez + Vector2.from_angle(a) * r_dis)
+		ic.append(merkez + Vector2.from_angle(a) * r_ic)
+	ic.reverse()
+	dis.append_array(ic)
+	tuval.draw_colored_polygon(dis, turuncu)
+	_kapali_kenar(tuval, dis, altin, maxf(kalinlik * 0.16, 1.3))
+	# İki uçta noktalar yerine yaydan kıvrılarak incelen sivri alev dilleri.
+	for sgn: float in [-1.0, 1.0]:
+		var a_bas: float = aci + sgn * (half - 0.04)
+		var a_orta: float = aci + sgn * (half + 0.045)
+		var a_uc: float = aci + sgn * (half + 0.13 + 0.03 * sin(zaman * 11.0 + sgn * 1.7))
+		var r_uc: float = r + kalinlik * (0.22 + 0.16 * sin(zaman * 15.0 + sgn))
+		var dil := PackedVector2Array([
+			merkez + Vector2.from_angle(a_bas) * (r + kalinlik * 0.24),
+			merkez + Vector2.from_angle(a_orta) * (r + kalinlik * 0.28),
+			merkez + Vector2.from_angle(a_uc) * r_uc,
+			merkez + Vector2.from_angle(a_bas) * (r - kalinlik * 0.14),
+		])
+		tuval.draw_colored_polygon(dil, turuncu.lerp(altin, 0.52))
+
+
+static func _kristal_ciz(tuval: CanvasItem, merkez: Vector2, r: float, aci: float,
+		kalinlik: float, parlama: float, guc: float, isima: float) -> void:
+	var half: float = YAY_GENISLIGI * 0.5
+	var mavi: Color = Tema.renk("mavi_ok")
+	var mor: Color = Tema.renk("mavi_ok_parilti")
+	var kenar: Color = Tema.renk("mavi_ok_cekirdek")
+	kenar.a *= guc
+	if isima > 0.0:
+		var hale := mavi
+		hale.a = (0.38 + 0.45 * parlama) * isima * guc
+		Isima.yay(tuval, merkez, r, aci - half - 0.15, aci + half + 0.15, 24, hale, kalinlik * (3.2 + 1.5 * parlama))
+	var parca: int = 5
+	var dis: Array[Vector2] = []
+	var ic: Array[Vector2] = []
+	for i in parca + 1:
+		var u: float = float(i) / float(parca)
+		var a: float = aci - half + u * YAY_GENISLIGI
+		var tepe: float = 0.15 if (i == 0 or i == parca) else 1.0
+		dis.append(merkez + Vector2.from_angle(a) * (r + kalinlik * 0.65 * tepe))
+		ic.append(merkez + Vector2.from_angle(a) * (r - kalinlik * 0.55 * tepe))
+	for i in parca:
+		var dortgen := PackedVector2Array([dis[i], dis[i + 1], ic[i + 1], ic[i]])
+		var dolgu: Color = mavi if i % 2 == 0 else (Color("#A9EEFF") if i == 2 else mor)
+		dolgu.a *= guc
+		tuval.draw_colored_polygon(dortgen, dolgu)
+		_kapali_kenar(tuval, dortgen, kenar, maxf(kalinlik * 0.16, 1.3))
+	var par := Color(1.0, 1.0, 1.0, 0.92 * guc)
+	MaviOkCizim.yildiz_ciz(tuval, merkez + Vector2.from_angle(aci) * (r + kalinlik * 0.08),
+		kalinlik * (0.68 + 0.35 * parlama), par)
+
+
+static func _reaktor_ciz(tuval: CanvasItem, merkez: Vector2, r: float, aci: float,
+		kalinlik: float, parlama: float, zaman: float, guc: float, isima: float) -> void:
+	var half: float = YAY_GENISLIGI * 0.5
+	var cyan: Color = Tema.renk("kalkan")
+	var mor: Color = Tema.renk("mavi_ok_parilti")
+	cyan.a *= guc
+	mor.a *= guc
+	if isima > 0.0:
+		var hale := cyan
+		hale.a = (0.38 + 0.48 * parlama) * isima * guc
+		Isima.yay(tuval, merkez, r, aci - half - 0.15, aci + half + 0.15, 24, hale, kalinlik * (3.2 + 1.5 * parlama))
+	# Dış ve iç ray çizgileri.
+	for ofset: float in [-kalinlik * 0.32, kalinlik * 0.32]:
+		tuval.draw_arc(merkez, r + ofset, aci - half, aci + half, 24, cyan, maxf(kalinlik * 0.24, 1.4), true)
+	# Ortada titreyen beyaz plazma elektrik çizgisi.
+	var plazma := PackedVector2Array()
+	var n: int = 18
+	for i in n + 1:
+		var u: float = float(i) / float(n)
+		var a: float = aci - half + u * YAY_GENISLIGI
+		var tit: float = sin(zaman * 28.0 + float(i) * 2.7) * kalinlik * 0.28 * sin(u * PI)
+		plazma.append(merkez + Vector2.from_angle(a) * (r + tit))
+	tuval.draw_polyline(plazma, Color(0.78, 0.97, 1.0, 0.72 * guc), maxf(kalinlik * 0.22, 1.3), true)
+	# İki uçta yuvarlak noktalar yerine iç/dış rayı birleştiren açılı enerji şevron kapakları.
+	for sgn: float in [-1.0, 1.0]:
+		var a_uc: float = aci + sgn * half
+		var rad := Vector2.from_angle(a_uc)
+		var teget := Vector2(-rad.y, rad.x) * sgn
+		var uc := merkez + rad * r
+		var kapak := PackedVector2Array([
+			uc + rad * (kalinlik * 0.50) - teget * (kalinlik * 0.20),
+			uc + rad * (kalinlik * 0.34) + teget * (kalinlik * 0.36),
+			uc + teget * (kalinlik * 0.62),
+			uc - rad * (kalinlik * 0.34) + teget * (kalinlik * 0.36),
+			uc - rad * (kalinlik * 0.50) - teget * (kalinlik * 0.20),
+		])
+		tuval.draw_colored_polygon(kapak, mor)
+		_kapali_kenar(tuval, kapak, cyan, maxf(kalinlik * 0.16, 1.3))
+		tuval.draw_line(uc - teget * (kalinlik * 0.05), uc + teget * (kalinlik * 0.36),
+			Color(0.84, 0.98, 1.0, 0.85 * guc), maxf(kalinlik * 0.16, 1.2), true)
+
+
+static func _nova_ciz(tuval: CanvasItem, merkez: Vector2, r: float, aci: float,
+		kalinlik: float, parlama: float, guc: float, isima: float) -> void:
+	var half: float = YAY_GENISLIGI * 0.5
+	var altin: Color = Tema.renk("siradaki_ok_2")
+	altin.a *= guc
+	if isima > 0.0:
+		var hale := altin
+		hale.a = (0.40 + 0.48 * parlama) * isima * guc
+		Isima.yay(tuval, merkez, r, aci - half - 0.16, aci + half + 0.16, 26, hale, kalinlik * (3.4 + 1.6 * parlama))
+	var dis := PackedVector2Array()
+	var ic := PackedVector2Array()
+	var adim: int = 24
+	for i in adim + 1:
+		var u: float = float(i) / float(adim)
+		var a: float = aci - half + u * YAY_GENISLIGI
+		var env: float = pow(sin(u * PI), 0.72)
+		dis.append(merkez + Vector2.from_angle(a) * (r + kalinlik * 0.62 * env))
+		ic.append(merkez + Vector2.from_angle(a) * (r - kalinlik * 0.50 * env))
+	ic.reverse()
+	dis.append_array(ic)
+	tuval.draw_colored_polygon(dis, altin)
+	var krem := Color("#FFF6D6")
+	krem.a = 0.88 * guc
+	_kapali_kenar(tuval, dis, krem, maxf(kalinlik * 0.15, 1.2))
+	MaviOkCizim.yildiz_ciz(tuval, merkez + Vector2.from_angle(aci) * r,
+		kalinlik * (1.15 + 0.38 * parlama), Color(1.0, 1.0, 1.0, 0.98 * guc))
+
+
+static func _hilal_ciz(tuval: CanvasItem, merkez: Vector2, r: float, aci: float,
+		kalinlik: float, parlama: float, guc: float, isima: float) -> void:
+	var half: float = YAY_GENISLIGI * 0.5
+	var mavi: Color = Tema.renk("mavi_ok")
+	var mor: Color = Tema.renk("mavi_ok_parilti")
+	mavi.a *= guc
+	mor.a *= guc
+	if isima > 0.0:
+		var hale := mor
+		hale.a = (0.42 + 0.45 * parlama) * isima * guc
+		Isima.yay(tuval, merkez, r, aci - half - 0.16, aci + half + 0.16, 26, hale, kalinlik * (3.4 + 1.5 * parlama))
+	var dis := PackedVector2Array()
+	var ic := PackedVector2Array()
+	var adim: int = 24
+	for i in adim + 1:
+		var u: float = float(i) / float(adim)
+		var a: float = aci - half + u * YAY_GENISLIGI
+		var env: float = sin(u * PI)
+		dis.append(merkez + Vector2.from_angle(a) * (r + kalinlik * 0.56 * pow(env, 0.55)))
+		ic.append(merkez + Vector2.from_angle(a) * (r - kalinlik * 0.42 * pow(env, 1.35)))
+	ic.reverse()
+	dis.append_array(ic)
+	tuval.draw_colored_polygon(dis, mavi.lerp(mor, 0.28))
+	var kenar := Color("#E5F8FF")
+	kenar.a = 0.86 * guc
+	_kapali_kenar(tuval, dis, kenar, maxf(kalinlik * 0.15, 1.3))
+	# Keskin hilal boynuzlarını koru; uçlardaki noktalar yerine merkezde tek zarif ay parıltısı.
+	var ic_parilti := Color(0.92, 0.96, 1.0, 0.42 * guc)
+	tuval.draw_arc(merkez, r + kalinlik * 0.18, aci - half * 0.58, aci + half * 0.58, 16,
+		ic_parilti, maxf(kalinlik * 0.14, 1.1), true)
+	MaviOkCizim.yildiz_ciz(tuval, merkez + Vector2.from_angle(aci) * (r + kalinlik * 0.06),
+		kalinlik * (0.58 + 0.28 * parlama), Color(1.0, 0.97, 0.88, 0.92 * guc))
+
+
+static func _kapali_kenar(tuval: CanvasItem, noktalar: PackedVector2Array, renk: Color, kalinlik: float) -> void:
+	if noktalar.size() < 2:
+		return
+	var kapali := noktalar.duplicate()
+	kapali.append(noktalar[0])
+	tuval.draw_polyline(kapali, renk, kalinlik, true)
