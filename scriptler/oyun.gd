@@ -229,6 +229,8 @@ func _skin_degisti(_ad: String) -> void:
 func _skinleri_uygula() -> void:
 	arena_cizim.skin = Kayit.skin
 	kalkan.skin = Kayit.kalkan_skin
+	Ses.cekirdek_sec(Kayit.skin)  # Arka plan müziği seçili çekirdeğe bağlı.
+	Ses.ok_skin_sec(Kayit.ok_skin)  # Blok sesi seçili oka bağlı.
 	for ok: Ok in oklar.get_children():
 		if not ok.is_queued_for_deletion():
 			ok.skin = Kayit.ok_skin
@@ -1000,13 +1002,16 @@ func _demo_ilerle(delta: float) -> void:
 			Carpisma.Sonuc.BLOK:
 				_blok_efekti(ok)
 				ok.queue_free()
-				if ok.pingpong_ses != "":
+				if skinler_ekrani != null and skinler_ekrani.visible:
+					pass  # Mağazada demo sesleri susar: dinletilen ok/çekirdek öne çıkar.
+				elif ok.pingpong_ses != "":
 					Ses.an_cal(ok.pingpong_ses)
 				else:
 					Ses.blok()  # Kalbe gelen demo okları da melodiyi çalar, menü düzeyinde kısık.
 			Carpisma.Sonuc.VURUS:
 				ok.queue_free()
-				Ses.blok()
+				if skinler_ekrani == null or not skinler_ekrani.visible:
+					Ses.blok()
 			_:
 				ok.guncelle(arena)
 	uretici.varis_suresi = Zorluk.varis_suresi(Demo.HIZ_SANIYESI)

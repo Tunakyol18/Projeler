@@ -8,6 +8,7 @@ signal skin_degisti(ad: String)
 
 const DEMO_TOPLAM: float = 3.20
 const SEKMELER: Array[String] = ["cekirdek", "kalkan", "ok"]
+const OK_ONIZLEME_NOTALARI: Array[int] = [64, 62, 60, 67, 69]
 
 var karartma: ColorRect
 var sutun: PanelContainer
@@ -23,6 +24,8 @@ var _sekme: String = "cekirdek"
 var _sekme_butonlari: Dictionary = {}  # kategori -> Button
 var _kartlar: Dictionary = {}          # aktif sekmedeki skin adı -> Button
 var _onay_bekleyen: String = ""        # 2 dokunuşlu satın alma onayı bekleyen skin adı
+var _onizlenen_cekirdek: String = ""    # Kilitli çekirdeğin geçici dinletilen müziği
+var _ok_onizleme_indeks: int = 0
 var _temel_sutun := Rect2()
 var _ekran := Vector2(1280.0, 800.0)
 var _anim_t: float = 0.0
@@ -126,13 +129,17 @@ func goster() -> void:
 	ArayuzStil.sutun_kaydir(sutun, _temel_sutun.position, false)
 	_kartlari_yenile()
 	bakiye_rozet.queue_redraw()
+	Ses.magaza_modu(true, _sekme)
 
 
 func gizle() -> void:
 	visible = false
 	_demo_t = -1.0
 	_onay_bekleyen = ""
+	_onizlenen_cekirdek = ""
 	set_process(false)
+	Ses.cekirdek_sec(Kayit.skin)  # Dinletilen geçici müzik kayıtlı çekirdeğe döner.
+	Ses.magaza_modu(false)
 
 
 func sekme_sec(kategori: String) -> void:
@@ -141,6 +148,11 @@ func sekme_sec(kategori: String) -> void:
 	_sekme = kategori
 	_onay_bekleyen = ""
 	_demo_t = -1.0
+	if _onizlenen_cekirdek != "":
+		_onizlenen_cekirdek = ""
+		Ses.cekirdek_sec(Kayit.skin)
+	if visible:
+		Ses.magaza_modu(true, _sekme)
 	if kaydirma != null:
 		kaydirma.scroll_vertical = 0
 	_kartlari_kur()
@@ -242,8 +254,15 @@ func _kartlari_kur() -> void:
 
 
 func _kart_tiklandi(ad: String) -> void:
+	if _sekme == "ok":  # Bakiye yetse de yetmese de okun sesi dinletilir.
+		Ses.ok_onizle(ad, OK_ONIZLEME_NOTALARI[_ok_onizleme_indeks])
+		_ok_onizleme_indeks = (_ok_onizleme_indeks + 1) % OK_ONIZLEME_NOTALARI.size()
+	if _sekme == "cekirdek" and not Kayit.skin_acik("cekirdek", ad):
+		_onizlenen_cekirdek = ad
+		Ses.cekirdek_sec(ad)
 	if Kayit.skin_acik(_sekme, ad):
 		_onay_bekleyen = ""
+		_onizlenen_cekirdek = ""
 		match _sekme:
 			"kalkan":
 				Kayit.kalkan_skin_sec(ad)
@@ -268,6 +287,7 @@ func _kart_tiklandi(ad: String) -> void:
 		return
 	if Kayit.skin_satin_al(_sekme, ad, bedel):
 		_onay_bekleyen = ""
+		_onizlenen_cekirdek = ""
 		Ses.an_cal("hak")
 		_kart_stilleri()
 		_kartlari_yenile()

@@ -4,10 +4,10 @@ class_name CekirdekCizim
 # Tüm görseller saf GDScript 2D vektör çizimi (_draw + Isima) ile üretilir; PNG yoktur.
 # Renkler Tema'dan alınır; hem Neon hem Siyah-Beyaz tema ve Parlama Kapalı moduyla tam uyumludur.
 
-const VARSAYILAN: String = "kalp"
-const SIRA: Array[String] = ["kalp", "alev", "kristal", "reaktor", "nova", "hilal"]
+const VARSAYILAN: String = "kristal"
+const SIRA: Array[String] = ["kristal", "kalp", "alev", "reaktor", "nova", "hilal"]
 const FIYATLAR: Dictionary = {
-	"kalp": 0, "alev": 5, "kristal": 5, "reaktor": 6, "nova": 8, "hilal": 8,
+	"kristal": 0, "kalp": 5, "alev": 5, "reaktor": 6, "nova": 8, "hilal": 8,
 }
 const NABIZ_HIZLARI: Array[float] = [0.9, 1.25, 1.65, 2.15]  # Hız kademesi 1..4 için nabız frekansı.
 

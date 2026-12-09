@@ -84,19 +84,16 @@ func test_ses_ayarlari_kaydedilir() -> void:
 		return
 	dogrula(kayit.get("ses_acik") == true, "varsayılan: ses açık")
 	dogrula(kayit.get("ses_duzeyi") == 1.0, "varsayılan: ses düzeyi tam")
-	dogrula(kayit.get("ses_stili") == "neon", "varsayılan: ses stili neon")
 	dogrula(kayit.get("arka_tini") == true, "varsayılan: arka tını açık")
 	kayit.set("ses_acik", false)
 	kayit.set("arka_tini", false)
 	kayit.set("ses_duzeyi", 0.4)
-	kayit.set("ses_stili", "fiziksel")
 	kayit.kaydet()
 	kayit.free()
 	var yeni = _yeni_kayit()
 	yeni.yukle()
 	dogrula(yeni.get("ses_acik") == false, "ses kapalı okunmalı")
 	dogrula(is_equal_approx(yeni.get("ses_duzeyi"), 0.4), "ses düzeyi 0,4 okunmalı")
-	dogrula(yeni.get("ses_stili") == "fiziksel", "ses stili fiziksel okunmalı")
 	dogrula(yeni.get("arka_tini") == false, "arka tını kapalı okunmalı")
 	yeni.free()
 	_dosyayi_sil()
@@ -115,7 +112,24 @@ func test_bozuk_ses_ayarlari_varsayilana_doner() -> void:
 	kayit.yukle()
 	dogrula(kayit.get("ses_acik") == true, "bozuk ses_acik → açık")
 	dogrula(kayit.get("ses_duzeyi") == 1.0, "aralık dışı ses düzeyi → 1")
-	dogrula(kayit.get("ses_stili") == "neon", "bilinmeyen ses stili → neon")
+	kayit.free()
+	_dosyayi_sil()
+
+
+func test_eski_kayit_gocu_ve_kristal_varsayilan() -> void:
+	_dosyayi_sil()
+	var dosya := ConfigFile.new()
+	dosya.set_value("ayarlar", "skin", "kalp")
+	dosya.set_value("skinler", "cekirdek", ["kalp"])
+	dosya.set_value("ayarlar", "ses_stili", "fiziksel")
+	dosya.save(TEST_YOLU)
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	kayit.yukle()
+	dogrula(kayit.skin == "kalp", "eski oyuncunun seçili 'kalp' çekirdeği korunmalı, %s geldi" % kayit.skin)
+	dogrula(kayit.skin_acik("cekirdek", "kristal"), "yeni varsayılan 'kristal' otomatik açık olmalı")
+	dogrula(kayit.skin_acik("cekirdek", "kalp"), "eski oyuncunun 'kalp' çekirdeği açık kalmalı")
 	kayit.free()
 	_dosyayi_sil()
 

@@ -19,7 +19,8 @@ func test_skin_listesi_ve_gecerlilik() -> void:
 		dogrula(false, "Script bulunamadı: " + CEKIRDEK_YOL)
 		return
 	var c: Script = load(CEKIRDEK_YOL)
-	var beklenen: Array[String] = ["kalp", "alev", "kristal", "reaktor", "nova", "hilal"]
+	var beklenen: Array[String] = ["kristal", "kalp", "alev", "reaktor", "nova", "hilal"]
+	dogrula(c.VARSAYILAN == "kristal", "CekirdekCizim.VARSAYILAN 'kristal' olmalı: %s" % c.VARSAYILAN)
 	dogrula(c.SIRA == beklenen, "CekirdekCizim.SIRA 6 skini içermeli: %s" % [c.SIRA])
 	for ad: String in beklenen:
 		dogrula(c.gecerli_mi(ad), "%s geçerli skin olmalı" % ad)
@@ -39,10 +40,11 @@ func test_kalkan_ve_ok_listeleri_ve_fiyatlari() -> void:
 	for nem: String in ["su", "sonik", "glitch", "karadelik", "gunes", "diken"]:
 		dogrula(oc.gecerli_mi(nem), "zıt ok '%s' tanımlı olmalı" % nem)
 		dogrula(oc.fiyat(nem) > 0, "zıt ok '%s' mavi ok fiyatına sahip olmalı" % nem)
-	dogrula(cc.fiyat("kalp") == 0 and kc.fiyat("kalp") == 0 and oc.fiyat("kalp") == 0,
-		"başlangıç klasik skinleri (kalp) 0 fiyatlı (ücretsiz) olmalı")
+	dogrula(cc.fiyat("kristal") == 0 and kc.fiyat("kalp") == 0 and oc.fiyat("kalp") == 0,
+		"başlangıç skinleri (çekirdek kristal, kalkan/ok kalp) 0 fiyatlı (ücretsiz) olmalı")
+	dogrula(cc.fiyat("kalp") == 5, "kalp çekirdeği 5 mavi ok olmalı, %d" % cc.fiyat("kalp"))
 	for ad: String in cc.SIRA:
-		if ad != "kalp":
+		if ad != "kristal":
 			dogrula(cc.fiyat(ad) > 0, "çekirdek '%s' ücretli olmalı" % ad)
 	for ad: String in kc.SIRA:
 		if ad != "kalp":
@@ -91,31 +93,31 @@ func test_kayit_skin_envanteri_ve_mavi_okla_satin_alma() -> void:
 		dogrula(false, "Kayit.skin_satin_al / kalkan_skin / ok_skin eksik")
 		k.free()
 		return
-	# Başlangıçta yalnızca klasik ('kalp') her kategoride açık ve seçili.
-	dogrula(k.skin == "kalp" and k.kalkan_skin == "kalp" and k.ok_skin == "kalp",
-		"başlangıçta tüm kategoriler 'kalp' olmalı")
-	dogrula(k.skin_acik("cekirdek", "kalp") and k.skin_acik("kalkan", "kalp") and k.skin_acik("ok", "kalp"),
-		"başlangıç klasik skinleri açık olmalı")
-	dogrula(not k.skin_acik("cekirdek", "kristal") and not k.skin_acik("kalkan", "alev") and not k.skin_acik("ok", "su"),
+	# Başlangıçta çekirdek 'kristal', kalkan ve ok 'kalp' açık ve seçili.
+	dogrula(k.skin == "kristal" and k.kalkan_skin == "kalp" and k.ok_skin == "kalp",
+		"başlangıçta çekirdek 'kristal', kalkan/ok 'kalp' olmalı (%s, %s, %s)" % [k.skin, k.kalkan_skin, k.ok_skin])
+	dogrula(k.skin_acik("cekirdek", "kristal") and k.skin_acik("kalkan", "kalp") and k.skin_acik("ok", "kalp"),
+		"başlangıç skinleri açık olmalı")
+	dogrula(not k.skin_acik("cekirdek", "kalp") and not k.skin_acik("kalkan", "alev") and not k.skin_acik("ok", "su"),
 		"ücretli skinler başlangıçta kilitli olmalı")
 
 	# Kilitli skin doğrudan seçilemez.
-	k.skin_sec("kristal")
+	k.skin_sec("kalp")
 	k.kalkan_skin_sec("alev")
 	k.ok_skin_sec("su")
-	dogrula(k.skin == "kalp" and k.kalkan_skin == "kalp" and k.ok_skin == "kalp",
+	dogrula(k.skin == "kristal" and k.kalkan_skin == "kalp" and k.ok_skin == "kalp",
 		"kilitli skinler satın alınmadan seçilememeli")
 
 	# Yetersiz mavi okla satın alma başarısız olmalı, bakiye düşmemeli.
 	k.mavi_ok = 3
-	dogrula(not k.skin_satin_al("cekirdek", "kristal", 5), "3 okla 5 okluk kristal alınamamalı")
-	dogrula(k.mavi_ok == 3 and not k.skin_acik("cekirdek", "kristal"), "başarısız alım bakiye harcamamalı")
+	dogrula(not k.skin_satin_al("cekirdek", "kalp", 5), "3 okla 5 okluk kalp çekirdeği alınamamalı")
+	dogrula(k.mavi_ok == 3 and not k.skin_acik("cekirdek", "kalp"), "başarısız alım bakiye harcamamalı")
 
 	# Yeterli mavi okla satın alma: düşer, açılır, otomatik takılır ve kaydedilir.
 	k.mavi_ok = 14
-	dogrula(k.skin_satin_al("cekirdek", "kristal", 5), "5 okla kristal alınabilmeli")
-	dogrula(k.mavi_ok == 9 and k.skin_acik("cekirdek", "kristal") and k.skin == "kristal",
-		"alım sonrası bakiye=9, kristal açık ve seçili olmalı")
+	dogrula(k.skin_satin_al("cekirdek", "kalp", 5), "5 okla kalp çekirdeği alınabilmeli")
+	dogrula(k.mavi_ok == 9 and k.skin_acik("cekirdek", "kalp") and k.skin == "kalp",
+		"alım sonrası bakiye=9, kalp açık ve seçili olmalı")
 	dogrula(k.skin_satin_al("kalkan", "alev", 4), "4 okla alev kalkanı alınabilmeli")
 	dogrula(k.skin_satin_al("ok", "su", 4), "4 okla su oku alınabilmeli")
 	dogrula(k.mavi_ok == 1 and k.kalkan_skin == "alev" and k.ok_skin == "su",
@@ -127,13 +129,13 @@ func test_kayit_skin_envanteri_ve_mavi_okla_satin_alma() -> void:
 	yeni.dosya_yolu = TEST_KAYIT_YOLU
 	yeni.yukle()
 	dogrula(yeni.mavi_ok == 1, "kalan mavi ok 1 okunmalı, %d" % yeni.mavi_ok)
-	dogrula(yeni.skin == "kristal" and yeni.kalkan_skin == "alev" and yeni.ok_skin == "su",
+	dogrula(yeni.skin == "kalp" and yeni.kalkan_skin == "alev" and yeni.ok_skin == "su",
 		"seçili skinler diskten okunmalı (%s, %s, %s)" % [yeni.skin, yeni.kalkan_skin, yeni.ok_skin])
-	dogrula(yeni.skin_acik("cekirdek", "kristal") and yeni.skin_acik("kalkan", "alev") and yeni.skin_acik("ok", "su"),
+	dogrula(yeni.skin_acik("cekirdek", "kalp") and yeni.skin_acik("cekirdek", "kristal") and yeni.skin_acik("kalkan", "alev") and yeni.skin_acik("ok", "su"),
 		"açılan skinler kalıcı olmalı")
 	yeni.free()
 
-	# Kilitli bir skin dosyaya elle yazılmışsa yüklemede 'kalp'a düşmeli.
+	# Kilitli bir skin dosyaya elle yazılmışsa yüklemede kategori varsayılanına düşmeli.
 	var dosya := ConfigFile.new()
 	dosya.set_value("ayarlar", "skin", "nova")
 	dosya.set_value("ayarlar", "kalkan_skin", "hilal")
@@ -142,8 +144,8 @@ func test_kayit_skin_envanteri_ve_mavi_okla_satin_alma() -> void:
 	var bozuk = ornek_olustur("res://autoload/kayit.gd")
 	bozuk.dosya_yolu = TEST_KAYIT_YOLU
 	bozuk.yukle()
-	dogrula(bozuk.skin == "kalp" and bozuk.kalkan_skin == "kalp" and bozuk.ok_skin == "kalp",
-		"açılmamış skin kaydı güvenli biçimde 'kalp'a dönmeli")
+	dogrula(bozuk.skin == "kristal" and bozuk.kalkan_skin == "kalp" and bozuk.ok_skin == "kalp",
+		"açılmamış skin kaydı güvenli biçimde varsayılana dönmeli (%s, %s, %s)" % [bozuk.skin, bozuk.kalkan_skin, bozuk.ok_skin])
 	bozuk.free()
 	_sil_kayit()
 
@@ -160,10 +162,10 @@ func test_skinler_ekrani_uc_sekme_ve_iki_dokunus_satin_alma() -> void:
 	var eski_acik_k: Array[String] = Kayit.acik_kalkanlar.duplicate()
 	var eski_acik_o: Array[String] = Kayit.acik_oklar.duplicate()
 
-	Kayit.skin = "kalp"
+	Kayit.skin = "kristal"
 	Kayit.kalkan_skin = "kalp"
 	Kayit.ok_skin = "kalp"
-	Kayit.acik_skinler = ["kalp"]
+	Kayit.acik_skinler = ["kristal"]
 	Kayit.acik_kalkanlar = ["kalp"]
 	Kayit.acik_oklar = ["kalp"]
 	Kayit.mavi_ok = 10
@@ -183,7 +185,7 @@ func test_skinler_ekrani_uc_sekme_ve_iki_dokunus_satin_alma() -> void:
 
 	# 1. Çekirdek sekmesi: kilitli 'alev'e 1. dokunuş onay ister (harcamaz), 2. dokunuş satın alıp takar.
 	ekran.kart_butonu("alev").pressed.emit()
-	dogrula(Kayit.mavi_ok == 10 and Kayit.skin == "kalp",
+	dogrula(Kayit.mavi_ok == 10 and Kayit.skin == "kristal",
 		"1. dokunuş sadece onay açmalı, mavi ok harcamamalı (mavi=%d, skin=%s)" % [Kayit.mavi_ok, Kayit.skin])
 	ekran.kart_butonu("alev").pressed.emit()
 	dogrula(Kayit.mavi_ok == 5 and Kayit.skin == "alev" and degisti[0] == "alev",

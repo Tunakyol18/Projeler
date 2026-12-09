@@ -795,22 +795,18 @@ def uret():
     sayi = 0
     for stil in STILLER:
         dosyalar = {}
-        for m in sorted(set(MELODI)):
-            tohumla(f"{stil}/nota_{m}")
-            dosyalar[f"nota_{m}"] = kirp(tek_nota(stil, m))
-            for kademe in NOTA_KADEMELERI:
-                tohumla(f"{stil}/nota_{m}_{kademe}")
-                x_k = kirp(tek_nota(stil, m, kademe))
-                tepe_k = np.abs(x_k).max()
-                if tepe_k * ANA_KAZANC > 0.94:
-                    x_k = x_k * (0.94 / (tepe_k * ANA_KAZANC))
-                dosyalar[f"nota_{m}_{kademe}"] = x_k
+        if stil == "neon":  # Standart ok (kalp) Neon notalarını kullanır.
+            for m in sorted(set(MELODI)):
+                tohumla(f"{stil}/nota_{m}")
+                dosyalar[f"nota_{m}"] = kirp(tek_nota(stil, m))
+                for kademe in NOTA_KADEMELERI:
+                    tohumla(f"{stil}/nota_{m}_{kademe}")
+                    x_k = kirp(tek_nota(stil, m, kademe))
+                    tepe_k = np.abs(x_k).max()
+                    if tepe_k * ANA_KAZANC > 0.94:
+                        x_k = x_k * (0.94 / (tepe_k * ANA_KAZANC))
+                    dosyalar[f"nota_{m}_{kademe}"] = x_k
         for akor in AKOR_SIRASI:
-            tohumla(f"{stil}/pad_{akor}")
-            dosyalar[f"pad_{akor}"] = pad_dongusu(stil, akor)
-            for kademe in PAD_KADEMELERI:
-                tohumla(f"{stil}/pad_{akor}_{kademe}")
-                dosyalar[f"pad_{akor}_{kademe}"] = pad_dongusu(stil, akor, kademe)
             for ad in ANLAR:
                 tohumla(f"{stil}/{ad}_{akor}")
                 dosyalar[f"{ad}_{akor}"] = kirp(an(stil, ad, akor))
@@ -826,28 +822,19 @@ def uret():
         for ad, x in dosyalar.items():
             yaz(os.path.join(CIKIS, stil, ad + ".ogg"), x)
             sayi += 1
-        yaz(os.path.join(DENEME, f"kaybetme_{stil}.wav"), np.tile(dosyalar["kaybetme_dongusu"], 2), ogg=False)
-        if "--adaylar" in sys.argv:
-            for arka in ANT_ARKALAR:
-                tohumla(f"{stil}/kaybetme_dongusu_{arka}")
-                aday = ant_dongusu(stil, arka) * ANA_KAZANC
-                yaz(os.path.join(DENEME, f"kaybetme_{stil}_{arka}.wav"), np.tile(aday, 2), ogg=False)
-        yaz(os.path.join(DENEME, f"kosu_{stil}.wav"), kosu(stil, dosyalar), ogg=False)
-        yaz(os.path.join(DENEME, f"girdap_kosu_{stil}.wav"), girdap_kosusu(dosyalar), ogg=False)
-        for akor in AKOR_SIRASI:
-            yaz(os.path.join(DENEME, f"girdap_{stil}_{akor}.wav"), dosyalar[f"girdap_{akor}"], ogg=False)
-        for ad, x in onizlemeler(dosyalar).items():
-            yaz(os.path.join(DENEME, "anlar", f"{ad}_{stil}.wav"), x, ogg=False)
-    print(f"{sayi} dosya")
+    sayi += yeni_oklari_uret()
+    sayi += yeni_cekirdekleri_uret()
+    print(f"Toplam {sayi} dosya")
 
 
 def denetle():
     hatalar, sayi = [], 0
     for stil in STILLER:
-        beklenen = [f"nota_{m}" for m in sorted(set(MELODI))]
-        beklenen += [f"nota_{m}_{k}" for m in sorted(set(MELODI)) for k in NOTA_KADEMELERI]
-        beklenen += [f"pad_{a}" for a in AKOR_SIRASI] + [f"{ad}_{a}" for ad in ANLAR for a in AKOR_SIRASI]
-        beklenen += [f"pad_{a}_{k}" for a in AKOR_SIRASI for k in PAD_KADEMELERI]
+        beklenen = []
+        if stil == "neon":
+            beklenen += [f"nota_{m}" for m in sorted(set(MELODI))]
+            beklenen += [f"nota_{m}_{k}" for m in sorted(set(MELODI)) for k in NOTA_KADEMELERI]
+        beklenen += [f"{ad}_{a}" for ad in ANLAR for a in AKOR_SIRASI]
         beklenen += TEKLER + ["kaybetme_dongusu"] + list(BITIS_TANIMLARI.keys())
         for ad in beklenen:
             yol = os.path.join(CIKIS, stil, ad + ".ogg")
@@ -860,11 +847,6 @@ def denetle():
                 hatalar.append(f"patlama: {stil}/{ad} tepe {np.abs(x).max():.3f}")
             if ad.startswith("nota_") and not 1.5 <= sure <= 5.0:
                 hatalar.append(f"nota süresi: {stil}/{ad} {sure:.2f} sn")
-            if ad.startswith("pad_"):
-                if abs(len(x) - int(PAD_SURESI * SR)) > 1:
-                    hatalar.append(f"pad uzunluğu: {stil}/{ad} {len(x)} örnek")
-                if abs(x[-1] - x[0]) >= 0.02:
-                    hatalar.append(f"pad dikişi: {stil}/{ad} sıçrama {abs(x[-1] - x[0]):.4f}")
             if ad == "kaybetme_dongusu":
                 if abs(len(x) - round(ANT_DONGU * SR)) > 1:
                     hatalar.append(f"kaybetme uzunluğu: {stil}/{ad} {len(x)} örnek")
@@ -877,6 +859,33 @@ def denetle():
                     hatalar.append(f"{ad} uzunluğu: {stil}/{ad} {len(x)} örnek (beklenen {beklenen_n})")
                 if abs(x[-1] - x[0]) >= 0.02:
                     hatalar.append(f"{ad} dikişi: {stil}/{ad} sıçrama {abs(x[-1] - x[0]):.4f}")
+    if KOK not in sys.path:
+        sys.path.insert(0, KOK)
+    from araclar import cekirdek_sesleri, ok_sesleri
+    for skin in ok_sesleri.OZEL_OKLAR:
+        for m in sorted(set(MELODI)):
+            for kademe in ok_sesleri.OK_KADEMELERI:
+                yol = os.path.join(CIKIS, "oklar", skin, f"nota_{m}_{kademe}.ogg")
+                if not os.path.exists(yol):
+                    hatalar.append("yok: " + yol); continue
+                sayi += 1
+                x, sr = sf.read(yol)
+                if np.abs(x).max() > 0.99:
+                    hatalar.append(f"patlama: oklar/{skin}/nota_{m}_{kademe} tepe {np.abs(x).max():.3f}")
+    beklenen_n = round(cekirdek_sesleri.CEKIRDEK_DONGU * SR)
+    for cekirdek in cekirdek_sesleri.CEKIRDEK_SIRASI:
+        for kademe in cekirdek_sesleri.CEKIRDEK_KADEMELERI:
+            yol = os.path.join(CIKIS, "cekirdek", cekirdek, f"arka_{kademe}.ogg")
+            if not os.path.exists(yol):
+                hatalar.append("yok: " + yol); continue
+            sayi += 1
+            x, _sr = sf.read(yol)
+            if np.abs(x).max() > 0.99:
+                hatalar.append(f"patlama: cekirdek/{cekirdek}/arka_{kademe} tepe {np.abs(x).max():.3f}")
+            if abs(len(x) - beklenen_n) > 1:
+                hatalar.append(f"uzunluk: cekirdek/{cekirdek}/arka_{kademe} {len(x)} (beklenen {beklenen_n})")
+            if abs(x[-1] - x[0]) >= 0.02:
+                hatalar.append(f"dikiş: cekirdek/{cekirdek}/arka_{kademe} sıçrama {abs(x[-1] - x[0]):.4f}")
     print(f"{sayi} dosya denetlendi")
     for h in hatalar:
         print("  - " + h)
@@ -884,7 +893,93 @@ def denetle():
     return not hatalar
 
 
+def yeni_oklari_uret():
+    if KOK not in sys.path:
+        sys.path.insert(0, KOK)
+    from araclar import ok_sesleri
+
+    sayi = 0
+    for skin in ok_sesleri.OZEL_OKLAR:
+        for m in sorted(set(MELODI)):
+            for kademe in ok_sesleri.OK_KADEMELERI:
+                x = ok_sesleri.ok_notasi_uret(skin, m, kademe) * ANA_KAZANC
+                yaz(os.path.join(CIKIS, "oklar", skin, f"nota_{m}_{kademe}.ogg"), x)
+                sayi += 1
+    print(f"{sayi} ok dosyası üretildi")
+    return sayi
+
+
+def yeni_cekirdekleri_uret():
+    if KOK not in sys.path:
+        sys.path.insert(0, KOK)
+    from araclar import cekirdek_sesleri
+
+    sayi = 0
+    for cekirdek in cekirdek_sesleri.CEKIRDEK_SIRASI:
+        for kademe in cekirdek_sesleri.CEKIRDEK_KADEMELERI:
+            x = cekirdek_sesleri.cekirdek_dongusu_uret(cekirdek, kademe) * ANA_KAZANC
+            yaz(os.path.join(CIKIS, "cekirdek", cekirdek, f"arka_{kademe}.ogg"), x)
+            sayi += 1
+    print(f"{sayi} çekirdek dosyası üretildi")
+    return sayi
+
+
+def yeni_denetle():
+    if KOK not in sys.path:
+        sys.path.insert(0, KOK)
+    from araclar import cekirdek_sesleri, ok_sesleri
+
+    hatalar, sayi = [], 0
+    for skin in ok_sesleri.OZEL_OKLAR:
+        for m in sorted(set(MELODI)):
+            for kademe in ok_sesleri.OK_KADEMELERI:
+                yol = os.path.join(CIKIS, "oklar", skin, f"nota_{m}_{kademe}.ogg")
+                if not os.path.exists(yol):
+                    hatalar.append("yok: " + yol)
+                    continue
+                sayi += 1
+                x, sr = sf.read(yol)
+                sure = len(x) / sr
+                if np.abs(x).max() > 0.99:
+                    hatalar.append(f"patlama: oklar/{skin}/nota_{m}_{kademe} tepe {np.abs(x).max():.3f}")
+                if not 0.7 <= sure <= 5.0:
+                    hatalar.append(f"süre: oklar/{skin}/nota_{m}_{kademe} {sure:.2f} sn")
+    beklenen_n = round(cekirdek_sesleri.CEKIRDEK_DONGU * SR)
+    for cekirdek in cekirdek_sesleri.CEKIRDEK_SIRASI:
+        for kademe in cekirdek_sesleri.CEKIRDEK_KADEMELERI:
+            yol = os.path.join(CIKIS, "cekirdek", cekirdek, f"arka_{kademe}.ogg")
+            if not os.path.exists(yol):
+                hatalar.append("yok: " + yol)
+                continue
+            sayi += 1
+            x, sr = sf.read(yol)
+            if np.abs(x).max() > 0.99:
+                hatalar.append(f"patlama: cekirdek/{cekirdek}/arka_{kademe} tepe {np.abs(x).max():.3f}")
+            if abs(len(x) - beklenen_n) > 1:
+                hatalar.append(f"uzunluk: cekirdek/{cekirdek}/arka_{kademe} {len(x)} (beklenen {beklenen_n})")
+            if abs(x[-1] - x[0]) >= 0.02:
+                hatalar.append(f"dikiş: cekirdek/{cekirdek}/arka_{kademe} sıçrama {abs(x[-1] - x[0]):.4f}")
+    print(f"{sayi} yeni dosya denetlendi")
+    for h in hatalar:
+        print("  - " + h)
+    print("YENI DENETIM GECTI" if not hatalar else "YENI DENETIM KALDI")
+    return not hatalar
+
+
 if __name__ == "__main__":
     if "--denetle" in sys.argv:
         sys.exit(0 if denetle() else 1)
+    if "--yeni-denetle" in sys.argv:
+        sys.exit(0 if yeni_denetle() else 1)
+    if "--sadece-oklar" in sys.argv:
+        yeni_oklari_uret()
+        sys.exit(0)
+    if "--sadece-cekirdek" in sys.argv:
+        yeni_cekirdekleri_uret()
+        sys.exit(0)
+    if "--yeni-uret" in sys.argv:
+        o = yeni_oklari_uret()
+        c = yeni_cekirdekleri_uret()
+        print(f"{o} ok + {c} cekirdek = {o + c} yeni dosya")
+        sys.exit(0)
     uret()

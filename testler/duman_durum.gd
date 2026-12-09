@@ -103,6 +103,7 @@ func _calistir() -> void:
 	_pingpong_blok_sesi_duyuru_ile_ayni()
 	_kademe_atlama_butonu_akisi()
 	_skinler_ekrani_ve_secim()
+	await _skinler_ses_onizleme_ve_geri_donus()
 	await _hayalet_ilk_saldirida()
 	await _hayalet_bitince_sira_sende()
 	_hayalette_girdi_kapali()
@@ -574,8 +575,7 @@ func _ayar_degisince_uygulanir_ve_kaydedilir() -> void:
 	_dogrula(tema.aktif == "siyah_beyaz" and kayit.tema == "siyah_beyaz", "tema seçilince uygulanıp kaydedilmeli")
 	ekran.ses_butonu(false).pressed.emit()
 	_dogrula(not ses.acik and not kayit.ses_acik, "ses kapatılınca kapanıp kaydedilmeli")
-	ekran.ses_stili_butonu("fiziksel").pressed.emit()
-	_dogrula(ses.stil == "fiziksel" and kayit.ses_stili == "fiziksel", "ses stili seçilince uygulanıp kaydedilmeli")
+	_dogrula(not ekran.has_method("ses_stili_butonu"), "Ayarlar'da ses stili seçimi kalkmış olmalı")
 	ekran.arka_tini_butonu(false).pressed.emit()
 	_dogrula(not ses.arka_tini and not kayit.arka_tini, "arka tını kapatılınca kapanıp kaydedilmeli")
 	ekran.duzey_kaydirici.value = 40
@@ -583,10 +583,9 @@ func _ayar_degisince_uygulanir_ve_kaydedilir() -> void:
 	# Eski hale döndür (sonraki senaryolar ve gerçek oyun etkilenmesin).
 	ekran.tema_butonu("neon").pressed.emit()
 	ekran.ses_butonu(true).pressed.emit()
-	ekran.ses_stili_butonu("neon").pressed.emit()
 	ekran.arka_tini_butonu(true).pressed.emit()
 	ekran.duzey_kaydirici.value = 100
-	_dogrula(tema.aktif == "neon" and ses.acik and ses.stil == "neon" and ses.arka_tini, "ayarlar geri alınabilmeli")
+	_dogrula(tema.aktif == "neon" and ses.acik and ses.arka_tini, "ayarlar geri alınabilmeli")
 	_dogrula(ses.pad_caliyor(), "ses ve arka tını geri açılınca menüde pad dönmeli")
 	sahne.ayarlar_ekrani.geri_butonu.pressed.emit()
 
@@ -968,7 +967,7 @@ func _yeni_saldirida_akor_ilerler() -> void:
 	sahne.oyunu_baslat()
 	sesler.clear()
 	sahne.uretici.saldiri_basladi.emit("KUSATMA")
-	_dogrula(sesler == ["pad_f", "kart_f"], "yeni saldırıda pad F'ye geçmeli, kart sesi çalmalı, %s geldi" % [sesler])
+	_dogrula(sesler == ["kart_f"], "yeni saldırıda çekirdek kesilmeden kart sesi F ile çalmalı, %s geldi" % [sesler])
 	sahne.ana_menuye_don()
 	sesler.clear()
 	sahne.uretici.saldiri_basladi.emit("KUSATMA")  # Menüdeki demo akoru ilerletmez.
@@ -1002,7 +1001,7 @@ func _tekrarda_melodi_ve_pad_bastan() -> void:
 	sesler.clear()
 	sahne.bitis_ekrani.tekrar_istendi.emit()
 	sahne._blok_say()
-	_dogrula(sesler == ["pad_am", "nota_64"], "Tekrar'da pad Am'den, melodi baştan başlamalı, %s geldi" % [sesler])
+	_dogrula(sesler == [root.get_node("Ses").cekirdek + "_arka_1", "nota_64"], "Tekrar'da çekirdek müziği ve melodi baştan başlamalı, %s geldi" % [sesler])
 	_dogrula(is_equal_approx(root.get_node("Ses").pad_seviyesi(), 1.0), "oyunda pad tam düzeyde olmalı")
 	sahne.ana_menuye_don()
 
@@ -1027,12 +1026,10 @@ func _stil_degisince_pad_yeni_tiniya_gecer() -> void:
 	sahne.duraklat()
 	sahne.pause_ekrani.ayarlar_butonu.pressed.emit()
 	sesler.clear()
-	sahne.ayarlar_ekrani.ses_stili_butonu("fiziksel").pressed.emit()
-	_dogrula(ses.stil == "fiziksel" and kayit.ses_stili == "fiziksel", "stil uygulanıp kaydedilmeli")
-	var padler := sesler.filter(func(ad): return ad.begins_with("pad_"))  # Butonun tıkı da çalar.
-	_dogrula(padler == ["pad_am"] and ses.pad_dosyasi().begins_with("res://sesler/fiziksel/"),
-		"pad fiziksel tınıya geçmeli, %s / %s" % [sesler, ses.pad_dosyasi()])
-	sahne.ayarlar_ekrani.ses_stili_butonu("neon").pressed.emit()
+	ses.cekirdek_sec("reaktor")
+	_dogrula(ses.stil == "neon" and ses.pad_dosyasi().begins_with("res://sesler/cekirdek/reaktor/"),
+		"çekirdek değişince arka plan hemen yeni çekirdeğe geçmeli, %s / %s" % [sesler, ses.pad_dosyasi()])
+	ses.cekirdek_sec(kayit.skin)
 	sahne.ana_menuye_don()
 
 
@@ -1079,7 +1076,7 @@ func _kalan_anlar_calar() -> void:
 	sahne.bolumu_baslat("KUSATMA", 0)
 	sesler.clear()
 	sahne._kademe_basladi(1, false)
-	_dogrula(sesler == ["kademe_am", "pad_am_2"], "kademe atlayınca kademe sesi çalmalı, pad 2. kademeye geçmeli (PLAN.md §21); %s geldi" % [sesler])
+	_dogrula(sesler == ["kademe_am", root.get_node("Ses").cekirdek + "_arka_2"], "kademe atlayınca kademe sesi çalmalı, çekirdek 2. kademeye geçmeli (PLAN.md §21); %s geldi" % [sesler])
 	sesler.clear()
 	sahne.uretici.duyuru_yandi.emit(true)
 	sahne.uretici.duyuru_yandi.emit(false)
@@ -1183,7 +1180,7 @@ func _tekrarda_hiz_oku_sifirlanir() -> void:
 	sesler.clear()
 	sahne._tekrar()
 	_dogrula(ok.kademe == 1, "Tekrar'da 1. kademeye dönmeli, %d" % ok.kademe)
-	_dogrula(ses.kademe == 1 and ses.pad_dosyasi().ends_with("/pad_am.ogg"),
+	_dogrula(ses.kademe == 1 and ses.pad_dosyasi().ends_with("/arka_1.ogg"),
 		"Tekrar'da pad sakin döngüye dönmeli, %s" % ses.pad_dosyasi())
 	_dogrula(not sesler.any(func(ad: String): return ad.begins_with("kademe_")), "Tekrar'da kademe sesi çalmamalı")
 
@@ -1929,10 +1926,10 @@ func _skinler_ekrani_ve_secim() -> void:
 	var eski_acik_c: Array[String] = kayit.acik_skinler.duplicate()
 	var eski_acik_k: Array[String] = kayit.acik_kalkanlar.duplicate()
 	var eski_acik_o: Array[String] = kayit.acik_oklar.duplicate()
-	kayit.acik_skinler.assign(["kalp"])
+	kayit.acik_skinler.assign(["kristal"])
 	kayit.acik_kalkanlar.assign(["kalp"])
 	kayit.acik_oklar.assign(["kalp"])
-	kayit.skin = "kalp"
+	kayit.skin = "kristal"
 	kayit.kalkan_skin = "kalp"
 	kayit.ok_skin = "kalp"
 	kayit.mavi_ok = 20
@@ -1944,10 +1941,10 @@ func _skinler_ekrani_ve_secim() -> void:
 	_dogrula(sahne.skinler_ekrani.visible, "Skinler butonuna basınca Skinler ekranı açılmalı")
 	sahne.gecisi_baslat()
 	_dogrula(not sahne._geciste, "Skinler açıkken kaydırma/geçiş oyunu başlatmamalı")
-	# 2 dokunuşla 'kristal' çekirdek (5 ok), 'alev' kalkan (4 ok), 'su' ok (4 ok) açılır ve takılır.
+	# 2 dokunuşla 'kalp' çekirdek (5 ok), 'alev' kalkan (4 ok), 'su' ok (4 ok) açılır ve takılır.
 	sahne.skinler_ekrani.sekme_sec("cekirdek")
-	sahne.skinler_ekrani.kart_butonu("kristal").pressed.emit()
-	sahne.skinler_ekrani.kart_butonu("kristal").pressed.emit()
+	sahne.skinler_ekrani.kart_butonu("kalp").pressed.emit()
+	sahne.skinler_ekrani.kart_butonu("kalp").pressed.emit()
 	sahne.skinler_ekrani.sekme_sec("kalkan")
 	sahne.skinler_ekrani.kart_butonu("alev").pressed.emit()
 	sahne.skinler_ekrani.kart_butonu("alev").pressed.emit()
@@ -1955,14 +1952,14 @@ func _skinler_ekrani_ve_secim() -> void:
 	sahne.skinler_ekrani.kart_butonu("su").pressed.emit()
 	sahne.skinler_ekrani.kart_butonu("su").pressed.emit()
 	_dogrula(kayit.mavi_ok == 7, "5+4+4=13 mavi ok harcanıp 7 kalmalı, %d" % kayit.mavi_ok)
-	_dogrula(sahne.arena_cizim.skin == "kristal" and sahne.kalkan.skin == "alev" and kayit.ok_skin == "su",
+	_dogrula(sahne.arena_cizim.skin == "kalp" and sahne.kalkan.skin == "alev" and kayit.ok_skin == "su",
 		"satın alınan skinler anında sahneye uygulanmalı (%s / %s / %s)" % [sahne.arena_cizim.skin, sahne.kalkan.skin, kayit.ok_skin])
 	sahne._geri_tusu()
 	_dogrula(not sahne.skinler_ekrani.visible and sahne.durum == Durum.MENU,
 		"geri tuşu Skinler ekranını kapatıp ana menüde bırakmalı")
 	sahne.oyunu_baslat()
 	sahne._kaybetmeyi_baslat()
-	_dogrula(sahne.kaybetme.skin == "kristal", "kaybetme animasyonu seçili skini ('kristal') almalı, '%s'" % sahne.kaybetme.skin)
+	_dogrula(sahne.kaybetme.skin == "kalp", "kaybetme animasyonu seçili skini ('kalp') almalı, '%s'" % sahne.kaybetme.skin)
 
 	kayit.skin = eski_skin
 	kayit.kalkan_skin = eski_kalkan
@@ -1970,6 +1967,47 @@ func _skinler_ekrani_ve_secim() -> void:
 	kayit.mavi_ok = eski_mavi
 	kayit.acik_skinler.assign(eski_acik_c)
 	kayit.acik_kalkanlar.assign(eski_acik_k)
+	kayit.acik_oklar.assign(eski_acik_o)
+	sahne._skinleri_uygula()
+	sahne.ana_menuye_don()
+
+
+# Mağazada dinleme: bakiye yetmese de kilitli çekirdek/ok dinletilir, kapanınca kayıtlıya dönülür.
+func _skinler_ses_onizleme_ve_geri_donus() -> void:
+	var ses = root.get_node("Ses")
+	var eski_skin: String = kayit.skin
+	var eski_ok: String = kayit.ok_skin
+	var eski_mavi: int = kayit.mavi_ok
+	var eski_acik_c: Array[String] = kayit.acik_skinler.duplicate()
+	var eski_acik_o: Array[String] = kayit.acik_oklar.duplicate()
+	kayit.acik_skinler.assign(["kristal"])
+	kayit.acik_oklar.assign(["kalp"])
+	kayit.skin = "kristal"
+	kayit.ok_skin = "kalp"
+	kayit.mavi_ok = 0
+	sahne.ana_menuye_don()
+	sahne.ana_menu.skinler_butonu.pressed.emit()
+	sahne.skinler_ekrani.sekme_sec("cekirdek")  # Sekme bir önceki açılıştan kalır; çekirdek sekmesini zorla.
+	_dogrula(is_equal_approx(ses.pad_seviyesi(), db_to_linear(ses.MAGAZA_CEKIRDEK_DB)), "Skinler çekirdek sekmesinde müzik net dinlenmeli")
+	sahne.skinler_ekrani.kart_butonu("nova").pressed.emit()
+	_dogrula(ses.cekirdek == "nova" and not kayit.skin_acik("cekirdek", "nova"), "bakiyesi yetmeyen kilitli çekirdeğin müziği dinletilmeli, açılmamalı")
+	sahne.skinler_ekrani.sekme_sec("ok")
+	_dogrula(ses.cekirdek == "kristal" and is_equal_approx(ses.pad_seviyesi(), db_to_linear(ses.MAGAZA_OK_DB)),
+		"sekme değişince kayıtlı çekirdeğe dönülüp ok seviyesi gelmeli")
+	sesler.clear()
+	sahne.skinler_ekrani.kart_butonu("su").pressed.emit()
+	_dogrula(sesler.any(func(ad: String): return ad.begins_with("ok_su_")) and ses.ok_skin == "kalp",
+		"kilitli ve alınamayan okun sesi dinletilmeli, seçili ok değişmemeli: %s" % [sesler])
+	sahne.skinler_ekrani.sekme_sec("cekirdek")
+	sahne.skinler_ekrani.kart_butonu("hilal").pressed.emit()
+	sahne._geri_tusu()
+	_dogrula(ses.cekirdek == "kristal" and is_equal_approx(ses.pad_seviyesi(), db_to_linear(ses.MENU_PAD_DB)),
+		"Skinler kapanınca kayıtlı çekirdek ve menü seviyesi dönmeli")
+
+	kayit.skin = eski_skin
+	kayit.ok_skin = eski_ok
+	kayit.mavi_ok = eski_mavi
+	kayit.acik_skinler.assign(eski_acik_c)
 	kayit.acik_oklar.assign(eski_acik_o)
 	sahne._skinleri_uygula()
 	sahne.ana_menuye_don()

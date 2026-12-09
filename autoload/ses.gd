@@ -26,10 +26,19 @@ const MENU_GECISI := 1.0    # Menü ↔ oyun pad düzeyi geçişi (sn).
 const SESSIZ_DB := -80.0
 const TEKLER: Array[String] = ["tik", "bolum_sonu", "gecis"]
 const EN_YUKSEK_KADEME := 4
+# Seçili çekirdeğin ses dünyası: anlar, bitiş müzikleri ve tekler bu stil klasöründen çalar.
+const CEKIRDEK_STILLERI: Dictionary = {
+	"kristal": "fiziksel", "hilal": "fiziksel", "alev": "fiziksel",
+	"kalp": "neon", "reaktor": "neon", "nova": "neon",
+}
+const MAGAZA_CEKIRDEK_DB := -4.0  # Skinler çekirdek sekmesinde müzik net dinlenir.
+const MAGAZA_OK_DB := -10.0       # Skinler ok/kalkan sekmesinde müzik nazik eşlik eder.
 
 var acik := true
 var duzey := 1.0
-var stil := "neon"
+var stil := "fiziksel"  # Seçili çekirdekten türer (cekirdek_stili).
+var cekirdek: String = CekirdekCizim.VARSAYILAN
+var ok_skin: String = OkCizim.VARSAYILAN
 var arka_tini := true
 var kademe := 1
 var muzik := Muzik.new()
@@ -44,6 +53,9 @@ var _pad_dosya := ""         # Etkin pad'in dosyası.
 var _pad_istendi := false    # Ses kapatılıp açılınca pad geri gelsin mi?
 var _pad_seviye := 1.0       # O anki menü/oyun seviyesi (geçiş sırasında arada).
 var _hedef_seviye := 1.0     # Menüde db_to_linear(MENU_PAD_DB), oyunda 1.
+var _menude := false
+var _magaza_acik := false
+var _magaza_sekme := "cekirdek"
 var _nota_seviye := 1.0      # Menüde db_to_linear(MENU_NOTA_DB), oyunda 1.
 var _seviye_tweeni: Tween
 var _son_dosya := ""
@@ -79,15 +91,54 @@ func _ready() -> void:
 	if kayit != null:
 		acik = kayit.ses_acik
 		duzey = kayit.ses_duzeyi
-		stil = kayit.ses_stili
+		if CekirdekCizim.gecerli_mi(kayit.skin):
+			cekirdek = kayit.skin
+		if OkCizim.gecerli_mi(kayit.ok_skin):
+			ok_skin = kayit.ok_skin
 		arka_tini = kayit.arka_tini
+	stil = cekirdek_stili(cekirdek)
 
 
 # --- Melodi ve anlar ---
 
 func blok() -> void:
-	if acik:
-		_cal(nota_adi(muzik.blok_notasi(), kademe))
+	if not acik:
+		return
+	var midi: int = muzik.blok_notasi()
+	var ad: String = nota_adi(midi, kademe) if ok_skin == "kalp" else "ok_%s_%d_%d" % [ok_skin, midi, kademe]
+	_cal_yol(ok_nota_yolu(ok_skin, midi, kademe), ad, linear_to_db(_nota_seviye))
+
+
+# Skinler mağazasında bir okun sesini dinletir; seçili oku değiştirmez, menü kısıklığına takılmaz.
+func ok_onizle(skin_adi: String, midi: int = 64, kademe_: int = 1) -> void:
+	if not acik or not OkCizim.gecerli_mi(skin_adi):
+		return
+	var k: int = clampi(kademe_, 1, EN_YUKSEK_KADEME)
+	var ad: String = nota_adi(midi, k) if skin_adi == "kalp" else "ok_%s_%d_%d" % [skin_adi, midi, k]
+	_cal_yol(ok_nota_yolu(skin_adi, midi, k), ad, 0.0)
+
+
+func cekirdek_sec(yeni: String) -> void:
+	if not CekirdekCizim.gecerli_mi(yeni) or yeni == cekirdek:
+		return
+	cekirdek = yeni
+	stil = cekirdek_stili(yeni)
+	if _pad_istendi:
+		pad_baslat()
+	if _kaybetme_istendi:
+		kaybetme_baslat(_kaybetme_turu)
+
+
+func ok_skin_sec(yeni: String) -> void:
+	if OkCizim.gecerli_mi(yeni):
+		ok_skin = yeni
+
+
+# Skinler ekranı açıkken pad net dinlensin; kapanınca menü düzeyine döner.
+func magaza_modu(etkin: bool, sekme: String = "cekirdek") -> void:
+	_magaza_acik = etkin
+	_magaza_sekme = sekme
+	_seviye_uygula()
 
 
 # an: "ayna_ac", "ayna_kir", "hak", "olum" — o anki akorla.
@@ -104,8 +155,7 @@ func kosu_basladi(kademe_ := 1) -> void:
 
 
 func saldiri_degisti() -> void:
-	muzik.akor_ilerlet()
-	pad_baslat()
+	muzik.akor_ilerlet()  # Anlar yeni akordan çalar; çekirdek müziği kesintisiz sürer.
 
 
 # Hız kademesi değişti: çalan pad yeni kademeye geçer; pad susukken yalnızca hatırlanır.
@@ -119,9 +169,12 @@ func hiz_kademesi(yeni: int) -> void:
 
 
 func _cal(ad: String) -> void:
+	_cal_yol(dosya_yolu(stil, ad), ad, linear_to_db(_nota_seviye))
+
+
+func _cal_yol(yol: String, ad: String, temel_db: float) -> void:
 	if not acik or _notalar.is_empty():
 		return
-	var yol := dosya_yolu(stil, ad)
 	var akis := _akis(yol)
 	if akis == null:
 		return
@@ -133,7 +186,7 @@ func _cal(ad: String) -> void:
 		_en_eski = (_en_eski + 1) % _notalar.size()
 	var oynatici := _notalar[secilen]
 	oynatici.stream = akis
-	oynatici.volume_db = hacim_hesapla(linear_to_db(_nota_seviye), duzey)
+	oynatici.volume_db = hacim_hesapla(temel_db, duzey)
 	_son_nota_db = oynatici.volume_db
 	if is_inside_tree():
 		oynatici.play()
@@ -148,8 +201,8 @@ func pad_baslat() -> void:
 	_pad_istendi = true
 	if not acik or not arka_tini or _pad.is_empty():
 		return
-	var ad := pad_adi(muzik.akor_adi(), kademe)
-	var yol := dosya_yolu(stil, ad)
+	var ad := "%s_arka_%d" % [cekirdek, kademe]
+	var yol := cekirdek_arka_yolu(cekirdek, kademe)
 	if yol == _pad_dosya:
 		return
 	var akis := _akis(yol)
@@ -157,8 +210,8 @@ func pad_baslat() -> void:
 		return
 	if akis is AudioStreamOggVorbis:
 		akis.loop = true
-	var konum := 0.0  # Yeni döngü eskisinin konumundan: kademe geçişinde atışlar kaymaz (8 sn'lik döngüler).
-	if _pad_dosya != "" and _pad[_pad_etkin].playing:
+	var konum := 0.0  # Aynı çekirdeğin yeni kademesi eskisinin konumundan sürer (4 katman hizalı); çekirdek değişince baştan.
+	if _pad_dosya.begins_with("res://sesler/cekirdek/%s/" % cekirdek) and _pad[_pad_etkin].playing:
 		konum = _pad[_pad_etkin].get_playback_position()
 	if _pad_dosya != "" or _pad[_pad_etkin].playing:  # Çalan ya da sönmekte olan: öbür oynatıcıya geç.
 		if _pad_dosya != "":
@@ -194,9 +247,20 @@ func pad_caliyor() -> bool:
 func menu_modu(menude: bool) -> void:
 	if menude:
 		hiz_kademesi(1)  # Menü ve bitiş ekranında sakin pad.
-	var hedef := db_to_linear(MENU_PAD_DB) if menude else 1.0
-	_hedef_seviye = hedef
+	_menude = menude
 	_nota_seviye = db_to_linear(MENU_NOTA_DB) if menude else 1.0
+	_seviye_uygula()
+
+
+func _hedef_pad_seviyesi() -> float:
+	if _magaza_acik:
+		return db_to_linear(MAGAZA_CEKIRDEK_DB if _magaza_sekme == "cekirdek" else MAGAZA_OK_DB)
+	return db_to_linear(MENU_PAD_DB) if _menude else 1.0
+
+
+func _seviye_uygula() -> void:
+	var hedef := _hedef_pad_seviyesi()
+	_hedef_seviye = hedef
 	if _seviye_tweeni:
 		_seviye_tweeni.kill()
 	if not is_inside_tree() or not _pad[_pad_etkin].playing:
@@ -373,17 +437,6 @@ func duzey_ayarla(yeni: float) -> void:
 	_kaybetme_sesi_guncelle()
 
 
-# Stil değişince çalan pad ve bitiş melodisi hemen yeni tınıya geçer (melodi sırası bozulmaz).
-func stil_sec(yeni: String) -> void:
-	if not yeni in STILLER or yeni == stil:
-		return
-	stil = yeni
-	if _pad_istendi:
-		pad_baslat()
-	if _kaybetme_istendi:
-		kaybetme_baslat(_kaybetme_turu)
-
-
 # --- Yer tutucu ve yardımcılar ---
 
 func cal(ad: String) -> void:
@@ -407,6 +460,23 @@ func _akis(yol: String) -> AudioStream:
 	if not _akislar.has(yol):
 		_akislar[yol] = load(yol) if ResourceLoader.exists(yol) else null
 	return _akislar[yol]
+
+
+# Çekirdeğin arka plan döngüsü: kademe 1..4 aynı bestenin birebir hizalı katmanlarıdır.
+static func cekirdek_arka_yolu(cekirdek_adi: String, kademe_: int) -> String:
+	return "res://sesler/cekirdek/%s/arka_%d.ogg" % [cekirdek_adi, clampi(kademe_, 1, EN_YUKSEK_KADEME)]
+
+
+static func cekirdek_stili(cekirdek_adi: String) -> String:
+	return String(CEKIRDEK_STILLERI.get(cekirdek_adi, "fiziksel"))
+
+
+# Standart ok (kalp) Neon notalarını kullanır; diğer oklar sesler/oklar/<ok>/ altındadır.
+static func ok_nota_yolu(skin_adi: String, midi: int, kademe_: int) -> String:
+	var k: int = clampi(kademe_, 1, EN_YUKSEK_KADEME)
+	if skin_adi == "kalp":
+		return dosya_yolu("neon", nota_adi(midi, k))
+	return "res://sesler/oklar/%s/nota_%d_%d.ogg" % [skin_adi, midi, k]
 
 
 # 1. kademe bugünkü pad_<akor>; 2–4 pad_<akor>_<kademe> (PLAN.md §21).

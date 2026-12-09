@@ -20,7 +20,6 @@ var _tema_butonlari := {}    # tema adı → Button
 var _dil_butonlari: Dictionary = {}  # dil kodu ("tr"/"en") → Button
 var _parlama_butonlari := {} # true/false → Button
 var _ses_butonlari := {}     # true/false → Button
-var _stil_butonlari := {}    # ses stili → Button (PLAN.md §18)
 var _tini_butonlari := {}    # true/false → Button (arka tını)
 var _fps_butonlari := {}     # true/false → Button
 var _ogretici_sifirla_butonu: Button
@@ -72,10 +71,6 @@ func ses_butonu(acik: bool) -> Button:
 	return _ses_butonlari.get(acik)
 
 
-func ses_stili_butonu(stil: String) -> Button:
-	return _stil_butonlari.get(stil)
-
-
 func arka_tini_butonu(acik: bool) -> Button:
 	return _tini_butonlari.get(acik)
 
@@ -115,9 +110,6 @@ func _kur() -> void:
 	duzey_kaydirici.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	duzey_kaydirici.value_changed.connect(_duzey_degisti)
 	duzey_satiri.add_child(duzey_kaydirici)
-	var stil_satiri := _satir("SES_STILI")
-	for stil in Ses.STILLER:
-		_stil_butonlari[stil] = _secenek(stil_satiri, _ses_stili_sec.bind(stil))
 	var tini_satiri := _satir("ARKA_TINI")
 	for acik in [true, false]:
 		_tini_butonlari[acik] = _secenek(tini_satiri, _arka_tini_ac.bind(acik))
@@ -185,8 +177,6 @@ func _stil_uygula() -> void:
 	_secenek_stili(_parlama_butonlari[false], "KAPALI", dugme_boy, dugme_min)
 	_secenek_stili(_ses_butonlari[true], "ACIK", dugme_boy, dugme_min)
 	_secenek_stili(_ses_butonlari[false], "KAPALI", dugme_boy, dugme_min)
-	for stil in _stil_butonlari:
-		_secenek_stili(_stil_butonlari[stil], "SES_STILI_" + stil.to_upper(), dugme_boy, dugme_min)
 	_secenek_stili(_tini_butonlari[true], "ACIK", dugme_boy, dugme_min)
 	_secenek_stili(_tini_butonlari[false], "KAPALI", dugme_boy, dugme_min)
 	_secenek_stili(_fps_butonlari[true], "ACIK", dugme_boy, dugme_min)
@@ -254,8 +244,6 @@ func _secimleri_goster() -> void:
 		_parlama_butonlari[acik].set_pressed_no_signal(acik == Tema.parlama)
 	for acik in _ses_butonlari:
 		_ses_butonlari[acik].set_pressed_no_signal(acik == Ses.acik)
-	for stil in _stil_butonlari:
-		_stil_butonlari[stil].set_pressed_no_signal(stil == Ses.stil)
 	for acik in _tini_butonlari:
 		_tini_butonlari[acik].set_pressed_no_signal(acik == Ses.arka_tini)
 	for acik in _fps_butonlari:
@@ -293,14 +281,6 @@ func _duzey_degisti(deger: float) -> void:
 	Ses.duzey_ayarla(deger / 100.0)
 	Kayit.ses_duzeyi = Ses.duzey
 	Kayit.kaydet()
-
-
-# Pad o an çalıyorsa hemen yeni tınıya geçer; ayrıca dinletme gerekmez.
-func _ses_stili_sec(stil: String) -> void:
-	Ses.stil_sec(stil)
-	Kayit.ses_stili = Ses.stil
-	Kayit.kaydet()
-	_secimleri_goster()
 
 
 # FPS göstergesi Kayit.fps_goster'i her karede okur; ayrıca haber vermek gerekmez.

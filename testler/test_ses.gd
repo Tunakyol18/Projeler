@@ -18,7 +18,8 @@ func _agacta_ses() -> Node:
 	Engine.get_main_loop().root.add_child(ses)
 	ses.acik_ayarla(true)
 	ses.duzey_ayarla(1.0)
-	ses.stil_sec("neon")
+	ses.cekirdek_sec("kristal")
+	ses.ok_skin_sec("kalp")
 	return ses
 
 
@@ -43,7 +44,7 @@ func test_blok_melodiyi_calar() -> void:
 	ses.kosu_basladi()
 	ses.blok()
 	ses.blok()
-	dogrula(calinanlar == ["pad_am", "nota_64", "nota_62"], "koşu başı pad_am, sonra melodi; %s geldi" % [calinanlar])
+	dogrula(calinanlar == ["kristal_arka_1", "nota_64", "nota_62"], "koşu başı çekirdek arka planı, sonra melodi; %s geldi" % [calinanlar])
 	ses.free()
 
 
@@ -55,7 +56,7 @@ func test_saldiri_degisince_akor_ve_pad() -> void:
 	ses.kosu_basladi()
 	ses.saldiri_degisti()
 	ses.an_cal("hak")
-	dogrula(calinanlar == ["pad_am", "pad_f", "hak_f"], "yeni saldırıda pad_f, an da F akoruyla; %s geldi" % [calinanlar])
+	dogrula(calinanlar == ["kristal_arka_1", "hak_f"], "yeni saldırıda çekirdek kesilmez, an F akoruyla çalınır; %s geldi" % [calinanlar])
 	ses.free()
 
 
@@ -72,7 +73,7 @@ func test_kapaliyken_pad_sessiz_acilinca_doner() -> void:
 	dogrula(calinanlar.is_empty(), "kapalıyken hiçbir şey çalmamalı, %s çaldı" % [calinanlar])
 	dogrula(not ses.pad_caliyor(), "kapalıyken pad durmalı")
 	ses.acik_ayarla(true)
-	dogrula(calinanlar == ["pad_f"], "açılınca pad o anki akorla dönmeli, %s geldi" % [calinanlar])
+	dogrula(calinanlar == ["kristal_arka_1"], "açılınca çekirdek arka planı dönmeli, %s geldi" % [calinanlar])
 	dogrula(ses.pad_caliyor(), "açılınca pad çalmalı")
 	ses.free()
 
@@ -89,16 +90,16 @@ func test_havuz_dolunca_pad_kesilmez() -> void:
 	ses.free()
 
 
-func test_stil_secimi() -> void:
+func test_cekirdek_stili_ve_ok_klasoru() -> void:
 	var ses = _agacta_ses()
 	if ses == null:
 		return
-	ses.stil_sec("fiziksel")
-	dogrula(ses.stil == "fiziksel", "fiziksel seçilmeli")
-	ses.stil_sec("kus")
-	dogrula(ses.stil == "fiziksel", "bilinmeyen stil yok sayılmalı")
+	ses.cekirdek_sec("hilal")
+	dogrula(ses.stil == "fiziksel", "hilal fiziksel ses dünyası olmalı")
+	ses.cekirdek_sec("kus")
+	dogrula(ses.cekirdek == "hilal", "bilinmeyen çekirdek yok sayılmalı")
 	ses.kosu_basladi()
-	ses.blok()
+	ses.an_cal("hak")
 	dogrula(ses.son_dosya().begins_with("res://sesler/fiziksel/"), "fiziksel klasöründen çalmalı: " + ses.son_dosya())
 	ses.free()
 
@@ -173,7 +174,7 @@ func test_arka_tini_kapaliyken_nota_calar() -> void:
 	dogrula(calinanlar == ["nota_64"], "arka tını kapalıyken yalnızca nota çalmalı, %s geldi" % [calinanlar])
 	dogrula(not ses.pad_caliyor(), "arka tını kapalıyken pad çalmamalı")
 	ses.arka_tini_ayarla(true)
-	dogrula(calinanlar == ["nota_64", "pad_am"], "açılınca pad o anki akorla gelmeli, %s geldi" % [calinanlar])
+	dogrula(calinanlar == ["nota_64", "kristal_arka_1"], "açılınca arka plan geri gelmeli, %s geldi" % [calinanlar])
 	ses.arka_tini_ayarla(false)
 	dogrula(not ses.pad_caliyor(), "kapatınca pad hemen durmalı")
 	ses.free()
@@ -231,8 +232,8 @@ func test_kademe_degisince_pad_gecer() -> void:
 	ses.hiz_kademesi(2)
 	ses.saldiri_degisti()
 	ses.hiz_kademesi(4)
-	dogrula(calinanlar == ["pad_am", "pad_am_2", "pad_f_2", "pad_f_4"],
-			"kademe ve akor birlikte pad'i seçmeli, aynı kademe tekrar çalmamalı; %s geldi" % [calinanlar])
+	dogrula(calinanlar == ["kristal_arka_1", "kristal_arka_2", "kristal_arka_4"],
+			"kademe aynı çekirdeğin katmanını seçmeli, aynı kademe ve saldırı tekrar başlatmamalı; %s geldi" % [calinanlar])
 	ses.free()
 
 
@@ -244,7 +245,7 @@ func test_kosu_kademeyle_baslar_menu_sakinler() -> void:
 	ses.kosu_basladi(3)
 	ses.menu_modu(true)
 	ses.pad_baslat()
-	dogrula(calinanlar == ["pad_am_3", "pad_am"], "bölüm 3. kademeden başlar, menüde sakin pad'e döner; %s geldi" % [calinanlar])
+	dogrula(calinanlar == ["kristal_arka_3", "kristal_arka_1"], "bölüm 3. kademeden başlar, menüde sakin katmana döner; %s geldi" % [calinanlar])
 	dogrula(ses.kademe == 1, "menüde kademe 1 olmalı")
 	ses.free()
 
@@ -257,7 +258,7 @@ func test_pad_susukken_kademe_yalnizca_hatirlanir() -> void:
 	ses.hiz_kademesi(3)
 	dogrula(calinanlar.is_empty(), "pad istenmemişken kademe pad başlatmamalı, %s geldi" % [calinanlar])
 	ses.pad_baslat()
-	dogrula(calinanlar == ["pad_am_3"], "sonra açılan pad hatırlanan kademede olmalı, %s geldi" % [calinanlar])
+	dogrula(calinanlar == ["kristal_arka_3"], "sonra açılan arka plan hatırlanan kademede olmalı, %s geldi" % [calinanlar])
 	ses.free()
 
 
@@ -293,8 +294,8 @@ func test_kaybetme_calar_ve_susar() -> void:
 	dogrula(calinanlar == ["kaybetme_dongusu"], "ikinci kaybetme_baslat yeni kayıt eklememeli")
 	ses.arka_tini_ayarla(false)
 	dogrula(ses.kaybetme_caliyor(), "arka_tini kapanınca Ant durmamalı")
-	ses.stil_sec("fiziksel")
-	dogrula(ses.kaybetme_caliyor(), "stil değişince Ant yeni stille sürmeli")
+	ses.cekirdek_sec("reaktor")
+	dogrula(ses.kaybetme_caliyor(), "çekirdek değişince Ant yeni stille sürmeli")
 	ses.kaybetme_sustur(0.0)
 	dogrula(not ses.kaybetme_caliyor(), "kaybetme_sustur(0) hemen durdurmalı")
 	ses.free()
@@ -365,7 +366,7 @@ func test_blok_kademe_notasi_calar() -> void:
 	var calinanlar := _dinle(ses)
 	ses.kosu_basladi(3)
 	ses.blok()
-	dogrula(calinanlar == ["pad_am_3", "nota_64_3"], "3. kademede blok nota_64_3 çalmalı, %s geldi" % [calinanlar])
+	dogrula(calinanlar == ["kristal_arka_3", "nota_64_3"], "3. kademede blok nota_64_3 çalmalı, %s geldi" % [calinanlar])
 	calinanlar.clear()
 	ses.menu_modu(true)
 	ses.blok()
@@ -385,8 +386,8 @@ func test_dinamik_bitis_muzigi_ve_stil_gecisi() -> void:
 	ses.kaybetme_baslat("rekor")
 	dogrula(calinanlar == ["bitis_rekor"] and ses.kaybetme_caliyor(), "rekor türü bitis_rekor çalmalı: %s" % [calinanlar])
 	calinanlar.clear()
-	ses.stil_sec("fiziksel")
-	dogrula(calinanlar == ["bitis_rekor"] and ses.kaybetme_caliyor(), "stil değişince aynı rekor türü yeni stille sürmeli: %s" % [calinanlar])
+	ses.cekirdek_sec("reaktor")
+	dogrula(calinanlar == ["bitis_rekor"] and ses.kaybetme_caliyor(), "çekirdek değişince aynı rekor türü yeni stille sürmeli: %s" % [calinanlar])
 	calinanlar.clear()
 	ses.kaybetme_baslat("yakin")
 	dogrula(calinanlar == ["bitis_yakin"], "yakin türü bitis_yakin çalmalı: %s" % [calinanlar])
@@ -409,7 +410,77 @@ func test_yeni_bitis_ve_kademe_dosyalari_var() -> void:
 				var beklenen: float = float(muzik.BITIS_VURUSLARI[tur]) * 60.0 / float(muzik.BITIS_TEMPOLARI[tur])
 				dogrula(akis != null and absf(akis.get_length() - beklenen) < 0.015,
 					"%s/%s uzunluğu %.3f sn olmalı, %.3f geldi" % [stil, dosya, beklenen, akis.get_length() if akis else -1.0])
-		for k: int in [2, 3, 4]:
+		if stil == "neon":  # Standart ok (kalp) Neon notalarını kullanır.
+			for k: int in [2, 3, 4]:
+				for m: int in [57, 59, 60, 62, 64, 67, 69]:
+					var yol: String = "res://sesler/%s/nota_%d_%d.ogg" % [stil, m, k]
+					dogrula(ResourceLoader.exists(yol), "kademe notası olmalı: " + yol)
+
+
+func test_cekirdek_ve_ok_ses_yonetimi() -> void:
+	var s = _ses_betigi()
+	var ses = _agacta_ses()
+	if s == null or ses == null:
+		return
+	for c: String in ["kristal", "hilal", "alev"]:
+		dogrula(s.cekirdek_stili(c) == "fiziksel", "%s fiziksel olmalı" % c)
+	for c: String in ["kalp", "reaktor", "nova"]:
+		dogrula(s.cekirdek_stili(c) == "neon", "%s neon olmalı" % c)
+	ses.ok_skin_sec("ejderha")
+	dogrula(ses.ok_skin == "kalp", "bilinmeyen ok yok sayılmalı")
+	ses.ok_skin_sec("su")
+	ses.kosu_basladi()
+	ses.blok()
+	dogrula(ses.son_dosya() == "res://sesler/oklar/su/nota_64_1.ogg", "su oku 1. kademe: " + ses.son_dosya())
+	ses.hiz_kademesi(3)
+	ses.blok()
+	dogrula(ses.son_dosya() == "res://sesler/oklar/su/nota_62_3.ogg", "su oku 3. kademe: " + ses.son_dosya())
+	ses.ok_skin_sec("kalp")
+	ses.blok()
+	dogrula(ses.son_dosya() == "res://sesler/neon/nota_60_3.ogg", "standart ok Neon notası: " + ses.son_dosya())
+	ses.cekirdek_sec("reaktor")
+	dogrula(ses.stil == "neon" and ses.pad_dosyasi() == "res://sesler/cekirdek/reaktor/arka_3.ogg",
+		"reaktor neon ve kademe 3 arka planı: " + ses.pad_dosyasi())
+	ses.free()
+
+
+func test_ok_onizle_state_bozmaz() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	ses.menu_modu(true)
+	ses.ok_onizle("glitch", 67, 1)
+	dogrula(ses.son_dosya() == "res://sesler/oklar/glitch/nota_67_1.ogg", "önizleme dosyası: " + ses.son_dosya())
+	dogrula(ses.ok_skin == "kalp", "önizleme seçili oku değiştirmemeli")
+	dogrula(is_equal_approx(ses.son_nota_db(), 0.0), "önizleme menüde bile tam düzeyde: %.2f" % ses.son_nota_db())
+	ses.free()
+
+
+func test_magaza_onizleme_modu() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	ses.menu_modu(true)
+	ses.magaza_modu(true, "cekirdek")
+	dogrula(is_equal_approx(ses.pad_seviyesi(), db_to_linear(-4.0)), "çekirdek sekmesi -4 dB")
+	ses.magaza_modu(true, "ok")
+	dogrula(is_equal_approx(ses.pad_seviyesi(), db_to_linear(-10.0)), "ok sekmesi -10 dB")
+	ses.magaza_modu(false)
+	dogrula(is_equal_approx(ses.pad_seviyesi(), db_to_linear(-22.0)), "kapanınca menü -22 dB")
+	ses.free()
+
+
+func test_ok_ve_cekirdek_dosyalari_var() -> void:
+	var oklar: Array[String] = ["su", "sonik", "glitch", "karadelik", "gunes", "diken", "alev", "kristal", "reaktor", "nova", "hilal"]
+	for ok: String in oklar:
+		for k: int in [1, 2, 3, 4]:
 			for m: int in [57, 59, 60, 62, 64, 67, 69]:
-				var yol: String = "res://sesler/%s/nota_%d_%d.ogg" % [stil, m, k]
-				dogrula(ResourceLoader.exists(yol), "kademe notası olmalı: " + yol)
+				var yol: String = "res://sesler/oklar/%s/nota_%d_%d.ogg" % [ok, m, k]
+				dogrula(ResourceLoader.exists(yol), "ok notası olmalı: " + yol)
+	for c: String in ["kristal", "kalp", "alev", "reaktor", "nova", "hilal"]:
+		for k: int in [1, 2, 3, 4]:
+			var yol: String = "res://sesler/cekirdek/%s/arka_%d.ogg" % [c, k]
+			dogrula(ResourceLoader.exists(yol), "çekirdek döngüsü olmalı: " + yol)
+			if ResourceLoader.exists(yol):
+				var akis: AudioStream = load(yol)
+				dogrula(akis != null and absf(akis.get_length() - 16.0) < 0.02, "%s uzunluğu 16 sn olmalı" % yol)
