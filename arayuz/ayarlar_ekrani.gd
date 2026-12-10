@@ -1,22 +1,26 @@
 extends Control
 
-# Ayarlar ekranı (PLAN.md §16, §17.9): ekranın ortasında açılan pencerede tema, parlama,
-# ses efektleri, ses düzeyi, ok sesi ve FPS sayacı. Ana menüden veya duraklatmadan açılan
+# Ayarlar ekranı (PLAN.md §16, §17.9): ekranın ortasında açılan pencerede ayarlar
+# SES / DİL / GÖRÜNTÜ / OYUN başlıkları altında gruplanır. Ana menüden veya duraklatmadan açılan
 # bir katmandır; oyunun durumunu değiştirmez. Her değişiklik hemen uygulanır ve Kayit'a yazılır.
 
 signal geri_istendi
 
 const TUTAMAK_CAPI := 32
+const KAYDIRMA_ESIGI_ORANI := 0.02  # Kısa kenarın oranı: tuş üstünden başlayan sürükleme de kaydırır.
+const BASLIK_BOY_CARPANI := 1.3
 
 @onready var karartma: ColorRect = $Karartma
 @onready var sutun: PanelContainer = $Sutun
 @onready var geri_butonu: Button = $Sutun/Kutu/Ust/GeriButonu
 @onready var baslik: Label = $Sutun/Kutu/Ust/Baslik
 @onready var izgara: GridContainer = $Sutun/Kutu/Kaydirma/Izgara
+@onready var kaydirma: ScrollContainer = $Sutun/Kutu/Kaydirma
 
 var duzey_kaydirici: HSlider
 var _etiketler := {}         # çeviri anahtarı → Label
-var _tema_butonlari := {}    # tema adı → Button
+var _basliklar: Array[String] = []   # bölüm başlığı anahtarları (ekrandaki sırayla)
+var _baslik_etiketleri: Array[Label] = []
 var _dil_butonlari: Dictionary = {}  # dil kodu ("tr"/"en") → Button
 var _parlama_butonlari := {} # true/false → Button
 var _ses_butonlari := {}     # true/false → Button
@@ -55,10 +59,6 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	_stil_uygula()
 
 
-func tema_butonu(ad: String) -> Button:
-	return _tema_butonlari.get(ad)
-
-
 func dil_butonu(kod: String) -> Button:
 	return _dil_butonlari.get(kod)
 
@@ -87,16 +87,13 @@ func rekor_sifirla_butonu() -> Button:
 	return _rekor_sifirla_butonu
 
 
+# Ekrandaki sırayla bölüm başlığı çeviri anahtarları (test için).
+func bolum_basliklari() -> Array[String]:
+	return _basliklar
+
+
 func _kur() -> void:
-	var tema_satiri := _satir("TEMA")
-	for ad in Tema.SIRA:
-		_tema_butonlari[ad] = _secenek(tema_satiri, _tema_sec.bind(ad))
-	var dil_satiri := _satir("DIL")
-	for kod: String in Kayit.DILLER:
-		_dil_butonlari[kod] = _secenek(dil_satiri, _dil_sec.bind(kod))
-	var parlama_satiri := _satir("PARLAMA")
-	for acik in [true, false]:
-		_parlama_butonlari[acik] = _secenek(parlama_satiri, _parlama_ac.bind(acik))
+	_baslik_satiri("AYAR_SES")
 	var ses_satiri := _satir("SES_EFEKTLERI")
 	for acik in [true, false]:
 		_ses_butonlari[acik] = _secenek(ses_satiri, _ses_ac.bind(acik))
@@ -113,9 +110,18 @@ func _kur() -> void:
 	var tini_satiri := _satir("ARKA_TINI")
 	for acik in [true, false]:
 		_tini_butonlari[acik] = _secenek(tini_satiri, _arka_tini_ac.bind(acik))
+	_baslik_satiri("AYAR_DIL")
+	var dil_satiri := _satir("")
+	for kod: String in Kayit.diller():
+		_dil_butonlari[kod] = _secenek(dil_satiri, _dil_sec.bind(kod))
+	_baslik_satiri("AYAR_GORUNTU")
+	var parlama_satiri := _satir("PARLAMA")
+	for acik in [true, false]:
+		_parlama_butonlari[acik] = _secenek(parlama_satiri, _parlama_ac.bind(acik))
 	var fps_satiri := _satir("FPS_SAYACI")
 	for acik in [true, false]:
 		_fps_butonlari[acik] = _secenek(fps_satiri, _fps_ac.bind(acik))
+	_baslik_satiri("AYAR_OYUN")
 	var ogretici_satiri := _satir("OGRETICILER")
 	_ogretici_sifirla_butonu = Button.new()
 	_ogretici_sifirla_butonu.focus_mode = Control.FOCUS_NONE
@@ -130,13 +136,27 @@ func _kur() -> void:
 	rekor_satiri.add_child(_rekor_sifirla_butonu)
 
 
-# Izgaraya bir satır ekler: solda ayarın adı, sağda seçeneklerin dizileceği kutu.
-func _satir(anahtar: String) -> HBoxContainer:
+# Bölüm başlığı: ızgara iki hücreyi kaplayamadığı için başlık etiketi + boş hücre.
+func _baslik_satiri(anahtar: String) -> void:
 	var etiket := Label.new()
 	etiket.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	etiket.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_etiketler[anahtar] = etiket
+	_basliklar.append(anahtar)
+	_baslik_etiketleri.append(etiket)
 	izgara.add_child(etiket)
+	izgara.add_child(Control.new())
+
+
+# Izgaraya bir satır ekler: solda ayarın adı (anahtar boşsa boş hücre), sağda seçenek kutusu.
+func _satir(anahtar: String) -> HBoxContainer:
+	if anahtar.is_empty():
+		izgara.add_child(Control.new())
+	else:
+		var etiket := Label.new()
+		etiket.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		etiket.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_etiketler[anahtar] = etiket
+		izgara.add_child(etiket)
 	var kutu := HBoxContainer.new()
 	kutu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	kutu.add_theme_constant_override("separation", 10)
@@ -169,10 +189,14 @@ func _stil_uygula() -> void:
 	for anahtar in _etiketler:
 		ArayuzStil.yazi(_etiketler[anahtar], etiket_boy, true)
 		_etiketler[anahtar].text = tr(anahtar)
-	for ad in _tema_butonlari:
-		_secenek_stili(_tema_butonlari[ad], "TEMA_" + ad.to_upper(), dugme_boy, dugme_min)
+	for i in _basliklar.size():
+		ArayuzStil.yazi(_baslik_etiketleri[i], int(etiket_boy * BASLIK_BOY_CARPANI), true, "vurgu")
+		_baslik_etiketleri[i].text = tr(_basliklar[i])
+	kaydirma.scroll_deadzone = int(minf(_temel_sutun.size.x, _temel_sutun.size.y) * KAYDIRMA_ESIGI_ORANI)
 	for kod: String in _dil_butonlari:
-		_secenek_stili(_dil_butonlari[kod], "DIL_" + kod.to_upper(), dugme_boy, dugme_min)
+		_secenek_stili(_dil_butonlari[kod], "", dugme_boy, dugme_min)
+		# İstisna: her dil kendi adıyla görünür (değer zaten çeviri tablosundan gelir), tr() yok.
+		_dil_butonlari[kod].text = Kayit.dil_adi(kod)
 	_secenek_stili(_parlama_butonlari[true], "ACIK", dugme_boy, dugme_min)
 	_secenek_stili(_parlama_butonlari[false], "KAPALI", dugme_boy, dugme_min)
 	_secenek_stili(_ses_butonlari[true], "ACIK", dugme_boy, dugme_min)
@@ -235,8 +259,6 @@ func _daire_dokusu(renk: Color) -> ImageTexture:
 
 # Seçili seçenekler basılı görünür; ayarlar Kayit/Tema/Ses'ten okunur.
 func _secimleri_goster() -> void:
-	for ad in _tema_butonlari:
-		_tema_butonlari[ad].set_pressed_no_signal(ad == Tema.aktif)
 	var secili_dil: String = Kayit.aktif_dil()
 	for kod: String in _dil_butonlari:
 		_dil_butonlari[kod].set_pressed_no_signal(kod == secili_dil)
@@ -249,14 +271,6 @@ func _secimleri_goster() -> void:
 	for acik in _fps_butonlari:
 		_fps_butonlari[acik].set_pressed_no_signal(acik == Kayit.fps_goster)
 	duzey_kaydirici.set_value_no_signal(roundf(Ses.duzey * 100.0))
-
-
-func _tema_sec(ad: String) -> void:
-	Tema.sec(ad)
-	Kayit.tema = Tema.aktif
-	Kayit.kaydet()
-	_stil_uygula()
-	_secimleri_goster()
 
 
 func _dil_sec(kod: String) -> void:

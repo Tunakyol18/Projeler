@@ -1,9 +1,8 @@
 extends Node
 
-# Kalıcı veriler: rekor skor, ayarlar (tema, ses) ve görülen saldırılar (Bölümler kilitleri). Dosya bozuk veya yoksa varsayılanlar
+# Kalıcı veriler: rekor skor, ayarlar (ses) ve görülen saldırılar (Bölümler kilitleri). Dosya bozuk veya yoksa varsayılanlar
 # kullanılır.
 
-const VARSAYILAN_TEMA := "neon"
 const VARSAYILAN_CEKIRDEK: String = "kristal"
 const VARSAYILAN_KALKAN: String = "kalp"
 const VARSAYILAN_OK: String = "kalp"
@@ -13,20 +12,18 @@ const OK_SKINLERI: Array[String] = [
 	"kalp", "su", "sonik", "glitch", "karadelik", "gunes", "diken",
 	"alev", "kristal", "reaktor", "nova", "hilal",
 ]
-const DILLER: Array[String] = ["tr", "en"]
 const EN_YUKSEK_KADEME := 4  # BolumAkisi.KADEMELER sayısı.
 
 var dosya_yolu := "user://ayarlar.cfg"
 var rekor: int = 0
 var mavi_ok: int = 0
-var tema: String = VARSAYILAN_TEMA
 var skin: String = VARSAYILAN_CEKIRDEK
 var kalkan_skin: String = VARSAYILAN_KALKAN
 var ok_skin: String = VARSAYILAN_OK
 var acik_skinler: Array[String] = [VARSAYILAN_CEKIRDEK]
 var acik_kalkanlar: Array[String] = [VARSAYILAN_KALKAN]
 var acik_oklar: Array[String] = [VARSAYILAN_OK]
-var dil: String = ""  # Boşsa sistem dili; "tr" veya "en" seçilince kaydedilir.
+var dil: String = ""  # Boşsa sistem dili; bir dil seçilince kaydedilir.
 var ses_acik := true
 var ses_duzeyi := 1.0  # 0–1
 var arka_tini := true  # Arkadaki pad (PLAN.md §18).
@@ -40,18 +37,45 @@ var ogretilen: Array[String] = []
 
 func _ready() -> void:
 	yukle()
-	if dil in DILLER:
+	if dil in diller():
 		TranslationServer.set_locale(dil)
 
 
+# Yüklü çeviri dillerinin kodları (bölge eki atılmış); önce "tr", "en", sonra alfabetik.
+# Yeni dil = CSV'ye sütun eklemek (bkz. AGENTS.md).
+func diller() -> Array[String]:
+	var kodlar: Array[String] = []
+	for yerel: String in TranslationServer.get_loaded_locales():
+		var kod := yerel.split("_")[0]
+		if not (kod in kodlar):
+			kodlar.append(kod)
+	kodlar.sort()
+	var sirali: Array[String] = []
+	for oncelikli: String in ["tr", "en"]:
+		if oncelikli in kodlar:
+			sirali.append(oncelikli)
+			kodlar.erase(oncelikli)
+	sirali.append_array(kodlar)
+	return sirali
+
+
+# Dilin kendi dilindeki adı (tablodaki DIL_ADI); çeviri nesnesi yoksa kodun büyük harfi.
+func dil_adi(kod: String) -> String:
+	var ceviri: Translation = TranslationServer.get_translation_object(kod)
+	if ceviri == null:
+		return kod.to_upper()
+	var ad := String(ceviri.get_message("DIL_ADI"))
+	return kod.to_upper() if ad.is_empty() else ad
+
+
 func aktif_dil() -> String:
-	if dil in DILLER:
+	if dil in diller():
 		return dil
 	return "tr" if TranslationServer.get_locale().begins_with("tr") else "en"
 
 
 func dil_sec(kod: String) -> void:
-	if not (kod in DILLER):
+	if not (kod in diller()):
 		return
 	dil = kod
 	TranslationServer.set_locale(dil)
@@ -152,7 +176,6 @@ func _acik_liste_yukle(deger: Variant, gecerli: Array[String], varsayilan: Strin
 func yukle() -> void:
 	rekor = 0
 	mavi_ok = 0
-	tema = VARSAYILAN_TEMA
 	skin = VARSAYILAN_CEKIRDEK
 	kalkan_skin = VARSAYILAN_KALKAN
 	ok_skin = VARSAYILAN_OK
@@ -176,9 +199,6 @@ func yukle() -> void:
 	var okunan_mavi: Variant = dosya.get_value("oyun", "mavi_ok", 0)
 	if typeof(okunan_mavi) == TYPE_INT and int(okunan_mavi) >= 0:
 		mavi_ok = int(okunan_mavi)
-	var okunan_tema = dosya.get_value("ayarlar", "tema", VARSAYILAN_TEMA)
-	if typeof(okunan_tema) == TYPE_STRING:
-		tema = okunan_tema
 	acik_skinler = _acik_liste_yukle(dosya.get_value("skinler", "cekirdek", [VARSAYILAN_CEKIRDEK]), SKINLER, VARSAYILAN_CEKIRDEK)
 	acik_kalkanlar = _acik_liste_yukle(dosya.get_value("skinler", "kalkan", [VARSAYILAN_KALKAN]), KALKAN_SKINLERI, VARSAYILAN_KALKAN)
 	acik_oklar = _acik_liste_yukle(dosya.get_value("skinler", "ok", [VARSAYILAN_OK]), OK_SKINLERI, VARSAYILAN_OK)
@@ -192,7 +212,7 @@ func yukle() -> void:
 	if typeof(okunan_ok) == TYPE_STRING and String(okunan_ok) in OK_SKINLERI and skin_acik("ok", String(okunan_ok)):
 		ok_skin = String(okunan_ok)
 	var okunan_dil: Variant = dosya.get_value("ayarlar", "dil", "")
-	if typeof(okunan_dil) == TYPE_STRING and okunan_dil in DILLER:
+	if typeof(okunan_dil) == TYPE_STRING and String(okunan_dil) in diller():
 		dil = String(okunan_dil)
 	var okunan_acik = dosya.get_value("ayarlar", "ses_acik", true)
 	if typeof(okunan_acik) == TYPE_BOOL:
@@ -226,7 +246,6 @@ func kaydet() -> void:
 	var dosya := ConfigFile.new()
 	dosya.set_value("oyun", "rekor", rekor)
 	dosya.set_value("oyun", "mavi_ok", mavi_ok)
-	dosya.set_value("ayarlar", "tema", tema)
 	dosya.set_value("ayarlar", "skin", skin)
 	dosya.set_value("ayarlar", "kalkan_skin", kalkan_skin)
 	dosya.set_value("ayarlar", "ok_skin", ok_skin)

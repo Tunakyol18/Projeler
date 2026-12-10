@@ -180,6 +180,7 @@ func ana_menuye_don() -> void:
 	_skinleri_uygula()
 	arena_cizim.hiz_kademesi = 1
 	durum_degistir(Durum.MENU)
+	ana_menu.dugmeleri_gizle(false)  # Eski gizli bayrak kalmasın.
 	ana_menu.goster(Kayit.rekor, Kayit.mavi_ok, Kayit.mavi_ok > 0 or Kayit.ogretici_gorulmus("MAVI_OK"))
 	_menu_yerlesimini_uygula()
 	uretici.baslat()  # Arkada demo (PLAN.md §17.4).
@@ -203,6 +204,7 @@ func gecisi_baslat() -> void:
 func ayarlari_ac() -> void:
 	ayarlar_ekrani.goster()
 	if durum == Durum.MENU:
+		ana_menu.dugmeleri_gizle(true)
 		_menu_yerlesimini_uygula()
 
 
@@ -211,15 +213,24 @@ func skinleri_ac() -> void:
 		return
 	skinler_ekrani.goster()
 	if durum == Durum.MENU:
+		ana_menu.dugmeleri_gizle(true)
 		_menu_yerlesimini_uygula()
 
 
 func skinleri_kapat() -> void:
 	if skinler_ekrani != null:
 		skinler_ekrani.gizle()
+	_menu_dugmelerini_geri_ver()
 	if ana_menu.visible:
 		ana_menu.goster(Kayit.rekor, Kayit.mavi_ok, Kayit.mavi_ok > 0 or Kayit.ogretici_gorulmus("MAVI_OK"))
 		_menu_yerlesimini_uygula()
+
+
+# Skinler ve Ayarlar'ın ikisi de kapalıysa ana menü düğmeleri geri gelir.
+func _menu_dugmelerini_geri_ver() -> void:
+	var skin_acik: bool = skinler_ekrani != null and skinler_ekrani.visible
+	if not skin_acik and not ayarlar_ekrani.visible:
+		ana_menu.dugmeleri_gizle(false)
 
 
 func _skin_degisti(_ad: String) -> void:
@@ -240,6 +251,7 @@ func _skinleri_uygula() -> void:
 # Altta kalan ekran, ayarlarda değişmiş olabilecek tema ve dille yeniden çizilir.
 func ayarlari_kapat() -> void:
 	ayarlar_ekrani.gizle()
+	_menu_dugmelerini_geri_ver()
 	if ana_menu.visible:
 		ana_menu.goster(Kayit.rekor, Kayit.mavi_ok, Kayit.mavi_ok > 0 or Kayit.ogretici_gorulmus("MAVI_OK"))
 		_menu_yerlesimini_uygula()
@@ -832,6 +844,8 @@ func _guvenli_alani_kontrol_et(guvenli: Rect2, ekran: Vector2, olcek: float) -> 
 	bolumler_ekrani.guvenli_alan_uygula(sol, ust, sag, alt)
 	bitis_ekrani.guvenli_alan_uygula(sol, ust, sag, alt)
 	ana_menu.guvenli_alan_uygula(sol, ust, sag, alt)
+	if skinler_ekrani != null:
+		skinler_ekrani.guvenli_alan_uygula(sol, ust, sag, alt)
 
 
 func _notification(bildirim: int) -> void:

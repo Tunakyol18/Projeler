@@ -7,7 +7,7 @@ extends RefCounted
 # geçişinde kübik yavaşlayan eğriyle arena büyüyüp merkeze kayar, sütun dışarı kayıp solar.
 
 const SUTUN_ORANI := 0.38
-const MENU_OLCEGI := 0.72
+const MENU_OLCEGI := 1.0
 const GECIS_SURESI := 0.6
 const ARENA_PAYI := 0.9  # Kalan alanın kenarlarına taşmaması için güvenlik payı.
 const PENCERE_EN := 1.1   # Pencere eni / kısa kenar.

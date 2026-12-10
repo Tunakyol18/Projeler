@@ -4,9 +4,9 @@ const CSV := "res://ceviri/metinler.csv"
 const GEREKLI := [
 	"OYUN_BITTI", "SKOR", "REKOR", "YENI_REKOR", "YENIDEN", "ANA_MENU",
 	"BASLA_IPUCU", "DURAKLATILDI", "DEVAM",
-	"TEMA", "KISAYOL",
+	"KISAYOL",
 	"BOLUMLER", "GERI", "BU_HIZDAN", "TAMAMLANDI", "ULASILAN_HIZ",
-	"AYARLAR", "SES_EFEKTLERI", "SES_DUZEYI", "ARKA_TINI",
+	"AYARLAR", "AYAR_SES", "AYAR_DIL", "AYAR_GORUNTU", "AYAR_OYUN", "SES_EFEKTLERI", "SES_DUZEYI", "ARKA_TINI",
 	"ACIK", "KAPALI",
 	"FPS_SAYACI", "FPS_GOSTERGE",
 	"PARLAMA",
@@ -14,9 +14,9 @@ const GEREKLI := [
 	"YAKINDA", "KILITLI_IPUCU", "KADEME_IPUCU", "KILIT_NOTU",
 	"OGRETICI_SIRA_SENDE", "HALKA_ADI", "ACIKLAMA_HALKA", "MAVI_OK_ADI", "ACIKLAMA_MAVI_OK",
 	"OGRETICILER", "SIFIRLA", "SIFIRLANDI",
-	"KIL_PAYI", "DIL", "DIL_TR", "DIL_EN", "EMIN_MISIN", "KADEME_ATLA",
-	"SKINLER", "SKIN_KALP", "SKIN_ALEV", "SKIN_KRISTAL", "SKIN_REAKTOR", "SKIN_NOVA", "SKIN_HILAL", "SECILI", "SKIN_ONIZLE",
-	"SEKME_CEKIRDEK", "SEKME_KALKAN", "SEKME_OK", "AC_ONAY", "ZIT_ETIKET",
+	"KIL_PAYI", "DIL", "DIL_ADI", "EMIN_MISIN", "KADEME_ATLA",
+	"SKINLER", "SKIN_KALP", "SKIN_ALEV", "SKIN_KRISTAL", "SKIN_REAKTOR", "SKIN_NOVA", "SKIN_HILAL", "SECILI",
+	"SEKME_CEKIRDEK", "SEKME_KALKAN", "SEKME_OK", "BASILI_TUT_AL", "ZIT_ETIKET",
 	"KALKAN_KALP", "KALKAN_ALEV", "KALKAN_KRISTAL", "KALKAN_REAKTOR", "KALKAN_NOVA", "KALKAN_HILAL",
 	"OK_KALP", "OK_SU", "OK_SONIK", "OK_GLITCH", "OK_KARADELIK", "OK_GUNES", "OK_DIKEN",
 	"OK_ALEV", "OK_KRISTAL", "OK_REAKTOR", "OK_NOVA", "OK_HILAL",
@@ -53,16 +53,17 @@ func test_gerekli_anahtarlar_var() -> void:
 		dogrula(tablo.has(anahtar), "çeviri tablosunda %s yok" % anahtar)
 
 
-# Yeni tema eklenince adının çevirisi de eklenmeli: TEMA_<AD>.
-func test_her_temanin_adi_cevrilmis() -> void:
+# Skinler'deki ayrı "Bitiş Önizle" butonu kalktı; çevirisi de kalmamalı.
+func test_skin_onizle_anahtari_kalkti() -> void:
 	var tablo := _tabloyu_oku()
-	var tema = ornek_olustur("res://autoload/tema.gd")
-	if tema == null:
-		return
-	for ad in tema.SIRA:
-		var anahtar := "TEMA_" + String(ad).to_upper()
-		dogrula(tablo.has(anahtar), "çeviri tablosunda %s yok" % anahtar)
-	tema.free()
+	dogrula(not tablo.has("SKIN_ONIZLE"), "SKIN_ONIZLE çeviri tablosundan kalkmalı")
+
+
+# Tema seçimi kalktı; ilgili çeviri anahtarları da kalmamalı.
+func test_tema_anahtarlari_kalkti() -> void:
+	var tablo := _tabloyu_oku()
+	for anahtar in ["TEMA", "TEMA_NEON", "TEMA_SIYAH_BEYAZ"]:
+		dogrula(not tablo.has(anahtar), "%s çeviri tablosundan kalkmalı" % anahtar)
 
 
 # Yeni saldırı eklenince adının ve tanıtım açıklamasının çevirisi de eklenmeli: SALDIRI_<AD>, ACIKLAMA_<AD>.
@@ -107,7 +108,7 @@ func test_aldatmaca_aciklamasi_renkli_ok() -> void:
 func test_tum_bitis_sozleri_cevrilmis() -> void:
 	var tablo := _tabloyu_oku()
 	var onceki := TranslationServer.get_locale()
-	var anahtarlar: Array[String] = ["KIL_PAYI", "DIL", "DIL_TR", "DIL_EN", "EMIN_MISIN"]
+	var anahtarlar: Array[String] = ["KIL_PAYI", "DIL", "DIL_ADI", "EMIN_MISIN"]
 	anahtarlar.append_array(BitisSozleri.tum_anahtarlar())
 	for anahtar: String in anahtarlar:
 		dogrula(tablo.has(anahtar), "çeviri tablosunda %s yok" % anahtar)

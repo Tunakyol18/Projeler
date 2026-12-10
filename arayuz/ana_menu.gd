@@ -43,9 +43,14 @@ var _yatay: bool = true
 var _anim_t: float = 0.0
 var _guvenli_ust: float = 0.0
 var _guvenli_alt: float = 0.0
+var _dugmeler_gizli: bool = false
+var _sutun_filtre: int = Control.MOUSE_FILTER_STOP
+var _dikey_filtre: int = Control.MOUSE_FILTER_PASS
 
 
 func _ready() -> void:
+	_sutun_filtre = sutun.mouse_filter
+	_dikey_filtre = dikey.mouse_filter
 	rekor_baslik = Label.new()
 	rekor_baslik.name = "RekorBaslik"
 	rekor_baslik.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -109,6 +114,17 @@ func guvenli_alan_uygula(_sol: float, ust: float, _sag: float, alt: float) -> vo
 		queue_redraw()
 
 
+# Skinler/Ayarlar penceresi açıkken menü düğmeleri (yatay sütun ya da dikey düzen) altta görünmesin, dokunulmasın.
+func dugmeleri_gizle(gizli: bool) -> void:
+	_dugmeler_gizli = gizli
+	sutun.visible = _yatay and not gizli
+	dikey.visible = not _yatay and not gizli
+	kisayol_butonu.visible = OS.is_debug_build() and not gizli
+	queue_redraw()
+	sutun.mouse_filter = Control.MOUSE_FILTER_IGNORE if gizli else _sutun_filtre
+	dikey.mouse_filter = Control.MOUSE_FILTER_IGNORE if gizli else _dikey_filtre
+
+
 func etkilesim(acik: bool) -> void:
 	for dugme in [oyna_butonu, bolumler_butonu, skinler_butonu, ayarlar_butonu, kisayol_butonu]:
 		if dugme != null:
@@ -125,8 +141,8 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	_yatay = m["yatay"]
 	sutun.position = _temel_sutun.position
 	sutun.size = _temel_sutun.size
-	sutun.visible = _yatay
-	dikey.visible = not _yatay
+	sutun.visible = _yatay and not _dugmeler_gizli
+	dikey.visible = not _yatay and not _dugmeler_gizli
 	ipucu.visible = false
 	if _yatay:
 		_dikey_alt_satir.visible = false
@@ -287,7 +303,7 @@ func _stil_uygula() -> void:
 
 
 func _draw() -> void:
-	if not visible or _en_yuksek <= 0 or not rekor.visible:
+	if not visible or _dugmeler_gizli or _en_yuksek <= 0 or not rekor.visible:
 		return
 	var isima: float = Tema.efekt("isima")
 	if isima <= 0.0:

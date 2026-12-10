@@ -60,6 +60,20 @@ func test_uc_ekran_oranlarinda_cakisma_yok() -> void:
 		dogrula(Rect2(Vector2.ZERO, ekran).encloses(arena_kutusu), "%s ekranda arena ekran içinde kalmalı" % ekran)
 
 
+# Menü demosu oyun boyutunda (Task 9): dikeyde 1.0, yatayda sığma sınırıyla 1.0'a kadar.
+func test_menu_demosu_oyun_boyutunda() -> void:
+	var y = _betik()
+	if y == null:
+		return
+	dogrula(is_equal_approx(y.MENU_OLCEGI, 1.0), "MENU_OLCEGI 1.0 olmalı, %s" % y.MENU_OLCEGI)
+	var dikey: Dictionary = y.menu(Vector2(540, 1200))
+	dogrula(is_equal_approx(dikey["arena_olcek"], 1.0), "dikey menü ölçeği 1.0 olmalı, %s" % dikey["arena_olcek"])
+	var gd0: Dictionary = y.gecis(0.0, Vector2(540, 1200))
+	dogrula(is_equal_approx(gd0["olcek"], 1.0), "dikey geçiş p=0 ölçeği 1.0 olmalı, %s" % gd0["olcek"])
+	var tablet: Dictionary = y.menu(Vector2(1280, 800))
+	dogrula(absf(tablet["arena_olcek"] - 0.893) < 0.001, "yatay tablet ölçeği ~0.893 olmalı, %s" % tablet["arena_olcek"])
+
+
 func test_gecis_uclari_ve_yonu() -> void:
 	var y = _betik()
 	if y == null:

@@ -122,9 +122,8 @@ func test_durum_renk_anahtarlari_temada_var() -> void:
 	var tema: Node = load("res://autoload/tema.gd").new()
 	for tur: String in ["rekor", "yakin", "erken", "normal", "tamam"]:
 		var anahtar: String = betik.durum_renk_anahtari(tur)
-		for tema_adi: String in tema.SIRA:
-			dogrula(tema.TEMALAR[tema_adi].has(anahtar),
-				"%s temasında %s rengi (%s için) tanımlı olmalı" % [tema_adi, anahtar, tur])
+		dogrula(tema.RENKLER.has(anahtar),
+			"temada %s rengi (%s için) tanımlı olmalı" % [anahtar, tur])
 	tema.free()
 
 

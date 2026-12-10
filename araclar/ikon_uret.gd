@@ -24,7 +24,7 @@ func _initialize() -> void:
 static func svg_metni(k: float = BOYUT) -> String:
 	var logo_betik: Script = load("res://scriptler/logo.gd")
 	var tema_betik: Script = load("res://autoload/tema.gd")
-	var neon: Dictionary = tema_betik.TEMALAR["neon"]
+	var neon: Dictionary = tema_betik.RENKLER
 	var s: Dictionary = logo_betik.isaret(k)
 	var kalinlik: float = float(s["kalinlik"])
 	var kalkan_pts: String = _noktalar_metni(s["kalkan"])

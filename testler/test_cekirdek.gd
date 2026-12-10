@@ -70,6 +70,21 @@ func test_yumusak_kalp_simetrik_ve_ucgenlenebilir() -> void:
 	dogrula(not Geometry2D.triangulate_polygon(yarimlar[1]).is_empty(), "yumuşak kalp sağ yarım üçgenlenebilmeli")
 
 
+# Üçgenlenemeyen çokgen her karede hata basar ve çizilmez (webde Skinler takılıyordu).
+func test_hilal_ve_yildiz_cokgenleri_ucgenlenebilir() -> void:
+	if not ResourceLoader.exists(CEKIRDEK_YOL):
+		dogrula(false, "Script bulunamadı: " + CEKIRDEK_YOL)
+		return
+	var c: Script = load(CEKIRDEK_YOL)
+	for r: float in [8.0, 30.0, 90.0]:
+		for k in 40:
+			var aci: float = -0.35 + sin(float(k) * 0.3) * 0.08
+			dogrula(not Geometry2D.triangulate_polygon(c._hilal_cokgeni(Vector2(50, 50), r, aci)).is_empty(),
+				"hilal üçgenlenebilmeli (r=%s, açı=%s)" % [r, aci])
+			dogrula(not Geometry2D.triangulate_polygon(c._yildiz_cokgeni(Vector2(50, 50), r * 1.18, r * 0.28, aci)).is_empty(),
+				"nova yıldızı üçgenlenebilmeli (r=%s)" % r)
+
+
 func test_nabiz_kademeye_gore_hizlanir() -> void:
 	if not ResourceLoader.exists(CEKIRDEK_YOL):
 		dogrula(false, "Script bulunamadı: " + CEKIRDEK_YOL)
@@ -150,25 +165,12 @@ func test_kayit_skin_envanteri_ve_mavi_okla_satin_alma() -> void:
 	_sil_kayit()
 
 
-func test_skinler_ekrani_uc_sekme_ve_iki_dokunus_satin_alma() -> void:
+func test_skinler_ekrani_uc_sekme_ve_basili_tutarak_satin_alma() -> void:
 	if not ResourceLoader.exists(SKINLER_EKRANI_YOL) or not Kayit.has_method("skin_satin_al"):
 		dogrula(false, "SkinlerEkrani veya Kayit.skin_satin_al eksik")
 		return
-	var eski_skin: String = Kayit.skin
-	var eski_kalkan: String = Kayit.kalkan_skin
-	var eski_ok: String = Kayit.ok_skin
-	var eski_mavi: int = Kayit.mavi_ok
-	var eski_acik_c: Array[String] = Kayit.acik_skinler.duplicate()
-	var eski_acik_k: Array[String] = Kayit.acik_kalkanlar.duplicate()
-	var eski_acik_o: Array[String] = Kayit.acik_oklar.duplicate()
-
-	Kayit.skin = "kristal"
-	Kayit.kalkan_skin = "kalp"
-	Kayit.ok_skin = "kalp"
-	Kayit.acik_skinler = ["kristal"]
-	Kayit.acik_kalkanlar = ["kalp"]
-	Kayit.acik_oklar = ["kalp"]
-	Kayit.mavi_ok = 10
+	var d := _skin_durumu_kaydet()
+	_skin_durumu_sifirla(10)
 
 	var ekran: Control = load(SKINLER_EKRANI_YOL).new()
 	ekran._ready()
@@ -183,41 +185,164 @@ func test_skinler_ekrani_uc_sekme_ve_iki_dokunus_satin_alma() -> void:
 	ekran.skin_degisti.connect(func(ad: String): degisti[0] = ad)
 	ekran.geri_istendi.connect(func(): geri[0] = true)
 
-	# 1. Çekirdek sekmesi: kilitli 'alev'e 1. dokunuş onay ister (harcamaz), 2. dokunuş satın alıp takar.
-	ekran.kart_butonu("alev").pressed.emit()
+	# 1. Çekirdek: kısa dokunuş harcamaz; basılı tutma 'alev'i (5 ok) alıp takar.
+	ekran.dokunus_basladi("alev")
+	ekran.dokunus_bitti()
 	dogrula(Kayit.mavi_ok == 10 and Kayit.skin == "kristal",
-		"1. dokunuş sadece onay açmalı, mavi ok harcamamalı (mavi=%d, skin=%s)" % [Kayit.mavi_ok, Kayit.skin])
-	ekran.kart_butonu("alev").pressed.emit()
+		"kısa dokunuş mavi ok harcamamalı (mavi=%d, skin=%s)" % [Kayit.mavi_ok, Kayit.skin])
+	ekran.dokunus_basladi("alev")
+	_tut(ekran, ekran.SATIN_ALMA_TUTMA + 0.02)
 	dogrula(Kayit.mavi_ok == 5 and Kayit.skin == "alev" and degisti[0] == "alev",
-		"2. dokunuş alev çekirdeğini (5 ok) açıp takmalı (mavi=%d, skin=%s)" % [Kayit.mavi_ok, Kayit.skin])
+		"tutma alev çekirdeğini (5 ok) açıp takmalı (mavi=%d, skin=%s)" % [Kayit.mavi_ok, Kayit.skin])
 
-	# 2. Ok sekmesi: 12 ok kartı görünür, 'su' oku (4 ok) 2 dokunuşla satın alınıp takılır.
+	# 2. Ok sekmesi: 12 ok kartı; 'su' (4 ok) tutarak alınır.
 	ekran.sekme_sec("ok")
 	dogrula(ekran.kart_butonu("su") != null and ekran.kart_butonu("karadelik") != null and ekran.kart_butonu("kalp") != null,
 		"Ok sekmesinde 12 ok kartı (klasik + 6 zıt + 5 tematik) olmalı")
-	ekran.kart_butonu("su").pressed.emit()
-	ekran.kart_butonu("su").pressed.emit()
+	ekran.dokunus_basladi("su")
+	_tut(ekran, ekran.SATIN_ALMA_TUTMA + 0.02)
 	dogrula(Kayit.mavi_ok == 1 and Kayit.ok_skin == "su",
 		"su oku (4 ok) açılıp takılmalı (mavi=%d, ok_skin=%s)" % [Kayit.mavi_ok, Kayit.ok_skin])
 
 	# 3. Kalkan sekmesi: kalan 1 okla 'alev' (4 ok) alınamaz.
 	ekran.sekme_sec("kalkan")
-	ekran.kart_butonu("alev").pressed.emit()
-	ekran.kart_butonu("alev").pressed.emit()
+	ekran.dokunus_basladi("alev")
+	_tut(ekran, 2.0)
+	ekran.dokunus_bitti()
 	dogrula(Kayit.mavi_ok == 1 and Kayit.kalkan_skin == "kalp",
 		"yetersiz mavi okla kalkan satın alınamamalı")
 
 	ekran.geri_butonu.pressed.emit()
 	dogrula(geri[0], "geri butonuna basınca geri_istendi yayılmalı")
 
-	Kayit.skin = eski_skin
-	Kayit.kalkan_skin = eski_kalkan
-	Kayit.ok_skin = eski_ok
-	Kayit.mavi_ok = eski_mavi
-	Kayit.acik_skinler = eski_acik_c
-	Kayit.acik_kalkanlar = eski_acik_k
-	Kayit.acik_oklar = eski_acik_o
+	_skin_durumu_geri_yukle(d)
+	ekran.free()
+
+
+func _skin_durumu_kaydet() -> Dictionary:
+	return {"skin": Kayit.skin, "kalkan": Kayit.kalkan_skin, "ok": Kayit.ok_skin, "mavi": Kayit.mavi_ok,
+		"ac": Kayit.acik_skinler.duplicate(), "ak": Kayit.acik_kalkanlar.duplicate(), "ao": Kayit.acik_oklar.duplicate()}
+
+
+func _skin_durumu_sifirla(mavi: int) -> void:
+	Kayit.skin = "kristal"
+	Kayit.kalkan_skin = "kalp"
+	Kayit.ok_skin = "kalp"
+	Kayit.acik_skinler = ["kristal"]
+	Kayit.acik_kalkanlar = ["kalp"]
+	Kayit.acik_oklar = ["kalp"]
+	Kayit.mavi_ok = mavi
+
+
+func _skin_durumu_geri_yukle(d: Dictionary) -> void:
+	Kayit.skin = d["skin"]
+	Kayit.kalkan_skin = d["kalkan"]
+	Kayit.ok_skin = d["ok"]
+	Kayit.mavi_ok = d["mavi"]
+	Kayit.acik_skinler = d["ac"]
+	Kayit.acik_kalkanlar = d["ak"]
+	Kayit.acik_oklar = d["ao"]
 	Kayit.kaydet()
+
+
+# Kare süresi sınırının altında küçük adımlarla ilerletir (gerçek _process gibi).
+func _tut(ekran: Control, sure: float) -> void:
+	var kalan: float = sure
+	while kalan > 0.0:
+		var adim: float = minf(kalan, 0.04)
+		ekran.tutma_ilerle(adim)
+		kalan -= adim
+
+
+func _ok_ekrani(mavi: int) -> Control:
+	_skin_durumu_sifirla(mavi)
+	var ekran: Control = load(SKINLER_EKRANI_YOL).new()
+	ekran._ready()
+	ekran.yerlesimi_uygula(Vector2(720.0, 1600.0))
+	ekran.sekme_sec("ok")
+	return ekran
+
+
+# Ardışık kısa dokunuşlar asla satın almaz.
+func test_hizli_dokunuslar_satin_almaz() -> void:
+	var d := _skin_durumu_kaydet()
+	var ekran := _ok_ekrani(20)
+	for i in 5:
+		ekran.dokunus_basladi("su")
+		ekran.dokunus_bitti()
+	dogrula(Kayit.mavi_ok == 20 and not Kayit.skin_acik("ok", "su"),
+		"5 kısa dokunuş satın almamalı (mavi=%d)" % Kayit.mavi_ok)
+	ekran.free()
+	_skin_durumu_geri_yukle(d)
+
+
+func test_basili_tutma_satin_alir() -> void:
+	var d := _skin_durumu_kaydet()
+	var ekran := _ok_ekrani(20)
+	ekran.dokunus_basladi("su")
+	_tut(ekran, 0.5)
+	dogrula(absf(ekran.tutma_orani("su") - 0.625) < 0.001 and not Kayit.skin_acik("ok", "su"),
+		"0.5 sn sonra oran 0.625 ve alınmamış olmalı (%f)" % ekran.tutma_orani("su"))
+	_tut(ekran, 0.35)
+	dogrula(Kayit.skin_acik("ok", "su") and Kayit.mavi_ok == 20 - OkCizim.fiyat("su") and Kayit.ok_skin == "su",
+		"tutma dolunca alınıp takılmalı (mavi=%d, ok=%s)" % [Kayit.mavi_ok, Kayit.ok_skin])
+	var bakiye: int = Kayit.mavi_ok
+	ekran.dokunus_bitti()
+	dogrula(Kayit.mavi_ok == bakiye, "satın almadan sonra bırakmak ek bir şey yapmamalı")
+	ekran.free()
+	_skin_durumu_geri_yukle(d)
+
+
+func test_kaydirma_tutmayi_iptal_eder() -> void:
+	var d := _skin_durumu_kaydet()
+	var ekran := _ok_ekrani(20)
+	ekran.dokunus_basladi("su")
+	_tut(ekran, 0.6)
+	ekran.dokunus_iptal()
+	_tut(ekran, 1.0)
+	dogrula(not Kayit.skin_acik("ok", "su") and Kayit.mavi_ok == 20, "iptal edilen tutma satın almamalı")
+	dogrula(ekran.tutma_orani("su") < 0.001, "iptalden sonra kaplama geri çekilmeli (%f)" % ekran.tutma_orani("su"))
+	ekran.free()
+	_skin_durumu_geri_yukle(d)
+
+
+func test_yetersiz_bakiye_tutma_baslamaz() -> void:
+	var d := _skin_durumu_kaydet()
+	var ekran := _ok_ekrani(1)
+	ekran.dokunus_basladi("su")
+	_tut(ekran, 2.0)
+	dogrula(not Kayit.skin_acik("ok", "su") and Kayit.mavi_ok == 1 and ekran.tutma_orani("su") == 0.0,
+		"yetersiz bakiyede tutma başlamamalı (mavi=%d, oran=%f)" % [Kayit.mavi_ok, ekran.tutma_orani("su")])
+	ekran.free()
+	_skin_durumu_geri_yukle(d)
+
+
+func test_cekirdek_kisa_dokunus_onizler() -> void:
+	var d := _skin_durumu_kaydet()
+	_skin_durumu_sifirla(0)
+	var ekran: Control = load(SKINLER_EKRANI_YOL).new()
+	ekran._ready()
+	ekran.yerlesimi_uygula(Vector2(720.0, 1600.0))
+	ekran.sekme_sec("cekirdek")
+	ekran.dokunus_basladi("nova")
+	dogrula(ekran._demo_t < 0.0, "tutma sırasında demo başlamamalı")
+	ekran.dokunus_bitti()
+	dogrula(ekran._demo_ad == "nova" and ekran._demo_t == 0.0, "kısa dokunuş demoyu başlatmalı")
+	ekran.free()
+	_skin_durumu_geri_yukle(d)
+
+
+func test_skinler_onizle_butonu_yok_dokunma_hedefi_var() -> void:
+	if not ResourceLoader.exists(SKINLER_EKRANI_YOL):
+		dogrula(false, "SkinlerEkrani yok")
+		return
+	var ekran: Control = load(SKINLER_EKRANI_YOL).new()
+	ekran._ready()
+	var ozellikler: Array[String] = []
+	for o in ekran.get_property_list():
+		ozellikler.append(String(o["name"]))
+	dogrula(not ("onizle_butonu" in ozellikler), "Skinler'de onizle_butonu kalmamalı")
+	dogrula("DOKUNMA_HEDEFI" in ekran.get_script().get_script_constant_map(), "DOKUNMA_HEDEFI sabiti olmalı")
 	ekran.free()
 
 
@@ -232,3 +357,46 @@ func test_su_oku_acik_mavi_gelir_siradaki_olunca_kademe_rengine_doner() -> void:
 	ok.hiz_kademesi = 3
 	dogrula(ok.renk_anahtari() == "siradaki_ok_3", "3. kademede siradaki_ok_3 olmalı, '%s'" % ok.renk_anahtari())
 	ok.free()
+
+
+# Tek karelik takılma (delta 2 sn) kısa dokunuşu satın almaya çevirmemeli.
+func test_tek_kare_takilmasi_satin_almaz() -> void:
+	var d := _skin_durumu_kaydet()
+	var ekran := _ok_ekrani(20)
+	ekran.dokunus_basladi("su")
+	ekran.tutma_ilerle(2.0)
+	dogrula(not Kayit.skin_acik("ok", "su") and Kayit.mavi_ok == 20,
+		"tek büyük delta satın almamalı (mavi=%d)" % Kayit.mavi_ok)
+	ekran.free()
+	_skin_durumu_geri_yukle(d)
+
+
+# Uygulama duraklayınca/odak kaybolunca bırakma gelmese de tutma biter.
+func test_odak_kaybi_tutmayi_iptal_eder() -> void:
+	var d := _skin_durumu_kaydet()
+	for bildirim in [Node.NOTIFICATION_APPLICATION_FOCUS_OUT, Node.NOTIFICATION_APPLICATION_PAUSED]:
+		var ekran := _ok_ekrani(20)
+		ekran.dokunus_basladi("su")
+		_tut(ekran, 0.3)
+		ekran._notification(bildirim)
+		_tut(ekran, 2.0)
+		dogrula(not Kayit.skin_acik("ok", "su") and Kayit.mavi_ok == 20,
+			"bildirim %d sonrası tutma satın almamalı" % bildirim)
+		dogrula(ekran._parmak == -1 and not ekran._surukledi, "bildirim parmak durumunu sıfırlamalı")
+		ekran.free()
+	_skin_durumu_geri_yukle(d)
+
+
+# Yetersiz bakiye uyarısı yalnız kısa dokunuşta (basışta değil) başlar.
+func test_yetersiz_uyari_sadece_kisa_dokunusta() -> void:
+	var d := _skin_durumu_kaydet()
+	var ekran := _ok_ekrani(1)
+	ekran.dokunus_basladi("su")
+	dogrula(ekran._yetersiz_t == 0.0, "basışta uyarı başlamamalı")
+	ekran.dokunus_iptal()
+	dogrula(ekran._yetersiz_t == 0.0, "sürüklemede uyarı başlamamalı")
+	ekran.dokunus_basladi("su")
+	ekran.dokunus_bitti()
+	dogrula(ekran._yetersiz_t > 0.0, "kısa dokunuşta uyarı başlamalı")
+	ekran.free()
+	_skin_durumu_geri_yukle(d)

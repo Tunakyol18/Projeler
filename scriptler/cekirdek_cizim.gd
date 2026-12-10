@@ -293,15 +293,24 @@ static func _nova_ciz(tuval: CanvasItem, merkez: Vector2, r: float, zaman: float
 
 
 static func _hilal_cokgeni(merkez: Vector2, r: float, aci: float) -> PackedVector2Array:
+	# Dış ve iç yay, iki çemberin kesişiminde buluşur (uçlar sivri; çokgen kendini kesmez,
+	# yoksa üçgenleme her karede başarısız olur).
+	var dis_r: float = 0.96
+	var ic_r: float = 0.76
+	var ic_x: float = 0.36
+	var kes_x: float = (dis_r * dis_r - ic_r * ic_r + ic_x * ic_x) / (2.0 * ic_x)
+	var kes_y: float = sqrt(maxf(dis_r * dis_r - kes_x * kes_x, 0.0))
+	var dis_aci: float = atan2(kes_y, kes_x)
+	var ic_aci: float = atan2(kes_y, kes_x - ic_x)
 	var pts := PackedVector2Array()
 	var n: int = 24
 	for i in n + 1:
-		var a: float = lerpf(0.42, TAU - 0.42, float(i) / float(n))
-		pts.append(merkez + (Vector2(cos(a), sin(a)) * (r * 0.96)).rotated(aci))
-	var ic_merkez := Vector2(r * 0.36, 0.0)
-	for i in n + 1:
-		var a: float = lerpf(TAU - 0.58, 0.58, float(i) / float(n))
-		pts.append(merkez + (ic_merkez + Vector2(cos(a), sin(a)) * (r * 0.76)).rotated(aci))
+		var a: float = lerpf(dis_aci, TAU - dis_aci, float(i) / float(n))
+		pts.append(merkez + (Vector2(cos(a), sin(a)) * (r * dis_r)).rotated(aci))
+	var ic_merkez := Vector2(r * ic_x, 0.0)
+	for i in range(1, n):  # Uç noktalar dış yayla ortak; tekrar eklenmez.
+		var a: float = lerpf(TAU - ic_aci, ic_aci, float(i) / float(n))
+		pts.append(merkez + (ic_merkez + Vector2(cos(a), sin(a)) * (r * ic_r)).rotated(aci))
 	return pts
 
 

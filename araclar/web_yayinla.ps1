@@ -1,5 +1,5 @@
 # Web surumunu disa aktarir ve GitHub Pages reposuna (theshield-web) gonderir.
-# Rehber: docs/iphone-rehberi.md. Calistirma:
+# Calistirma:
 #   powershell -ExecutionPolicy Bypass -File araclar\web_yayinla.ps1
 $godot = "C:\Users\tunak\Downloads\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe"
 $proje = Split-Path $PSScriptRoot -Parent

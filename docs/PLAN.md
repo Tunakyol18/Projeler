@@ -840,7 +840,7 @@ akışının hız ayarı, buton tepkisinin süresi, FPS sayacının yeri ve gör
 yeri (`araclar/` gibi).
 
 ### 17.8 İlerleme
-- [x] Tasarım onaylandı (2026-12-06). Uygulama planı: `docs/superpowers/plans/2026-12-06-arayuz-optimizasyon.md`.
+- [x] Tasarım onaylandı (2026-12-06).
 - Kullanıcı kararı (2026-12-06): **Apple/web sürümü iptal**, ölçüm yalnızca Poco Pad'de; zayıf cihaz
   ölçülemediği için planın 8. görevi ölçümden bağımsız optimizasyonları içerir. Uygulama başka bir
   ajana (Antigravity/Gemini) devredildi.
@@ -1390,7 +1390,7 @@ Hız kademesi arttıkça arkadaki pad de sertleşsin; oyuncu hızlandığını k
 - [x] Yeni bitiş yerleşimi ve oyun akışı (2026-12-07): `Yerlesim.bitis()`, panelsiz `BitisEkrani`
   (0,35 sn belirme), `oyun.gd`'de demo kalktı, ölümde kırık kalp + Ant, bölüm tamamlanınca sağlam
   kalp + kısık pad. Tüm testler (232) ve iki duman testi geçti; yatay/dikey ekran görüntüleri doğrulandı.
-- [ ] Tablette deneme (kullanıcı). Plan: `docs/superpowers/plans/2026-12-07-bitis-ekrani.md`.
+- [ ] Tablette deneme (kullanıcı).
 
 ## 23. Saldırı öğreticileri (tasarım, 2026-12-07)
 
@@ -1441,7 +1441,6 @@ Ayarlar'da "Öğreticileri sıfırla". Öğretici sırasında ölünürse saldı
   "Sıfırlandı" ve devre dışı, yeniden açınca etkin; yatayda `ScrollContainer` ile kaydırılır,
   dikeyde sığar). Tüm testler (247) ve iki duman testi geçti.
 - [ ] Tablette deneme (kullanıcı).
-  Plan: `docs/superpowers/plans/2026-12-07-saldiri-ogreticileri.md`.
 
 ## 24. Bölümler dizisinde sürükleme (tasarım, 2026-12-07)
 
@@ -1460,7 +1459,6 @@ Ayarlar'da "Öğreticileri sıfırla". Öğretici sırasında ölünürse saldı
   dönüşü / geri tuşu koruması. Testler (230) + iki duman testi geçti. İnceleme düzeltmesi (Claude):
   kayan diziye dokunup sayfa açılınca dönüşte dizi yarıda kalmıyor (`_bolumler_kayarken_sayfa`); iptal
   yalnızca parmak dizideyken oturtur. · [ ] Tablette deneme (kullanıcı).
-  Plan: `docs/superpowers/plans/2026-12-07-bolumler-surukleme.md`.
 
 ## 25. Hayalet öğretici, Kıskaç uyarısı, Kuşatma ve ölüm müziği (tasarım, 2026-12-07)
 
@@ -1536,7 +1534,6 @@ Ayarlar'da "Öğreticileri sıfırla". Öğretici sırasında ölünürse saldı
   eski `ogretici_cizim.gd` ile 7 eski metin kaldırıldı, 40 blokta ayna öğreticisi korundu. Tam test
   (257 test) + iki duman testi geçti.
 - [x] Tablette deneme (kullanıcı, 2026-12-07): "nerdeyse çok güzel"; düzeltmeler §26'da.
-  Plan: `docs/superpowers/plans/2026-12-07-hayalet-ogretici.md`.
 
 ## 26. Öğretici eki — boş alan, tanıtım kartı, tam kalkan (tasarım, 2026-12-07)
 
@@ -1584,7 +1581,6 @@ Ayarlar'da "Öğreticileri sıfırla". Öğretici sırasında ölünürse saldı
   "Nabızlı" `HalkaCizim` (kullanıcı onayıyla `arena_cizim` belirme tween'i `TRANS_LINEAR`), `HalkaAkis`
   ve hayalet `"HALKA"` gösterimi. Tam koşu: 277/277 birim testi (`TUMU GECTI`), `duman_oyun.gd`
   (`DUMAN GECTI`) ve `duman_durum.gd` (`DUMAN DURUM GECTI`), `SCRIPT ERROR` yok. Plan:
-  `docs/superpowers/plans/2026-12-07-ogretici-ek.md`.
 - [ ] Tablette deneme (kullanıcı).
 
 ---
@@ -1644,7 +1640,7 @@ Ayarlar'da "Öğreticileri sıfırla". Öğretici sırasında ölünürse saldı
 ## 32. 3 Sekmeli "Skinler" Mağazası — 6 Çekirdek, 6 Kalkan, 12 Ok ve Mavi Ok Fiyatlandırması (2026-12-09)
 
 - **Ortak Çizim Modülleri (`scriptler/cekirdek_cizim.gd`, `scriptler/kalkan_cizim.gd`, `scriptler/ok_cizim.gd`):**
-  - **6 Çekirdek:** `kalp` (Yumuşak uçlu Parlak Cam Kalp, ücretsiz), `alev` (`5`), `kristal` (`5`), `reaktor` (`6`), `nova` (`8`), `hilal` (`8`) — her birinin kendi özel ölüm + *"Ama reddetti"* tamir animasyonu var (`scriptler/kaybetme.gd`).
+  - **6 Çekirdek:** `kristal` (ücretsiz), `kalp` (Yumuşak uçlu Parlak Cam Kalp, `5`), `alev` (`5`), `reaktor` (`6`), `nova` (`8`), `hilal` (`8`) — her birinin kendi özel ölüm + *"Ama reddetti"* tamir animasyonu var (`scriptler/kaybetme.gd`).
   - **6 Kalkan:** `kalp` (Klasik Cam, ücretsiz), `alev` (`4`), `kristal` (`4`), `reaktor` (`5`), `nova` (`6`), `hilal` (`6`) — 90° çarpışma alanı ve Ayna Kalkanı uyumu korunur (`scriptler/kalkan.gd`).
   - **12 Ok:** `kalp` (Klasik Neon, ücretsiz), **6 Zıt / Nemesis Ok** (`su: 4`, `sonik: 4`, `glitch: 5`, `karadelik: 5`, `gunes: 5`, `diken: 4`) ve **5 Tematik Ok** (`alev: 3`, `kristal: 3`, `reaktor: 4`, `nova: 4`, `hilal: 4`) — hız kademesi renkleri ve büyülü Mavi Ok %100 korunur (`scriptler/ok.gd`).
 - **Kalıcı Envanter & 2 Dokunuşlu Satın Alma (`autoload/kayit.gd`, `arayuz/skinler_ekrani.gd`, `arayuz/ana_menu.gd`, `scriptler/oyun.gd`, `ceviri/metinler.csv`):** `skin`, `kalkan_skin`, `ok_skin` seçimleri ve açılan listeler (`acik_skinler`, `acik_kalkanlar`, `acik_oklar`) kalıcı kaydedilir. 3 sekmeli (**Çekirdek | Kalkan | Ok**) kaydırılabilir Skinler ekranında üstte Mavi Ok bakiyesi görünür; kilitli skinler 2 dokunuşla (`Aç? ×N`) açılıp otomatik takılır ve menü demosuna anında yansır.
@@ -1660,3 +1656,58 @@ Ayarlar'da "Öğreticileri sıfırla". Öğretici sırasında ölünürse saldı
   - Her kalkan skini çarpma noktasında kendi kısa darbe imzasını ekler; 6 zıt çiftte (`su+alev` buhar bulutu, `sonik+kristal` buz çatlakları, `glitch+reaktor` kısa devre arkları + tarama şeritleri, `karadelik+nova` süpernova diski, `gunes+hilal` güneş tutulması, `diken+kalp` yoğun sektirme yelpazesi) özel birleşik tepki tetiklenir.
 - **Kalkan Uç Tasarımları (`scriptler/kalkan_cizim.gd`):** Alev kalkanındaki yüzen uç noktaları kıvrılan sivri alev dilleriyle, Enerji Reaktörü uçlarındaki yuvarlak düğümler açılı ray şevron kapaklarıyla, Hilal kalkanı uçlarındaki yıldızlar ise keskin hilal boynuzları ve merkezde tek ay parıltısıyla değiştirildi.
 - **Yeni Uygulama İkonu ve Logo — Neon Arma Kalkan (`scriptler/logo.gd`, `araclar/ikon_uret.gd`, `ikon.svg`, `testler/test_logo.gd`):** Eski kırılan ok ikonu, cam dokulu altıgen neon kalkanın merkezinde yumuşak uçlu parlak cam kalp ve tepe yıldızı bulunan **Neon Arma Kalkan** tasarımıyla yenilendi; Android ve iPhone/Web PWA ikonları otomatik güncellendi.
+
+### §33b — Ses kimlikleri (2026-12-09)
+
+- **Çekirdeğe özel arka müzik (`autoload/ses.gd`):** her çekirdeğin kendi müziği var: `sesler/cekirdek/<çekirdek>/arka_1..4.ogg` (`Ses.cekirdek_arka_yolu`, hız kademesi 1..4). Çekirdeğin ses dünyası `Ses.CEKIRDEK_STILLERI` ile belirlenir (`kristal`/`hilal`/`alev` fiziksel, `kalp`/`reaktor`/`nova` neon).
+- **Oka özel blok notaları:** her okun kendi notaları `sesler/oklar/<ok>/nota_<midi>_<k>.ogg` (`Ses.ok_nota_yolu`); standart ok (`kalp`) neon notalarını kullanır.
+- **Ayarlar:** ses stili seçimi kaldırıldı; müzik artık seçili çekirdekten gelir. Varsayılan çekirdek `kristal`.
+- **Skinler (`arayuz/skinler_ekrani.gd`):** Ok sekmesinde karta dokununca okun sesi dinletilir (`Ses.ok_onizle`); Çekirdek sekmesinde kilitli çekirdeğe dokununca müziği dinletilir, sekmeden çıkınca kayıtlı çekirdeğe dönülür.
+
+---
+
+## 34. Tema sadeleştirme, Ayarlar düzeni, Skinler düzeltmeleri, Menü demosu (2026-12-10)
+
+Tasarım: [spec](superpowers/specs/2026-12-10-ayarlar-skinler-design.md) · Uygulama planı: [plan](superpowers/plans/2026-12-10-ayarlar-skinler.md)
+
+### 34.1 Yapılanlar
+
+- `test_muzik` ok skin nota yollarını kontrol ediyor; `duman_oyun` botu Kıskaç'ta ayna kalkanı kullanıyor (rastgele düşme bitti).
+- Belge onarımı: `AGENTS.md`, `CLAUDE.md`, `araclar/web_yayinla.ps1`, `docs/PLAN.md`.
+- Siyah-Beyaz tema kaldırıldı; tek tema Neon (`Tema.RENKLER`); eski kayıttaki tema anahtarı yok sayılıyor.
+- Dil altyapısı: diller çeviri tablosundan okunuyor (`Kayit.diller()`, `DIL_ADI` satırı); yeni dil = `metinler.csv`'ye sütun.
+- `DikeyKaydirma` yardımcısı (`scriptler/dikey_kaydirma.gd`): sürükleme eşiği, fiske, lastik.
+- Ayarlar: SES / DİL / GÖRÜNTÜ / OYUN başlıklı tek liste.
+- Skinler: geri tuşu sağ altta, telefonda büyük kartlar ve sekmeler, "Bitişi önizle" tuşu kalktı, yeni kaydırma; Skinler/Ayarlar açıkken menü tuşları (ve debug Test tuşu) gizli.
+- Kısa dokunuş asla satın almaz: ok kartı → ses, çekirdek → bitiş önizlemesi + müziği, sahip olunan → takılır; kilitli karta 0,8 sn basılı tutma → soldan sağa dolgu → satın alma; sürükleme / erken bırakma / uygulamadan çıkma iptal eder; bakiye yetmezse kart titrer.
+- Menü arka demosu oyun boyutunda (`MENU_OLCEGI` 1.0; yatay tablette sığma sınırı ~0.893).
+
+### 34.2 İlerleme
+
+- [x] Task 1–9: kod, test ve belge değişiklikleri (yukarıdaki liste)
+- [x] Belge (§34) yazıldı
+- [ ] Tam koşu (`calistir.gd`, `duman_oyun` ×3, `duman_durum`)
+- [ ] APK tablete yüklendi
+- [ ] Tablette ve telefonda elle denendi (aşağıdaki liste)
+
+### 34.3 Tablette ve telefonda nasıl denenir
+
+1. **Ayarlar:** 4 başlık (SES / DİL / GÖRÜNTÜ / OYUN) tek listede görünür; liste kaydırılır.
+2. **Dil:** dili değiştir; tüm metinler anında yeni dile geçer.
+3. **Ayarlar kaydırma:** "Rekor Sıfırla" tuşunun üstünden başlayarak listeyi iki kez sürükle — rekor sıfırlanmamalı, hiçbir seçenek değişmemeli.
+4. **Skinler kaydırma:** kart üstünden başlayan sürükleme satın almaz / takmaz; hızlı fiske listeyi bir süre kaydırmaya devam ettirmeli.
+5. **Ok kartı:** art arda dokun — yalnızca ok sesi çalar, satın alma olmaz.
+6. **Kilitli kart:** 0,8 sn basılı tut — soldan sağa dolgu dolar, sonra satın alınır.
+7. **Erken bırakma:** dolgu dolmadan bırak — iptal olur, satın alma olmaz. Bakiye yetmiyorsa kart titrer.
+8. **Çekirdek kartı:** dokununca bitiş önizlemesi ve müziği çalar.
+9. **Yerleşim:** geri tuşu sağ altta; altta menü tuşları (ve debug Test tuşu) görünmez.
+10. **Menü:** arka demo oyun boyutunda görünür (yatay tablette taşma / kırpılma yok).
+
+### 34.4 Sonradan düzeltme: Skinler'de takılma (2026-12-10)
+- Hilal çekirdeğinin çokgeni uçlarda kendini kesiyordu → Godot her karede "triangulation failed"
+  basıp çizmiyordu; Çekirdek sekmesinde kare ~50 ms, sekmeye geçiş 116–197 ms sürüyordu (webde daha kötü).
+  Dış ve iç yay artık çemberlerin kesişiminde buluşuyor (uçlar sivri); kare ~16 ms.
+  Test: `test_hilal_ve_yildiz_cokgenleri_ucgenlenebilir`; duman: `_skinler_sekme_sonrasi_kaydirma`.
+
+## 35. Sıradaki: Proje 2 — Arayüz yenilemesi
+Devir notu: [docs/superpowers/2026-12-10-proje2-arayuz-devir.md](superpowers/2026-12-10-proje2-arayuz-devir.md)

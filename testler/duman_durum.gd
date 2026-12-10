@@ -61,6 +61,7 @@ func _calistir() -> void:
 	await _ayna_acilinca_halka_kalir()
 	if sahne.has_method("ayarlari_ac"):
 		_ayarlar_ana_menuden_acilir_ve_geri_doner()
+		_ayarlar_bolumleri_sirali()
 		_ayarlar_duraklatmadan_acilir_geri_tusu_duraklatmaya_doner()
 		_ayar_degisince_uygulanir_ve_kaydedilir()
 		_bolumler_butonu_ana_menude()
@@ -102,8 +103,11 @@ func _calistir() -> void:
 	_mavi_ok_devam_rekor_ve_ucretsiz_tepki()
 	_pingpong_blok_sesi_duyuru_ile_ayni()
 	_kademe_atlama_butonu_akisi()
+	await _skinler_yerlesimi()
 	_skinler_ekrani_ve_secim()
 	await _skinler_ses_onizleme_ve_geri_donus()
+	await _skinler_gercek_dokunus()
+	await _skinler_sekme_sonrasi_kaydirma()
 	await _hayalet_ilk_saldirida()
 	await _hayalet_bitince_sira_sende()
 	_hayalette_girdi_kapali()
@@ -554,6 +558,32 @@ func _ayarlar_ana_menuden_acilir_ve_geri_doner() -> void:
 	_dogrula(not sahne.ayarlar_ekrani.visible and sahne.durum == Durum.MENU, "geri tuşu ayarları kapatmalı, uygulamadan çıkmamalı")
 
 
+func _ayarlar_bolumleri_sirali() -> void:
+	sahne.ana_menuye_don()
+	sahne.ayarlari_ac()
+	var ayar: Node = sahne.ayarlar_ekrani
+	var beklenen: Array[String] = ["AYAR_SES", "AYAR_DIL", "AYAR_GORUNTU", "AYAR_OYUN"]
+	_dogrula(ayar.bolum_basliklari() == beklenen, "bölüm başlıkları sıralı olmalı, %s" % [ayar.bolum_basliklari()])
+	# "Ses" hem başlık hem satır adı olabilir: başlık = yanında seçenek kutusu olmayan etiket.
+	var baslik_yeri := {}
+	var satir_yeri := {}
+	var cocuklar: Array[Node] = ayar.izgara.get_children()
+	for i in cocuklar.size():
+		if cocuklar[i] is Label:
+			var etiket: Label = cocuklar[i]
+			if cocuklar[i + 1] is HBoxContainer:
+				satir_yeri[etiket.text] = i
+			else:
+				baslik_yeri[etiket.text] = i
+	var ses_bas: int = baslik_yeri.get(ayar.tr("AYAR_SES"), -1)
+	var oyun_bas: int = baslik_yeri.get(ayar.tr("AYAR_OYUN"), -1)
+	_dogrula(ses_bas >= 0 and oyun_bas > ses_bas, "SES ve OYUN başlıkları izgarada olmalı")
+	_dogrula(satir_yeri.get(ayar.tr("SES_EFEKTLERI"), -1) > ses_bas, "Ses efektleri SES başlığından sonra olmalı")
+	_dogrula(satir_yeri.get(ayar.tr("OGRETICILER"), -1) > oyun_bas, "Öğreticiler OYUN başlığından sonra olmalı")
+	_dogrula(satir_yeri.get(ayar.tr("REKOR"), -1) > oyun_bas, "Rekor OYUN başlığından sonra olmalı")
+	sahne.ayarlari_kapat()
+
+
 func _ayarlar_duraklatmadan_acilir_geri_tusu_duraklatmaya_doner() -> void:
 	sahne.oyunu_baslat()
 	sahne.duraklat()
@@ -568,11 +598,9 @@ func _ayarlar_duraklatmadan_acilir_geri_tusu_duraklatmaya_doner() -> void:
 
 func _ayar_degisince_uygulanir_ve_kaydedilir() -> void:
 	var ekran = sahne.ayarlar_ekrani
-	var tema = root.get_node("Tema")  # Autoload adları bu betikte derlenmez.
-	var ses = root.get_node("Ses")
+	var ses = root.get_node("Ses")  # Autoload adları bu betikte derlenmez.
 	sahne.ayarlari_ac()
-	ekran.tema_butonu("siyah_beyaz").pressed.emit()
-	_dogrula(tema.aktif == "siyah_beyaz" and kayit.tema == "siyah_beyaz", "tema seçilince uygulanıp kaydedilmeli")
+	_dogrula(not ekran.has_method("tema_butonu"), "Ayarlar'da tema seçimi kalkmış olmalı")
 	ekran.ses_butonu(false).pressed.emit()
 	_dogrula(not ses.acik and not kayit.ses_acik, "ses kapatılınca kapanıp kaydedilmeli")
 	_dogrula(not ekran.has_method("ses_stili_butonu"), "Ayarlar'da ses stili seçimi kalkmış olmalı")
@@ -581,11 +609,10 @@ func _ayar_degisince_uygulanir_ve_kaydedilir() -> void:
 	ekran.duzey_kaydirici.value = 40
 	_dogrula(is_equal_approx(ses.duzey, 0.4) and is_equal_approx(kayit.ses_duzeyi, 0.4), "ses düzeyi uygulanıp kaydedilmeli")
 	# Eski hale döndür (sonraki senaryolar ve gerçek oyun etkilenmesin).
-	ekran.tema_butonu("neon").pressed.emit()
 	ekran.ses_butonu(true).pressed.emit()
 	ekran.arka_tini_butonu(true).pressed.emit()
 	ekran.duzey_kaydirici.value = 100
-	_dogrula(tema.aktif == "neon" and ses.acik and ses.arka_tini, "ayarlar geri alınabilmeli")
+	_dogrula(ses.acik and ses.arka_tini,"ayarlar geri alınabilmeli")
 	_dogrula(ses.pad_caliyor(), "ses ve arka tını geri açılınca menüde pad dönmeli")
 	sahne.ayarlar_ekrani.geri_butonu.pressed.emit()
 
@@ -632,8 +659,7 @@ func _fps_sayaci_ayardan_acilir() -> void:
 	sahne.ayarlar_ekrani.geri_butonu.pressed.emit()
 
 
-# Parlama ayarı (PLAN.md §17.4): Ayarlar'da Kapalı → iki temada da ışıma 0 ve Kayit.parlama false;
-# Açık → siyah-beyazda da ışıma var.
+# Parlama ayarı (PLAN.md §17.4): Ayarlar'da Kapalı → ışıma 0 ve Kayit.parlama false; Açık → ışıma var.
 func _parlama_ayardan_kapanir() -> void:
 	var ekran = sahne.ayarlar_ekrani
 	var tema = root.get_node("Tema")
@@ -641,12 +667,8 @@ func _parlama_ayardan_kapanir() -> void:
 	sahne.ayarlari_ac()
 	ekran.parlama_butonu(false).pressed.emit()
 	_dogrula(tema.efekt("isima") == 0.0 and kayit.parlama == false, "parlama kapatılınca neon ışıması 0 ve kayıtlı olmalı")
-	ekran.tema_butonu("siyah_beyaz").pressed.emit()
-	_dogrula(tema.efekt("isima") == 0.0, "parlama kapalı + siyah-beyazda ışıma 0 olmalı")
 	ekran.parlama_butonu(true).pressed.emit()
-	_dogrula(tema.efekt("isima") > 0.0 and kayit.parlama == true, "siyah-beyazda parlama açılınca ışıma > 0 ve kayıtlı olmalı")
-	ekran.tema_butonu("neon").pressed.emit()
-	_dogrula(tema.efekt("isima") > 0.0, "neonda parlama açıkken ışıma > 0 olmalı")
+	_dogrula(tema.efekt("isima") > 0.0 and kayit.parlama == true, "parlama açılınca ışıma > 0 ve kayıtlı olmalı")
 	sahne.ayarlar_ekrani.geri_butonu.pressed.emit()
 
 
@@ -1117,17 +1139,25 @@ func _yeni_rekorda_ses() -> void:
 
 
 
-# Ekran düzeni (PLAN.md §19): tema değişince skor kutusu yeni renklerle yeniden çizilir.
+# Ekran düzeni (PLAN.md §19): Tema.degisti (parlama değişince de yayılır) yeniden çizimi tetikler,
+# skor kutusunun rekor rengi temadan gelmeye devam eder.
 func _tema_degisince_kutu_yeniden_cizilir() -> void:
 	var tema := root.get_node("Tema")
 	sahne.oyunu_baslat()
-	tema.sonraki()
+	var sayac := [0]
+	var say := func(): sayac[0] += 1
+	tema.degisti.connect(say)
+	tema.parlama_ayarla(false)
 	await process_frame
+	_dogrula(sayac[0] == 1, "parlama kapanınca degisti yayılmalı, %d kez yayıldı" % sayac[0])
+	_dogrula(tema.efekt("isima") == 0.0, "parlama kapalıyken ışıma 0 olmalı")
+	tema.parlama_ayarla(true)
+	await process_frame
+	tema.degisti.disconnect(say)
+	_dogrula(sayac[0] == 2, "parlama açılınca degisti yayılmalı, toplam %d" % sayac[0])
 	var rekor_etiketi: Label = sahne.hud.skor_kutusu.rekor_etiketi
 	var renk: Color = rekor_etiketi.get_theme_color("font_color")
-	_dogrula(renk.is_equal_approx(tema.renk("rekor")), "tema değişince rekor rengi yeni temadan gelmeli, %s" % renk)
-	tema.sonraki()
-	await process_frame
+	_dogrula(renk.is_equal_approx(tema.renk("rekor")), "rekor rengi temadan gelmeli, %s" % renk)
 
 
 # Bölümde kutuda bölüm adı yok: rekor ve skor yerinde "–" (kullanıcı, PLAN.md §20).
@@ -1918,6 +1948,66 @@ func _kademe_atlama_butonu_akisi() -> void:
 	sahne.ana_menuye_don()
 
 
+# Skinler: kartlar dokunmaya uygun büyüklükte, Geri sağ altta; Skinler/Ayarlar açıkken menü düğmeleri gizli.
+func _skinler_yerlesimi() -> void:
+	var skin = sahne.skinler_ekrani
+	for ekran in [Vector2(540.0, 1200.0), Vector2(1280.0, 800.0)]:
+		skin.yerlesimi_uygula(ekran)
+		skin.goster()
+		skin.yerlesimi_uygula(ekran)
+		await process_frame
+		await process_frame
+		var kisa: float = minf(ekran.x, ekran.y)
+		for kat in ["cekirdek", "kalkan", "ok"]:
+			skin.sekme_sec(kat)
+			await process_frame
+			await process_frame
+			for sk: String in skin.SEKMELER:
+				var sekme_boy: float = skin._sekme_butonlari[sk].size.y
+				_dogrula(sekme_boy >= kisa * skin.DOKUNMA_HEDEFI - 0.5,
+					"%s %s sekme butonu dokunma hedefinden küçük: %f < %f" % [ekran, sk, sekme_boy, kisa * skin.DOKUNMA_HEDEFI])
+			var en_kucuk := INF
+			for ad in skin._aktif_liste():
+				var kart: Button = skin.kart_butonu(ad)
+				en_kucuk = minf(en_kucuk, minf(kart.size.x, kart.size.y))
+			_dogrula(en_kucuk >= kisa * skin.DOKUNMA_HEDEFI,
+				"%s %s kartları dokunma hedefinden küçük: %f < %f" % [ekran, kat, en_kucuk, kisa * skin.DOKUNMA_HEDEFI])
+		var gr: Rect2 = skin.geri_butonu.get_global_rect()
+		_dogrula(gr.position.x >= ekran.x * 0.5 and gr.position.y >= ekran.y * 0.5 				and gr.end.x <= ekran.x and gr.end.y <= ekran.y,
+			"%s Geri butonu sağ alt çeyrekte olmalı: %s" % [ekran, gr])
+		skin.gizle()
+
+	sahne.ana_menuye_don()
+	var yatay_menu: bool = sahne.ana_menu.sutun.visible
+	var gorunen := func() -> bool:
+		return sahne.ana_menu.sutun.visible or sahne.ana_menu.dikey.visible
+	_dogrula(gorunen.call(), "ana menüde düğmeler görünmeli")
+	sahne.skinleri_ac()
+	_dogrula(not sahne.ana_menu.sutun.visible and not sahne.ana_menu.dikey.visible,
+		"Skinler açıkken menü düğmeleri gizli olmalı")
+	_dogrula(not sahne.ana_menu.kisayol_butonu.visible and sahne.ana_menu._dugmeler_gizli,
+		"Skinler açıkken kısayol butonu gizli ve neon ışıma atlanmalı")
+	sahne.skinleri_kapat()
+	_dogrula(sahne.ana_menu.kisayol_butonu.visible == OS.is_debug_build() and not sahne.ana_menu._dugmeler_gizli,
+		"Skinler kapanınca kısayol butonu debug yapıda geri gelmeli")
+	_dogrula(gorunen.call() and sahne.ana_menu.sutun.visible == yatay_menu, "Skinler kapanınca menü düğmeleri geri gelmeli")
+	sahne.ayarlari_ac()
+	_dogrula(not sahne.ana_menu.sutun.visible and not sahne.ana_menu.dikey.visible,
+		"Ayarlar açıkken menü düğmeleri gizli olmalı")
+	sahne.ayarlari_kapat()
+	_dogrula(gorunen.call(), "Ayarlar kapanınca menü düğmeleri geri gelmeli")
+	sahne.ana_menuye_don()
+
+
+# Kare sınırı nedeniyle tutmayı küçük adımlarla ilerletir.
+func _skin_tut(sure: float) -> void:
+	var kalan: float = sure
+	while kalan > 0.0:
+		var adim: float = minf(kalan, sahne.skinler_ekrani.AZAMI_KARE_SURESI)
+		sahne.skinler_ekrani.tutma_ilerle(adim)
+		kalan -= adim
+
+
 func _skinler_ekrani_ve_secim() -> void:
 	var eski_skin: String = kayit.skin
 	var eski_kalkan: String = kayit.kalkan_skin
@@ -1941,16 +2031,16 @@ func _skinler_ekrani_ve_secim() -> void:
 	_dogrula(sahne.skinler_ekrani.visible, "Skinler butonuna basınca Skinler ekranı açılmalı")
 	sahne.gecisi_baslat()
 	_dogrula(not sahne._geciste, "Skinler açıkken kaydırma/geçiş oyunu başlatmamalı")
-	# 2 dokunuşla 'kalp' çekirdek (5 ok), 'alev' kalkan (4 ok), 'su' ok (4 ok) açılır ve takılır.
+	# Basılı tutarak 'kalp' çekirdek (5 ok), 'alev' kalkan (4 ok), 'su' ok (4 ok) açılır ve takılır.
 	sahne.skinler_ekrani.sekme_sec("cekirdek")
-	sahne.skinler_ekrani.kart_butonu("kalp").pressed.emit()
-	sahne.skinler_ekrani.kart_butonu("kalp").pressed.emit()
+	sahne.skinler_ekrani.dokunus_basladi("kalp")
+	_skin_tut(sahne.skinler_ekrani.SATIN_ALMA_TUTMA + 0.1)
 	sahne.skinler_ekrani.sekme_sec("kalkan")
-	sahne.skinler_ekrani.kart_butonu("alev").pressed.emit()
-	sahne.skinler_ekrani.kart_butonu("alev").pressed.emit()
+	sahne.skinler_ekrani.dokunus_basladi("alev")
+	_skin_tut(sahne.skinler_ekrani.SATIN_ALMA_TUTMA + 0.1)
 	sahne.skinler_ekrani.sekme_sec("ok")
-	sahne.skinler_ekrani.kart_butonu("su").pressed.emit()
-	sahne.skinler_ekrani.kart_butonu("su").pressed.emit()
+	sahne.skinler_ekrani.dokunus_basladi("su")
+	_skin_tut(sahne.skinler_ekrani.SATIN_ALMA_TUTMA + 0.1)
 	_dogrula(kayit.mavi_ok == 7, "5+4+4=13 mavi ok harcanıp 7 kalmalı, %d" % kayit.mavi_ok)
 	_dogrula(sahne.arena_cizim.skin == "kalp" and sahne.kalkan.skin == "alev" and kayit.ok_skin == "su",
 		"satın alınan skinler anında sahneye uygulanmalı (%s / %s / %s)" % [sahne.arena_cizim.skin, sahne.kalkan.skin, kayit.ok_skin])
@@ -1972,6 +2062,159 @@ func _skinler_ekrani_ve_secim() -> void:
 	sahne.ana_menuye_don()
 
 
+# Gerçek girdi: kart üstünde basıp sürüklemek satın almaz ve kaydırır; kısa dokunuş yalnızca dinletir.
+func _skinler_gercek_dokunus() -> void:
+	var ses = root.get_node("Ses")
+	var eski_mavi: int = kayit.mavi_ok
+	var eski_ok: String = kayit.ok_skin
+	var eski_acik_o: Array[String] = kayit.acik_oklar.duplicate()
+	kayit.acik_oklar.assign(["kalp"])
+	kayit.ok_skin = "kalp"
+	kayit.mavi_ok = 20
+	var ekran: Vector2 = Vector2(540.0, 1200.0)  # Dikey telefon: 2 sütun, 12 ok kartı kesin taşar.
+	sahne.ana_menuye_don()
+	sahne.skinler_ekrani.yerlesimi_uygula(ekran)
+	sahne.skinleri_ac()
+	sahne.skinler_ekrani.yerlesimi_uygula(ekran)
+	sahne.skinler_ekrani.sekme_sec("ok")
+	await process_frame
+	await process_frame
+	var skin = sahne.skinler_ekrani
+	var kisa: float = minf(ekran.x, ekran.y)
+	_dogrula(skin.izgara.get_combined_minimum_size().y > skin.kaydirma.size.y + kisa * 0.2,
+		"test düzeni taşmalı (içerik %f, görünen %f)" % [skin.izgara.get_combined_minimum_size().y, skin.kaydirma.size.y])
+	var merkez: Vector2 = _pencere_konumu(skin.kart_butonu("su"), skin.kart_butonu("su").size * 0.5)
+	# (a) Bas, kısa kenarın %15'i kadar yukarı sürükle: tutma hemen iptal, sonra gerçek süre beklenir.
+	var kaydirma_once: int = skin.kaydirma.scroll_vertical
+	var basma := InputEventScreenTouch.new()
+	basma.index = 0
+	basma.pressed = true
+	basma.position = merkez
+	Input.parse_input_event(basma)
+	await process_frame
+	var adim := Vector2(0.0, -kisa * 0.05) * root.get_final_transform().get_scale().x
+	var yer_ham: Vector2 = merkez
+	for i in 3:  # Toplam %15; ilk adım sürükleme eşiğini aşar, sonrakiler kaydırır.
+		yer_ham += adim
+		var surukle := InputEventScreenDrag.new()
+		surukle.index = 0
+		surukle.position = yer_ham
+		surukle.relative = adim
+		surukle.velocity = Vector2(0.0, -kisa * 0.3)
+		Input.parse_input_event(surukle)
+		await process_frame
+	_dogrula(skin.tutma_orani("su") == 0.0 and skin._tutulan == "",
+		"sürükleme tutmayı hemen iptal etmeli (oran %f)" % skin.tutma_orani("su"))
+	var bitis: int = Time.get_ticks_msec() + int(skin.SATIN_ALMA_TUTMA * 1000.0) + 300
+	while Time.get_ticks_msec() < bitis:  # Gerçek süre (başsız karelerin toplamı yetmeyebilir).
+		await process_frame
+	var birak := InputEventScreenTouch.new()
+	birak.index = 0
+	birak.pressed = false
+	birak.position = yer_ham
+	Input.parse_input_event(birak)
+	await process_frame
+	await process_frame
+	_dogrula(kayit.mavi_ok == 20 and not kayit.skin_acik("ok", "su"),
+		"basıp sürüklemek satın almamalı (mavi=%d)" % kayit.mavi_ok)
+	_dogrula(skin.kaydirma.scroll_vertical > kaydirma_once,
+		"sürükleme listeyi kaydırmalı (%d -> %d)" % [kaydirma_once, skin.kaydirma.scroll_vertical])
+	# (b) Kısa dokunuş: ok sesi çalar, satın almaz.
+	merkez = _pencere_konumu(skin.kart_butonu("su"), skin.kart_butonu("su").size * 0.5)
+	sesler.clear()
+	basma.position = merkez
+	Input.parse_input_event(basma)
+	await process_frame
+	birak.position = merkez
+	Input.parse_input_event(birak)
+	await process_frame
+	await process_frame
+	_dogrula(sesler.any(func(ad: String): return ad.begins_with("ok_su_")) and ses.son_dosya().contains("su"),
+		"kısa dokunuş su okunun notasını çalmalı: %s" % [sesler])
+	_dogrula(kayit.mavi_ok == 20 and not kayit.skin_acik("ok", "su"), "kısa dokunuş satın almamalı (mavi=%d)" % kayit.mavi_ok)
+
+	kayit.mavi_ok = eski_mavi
+	kayit.ok_skin = eski_ok
+	kayit.acik_oklar.assign(eski_acik_o)
+	sahne._skinleri_uygula()
+	sahne.ana_menuye_don()
+
+
+# Gerçek girdi: sekmeye dokunarak sekme değiştirdikten sonra liste hâlâ sürüklenerek kayar.
+func _skinler_sekme_sonrasi_kaydirma() -> void:
+	var ekran: Vector2 = Vector2(540.0, 1200.0)
+	sahne.ana_menuye_don()
+	sahne.skinler_ekrani.yerlesimi_uygula(ekran)
+	sahne.skinleri_ac()
+	sahne.skinler_ekrani.yerlesimi_uygula(ekran)
+	await process_frame
+	await process_frame
+	var skin = sahne.skinler_ekrani
+	for kat: String in ["ok", "cekirdek", "ok"]:
+		var sb: Button = skin._sekme_butonlari[kat]
+		await _gercek_dokun(_pencere_konumu(sb, sb.size * 0.5))
+		await process_frame
+		await process_frame
+		_dogrula(skin._sekme == kat, "sekmeye dokunmak sekmeyi seçmeli (%s, şu an %s)" % [kat, skin._sekme])
+		if skin.izgara.get_combined_minimum_size().y <= skin.kaydirma.size.y + 10.0:
+			continue
+		skin._kaydirma.konum = 0.0
+		skin.kaydirma.scroll_vertical = 0
+		await process_frame
+		var once: int = skin.kaydirma.scroll_vertical
+		var bas: Vector2 = _pencere_konumu(skin.kaydirma, skin.kaydirma.size * Vector2(0.5, 0.8))
+		await _gercek_surukle(bas, Vector2(0.0, -minf(ekran.x, ekran.y) * 0.3) * root.get_final_transform().get_scale().x)
+		_dogrula(skin.kaydirma.scroll_vertical > once,
+			"%s sekmesine dokunduktan sonra liste kaymalı (%d -> %d, parmak %d)" % [kat, once, skin.kaydirma.scroll_vertical, skin._parmak])
+	sahne.ana_menuye_don()
+
+
+func _gercek_dokun(konum: Vector2) -> void:
+	var o := InputEventScreenTouch.new()
+	o.index = 0
+	o.pressed = true
+	o.position = konum
+	Input.parse_input_event(o)
+	await process_frame
+	var b := InputEventScreenTouch.new()
+	b.index = 0
+	b.pressed = false
+	b.position = konum
+	Input.parse_input_event(b)
+	await process_frame
+
+
+func _gercek_surukle(bas: Vector2, toplam: Vector2) -> void:
+	var o := InputEventScreenTouch.new()
+	o.index = 0
+	o.pressed = true
+	o.position = bas
+	Input.parse_input_event(o)
+	await process_frame
+	var yer: Vector2 = bas
+	for i in 6:
+		yer += toplam / 6.0
+		var s := InputEventScreenDrag.new()
+		s.index = 0
+		s.position = yer
+		s.relative = toplam / 6.0
+		s.velocity = Vector2.ZERO
+		Input.parse_input_event(s)
+		await process_frame
+	var b := InputEventScreenTouch.new()
+	b.index = 0
+	b.pressed = false
+	b.position = yer
+	Input.parse_input_event(b)
+	await process_frame
+	await process_frame
+
+
+# Denetimin yerel noktasını Input.parse_input_event'in beklediği pencere konumuna çevirir.
+func _pencere_konumu(kontrol: Control, yerel: Vector2) -> Vector2:
+	return root.get_final_transform() * (kontrol.get_global_transform_with_canvas() * yerel)
+
+
 # Mağazada dinleme: bakiye yetmese de kilitli çekirdek/ok dinletilir, kapanınca kayıtlıya dönülür.
 func _skinler_ses_onizleme_ve_geri_donus() -> void:
 	var ses = root.get_node("Ses")
@@ -1989,17 +2232,20 @@ func _skinler_ses_onizleme_ve_geri_donus() -> void:
 	sahne.ana_menu.skinler_butonu.pressed.emit()
 	sahne.skinler_ekrani.sekme_sec("cekirdek")  # Sekme bir önceki açılıştan kalır; çekirdek sekmesini zorla.
 	_dogrula(is_equal_approx(ses.pad_seviyesi(), db_to_linear(ses.MAGAZA_CEKIRDEK_DB)), "Skinler çekirdek sekmesinde müzik net dinlenmeli")
-	sahne.skinler_ekrani.kart_butonu("nova").pressed.emit()
+	sahne.skinler_ekrani.dokunus_basladi("nova")
+	sahne.skinler_ekrani.dokunus_bitti()
 	_dogrula(ses.cekirdek == "nova" and not kayit.skin_acik("cekirdek", "nova"), "bakiyesi yetmeyen kilitli çekirdeğin müziği dinletilmeli, açılmamalı")
 	sahne.skinler_ekrani.sekme_sec("ok")
 	_dogrula(ses.cekirdek == "kristal" and is_equal_approx(ses.pad_seviyesi(), db_to_linear(ses.MAGAZA_OK_DB)),
 		"sekme değişince kayıtlı çekirdeğe dönülüp ok seviyesi gelmeli")
 	sesler.clear()
-	sahne.skinler_ekrani.kart_butonu("su").pressed.emit()
+	sahne.skinler_ekrani.dokunus_basladi("su")
+	sahne.skinler_ekrani.dokunus_bitti()
 	_dogrula(sesler.any(func(ad: String): return ad.begins_with("ok_su_")) and ses.ok_skin == "kalp",
 		"kilitli ve alınamayan okun sesi dinletilmeli, seçili ok değişmemeli: %s" % [sesler])
 	sahne.skinler_ekrani.sekme_sec("cekirdek")
-	sahne.skinler_ekrani.kart_butonu("hilal").pressed.emit()
+	sahne.skinler_ekrani.dokunus_basladi("hilal")
+	sahne.skinler_ekrani.dokunus_bitti()
 	sahne._geri_tusu()
 	_dogrula(ses.cekirdek == "kristal" and is_equal_approx(ses.pad_seviyesi(), db_to_linear(ses.MENU_PAD_DB)),
 		"Skinler kapanınca kayıtlı çekirdek ve menü seviyesi dönmeli")

@@ -43,13 +43,17 @@ func _process(delta: float) -> bool:
 	if otomatik:
 		var en_yakin = null
 		for ok in sahne.oklar.get_children():
+			# Kıskaç ısırığı karşılıklı iki oktur; tek kalkan yetmez, oyun aynayı şart koşar (PLAN.md).
+			if ok.isirik and sahne.cifte.hak_var and not sahne.cifte.acik:
+				sahne.cifte_kalkan_ac()
 			if en_yakin == null or ok.kalan_sure() < en_yakin.kalan_sure():
 				en_yakin = ok
 		if en_yakin != null and en_yakin.oran < 0.6:
 			sahne.kalkan.cevir(en_yakin.yon)
 	match asama:
 		"blok":
-			if sahne.skor >= CifteKalkan.HALKA_BLOK_YAVAS:
+			# Kıskaç çıkarsa ayna hakkı harcanır ve 30 blokta geri gelir; hak yeniden hazır olunca doğrula.
+			if sahne.skor >= CifteKalkan.HALKA_BLOK_YAVAS and sahne.cifte.hak_var:
 				_dogrula(sahne.cifte.hak_var, "ayna hakkı kazanılmış olmalı")
 				_dogrula(sahne.arena_cizim.halka_var, "hak varken halka çizimde görünmeli")
 				_dogrula(sahne.hud.yetenekler.ayna == "hazir" and sahne.hud.yetenekler.halka, "hak varken göstergede ayna ve halka yanmalı")

@@ -21,14 +21,12 @@ func test_kaydet_yukle() -> void:
 	if kayit == null:
 		return
 	kayit.rekor = 42
-	kayit.tema = "siyah_beyaz"
 	kayit.kaydet()
 	kayit.free()
 
 	var yeni = _yeni_kayit()
 	yeni.yukle()
 	dogrula(yeni.rekor == 42, "rekor 42 okunmalı, %s geldi" % yeni.rekor)
-	dogrula(yeni.tema == "siyah_beyaz", "tema siyah_beyaz okunmalı, %s geldi" % yeni.tema)
 	yeni.free()
 	_dosyayi_sil()
 
@@ -61,7 +59,6 @@ func test_bozuk_dosya_varsayilan() -> void:
 		return
 	kayit.yukle()
 	dogrula(kayit.rekor == 0, "bozuk dosyada rekor 0 olmalı")
-	dogrula(kayit.tema == "neon", "bozuk dosyada tema neon olmalı")
 	kayit.free()
 	_dosyayi_sil()
 
@@ -73,8 +70,24 @@ func test_dosya_yoksa_varsayilan() -> void:
 		return
 	kayit.yukle()
 	dogrula(kayit.rekor == 0, "dosya yoksa rekor 0 olmalı")
-	dogrula(kayit.tema == "neon", "dosya yoksa tema neon olmalı")
 	kayit.free()
+
+
+func test_eski_tema_anahtari_yok_sayilir() -> void:
+	_dosyayi_sil()
+	var d := ConfigFile.new()
+	d.set_value("oyun", "rekor", 7)
+	d.set_value("ayarlar", "tema", "siyah_beyaz")
+	d.save(TEST_YOLU)
+	var k = _yeni_kayit()
+	k.yukle()
+	dogrula(k.rekor == 7 and not "tema" in k, "eski tema yok sayılmalı, rekor korunmalı")
+	k.kaydet()
+	var d2 := ConfigFile.new()
+	d2.load(TEST_YOLU)
+	dogrula(not d2.has_section_key("ayarlar", "tema"), "kayıtta tema anahtarı olmamalı")
+	k.free()
+	_dosyayi_sil()
 
 
 func test_ses_ayarlari_kaydedilir() -> void:
@@ -131,6 +144,26 @@ func test_eski_kayit_gocu_ve_kristal_varsayilan() -> void:
 	dogrula(kayit.skin_acik("cekirdek", "kristal"), "yeni varsayılan 'kristal' otomatik açık olmalı")
 	dogrula(kayit.skin_acik("cekirdek", "kalp"), "eski oyuncunun 'kalp' çekirdeği açık kalmalı")
 	kayit.free()
+	_dosyayi_sil()
+
+
+func test_diller_tablodan_gelir() -> void:
+	var k = _yeni_kayit()
+	var d: Array[String] = k.diller()
+	dogrula(d.size() >= 2 and d[0] == "tr" and d[1] == "en", "diller tr, en ile başlamalı: %s" % [d])
+	dogrula(k.dil_adi("tr") == "Türkçe" and k.dil_adi("en") == "English", "dil adları kendi dilinde olmalı")
+	k.free()
+
+
+func test_yuklu_olmayan_kayitli_dil_dusulur() -> void:
+	_dosyayi_sil()
+	var d := ConfigFile.new()
+	d.set_value("ayarlar", "dil", "de")
+	d.save(TEST_YOLU)
+	var k = _yeni_kayit()
+	k.yukle()
+	dogrula(k.dil == "" and k.aktif_dil() in k.diller(), "yüklü olmayan dil boşa düşmeli")
+	k.free()
 	_dosyayi_sil()
 
 

@@ -64,7 +64,7 @@ func test_svg_uretir_ve_renkleri_icerir() -> void:
 	var metin: String = ikon.svg_metni(432.0)
 	dogrula(metin.begins_with("<svg"), "SVG metni '<svg' ile başlamalı")
 	var tema = ornek_olustur("res://autoload/tema.gd")
-	var neon: Dictionary = tema.TEMALAR["neon"]
+	var neon: Dictionary = tema.RENKLER
 	for anahtar in ["arka_plan", "kalp", "kalkan", "mavi_ok", "ok"]:
 		dogrula(metin.contains(neon[anahtar]), "SVG '%s' rengini (%s) içermeli" % [anahtar, neon[anahtar]])
 	tema.free()

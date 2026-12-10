@@ -8,9 +8,6 @@ ANA_MENU,Menu,Menü
 BASLA_IPUCU,Swipe to start,Başlamak için kaydır
 DURAKLATILDI,Paused,Duraklatıldı
 DEVAM,Resume,Devam
-TEMA,Theme,Tema
-TEMA_NEON,Neon,Neon
-TEMA_SIYAH_BEYAZ,Black & white,Siyah-beyaz
 KISAYOL,Test: 130 s,Test: 130 sn
 SALDIRI_KISKAC,Pincer,Kıskaç
 SALDIRI_YAGMUR,Rain,Yağmur
@@ -74,8 +71,7 @@ SOZ_NORMAL_2,Every fall sharpens your reflex.,Her yenilgi refleksini keskinleşt
 SOZ_NORMAL_3,"The heart cracks, the will holds.","Kalp kırılır, irade kırılmaz."
 SOZ_BILIYORDUM,"I KNEW IT, I KNEW YOU COULD DO IT!","BİLİYORDUM, YAPABİLECEĞİNİ BİLİYORDUM!"
 DIL,Language,Dil
-DIL_TR,Türkçe,Türkçe
-DIL_EN,English,English
+DIL_ADI,English,Türkçe
 EMIN_MISIN,Sure?,Emin misin?
 MAVI_OK_ADI,Blue Arrow,Mavi Ok
 ACIKLAMA_MAVI_OK,Don't block it! Let it hit your heart to collect.,"Bloklama! Kalbine gelsin, devam hakkı kazan."
@@ -88,11 +84,10 @@ SKIN_REAKTOR,Energy Reactor,Enerji Reaktörü
 SKIN_NOVA,Nova Star,Nova Yıldızı
 SKIN_HILAL,Crescent Seal,Hilal Mührü
 SECILI,Equipped,Seçili
-SKIN_ONIZLE,Preview,Bitiş Önizle
+BASILI_TUT_AL,Hold to buy,Basılı tut
 SEKME_CEKIRDEK,Core,Çekirdek
 SEKME_KALKAN,Shield,Kalkan
 SEKME_OK,Arrow,Ok
-AC_ONAY,Unlock?,Aç?
 ZIT_ETIKET,Nemesis,Zıt
 KALKAN_KALP,Glass Arc,Klasik Cam
 KALKAN_ALEV,Flame Barrier,Alev Bariyeri
@@ -112,3 +107,7 @@ OK_KRISTAL,Crystal Spear,Kristal Mızrak
 OK_REAKTOR,Plasma Bolt,Plazma Işını
 OK_NOVA,Comet Star,Kuyruklu Yıldız
 OK_HILAL,Moon Dagger,Ay Hançeri
+AYAR_SES,Sound,Ses
+AYAR_DIL,Language,Dil
+AYAR_GORUNTU,Display,Görüntü
+AYAR_OYUN,Game,Oyun

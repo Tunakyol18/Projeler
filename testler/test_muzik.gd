@@ -56,10 +56,13 @@ func test_melodi_notalari_dosyalarla_ayni() -> void:
 	var m = _yeni()
 	if m == null:
 		return
+	var ses_betigi: Script = load("res://autoload/ses.gd")
+	var oklar: Array = load("res://autoload/kayit.gd").OK_SKINLERI  # ok_cizim.gd Tema'ya bağlı, testte derlenmez.
 	for nota in m.MELODI:
-		for stil in ["fiziksel", "neon"]:
-			var yol := "res://sesler/%s/nota_%d.ogg" % [stil, nota]
-			dogrula(ResourceLoader.exists(yol), "melodi notasının dosyası olmalı: " + yol)
+		for k in range(1, 5):
+			for ok_adi in oklar:
+				var yol: String = ses_betigi.ok_nota_yolu(ok_adi, nota, k)
+				dogrula(ResourceLoader.exists(yol), "ok notası dosyası olmalı: " + yol)
 
 
 func test_kaybetme_temposu() -> void:
