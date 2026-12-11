@@ -574,3 +574,59 @@ func test_donus_zamanlamasi_yargisi() -> void:
 	dogrula(RitimYay.yargi(0.12) == RitimYay.IYI, "120 ms geç iyi")
 	dogrula(RitimYay.yargi(-0.3) == RitimYay.ERKEN, "300 ms erken: erken")
 	dogrula(RitimYay.yargi(0.2) == RitimYay.GEC, "200 ms geç: geç")
+
+
+# Oksuz mod (kullanıcı 2026-12-11): ok yok, yalnız yay. Yargı dönüş anında / pencere sonunda verilir.
+func _yay_kur(olaylar: Array) -> RitimYay:
+	var yay := RitimYay.new()
+	var harita: Array[Dictionary] = []
+	for o in olaylar:
+		harita.append(o)
+	yay.kur(null, harita, Callable())
+	return yay
+
+
+func test_yay_tam_aninda_donus_mukemmel() -> void:
+	var yay := _yay_kur([{"tur": "ok", "zaman": 1.0, "yon": Yon.SAG}])
+	yay.donus(Yon.SAG, 0.98)
+	dogrula(yay.sayilar[RitimYay.MUKEMMEL] == 1, "tam anında dönüş hemen mükemmel sayılmalı")
+	yay.ilerle(2.0, Yon.SAG)
+	dogrula(yay.sayilar[RitimYay.MUKEMMEL] == 1 and yay.sayilar[RitimYay.ISKA] == 0, "ikinci kez sayılmamalı")
+	yay.free()
+
+
+func test_yay_erken_donus_erken() -> void:
+	var yay := _yay_kur([{"tur": "ok", "zaman": 1.0, "yon": Yon.SAG}])
+	yay.donus(Yon.SAG, 0.5)
+	yay.ilerle(1.0, Yon.SAG)
+	dogrula(yay.sayilar[RitimYay.ERKEN] == 0, "pencere bitmeden yargı yok")
+	yay.ilerle(1.2, Yon.SAG)
+	dogrula(yay.sayilar[RitimYay.ERKEN] == 1, "erken dönüp bekleyen: erken")
+	yay.free()
+
+
+func test_yay_donmezse_iska() -> void:
+	var yay := _yay_kur([{"tur": "ok", "zaman": 1.0, "yon": Yon.SAG}])
+	yay.ilerle(1.2, Yon.YUKARI)
+	dogrula(yay.sayilar[RitimYay.ISKA] == 1, "o yöne hiç dönmeyen: ıska")
+	yay.donus(Yon.SAG, 1.3)
+	dogrula(yay.sayilar[RitimYay.GEC] == 0 and yay.sayilar[RitimYay.IYI] == 0, "pencere geçince dönüş sayılmaz")
+	yay.free()
+
+
+func test_yay_erken_donup_ayrilan_iska() -> void:
+	var yay := _yay_kur([{"tur": "ok", "zaman": 1.0, "yon": Yon.SAG}])
+	yay.donus(Yon.SAG, 0.5)
+	yay.donus(Yon.SOL, 0.7)
+	yay.ilerle(1.2, Yon.SOL)
+	dogrula(yay.sayilar[RitimYay.ISKA] == 1, "varışta o yöne bakmayan: ıska")
+	yay.free()
+
+
+func test_yay_gec_donus_iyi() -> void:
+	var yay := _yay_kur([{"tur": "ok", "zaman": 1.0, "yon": Yon.SAG}, {"tur": "ok", "zaman": 2.0, "yon": Yon.SOL}])
+	yay.donus(Yon.SAG, 1.11)
+	dogrula(yay.sayilar[RitimYay.IYI] == 1, "110 ms geç dönüş iyi")
+	yay.donus(Yon.SOL, 2.0)
+	dogrula(yay.sayilar[RitimYay.MUKEMMEL] == 1, "sıradaki yay ayrı yargılanmalı")
+	yay.free()

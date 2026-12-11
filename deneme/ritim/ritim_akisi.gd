@@ -24,6 +24,7 @@ const EN_KISA_SURE := 0.05                       # "sure" bunun altına inmez (o
 
 var aktif_ad := ""       # Oyun kart adı okur (ritimde kart yok).
 var mavi_ok_acik := false  # Mavi ok ritimde yok.
+var oksuz := false  # true: "ok" olayları ok doğurmadan atlanır (yay modu; bölüm/ışık olayları sürer).
 
 var _kuyruk: Array[Dictionary] = []
 var _saat: Callable
@@ -63,6 +64,9 @@ func ilerle(_delta: float, _t: float) -> Array:
 		var tur := str(olay.get("tur", "ok"))
 		if float(olay["_uyari_ani"]) - simdi > 0.000001:
 			break
+		if tur == "ok" and oksuz:
+			_sira += 1
+			continue
 		if tur == "ok":
 			var varis := maxf(float(_varis_getir.call()), 0.001)
 			var sure := maxf((float(olay.get("zaman", 0.0)) - simdi - UYARI_SURESI) / varis, EN_KISA_SURE)

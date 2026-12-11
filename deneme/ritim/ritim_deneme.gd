@@ -12,6 +12,8 @@ const GECIKME_SINIRI := 0.5     # Gecikme ayarı sınırı (sn).
 const SAYAC_ARALIGI := 0.1      # Sayaç yazısının güncellenme aralığı (sn).
 const YAZI_BOYU_ORANI := 0.026  # Geliştirici yazısı boyu (kısa kenar oranı).
 const TIK_SOGUMA := 0.2         # Tık sesi: bu kadar eski vuruşa tık çalınmaz (sn).
+# Kullanıcı (2026-12-11): ritim modunda ok yok; yaylar oynatır (oklar refleksi yanlış ana çekiyor).
+const OKSUZ := true
 const ANALIZ_KLASORU := "res://build/ritim"
 const ANALIZ_EKI := "_beat_this_analiz.json"
 # Web denemesi (telefon): şarkı dosyası oyuncunun cihazından seçilir, pakete girmez.
@@ -305,6 +307,7 @@ func _sarki_kur() -> void:
 	# Vuruş anı = okun kalkana değdiği an (blok sesi müzikle aynı anda): uçuşun kalkana kadarki kısmı.
 	akis = RitimAkisi.new(harita, _simdiki_saat, func() -> float:
 		return oyun.uretici.varis_suresi * (1.0 - Arena.KALKAN_VARIS_ORANI))
+	akis.oksuz = OKSUZ
 	akis.ayna_hakki_geldi.connect(_ayna_hakki)
 	akis.bolum_basladi.connect(_bolum_basladi)
 	oyun.uretici.baslat(akis)
@@ -400,12 +403,18 @@ func _yaz() -> void:
 	var bolum := ("bölüm %d/%d · %s" % [_bolum_no + 1, _bolum_sayisi, _saldiri_adi]) if _bolum_sayisi > 0 else "eski harita"
 	var zamanlama := ""
 	if _yay != null:
-		var s := _yay.sayilar
-		zamanlama = "\nmükemmel %d · iyi %d · erken %d · geç %d" % [
-			s[RitimYay.MUKEMMEL], s[RitimYay.IYI], s[RitimYay.ERKEN], s[RitimYay.GEC]]
-	_etiket.text = "ritim · %s\n%s · ok %d · ıska %d · isabet %%%.0f · BPM %.1f · gecikme %+.0f ms · tık %s%s" % [
-		_dosya_adi, bolum, _gonderilen, _isiklanan, 100.0 * float(isabet) / float(toplam), bpm, _gecikme * 1000.0,
-		"açık" if _tikler else "kapalı", zamanlama]
+		var s: Dictionary = _yay.sayilar
+		var yay_toplam := 0
+		for k in s:
+			yay_toplam += int(s[k])
+		var vurulan := int(s[RitimYay.MUKEMMEL]) + int(s[RitimYay.IYI]) + int(s[RitimYay.ERKEN])
+		zamanlama = "\nmükemmel %d · iyi %d · erken %d · geç %d · ıska %d · isabet %%%.0f" % [
+			s[RitimYay.MUKEMMEL], s[RitimYay.IYI], s[RitimYay.ERKEN], s[RitimYay.GEC], s[RitimYay.ISKA],
+			100.0 * float(vurulan) / float(maxi(yay_toplam, 1))]
+	var ok_bilgisi := "" if OKSUZ else " · ok %d · ıska %d · isabet %%%.0f" % [
+		_gonderilen, _isiklanan, 100.0 * float(isabet) / float(toplam)]
+	_etiket.text = "ritim · %s\n%s%s · BPM %.1f · gecikme %+.0f ms · tık %s%s" % [
+		_dosya_adi, bolum, ok_bilgisi, bpm, _gecikme * 1000.0, "açık" if _tikler else "kapalı", zamanlama]
 
 
 func _sarki_bitti() -> void:
