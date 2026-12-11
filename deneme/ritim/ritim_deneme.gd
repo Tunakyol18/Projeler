@@ -301,7 +301,9 @@ func _sarki_kur() -> void:
 	oyun.deneme_olumsuz = true
 	oyun.deneme_iskalandi.connect(func(): _isiklanan += 1)
 	oyun.bolumu_baslat("YAGMUR", 0)
-	akis = RitimAkisi.new(harita, _simdiki_saat, func() -> float: return oyun.uretici.varis_suresi)
+	# Vuruş anı = okun kalkana değdiği an (blok sesi müzikle aynı anda): uçuşun kalkana kadarki kısmı.
+	akis = RitimAkisi.new(harita, _simdiki_saat, func() -> float:
+		return oyun.uretici.varis_suresi * (1.0 - Arena.KALKAN_VARIS_ORANI))
 	akis.ayna_hakki_geldi.connect(_ayna_hakki)
 	akis.bolum_basladi.connect(_bolum_basladi)
 	oyun.uretici.baslat(akis)

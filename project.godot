@@ -12,8 +12,6 @@ config_version=5
 
 config/name="TheShield"
 run/main_scene="res://sahneler/oyun.tscn"
-# Web ritim denemesi (dışa aktarma özelliği "ritim"): telefonda ritim modu denemesi açılır.
-run/main_scene.ritim="res://deneme/ritim/ritim_deneme.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 run/max_fps=60
 boot_splash/bg_color=Color(0.0588235, 0.0627451, 0.141176, 1)
