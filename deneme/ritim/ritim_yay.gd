@@ -39,6 +39,24 @@ const KIVRIM_KUYRUK_NOKTA := 24  # Kıvrık kuyruğu çizen nokta sayısı.
 const KIVRIM_KUYRUK_KALINLIK := 2.5  # Kıvrık kuyruk kalınlığı / yay kalınlığı.
 const REHBER_ALFA := 0.5         # Tutarken rehber yayın saydamlığı.
 const HEDEF_NOKTA_ORANI := 0.012 # Hedef noktasının yarıçapı (kısa kenar oranı).
+# Görünüm (kullanıcı 2026-12-11: "oyunu oynatan şey yaylar, hâlâ eksik"): neon tüp gibi ışıyan, uçları incelen
+# hilal yaylar; kalkana yaklaştıkça kalınlaşıp parlar. Kuyruk kalkana doğru akan çizgilerle canlı.
+const YAY_UZAK_KALIN := 0.55     # Yay kalınlığı katı: en uzakta → varışta.
+const YAY_YAKIN_KALIN := 1.7
+const YAY_UZAK_ALFA := 0.4
+const YAY_ISIMA_KAT := 4.5       # Işıma şeridi kalınlığı / yay kalınlığı.
+const YAY_ISIMA_ALFA := 0.6
+const YAY_CEKIRDEK_KAT := 0.32   # Ortadaki parlak çizgi kalınlığı / yay kalınlığı.
+const YAY_CEKIRDEK_ACI := 0.8    # Parlak çizginin açısı / yay açısı.
+const HILAL_NOKTA := 24
+const HEDEF_YUVA_ALFA := [0.12, 0.65]  # Kalkandaki hedef yuvası: yay uzakken → varışta.
+const HEDEF_YUVA_KAT := 0.9      # Yuva kalınlığı / yay kalınlığı.
+const KUYRUK_YAKIN_ALFA := 0.5   # Kuyruk saydamlığı: kalkan tarafı → uç.
+const KUYRUK_UZAK_ALFA := 0.1
+const AKIS_CIZGI := 3            # Kuyrukta kalkana doğru akan parlak çizgi sayısı.
+const AKIS_ALFA := 0.7
+const KUYRUK_UC_KAT := 0.6       # Kuyruğun bittiği yeri gösteren hilalin kalınlığı / yay kalınlığı.
+const DALGA_GENISLEME := 0.45    # İsabette kalkandan dışa açılan hilal: yarıçap katı artışı.
 
 const YAZI_POP_SURESI := 0.12   # Mükemmel/Tuttu yazısının büyüyüp oturma süresi (sn).
 const YAZI_POP_OLCEK := 1.5
@@ -269,6 +287,7 @@ func _draw() -> void:
 		if tutulan_bu and absf(kivrim) > 0.0001:
 			aci = RitimKoreografi.yol_acisi(ok, simdi)
 		var renk := Tema.renk("siradaki_ok_1") if k == 0 else Tema.renk("kalkan")
+		var yakinlik := 1.0 - clampf(kalan / maxf(yaklasma, 0.001), 0.0, 1.0)  # 0 uzak → 1 varış
 		if k > 0:
 			renk.a = IKINCI_SEFFAFLIK / float(k)
 		# Uzun nota: yayın arkasında tutma süresini gösteren kuyruk.
@@ -283,35 +302,41 @@ func _draw() -> void:
 				var ic_kenar := maxf(yay_yaricapi(kalan, ic, dis, yaklasma), ic)
 				var dis_kenar := yay_yaricapi(bitis - simdi, ic, dis, yaklasma)
 				if dis_kenar > ic_kenar + 1.0:
-					draw_colored_polygon(
-						_halka_dilimi(arena.merkez, ic_kenar, dis_kenar, aci, YAY_ACISI), kuyruk)
-		if k == 0:
-			# Kalkan çizgisinde ince hedef: yay buraya değince çevir.
+					_duz_kuyruk_ciz(arena, ic_kenar, dis_kenar, aci, kuyruk, simdi, kalin, k == 0,
+						bitis - simdi <= yaklasma)
+		if k == 0 and not tutulan_bu:
+			# Kalkandaki hedef yuvası: yay yaklaştıkça belirginleşir ("buraya değince çevir").
 			var hedef := Tema.renk("siradaki_ok_1")
-			hedef.a = 0.5
-			draw_arc(arena.merkez, ic, aci - YAY_ACISI * 0.5, aci + YAY_ACISI * 0.5, 24, hedef,
-				arena.kisa_kenar * HEDEF_KALINLIK_ORANI, true)
+			hedef.a = lerpf(HEDEF_YUVA_ALFA[0], HEDEF_YUVA_ALFA[1], yakinlik * yakinlik)
+			_hilal(arena.merkez, ic, aci, YAY_ACISI, kalin * HEDEF_YUVA_KAT, hedef)
 			# Kıvrık tutarken rehber: şimdiki açıdan bitiş açısına ince yay + hedef nokta.
 			if tutulan_bu and absf(kivrim) > 0.0001:
 				_kivrik_rehber_ciz(arena, ok, simdi, ic)
-		draw_arc(arena.merkez, yay_yaricapi(kalan, ic, dis, yaklasma), aci - YAY_ACISI * 0.5, aci + YAY_ACISI * 0.5,
-			24, renk, kalin, true)
+		if not tutulan_bu:
+			_yay_ciz(arena, yay_yaricapi(kalan, ic, dis, yaklasma), aci, renk, kalin, yakinlik, k == 0)
 	var parilti := simdi - _parilti_zamani
 	if _parilti_yon >= 0 and parilti >= 0.0 and parilti < PARILTI_SURESI:
+		var oran := parilti / PARILTI_SURESI
 		var p_renk := Tema.renk("vurgu")
-		p_renk.a = 1.0 - parilti / PARILTI_SURESI
+		p_renk.a = 1.0 - oran
 		var p_aci := Yon.aci(_parilti_yon)
-		draw_arc(arena.merkez, ic, p_aci - YAY_ACISI * 0.5, p_aci + YAY_ACISI * 0.5, 24, p_renk,
-			arena.kisa_kenar * PARILTI_KALINLIK_ORANI, true)
+		var p_r := ic * (1.0 + DALGA_GENISLEME * (1.0 - (1.0 - oran) * (1.0 - oran)))
+		var p_kalin := arena.kisa_kenar * PARILTI_KALINLIK_ORANI * (1.0 - oran * 0.6)
+		_isima_yay(arena.merkez, p_r, p_aci, YAY_ACISI * (1.0 + oran * 0.3), p_renk, p_kalin * YAY_ISIMA_KAT)
+		_hilal(arena.merkez, p_r, p_aci, YAY_ACISI * (1.0 + oran * 0.3), p_kalin, p_renk)
 	# Tutulurken kalkan çizgisinde sürekli parlama: oyuncu "tutuyorum" geribildirimini görsün.
 	if _tutulan >= 0 and _tutulan < _oklar.size():
 		var tut_aci := tutulan_aci()
 		if is_nan(tut_aci):
 			tut_aci = Yon.aci(int(_oklar[_tutulan]["yon"]))
 		var tut_renk := Tema.renk("vurgu")
-		tut_renk.a = TUTMA_PARILTI_ALFA
-		draw_arc(arena.merkez, ic, tut_aci - YAY_ACISI * 0.5, tut_aci + YAY_ACISI * 0.5, 24, tut_renk,
-			arena.kisa_kenar * TUTMA_PARILTI_KALINLIK_ORANI, true)
+		tut_renk.a = TUTMA_PARILTI_ALFA * (0.85 + 0.15 * sin(simdi * TAU * 4.0))
+		var tut_kalin := arena.kisa_kenar * TUTMA_PARILTI_KALINLIK_ORANI
+		_isima_yay(arena.merkez, ic, tut_aci, YAY_ACISI, tut_renk, tut_kalin * YAY_ISIMA_KAT * 0.7)
+		_hilal(arena.merkez, ic, tut_aci, YAY_ACISI, tut_kalin, tut_renk)
+		var tut_cekirdek := Tema.renk("yazi")
+		tut_cekirdek.a = tut_renk.a * 0.8
+		_hilal(arena.merkez, ic, tut_aci, YAY_ACISI * YAY_CEKIRDEK_ACI, tut_kalin * YAY_CEKIRDEK_KAT, tut_cekirdek)
 	var gecen := simdi - _yazi_zamani
 	if _yazi != "" and gecen >= 0.0 and gecen < YAZI_SURESI:
 		var yazi_rengi := Tema.renk("vurgu") if _yazi == MUKEMMEL or _yazi == TUTTU else Tema.renk("yazi")
@@ -344,7 +369,31 @@ func _kivrik_kuyruk_ciz(
 		var r := yay_yaricapi(t - simdi, ic, dis, yaklasma)
 		noktalar.append(arena.merkez + Vector2.from_angle(aci) * r)
 	var kalinlik := arena.kisa_kenar * YAY_KALINLIK_ORANI * KIVRIM_KUYRUK_KALINLIK
-	draw_polyline(noktalar, renk, kalinlik, true)
+	var renkler := PackedColorArray()
+	var n := noktalar.size()
+	for i in n:
+		var c := renk
+		c.a = lerpf(KUYRUK_YAKIN_ALFA, KUYRUK_UZAK_ALFA, float(i) / float(maxi(n - 1, 1))) * renk.a / KUYRUK_ALFA
+		renkler.append(c)
+	Isima.serit(self, noktalar, renkler, kalinlik * 1.8)
+	var cekirdek := Tema.renk("yazi")
+	cekirdek.a = 0.35 * renk.a / KUYRUK_ALFA
+	draw_polyline(noktalar, cekirdek, maxf(kalinlik * 0.12, 1.0), true)
+	# Kalkana doğru akan parlak noktalar.
+	var vurus := yaklasma / YAY_VURUS
+	for j in AKIS_CIZGI:
+		var u := fposmod(float(j) / AKIS_CIZGI + simdi / maxf(vurus, 0.05), 1.0)
+		var idx := (1.0 - u) * float(n - 1)
+		var a := noktalar[int(floor(idx))]
+		var b := noktalar[mini(int(floor(idx)) + 1, n - 1)]
+		var c := Tema.renk("yazi")
+		c.a = AKIS_ALFA * sin(PI * u) * renk.a / KUYRUK_ALFA
+		draw_circle(a.lerp(b, idx - floor(idx)), kalinlik * 0.18, c)
+	# Uç: tutmanın bittiği yer.
+	if bitis - simdi <= yaklasma:
+		var uc := renk
+		uc.a = 0.6 * renk.a / KUYRUK_ALFA
+		Isima.parilti(self, noktalar[n - 1], kalinlik * 1.2, uc)
 
 
 # Tutarken rehber: şimdiki yol açısından bitiş açısına ince yay ve şimdiki açıda hedef nokta.
@@ -359,13 +408,27 @@ func _kivrik_rehber_ciz(arena: Arena, ok: Dictionary, simdi: float, ic: float) -
 		a_bitis -= TAU
 	var rehber := Tema.renk("vurgu")
 	rehber.a = REHBER_ALFA
+	Isima.yay(self, arena.merkez, ic, a_simdi, a_bitis, KIVRIM_KUYRUK_NOKTA, rehber,
+		arena.kisa_kenar * HEDEF_KALINLIK_ORANI * 5.0)
 	draw_arc(arena.merkez, ic, a_simdi, a_bitis, KIVRIM_KUYRUK_NOKTA, rehber,
 		arena.kisa_kenar * HEDEF_KALINLIK_ORANI, true)
 	var nokta := Tema.renk("vurgu")
 	if absf(_son_sapma) > KIVRIM_TOLERANS:
 		nokta = Tema.renk("kalp")
-	draw_circle(arena.merkez + Vector2.from_angle(a_simdi) * ic,
-		arena.kisa_kenar * HEDEF_NOKTA_ORANI, nokta)
+	var konum := arena.merkez + Vector2.from_angle(a_simdi) * ic
+	var r_nokta := arena.kisa_kenar * HEDEF_NOKTA_ORANI
+	var hale := nokta
+	hale.a = 0.7
+	Isima.parilti(self, konum, r_nokta * 4.0, hale)
+	draw_circle(konum, r_nokta, nokta)
+	var ic_nokta := Tema.renk("yazi")
+	draw_circle(konum, r_nokta * 0.45, ic_nokta)
+	# Nabız halkası: hedef nokta vuruşla atar.
+	var vurus := yaklasma / YAY_VURUS
+	var faz := fposmod(simdi / maxf(vurus, 0.05), 1.0)
+	var halka := nokta
+	halka.a = 0.6 * (1.0 - faz)
+	draw_arc(konum, r_nokta * (1.2 + faz * 1.6), 0.0, TAU, 20, halka, maxf(r_nokta * 0.2, 1.0), true)
 
 
 # Merkez çevresinde `ic`..`dis` yarıçapları arasında, `aci` çevresinde `yay_acisi` kadar
@@ -383,3 +446,78 @@ static func _halka_dilimi(
 		var a := lerpf(a1, a0, float(i) / float(KUYRUK_DILIMI))
 		noktalar.append(merkez + Vector2(cos(a), sin(a)) * ic)
 	return noktalar
+
+
+# Yaklaşan yay: ışıma şeridi + uçları incelen hilal + ortada parlak çekirdek (neon tüp).
+# Yaklaştıkça (yakinlik 0 → 1) kalınlaşır ve parlar; sonraki yaylar sade ve soluk.
+func _yay_ciz(arena: Arena, r: float, aci: float, renk: Color, kalin: float, yakinlik: float,
+		ilk: bool) -> void:
+	if not ilk:
+		_hilal(arena.merkez, r, aci, YAY_ACISI, kalin * YAY_UZAK_KALIN, renk)
+		return
+	var k := kalin * lerpf(YAY_UZAK_KALIN, YAY_YAKIN_KALIN, pow(yakinlik, 1.5))
+	var c := renk
+	c.a = lerpf(YAY_UZAK_ALFA, 1.0, yakinlik)
+	var hale := c
+	hale.a *= YAY_ISIMA_ALFA
+	_isima_yay(arena.merkez, r, aci, YAY_ACISI, hale, k * YAY_ISIMA_KAT)
+	_hilal(arena.merkez, r, aci, YAY_ACISI, k, c)
+	var cekirdek := Tema.renk("yazi")
+	cekirdek.a = c.a * 0.85
+	_hilal(arena.merkez, r, aci, YAY_ACISI * YAY_CEKIRDEK_ACI, k * YAY_CEKIRDEK_KAT, cekirdek)
+
+
+# Düz uzun notanın kuyruğu: kalkana yakın tarafı parlak, uca doğru sönen bant; kalkana doğru
+# akan ince hilaller ve tutmanın bittiği yerde bir hilal.
+func _duz_kuyruk_ciz(arena: Arena, ic_kenar: float, dis_kenar: float, aci: float, renk: Color,
+		simdi: float, kalin: float, ilk: bool, uc_gorunur: bool) -> void:
+	var noktalar := _halka_dilimi(arena.merkez, ic_kenar, dis_kenar, aci, YAY_ACISI)
+	var oran := renk.a / KUYRUK_ALFA
+	var uzak := renk
+	uzak.a = KUYRUK_UZAK_ALFA * oran
+	var yakin := renk
+	yakin.a = KUYRUK_YAKIN_ALFA * oran
+	var renkler := PackedColorArray()
+	for i in noktalar.size():
+		renkler.append(uzak if i <= KUYRUK_DILIMI else yakin)  # İlk yarı dış kenar, ikinci yarı iç kenar.
+	draw_polygon(noktalar, renkler)
+	if not ilk:
+		return
+	var vurus := yaklasma / YAY_VURUS
+	for j in AKIS_CIZGI:
+		var u := fposmod(float(j) / AKIS_CIZGI + simdi / maxf(vurus, 0.05), 1.0)
+		var c := Tema.renk("yazi")
+		c.a = AKIS_ALFA * sin(PI * u) * oran
+		_hilal(arena.merkez, lerpf(dis_kenar, ic_kenar, u), aci, YAY_ACISI * 0.8, kalin * 0.35, c)
+	if uc_gorunur:
+		var uc := renk
+		uc.a = 0.8 * oran
+		_hilal(arena.merkez, dis_kenar, aci, YAY_ACISI, kalin * KUYRUK_UC_KAT, uc)
+
+
+# Uçlara doğru incelen dolu hilal (yay biçimi).
+func _hilal(merkez: Vector2, r: float, aci: float, yay_acisi: float, kalinlik: float, renk: Color) -> void:
+	if kalinlik < 0.5 or renk.a <= 0.0:
+		return
+	var noktalar := PackedVector2Array()
+	var ic_noktalar := PackedVector2Array()
+	for i in HILAL_NOKTA + 1:
+		var u := float(i) / float(HILAL_NOKTA)
+		var a := aci + (u - 0.5) * yay_acisi
+		var w := kalinlik * 0.5 * pow(sin(PI * u), 0.6)
+		var yon := Vector2.from_angle(a)
+		noktalar.append(merkez + yon * (r + w))
+		ic_noktalar.append(merkez + yon * maxf(r - w, 0.0))
+	ic_noktalar.reverse()
+	noktalar.append_array(ic_noktalar)
+	draw_colored_polygon(noktalar, renk)
+
+
+func _isima_yay(merkez: Vector2, r: float, aci: float, yay_acisi: float, renk: Color, kalinlik: float) -> void:
+	var isima := Tema.efekt("isima")
+	if isima <= 0.0 or renk.a <= 0.0:
+		return
+	var c := renk
+	c.a *= isima
+	Isima.yay(self, merkez, r, aci - yay_acisi * 0.5, aci + yay_acisi * 0.5, HILAL_NOKTA, c, kalinlik)
+
