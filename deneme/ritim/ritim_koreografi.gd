@@ -15,7 +15,9 @@ const ZORLUK_CARPANI: Array[float] = [0.5, 0.75, 1.0]  # Ok yoğunluğu (kolay/o
 const VARIS_ZORLUK: Array[float] = [1.2, 1.0, 0.85]    # Varış süresi çarpanı.
 const VARIS_BASLANGIC := 1.6                            # Düşük enerjide uçuş (sn).
 const VARIS_TABAN := 0.8                                # Yüksek enerjide uçuş (sn).
-const TABAN_OK_CUMLE := 4.0                             # 2 ölçülük cümlede en çok ok (enerji 1, zor).
+const TABAN_OK_CUMLE := 12.0                            # 2 ölçülük (8 vuruş) cümlede en çok ok (enerji 1, zor).
+const ENERJI_ALT := 0.35                                # Enerji 0 iken bile yoğunluğun bu kadarı kalır:
+                                                        # orta zorlukta nakarat ~1 ok/vuruş, kıta ~1 ok/2 vuruş.
 const ASGARI_BOSLUK := 0.25                             # Ardışık varışlar arası en az (sn).
 const TERS_BOSLUK := 0.35                               # Ters yön (180°) için en az (sn).
 const ASGARI_BOLUM := 1.0                               # Bundan kısa bölüm haritaya girmez.
@@ -180,7 +182,8 @@ static func _yuvalari_sec(
 		var c_bas := float(cumle["bas"])
 		var c_bit := float(cumle["bit"])
 		var oran := maxf((c_bit - c_bas) / maxf(2.0 * olcu, 0.001), 0.25)
-		var adet := int(round(TABAN_OK_CUMLE * enerji * ZORLUK_CARPANI[zorluk] * oran))
+		var etki := ENERJI_ALT + (1.0 - ENERJI_ALT) * enerji
+		var adet := int(round(TABAN_OK_CUMLE * etki * ZORLUK_CARPANI[zorluk] * oran))
 		# Yağmur sakin ama ölü değil: cümlede en az iki damla. Diğer saldırılarda taban 1.
 		adet = maxi(adet, 2 if saldiri == "YAGMUR" else 1)
 		if saldiri == "PINGPONG":

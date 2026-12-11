@@ -343,3 +343,20 @@ func test_bos_analiz_bos_harita() -> void:
 		return
 	var harita := RitimKoreografi.olustur(a, RitimKoreografi.ORTA)
 	dogrula(harita.is_empty(), "boş analiz boş harita vermeli (%d olay)" % harita.size())
+
+
+# Kullanıcı ilk denemede "yavaş" dedi: orta zorlukta nakarat yaklaşık her vuruşa, kıta iki
+# vuruşa bir ok almalı (Kıskaç çiftinin iki oku tek varış sayılır).
+func _varis_sayisi(harita: Array[Dictionary], bolum: int) -> int:
+	var anlar := {}
+	for o in _bolum_oklari(harita, bolum):
+		anlar[snappedf(float(o["zaman"]), 0.001)] = true
+	return anlar.size()
+
+
+func test_yogunluk_muzige_yetisir() -> void:
+	var harita := _harita(RitimKoreografi.ORTA)
+	var nakarat := _varis_sayisi(harita, 2)  # 16–32 sn, 32 vuruş, enerji 0,9
+	var kita := _varis_sayisi(harita, 1)     # 8–16 sn, 16 vuruş, enerji 0,5
+	dogrula(nakarat >= 24, "orta nakaratta vuruş başına ~1 ok olmalı (32 vuruşta %d)" % nakarat)
+	dogrula(kita >= 6, "orta kıtada iki vuruşa ~1 ok olmalı (16 vuruşta %d)" % kita)
