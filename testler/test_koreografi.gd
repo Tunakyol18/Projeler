@@ -374,7 +374,7 @@ func test_karisim_salvo_ve_zincir() -> void:
 
 # Sentetik haritada Fırtına bölümünde 0,6 sn içinde üç ayrı yönden ok gelmeli.
 func test_firtina_salvo_var() -> void:
-	var harita := _harita(RitimKoreografi.ORTA)
+	var harita := _harita(RitimKoreografi.ZOR)
 	var bolum := _saldiri_bul(harita, "FIRTINA")
 	dogrula(bolum >= 0, "FIRTINA bölümü olmalı")
 	if bolum < 0:
@@ -479,10 +479,11 @@ func test_yogunluk_muzige_yetisir() -> void:
 	var orta := _harita(RitimKoreografi.ORTA)
 	var nakarat := _varis_sayisi(orta, 2)  # 16–32 sn, 32 vuruş, enerji 0,9
 	var kita := _varis_sayisi(orta, 1)     # 8–16 sn, 16 vuruş, enerji 0,5
-	dogrula(nakarat >= 54, "orta nakaratta vuruş başına ~1,7 varış olmalı (32 vuruşta %d)" % nakarat)
-	dogrula(kita >= 16, "orta kıtada vuruş başına ~1 varış olmalı (16 vuruşta %d)" % kita)
+	dogrula(nakarat >= 30, "orta nakaratta vuruş başına ~1 varış olmalı (32 vuruşta %d)" % nakarat)
+	# Kıta Ping-Pong: yuvaların yarısı ışık, yarısı ok (iki vuruşta bir ok).
+	dogrula(kita >= 8, "orta kıtada iki vuruşta bir varış olmalı (16 vuruşta %d)" % kita)
 	var kolay := _varis_sayisi(_harita(RitimKoreografi.KOLAY), 2)
-	dogrula(kolay >= 32, "kolay nakaratta vuruş başına ~1 varış olmalı (32 vuruşta %d)" % kolay)
+	dogrula(kolay >= 28, "kolay nakaratta vuruş başına ~1 varış olmalı (32 vuruşta %d)" % kolay)
 	# ZOR: sentetik ızgarada vuruş başına iki aday var (vuruş + sekizlik); hepsi dolmalı.
 	var zor := _varis_sayisi(_harita(RitimKoreografi.ZOR), 2)
 	dogrula(zor >= 64, "zor nakaratta vuruş başına 2 varış olmalı (32 vuruşta %d)" % zor)
@@ -491,7 +492,7 @@ func test_yogunluk_muzige_yetisir() -> void:
 # 1b-2: perkusif varken eskiden yalnız perkusifler aday oluyordu; melodik/vokal
 # vurgular hiç ok almıyordu. Artık melodik vurgular da aday (gücü ağırlıklı).
 func test_melodik_vurgu_da_ok_alir() -> void:
-	var harita := _harita(RitimKoreografi.ORTA)
+	var harita := _harita(RitimKoreografi.ZOR)
 	var nakarat := _bolum_oklari(harita, 2)  # 16–32 sn nakarat
 	dogrula(nakarat.size() > 0, "nakaratta ok olmalı")
 	if nakarat.is_empty():
@@ -506,3 +507,42 @@ func test_melodik_vurgu_da_ok_alir() -> void:
 			sayi += 1
 	var oran := float(sayi) / float(nakarat.size())
 	dogrula(oran >= 0.3, "seçilen slotların en az %%30'u melodik vurgu olmalı (%.2f, %d/%d)" % [oran, sayi, nakarat.size()])
+
+
+# Kullanıcı (2026-12-11): kolayda bile "erken" birikiyordu; refleks kulaktan gelir. Kolay yalnız
+# vuruşlarda (dörtlük), orta vuruşlar + yalnız güçlü davuldaki ara notalar.
+func test_kolay_yalniz_vuruslarda() -> void:
+	var a := _analiz()
+	var vuruslar := a.izgara()
+	for olay in RitimKoreografi.olustur(a, RitimKoreografi.KOLAY):
+		if str(olay.get("tur", "")) != "ok":
+			continue
+		var t := float(olay["zaman"])
+		var i := vuruslar.bsearch(t)
+		var en := 1e9
+		for k in [i - 1, i]:
+			if k >= 0 and k < vuruslar.size():
+				en = minf(en, absf(vuruslar[k] - t))
+		dogrula(en <= 0.001, "kolayda ok vuruşta olmalı (%.3f sn, en yakın vuruşa %.3f)" % [t, en])
+
+
+func test_orta_ara_notalar_yalniz_guclu_davulda() -> void:
+	var a := _analiz()
+	var vuruslar := a.izgara()
+	for olay in RitimKoreografi.olustur(a, RitimKoreografi.ORTA):
+		if str(olay.get("tur", "")) != "ok":
+			continue
+		var t := float(olay["zaman"])
+		var vurusta := false
+		for v in vuruslar:
+			if absf(v - t) <= 0.001:
+				vurusta = true
+				break
+		if vurusta:
+			continue
+		var guclu_davul := false
+		for v in a.vurgular:
+			if absf(float(v["t"]) - t) <= 0.001 and str(v["tur"]) == "perkusif" \
+				and float(v["guc"]) >= RitimKoreografi.ORTA_ARA_ESIK:
+				guclu_davul = true
+		dogrula(guclu_davul, "ortada ara nota yalnız güçlü davulda olmalı (%.3f sn)" % t)

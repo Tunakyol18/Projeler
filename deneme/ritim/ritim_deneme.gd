@@ -313,7 +313,7 @@ func _sarki_kur() -> void:
 	oyun.uretici.baslat(akis)
 	_yay = RitimYay.new()
 	add_child(_yay)
-	_yay.kur(oyun, harita, _simdiki_saat)
+	_yay.kur(oyun, harita, _simdiki_saat, bpm)
 	oyun.uretici.ok_dogdu.connect(func(_ok): _gonderilen += 1)
 	Ses.pad_sustur(0.1)  # Oyun müziği şarkıyla çakışmasın.
 	_calar = AudioStreamPlayer.new()

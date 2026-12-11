@@ -17,6 +17,10 @@ const VARIS_BASLANGIC := 1.1                            # Düşük enerjide uçu
 const VARIS_TABAN := 0.6                                # Yüksek enerjide uçuş (sn).
 const TABAN_OK_CUMLE := 24.0                            # 2 ölçülük (8 vuruş) cümlede en çok ok (enerji 1, zor).
 const MELODIK_AGIRLIK := 0.6                            # Melodik vurgunun aday gücü çarpanı.
+# Kullanıcı (2026-12-11): refleks kulaktan gelir. KOLAY yalnız vuruşlarda (dörtlük; yoğunluk = vuruş × enerji etkisi),
+# ORTA vuruşlar + yalnız güçlü davuldaki ara notalar, ZOR tüm vurgular.
+const ORTA_ARA_ESIK := 0.6                              # ORTA: vuruş dışı ara nota için en az perkusif güç.
+const VURUS_ADAY_GUCU := 0.3                            # KOLAY/ORTA: vurgusu olmayan vuruşun aday gücü.
 const ENERJI_ALT := 0.35                                # Enerji 0 iken bile yoğunluğun bu kadarı kalır:
                                                         # orta zorlukta nakarat ~1,7 ok/vuruş, kıta ~1 ok/vuruş.
 const AYNI_YON_BOSLUK := 0.15                           # Aynı yöne ardışık varışlar arası en az (sn).
@@ -209,12 +213,14 @@ static func _yuvalari_sec(
 		var oran := maxf((c_bit - c_bas) / maxf(2.0 * olcu, 0.001), 0.25)
 		var etki := ENERJI_ALT + (1.0 - ENERJI_ALT) * enerji
 		var adet := int(round(TABAN_OK_CUMLE * etki * ZORLUK_CARPANI[zorluk] * oran))
+		if zorluk == KOLAY:
+			adet = int(round(float(_vurus_sayisi(analiz, c_bas, c_bit)) * etki))
 		# Yağmur sakin ama ölü değil: cümlede en az iki damla. Diğer saldırılarda taban 1.
 		adet = maxi(adet, 2 if saldiri == "YAGMUR" else 1)
 		if saldiri == "PINGPONG":
 			# Ping-Pong'ta yuvaların yarısı ışık olur; ok yoğunluğu hedefi için iki kat yuva.
 			adet *= 2
-		var adaylar := _adaylar(analiz, c_bas, c_bit, tam_izgara)
+		var adaylar := _zorluga_gore(_adaylar(analiz, c_bas, c_bit, tam_izgara), analiz, c_bas, c_bit, zorluk)
 		if adaylar.size() < adet:
 			# Vurgular yetmiyorsa ızgara vuruşlarıyla tamamla (düşük güç: yalnız boşluğu doldurur).
 			for t in analiz.izgara():
@@ -238,8 +244,36 @@ static func _yuvalari_sec(
 			secilen += 1
 	sonuc.sort_custom(_slot_sirala)
 	if saldiri == "YAGMUR":
-		_buyuk_bosluklari_doldur(sonuc, bas, bit, tam_izgara)
+		_buyuk_bosluklari_doldur(sonuc, bas, bit, analiz.izgara() if zorluk != ZOR else tam_izgara)
 	return sonuc
+
+
+# KOLAY: yalnız vuruşlar. ORTA: vuruşlar + güçlü perkusif ara notalar. ZOR: dokunulmaz.
+# Vurgusu olmayan vuruşlar da düşük güçle aday olur (tempo hiç kopmasın).
+static func _zorluga_gore(
+	adaylar: Array[Dictionary], analiz: RitimAnalizi, bas: float, bit: float, zorluk: int
+) -> Array[Dictionary]:
+	if zorluk == ZOR:
+		return adaylar
+	var vuruslar := analiz.izgara()
+	var sonuc: Array[Dictionary] = []
+	for aday in adaylar:
+		var t := float(aday["t"])
+		var vurusta := absf(_en_yakin(vuruslar, t) - t) <= 0.001
+		if vurusta or (zorluk == ORTA and str(aday["tur"]) == "perkusif" and float(aday["guc"]) >= ORTA_ARA_ESIK):
+			sonuc.append(aday)
+	for t in vuruslar:
+		if _aralikta(t, bas, bit):
+			_ekle_aday(sonuc, t, VURUS_ADAY_GUCU, false, "izgara")
+	return sonuc
+
+
+static func _vurus_sayisi(analiz: RitimAnalizi, bas: float, bit: float) -> int:
+	var n := 0
+	for t in analiz.izgara():
+		if _aralikta(t, bas, bit):
+			n += 1
+	return n
 
 
 # Yağmurda uzun ölü boşluk bırakma: iki seçili yuva arası BUYUK_BOSLUK'tan büyükse

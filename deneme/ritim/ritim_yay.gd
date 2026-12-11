@@ -8,7 +8,8 @@ extends Node2D
 # oyunu yaylar oynatır. Yay kalkana değerken kalkan o yöne dönerse Mükemmel/İyi; erken dönüp
 # bekleyen Erken; varışta o yöne bakmayan Iska.
 
-const YAY_SURESI := 0.8          # Yay bu kadar önce belirir (sn).
+const YAY_SURESI := 0.8          # Tempo bilinmezse yay bu kadar önce belirir (sn).
+const YAY_VURUS := 2.0           # Yay tam bu kadar vuruş önce belirir: "bir, iki, çevir" (kullanıcı 2026-12-11).
 const GOSTERILEN := 3            # Aynı anda gösterilen yay sayısı (sıradaki + sonrakiler, soluklaşarak).
 const PARILTI_SURESI := 0.18     # İsabette kalkan çizgisindeki parlamanın süresi (sn).
 const PARILTI_KALINLIK_ORANI := 0.022
@@ -31,6 +32,7 @@ const ISKA := "ISKA"
 
 var sayilar := {MUKEMMEL: 0, IYI: 0, ERKEN: 0, GEC: 0, ISKA: 0}
 
+var yaklasma := YAY_SURESI          # Bu şarkıda yayın kapanma süresi (sn): YAY_VURUS vuruş.
 var _oyun: Node
 var _saat: Callable
 var _oklar: Array[Dictionary] = []   # Yalnız "ok" olayları, varışa göre sıralı.
@@ -42,7 +44,8 @@ var _yazi := ""
 var _yazi_zamani := -100.0
 
 
-func kur(oyun: Node, harita: Array[Dictionary], saat: Callable) -> void:
+func kur(oyun: Node, harita: Array[Dictionary], saat: Callable, bpm := 0.0) -> void:
+	yaklasma = YAY_VURUS * 60.0 / bpm if bpm > 0.0 else YAY_SURESI
 	_oyun = oyun
 	_saat = saat
 	_oklar.clear()
@@ -53,8 +56,8 @@ func kur(oyun: Node, harita: Array[Dictionary], saat: Callable) -> void:
 
 
 # Varışa kalan süreye göre yay yarıçapı: YAY_SURESI önce en dışta, varışta kalkanda.
-static func yay_yaricapi(kalan: float, ic: float, dis: float) -> float:
-	return lerpf(ic, dis, clampf(kalan / YAY_SURESI, 0.0, 1.0))
+static func yay_yaricapi(kalan: float, ic: float, dis: float, sure := YAY_SURESI) -> float:
+	return lerpf(ic, dis, clampf(kalan / maxf(sure, 0.001), 0.0, 1.0))
 
 
 # fark = dönüş anı − varış anı (eksi: erken).
@@ -123,7 +126,7 @@ func _draw() -> void:
 			break
 		var ok: Dictionary = _oklar[i]
 		var kalan := float(ok["zaman"]) - simdi
-		if kalan > YAY_SURESI:
+		if kalan > yaklasma:
 			break
 		var aci := Yon.aci(int(ok["yon"]))
 		var renk := Tema.renk("siradaki_ok_1") if k == 0 else Tema.renk("kalkan")
@@ -135,7 +138,7 @@ func _draw() -> void:
 			hedef.a = 0.5
 			draw_arc(arena.merkez, ic, aci - YAY_ACISI * 0.5, aci + YAY_ACISI * 0.5, 24, hedef,
 				arena.kisa_kenar * HEDEF_KALINLIK_ORANI, true)
-		draw_arc(arena.merkez, yay_yaricapi(kalan, ic, dis), aci - YAY_ACISI * 0.5, aci + YAY_ACISI * 0.5,
+		draw_arc(arena.merkez, yay_yaricapi(kalan, ic, dis, yaklasma), aci - YAY_ACISI * 0.5, aci + YAY_ACISI * 0.5,
 			24, renk, kalin, true)
 	var parilti := simdi - _parilti_zamani
 	if _parilti_yon >= 0 and parilti >= 0.0 and parilti < PARILTI_SURESI:

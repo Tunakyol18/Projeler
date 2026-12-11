@@ -630,3 +630,10 @@ func test_yay_gec_donus_iyi() -> void:
 	yay.donus(Yon.SOL, 2.0)
 	dogrula(yay.sayilar[RitimYay.MUKEMMEL] == 1, "sıradaki yay ayrı yargılanmalı")
 	yay.free()
+
+
+# Yay tempoya bağlı: süre verilirse (2 vuruş) o kadar önce en dışta.
+func test_yay_suresi_tempoya_bagli() -> void:
+	var sure := 2.0 * 60.0 / 132.0
+	dogrula(absf(RitimYay.yay_yaricapi(sure, 10.0, 30.0, sure) - 30.0) < 0.001, "2 vuruş önce en dışta")
+	dogrula(absf(RitimYay.yay_yaricapi(sure * 0.5, 10.0, 30.0, sure) - 20.0) < 0.001, "1 vuruş önce yarıda")
