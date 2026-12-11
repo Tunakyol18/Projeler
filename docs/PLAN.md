@@ -1836,6 +1836,13 @@ Kullanıcının onayladığı görevler (sayılar kullanıcıdan). Nerede göste
 - **Gizli:** ilk okta öl.
 - Claude'un önerdiği diğer fikirlerin bir kısmını kullanıcı "mantıksız" buldu; onaylananlar yalnızca yukarıdakiler.
 
+### 39.1 Kararlar (2026-12-12)
+- Tasarım: [specs/2026-12-12-gorevler-design.md](superpowers/specs/2026-12-12-gorevler-design.md), plan: [plans/2026-12-12-gorevler.md](superpowers/plans/2026-12-12-gorevler.md) (DeepSeek uygulayacak).
+- Ödül B: görevler mavi ok; 7 boss başarımı (Şemsiye, Fırtınanın Gözü, Ping-Pong Ustası, Başım Döndü, Aldanmaz, Sıkıysa Sık, İsterse Ordu Gelsin) mavi ok; "Kimmiş Patron?" (hepsi) özel "patron" kalkanı.
+- Ekonomi şişirildi (skin fiyatları ~25–60); bölüm devam bedelleri eskisi gibi kalır (kullanıcı: bölümler zaten zor); boss'un doğrudan +5'i kalktı.
+- Görünüm: ana menü Görevler düğmesi (pembe nokta), Görevler ekranı (Başarımlar/Görevler, Topla), duraklatmada en yakın 3 görev + Tüm görevler, oyun içi 2 sn bildirim, oyun bitti "Sıradaki".
+- Sonraki adım: mağaza eşyaları (kalkan savurması, hızlı başlangıç, mavi ok şansı ×2) — Bölümler'de kullanılamaz.
+
 ## 40. Bölümler 2.0 — seviyeli bölümler ve boss (tasarım, 2026-12-11)
 §14'ün yerine geçer. Tam tasarım: [docs/superpowers/specs/2026-12-11-bolum-seviyeleri-design.md](superpowers/specs/2026-12-11-bolum-seviyeleri-design.md).
 Özet: her saldırıya 8 seviye + boss (5–10 dk), üstte skor yerine kesikli seviye çizgisi, araya normal oklar,
@@ -1889,4 +1896,82 @@ kaybedince baştan ya da seviyeyle orantılı mavi okla devam; yaklaşım A (ort
   - Kuşatma boss'unda her dalga öncesi ayna hakkı; tablo varken ana oyunun hıza bağlı "haller"i silinir.
   - Seviye çizgisi: üstte soldan duraklat düğmesine kadar ince şerit (`Yerlesim.SEVIYE_CIZGI_KALINLIK`),
     şu anki parça kart kart soldan sağa dolar (`BolumAkisi.seviye_ilerleme`).
-  - `TUMU GECTI (439 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`. Tablete ve web'e henüz yüklenmedi.
+  - `TUMU GECTI (439 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`. Sonra tablete (USB) ve web'e yüklendi; commit 97e5cf2.
+
+## 41. Görevler ve başarımlar (2026-12-12)
+§39'daki fikir listesinin uygulaması. Tasarım: [specs/2026-12-12-gorevler-design.md](superpowers/specs/2026-12-12-gorevler-design.md),
+uygulama planı: [plans/2026-12-12-gorevler.md](superpowers/plans/2026-12-12-gorevler.md) (7 görev, DeepSeek uyguladı).
+
+Özet: hedefler tek bir statik tabloda (`Gorevler.LISTE`, 8 başarım + 21 görev); ilerleme sayaçları ve
+toplananlar `Kayit`'ta kalıcı (`[gorevler]` bölümü). Ödül kendiliğinden verilmez; oyuncu Görevler
+ekranında **Topla**'ya basınca mavi ok (ya da "Kimmiş Patron?" için "patron" kalkanı) eklenir.
+Görevler ana menüde, duraklatmada (en yakın 3) ve oyun bitti ekranında ("Sıradaki") görünür; oyun içinde
+2 sn'lik ince bir şerit görev bitince haber verir.
+
+### 41.1 Kararlar
+- **Ödüller:** başarımlar (boss'u ilk kez yen) 15–30 mavi ok; skor 2/4/8/15; tam kalkan 3/6/12/25;
+  mavi ok 2/5/10/20; Kıskaç ve Kuşatma ölümleri 1/3/6/10; gizli "Talihsiz" (ilk okta öl) 3.
+  Yedi boss'un hepsi yenince **Kimmiş Patron?** yalnızca özel **"patron" kalkanı** verir (mavi ok vermez).
+- **Ekonomi:** çekirdek 35–60, kalkan 30–50, ok 25–40 mavi ok; bölüm devam bedelleri eskisi gibi (1, 1, 1, 2, 2, 2, 3, 3, 4; kullanıcı: bölümler zaten zor);
+  boss'un eski doğrudan +5 ödülü kalktı. Patron kalkanı satılmaz (`fiyat = -1`), yalnızca başarımla açılır.
+- **Sayım:** ana oyunda skor, tam kalkan kırılması, mavi ok ve ölümler sayılır; Bölümler'in "Test: tümü açık"
+  modunda hiçbir sayaç artmaz (ana oyun bu bayraktan etkilenmez), öğretici gösterilirken sayılmaz.
+  Ölüm anında, menüye dönüşte ve uygulama arka plana gidince sayaçlar bir kez diske yazılır.
+- **Geçmişe dönük:** rekor ve önceden yenilmiş boss'lar yüklemede tamam sayılır; ödül yine "Topla" ile alınır.
+- **Bildirim:** üstte skor kutusunun hemen altında, yatayda arenanın solunda kalacak kadar dar, 2 sn görünür;
+  okların koridorlarına girmez, dokunuşu yemez, aynı anda biten görevler sıraya alınır.
+- **Patron kalkanı/halkası:** altın gövde, koyu altın kenar, 5 (yay) / 8 (halka) taç dişi, ortada kırmızı taş;
+  skin çizimlerinin kendi kimlik renkleri (CLAUDE.md istisnası).
+
+### 41.2 İlerleme
+- [x] Görevler ekranı Mağaza gibi parmakla kaydırılır (DikeyKaydirma, fiske + lastik). Kilit simgesi kalktı: ödül
+  düğmesi "+N" + çizilmiş mavi ok (`arayuz/odul_rozeti.gd`); toplanabilirse parlak ve basılır, değilse soluk ve
+  basılamaz. Duraklatma panelindeki ödüller de aynı rozet. Ölüm ekranı: bitmemiş görev gruplarının şu anki
+  kademelerinden rastgele biri, kartta (Sıradaki görev + ad + ödül, açıklama, kademeli çubuk + kalan).
+- [x] Görevler ekranı yeniden düzen: Geri sağ altta (Mağaza gibi), sekmeler büyük ve aralı, satırlar iri.
+  Duraklatma (dikey): pencere içeriği kadar kısalır, görev paneli altında, ikisi birlikte ortalanır ve skor
+  kutusunun altında kalır; sığmazsa son görev satırları gizlenir, "Tüm görevler" hep görünür. Paneldeki çubuklar da kademeli.
+- [x] Kademeli görev satırları (kullanıcı isteği): Görevler sekmesinde her grup tek satır (6 satır), çubuk 4 parça;
+  sonraki kademenin adı/hedefi öncekisi bitene kadar gizli (`Gorevler.grup_simdiki`). Kademe adları: puan Gelişen
+  Refleksler / Gözünü Kırpma / Hacker / Çimlere Dokun; kalkan Çıt! / Kırık Dökük / Yıkım Ekibi / Kalkan Mezarlığı;
+  mavi ok İlk Ganimet / Biriktirmeye Değer / Mavi Hazine / DAHA FAZLA!; Kıskaç Sıkıştım / Nefes Alamıyorum /
+  Mengene Müdavimi / Şah Mat; Kuşatma Kuşatıldım / Kaçış Yok / Beyaz Bayrak / KUŞATILDIM.
+- [x] Claude kontrolü: bölüm devam bedelleri eskisine döndü (DeepSeek yükseltmişti); dikey ana menüde
+  butonlar artık küçülmüyor (`KOSE_BOY` 0.105), blok alta yaslı, sığmazsa arenanın alt yarısına taşar
+  (`DIKEY_ARENA_TABANI`). 455 test, iki duman geçti; tablette görüldü.
+- [x] Görev tablosu ve kalıcı sayaçlar (`scriptler/gorevler.gd`, `autoload/kayit.gd`), çeviriler
+  (`ceviri/metinler.csv`: 74 yeni satır, tr + en).
+- [x] Oyundaki sayaç kancaları (skor, tam kalkan, mavi ok, ölüm, boss) ve HUD görev şeridi (`hud.gorev_bildirimi`).
+- [x] Yeni fiyatlar, devam bedelleri ve patron kalkanı (`KalkanCizim`/`HalkaCizim` "patron" stili, Mağaza
+  ekranında "başarımla açılır" notu).
+- [x] Görevler ekranı (`arayuz/gorevler_ekrani.gd`) + ana menüde "Görevler" düğmesi ve pembe nokta.
+- [x] Duraklatmada bitmeye en yakın 3 görev + "Tüm görevler" düğmesi.
+- [x] Oyun bitti ekranında "Sıradaki" satırı; bölüm zaferinde açılan başarımlar.
+- [x] Testler: `test_gorevler`, `test_gorevler_ekrani`, `test_kayit`, `test_bitis_ekrani`, `test_halka_cizim`,
+  `test_bolum_tablolari`, `test_cekirdek` güncellendi; `duman_durum` ve `duman_oyun` yeni adımlarla geçiyor.
+- [ ] Tablette deneme (aşağıdaki adımlar). **Not:** Bu oturumda `adb devices` boş döndü; yükleme atlandı.
+
+**Tablette nasıl denenir**
+1. Ana menüde **Bölümler/Mağaza**'nın altında **Görevler** düğmesi olmalı; toplanacak ödül varsa sağında
+   pembe nokta yanar.
+2. Görevler → **Başarımlar** sekmesinde 8 satır (en altta altın vurgulu **Kimmiş Patron? 1/7**),
+   **Görevler** sekmesinde 21 satır; kilitli satırlarda kilit ve ödül, bitmişte **Topla** yazar.
+   **Topla**'ya bas: mavi ok artar, satır ✓ olur, ödül bir daha alınamaz.
+3. Oyun oyna: görev bitince üstte 2 sn "Görev tamamlandı · … · +N" şeridi çıkar (oyunu durdurmaz).
+4. Duraklat: sağda/solda **Bu oyunda** paneli en yakın 3 görevi canlı ilerlemeyle gösterir;
+   **Tüm görevler** görevler ekranını açar, geri tuşu duraklatmaya döner.
+5. Öl: oyun bitti ekranında skorun altında "Sıradaki: … — N kaldı" satırı görünür.
+6. Mağaza → Kalkan: **Patron** kartı kilitli, fiyat yerine "Kimmiş Patron? başarımla açılır" yazar;
+   basılı tutmak satın almaz. Yedi boss'u yenip ödülü toplayınca kart açılır ve seçilebilir.
+
+- [x] Tam koşu `TUMU GECTI (455 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`, `--quit` hatasız (2026-12-12).
+- [x] Claude kontrolü gerekmedi: uygulama DeepSeek tarafından yapıldı, kullanıcı gözden geçirip tablete yükler.
+
+## 42. Yayın ve gelir kararları (2026-12-12)
+- Hedef: önce Google Play (25 $ bir kez), kapalı testte oyuncular geri geliyorsa App Store (99 $/yıl, Mac gerekir).
+  Şirket gerekmiyor; bireysel hesap. Gelir başlamadan mali müşavire danışılacak (mobil uygulama kazanç istisnası).
+- Gelir modeli: yalnızca oyuncunun kendi seçtiği ödüllü reklam, zorunlu reklam YOK.
+  - Ölünce videoyla dirilme: ana oyunda oyun başına 1 kez, mavi okla devamın yanında. Bölümler'de yok.
+  - Günde 2 video, her biri 2–3 mavi ok (öneri).
+  - Tek seferlik "geliştiriciyi destekle" satın alımı (ör. özel skin) — kullanıcı onayladı.
+- Zamanlama: AdMob + satın alım altyapısı ilk yayına yakın; 13 yaş altı hedeflenmeyecek; mağaza sayfasında Undertale/Undyne adı yok.

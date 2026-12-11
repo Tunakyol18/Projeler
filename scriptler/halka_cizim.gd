@@ -47,6 +47,8 @@ static func ana_renk(stil: String) -> Color:
 			return Tema.renk("siradaki_ok_2")
 		"hilal":
 			return Tema.renk("mavi_ok").lerp(Tema.renk("mavi_ok_parilti"), 0.28)
+		"patron":
+			return Color(KalkanCizim.PATRON_GOVDE)  # Görev ödülü altın halka (PLAN.md §41).
 		_:
 			return Tema.renk("halka")
 
@@ -80,6 +82,8 @@ static func ciz(ci: CanvasItem, merkez: Vector2, r: float, zaman: float, belirme
 				_nova_ciz(ci, merkez, yaricap, r, kalinlik, zaman, e)
 			"hilal":
 				_hilal_ciz(ci, merkez, yaricap, r, kalinlik, zaman, e)
+			"patron":
+				_patron_ciz(ci, merkez, yaricap, r, kalinlik, zaman, e)
 			_:
 				_klasik_ciz(ci, merkez, yaricap, r, kalinlik, zaman, e)
 	else:
@@ -101,6 +105,37 @@ static func ciz(ci: CanvasItem, merkez: Vector2, r: float, zaman: float, belirme
 				hale.a = ISIMA_ALFA * isima * kalan
 				Isima.yay(ci, merkez + ofset, yaricap, bas, son, PARCA_NOKTA, hale, ISIMA_KATI * parca_kalinlik)
 			ci.draw_arc(merkez + ofset, yaricap, bas, son, PARCA_NOKTA, pc, parca_kalinlik, true)
+
+
+# Patron: altın bant, dışa bakan 8 taç dişi ve yavaş dönen parıltı (PLAN.md §41).
+static func _patron_ciz(ci: CanvasItem, merkez: Vector2, yaricap: float, r: float, kalinlik: float,
+		zaman: float, e: float) -> void:
+	var govde := Color(KalkanCizim.PATRON_GOVDE)
+	var koyu := Color(KalkanCizim.PATRON_KOYU)
+	var isik := Color(KalkanCizim.PATRON_ISIK)
+	govde.a *= e
+	koyu.a *= e
+	isik.a *= e
+	var dis := PackedVector2Array()
+	var ic := PackedVector2Array()
+	for i in HALKA_NOKTA + 1:
+		var a := TAU * float(i) / float(HALKA_NOKTA)
+		dis.append(merkez + Vector2.from_angle(a) * (yaricap + kalinlik * 0.5))
+		ic.append(merkez + Vector2.from_angle(a) * (yaricap - kalinlik * 0.5))
+	_bant(ci, dis, ic, govde)
+	ci.draw_polyline(dis, koyu, maxf(kalinlik * 0.14, 1.0), true)
+	for i in 8:
+		var a := TAU * float(i) / 8.0
+		var taban: float = yaricap + kalinlik * 0.4
+		var boy: float = kalinlik * 0.9
+		var yari: float = kalinlik * 0.42 / maxf(yaricap, 1.0)
+		var tepe := merkez + Vector2.from_angle(a) * (taban + boy)
+		var sol := merkez + Vector2.from_angle(a - yari) * taban
+		var sag := merkez + Vector2.from_angle(a + yari) * taban
+		ci.draw_colored_polygon(PackedVector2Array([sol, tepe, sag]), govde)
+		ci.draw_polyline(PackedVector2Array([sol, tepe, sag]), koyu, maxf(kalinlik * 0.1, 1.0), true)
+	MaviOkCizim.yildiz_ciz(ci, merkez + Vector2.from_angle(zaman * ISIK_HIZ * 0.5) * yaricap,
+		kalinlik * 1.1, Color(isik, 0.95 * e))
 
 
 # Çevrede dönen, kuyruklu ışık noktası (kalp ve alev).

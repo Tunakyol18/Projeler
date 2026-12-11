@@ -455,6 +455,8 @@ func dokunus_basladi(ad: String) -> void:
 		_ok_onizleme_indeks = (_ok_onizleme_indeks + 1) % OK_ONIZLEME_NOTALARI.size()
 	if _acik_mi(_sekme, ad):
 		return
+	if _fiyat(_sekme, ad) < 0:  # Görev ödülü satılmaz: tutma başlamaz (PLAN.md §41).
+		return
 	if Kayit.mavi_ok >= _fiyat(_sekme, ad):
 		_tutulan = ad
 		_kaplama_ad = ad
@@ -475,7 +477,7 @@ func dokunus_bitti() -> void:
 		_kartlari_yenile()
 		return
 	var acik: bool = _acik_mi(_sekme, ad)
-	if not acik and Kayit.mavi_ok < _fiyat(_sekme, ad):  # Yetersiz bakiye: yalnız kısa dokunuşta uyarı.
+	if not acik and _fiyat(_sekme, ad) >= 0 and Kayit.mavi_ok < _fiyat(_sekme, ad):  # Yetersiz bakiye: yalnız kısa dokunuşta uyarı.
 		_yetersiz_ad = ad
 		_yetersiz_t = YETERSIZ_SURE
 	if _sekme == "cekirdek":
@@ -948,29 +950,43 @@ func _kart_ciz(ad: String) -> void:
 				sec_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, sec_boy, Tema.renk("kalkan"))
 		elif not acik:
 			var bedel: int = _fiyat(_sekme, ad)
-			var yetiyor: bool = Kayit.mavi_ok >= bedel
-			var f_boy: int = maxi(int(clampf(kisa * 0.088, 11.0, 16.0)), 10)
-			var f_metin: String = "×%d" % bedel
-			var f_olcu: Vector2 = font.get_string_size(f_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, f_boy)
-			var ikon_b: float = float(f_boy) * 1.25
-			var ara: float = 4.0
-			var sag_x: float = boy.x - pad - f_olcu.x
-			if _yetersiz_t > 0.0 and ad == _yetersiz_ad:  # Bakiye yetmiyor: kısa titreme.
-				sag_x += sin((1.0 - _yetersiz_t / YETERSIZ_SURE) * TAU * YETERSIZ_DEVIR) * boy.x * YETERSIZ_SALLANTI
-			var cy: float = pad + maxf(ikon_b * 0.5, font.get_ascent(f_boy) * 0.55)
-			var alfa: float = 1.0 if yetiyor else 0.45
-			MaviOkCizim.ikon_ciz(kart, Vector2(sag_x - ara - ikon_b * 0.5, cy), ikon_b, _anim_t, alfa)
-			var f_renk: Color = Tema.renk("mavi_ok_cekirdek")
-			f_renk.a = alfa
-			kart.draw_string(font, Vector2(sag_x, cy + font.get_ascent(f_boy) * 0.36),
-				f_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, f_boy, f_renk)
-			var ip_boy: int = maxi(int(kisa * IPUCU_BOY), 9)
-			var ip_metin: String = tr("BASILI_TUT_AL")
-			var ip_olcu: Vector2 = font.get_string_size(ip_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, ip_boy)
-			var ip_renk: Color = Tema.renk("mavi_ok_cekirdek")
-			ip_renk.a = alfa * 0.75
-			kart.draw_string(font, Vector2(boy.x - pad - ip_olcu.x, cy + ikon_b * 0.5 + pad * 0.6 + font.get_ascent(ip_boy)),
-				ip_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, ip_boy, ip_renk)
+			if bedel < 0:
+				# Görev/başarım ödülü: fiyat ve "basılı tut" yerine nasıl açıldığı yazar (PLAN.md §41).
+				var k_boy: int = maxi(int(clampf(kisa * 0.06, 9.0, 13.0)), 8)
+				var k_metin: String = tr("SKIN_GOREV_KILIDI")
+				var k_sinir: float = maxf(boy.x - pad * 2.0, 1.0)
+				var k_olcu: Vector2 = font.get_string_size(k_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, k_boy)
+				if k_olcu.x > k_sinir and k_olcu.x > 0.0:
+					k_boy = maxi(int(float(k_boy) * k_sinir / k_olcu.x), 8)
+					k_olcu = font.get_string_size(k_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, k_boy)
+				var k_renk: Color = Tema.renk("vurgu")
+				k_renk.a = 0.92
+				kart.draw_string(font, Vector2(boy.x - pad - k_olcu.x, pad + font.get_ascent(k_boy)),
+					k_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, k_boy, k_renk)
+			else:
+				var yetiyor: bool = Kayit.mavi_ok >= bedel
+				var f_boy: int = maxi(int(clampf(kisa * 0.088, 11.0, 16.0)), 10)
+				var f_metin: String = "×%d" % bedel
+				var f_olcu: Vector2 = font.get_string_size(f_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, f_boy)
+				var ikon_b: float = float(f_boy) * 1.25
+				var ara: float = 4.0
+				var sag_x: float = boy.x - pad - f_olcu.x
+				if _yetersiz_t > 0.0 and ad == _yetersiz_ad:  # Bakiye yetmiyor: kısa titreme.
+					sag_x += sin((1.0 - _yetersiz_t / YETERSIZ_SURE) * TAU * YETERSIZ_DEVIR) * boy.x * YETERSIZ_SALLANTI
+				var cy: float = pad + maxf(ikon_b * 0.5, font.get_ascent(f_boy) * 0.55)
+				var alfa: float = 1.0 if yetiyor else 0.45
+				MaviOkCizim.ikon_ciz(kart, Vector2(sag_x - ara - ikon_b * 0.5, cy), ikon_b, _anim_t, alfa)
+				var f_renk: Color = Tema.renk("mavi_ok_cekirdek")
+				f_renk.a = alfa
+				kart.draw_string(font, Vector2(sag_x, cy + font.get_ascent(f_boy) * 0.36),
+					f_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, f_boy, f_renk)
+				var ip_boy: int = maxi(int(kisa * IPUCU_BOY), 9)
+				var ip_metin: String = tr("BASILI_TUT_AL")
+				var ip_olcu: Vector2 = font.get_string_size(ip_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, ip_boy)
+				var ip_renk: Color = Tema.renk("mavi_ok_cekirdek")
+				ip_renk.a = alfa * 0.75
+				kart.draw_string(font, Vector2(boy.x - pad - ip_olcu.x, cy + ikon_b * 0.5 + pad * 0.6 + font.get_ascent(ip_boy)),
+					ip_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, ip_boy, ip_renk)
 
 	_kart_kaplama_ciz(kart, ad, boy, kisa)
 

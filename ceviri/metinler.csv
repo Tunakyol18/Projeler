@@ -129,3 +129,78 @@ TEMA_NEON,Neon,Neon
 TEMA_SYNTHWAVE,Synthwave,Synthwave
 TEMA_ZUMRUT,Emerald,Zümrüt
 TEMA_KEHRIBAR,Amber Night,Kehribar Gece
+BASARIM_YAGMUR,Umbrella,Şemsiye
+BASARIM_YAGMUR_ACIKLAMA,Defeat the Rain boss,Yağmur boss'unu yen
+BASARIM_FIRTINA,Eye of the Storm,Fırtınanın Gözü
+BASARIM_FIRTINA_ACIKLAMA,Defeat the Storm boss,Fırtına boss'unu yen
+BASARIM_PINGPONG,Ping-Pong Master,Ping-Pong Ustası
+BASARIM_PINGPONG_ACIKLAMA,Defeat the Ping-Pong boss,Ping-Pong boss'unu yen
+BASARIM_GIRDAP,Dizzy,Başım Döndü
+BASARIM_GIRDAP_ACIKLAMA,Defeat the Whirlpool boss,Girdap boss'unu yen
+BASARIM_ALDATMACA,Not Fooled,Aldanmaz
+BASARIM_ALDATMACA_ACIKLAMA,Defeat the Feint boss,Aldatmaca boss'unu yen
+BASARIM_KISKAC,Squeeze Harder,Sıkıysa Sık
+BASARIM_KISKAC_ACIKLAMA,Defeat the Pincer boss,Kıskaç boss'unu yen
+BASARIM_KUSATMA,Bring the Army,İsterse Ordu Gelsin
+BASARIM_KUSATMA_ACIKLAMA,Defeat the Siege boss,Kuşatma boss'unu yen
+BASARIM_PATRON,Who's the Boss?,Kimmiş Patron?
+BASARIM_PATRON_ACIKLAMA,Defeat all seven bosses,Yedi boss'un hepsini yen
+GOREV_SKOR_1,Sharpening Reflexes,Gelişen Refleksler
+GOREV_SKOR_1_ACIKLAMA,Score 250 in one game,Tek oyunda 250 puan yap
+GOREV_SKOR_2,Don't Blink,Gözünü Kırpma
+GOREV_SKOR_2_ACIKLAMA,Score 500 in one game,Tek oyunda 500 puan yap
+GOREV_SKOR_3,Hacker,Hacker
+GOREV_SKOR_3_ACIKLAMA,Score 1000 in one game,Tek oyunda 1000 puan yap
+GOREV_SKOR_4,Touch Grass,Çimlere Dokun
+GOREV_SKOR_4_ACIKLAMA,Score 2000 in one game,Tek oyunda 2000 puan yap
+GOREV_KALKAN_1,Crack!,Çıt!
+GOREV_KALKAN_1_ACIKLAMA,Break the full shield 20 times,Tam kalkanı toplam 20 kez kır
+GOREV_KALKAN_2,Battered,Kırık Dökük
+GOREV_KALKAN_2_ACIKLAMA,Break the full shield 100 times,Tam kalkanı toplam 100 kez kır
+GOREV_KALKAN_3,Demolition Crew,Yıkım Ekibi
+GOREV_KALKAN_3_ACIKLAMA,Break the full shield 200 times,Tam kalkanı toplam 200 kez kır
+GOREV_KALKAN_4,Shield Graveyard,Kalkan Mezarlığı
+GOREV_KALKAN_4_ACIKLAMA,Break the full shield 500 times,Tam kalkanı toplam 500 kez kır
+GOREV_MAVI_1,First Loot,İlk Ganimet
+GOREV_MAVI_1_ACIKLAMA,Collect 10 blue arrows,Toplam 10 mavi ok topla
+GOREV_MAVI_2,Worth Saving,Biriktirmeye Değer
+GOREV_MAVI_2_ACIKLAMA,Collect 25 blue arrows,Toplam 25 mavi ok topla
+GOREV_MAVI_3,Blue Treasure,Mavi Hazine
+GOREV_MAVI_3_ACIKLAMA,Collect 50 blue arrows,Toplam 50 mavi ok topla
+GOREV_MAVI_4,MORE!,DAHA FAZLA!
+GOREV_MAVI_4_ACIKLAMA,Collect 100 blue arrows,Toplam 100 mavi ok topla
+GOREV_KISKAC_1,Squeezed,Sıkıştım
+GOREV_KISKAC_1_ACIKLAMA,Die 5 times to the Pincer,Kıskaç'ta 5 kez öl
+GOREV_KISKAC_2,Can't Breathe,Nefes Alamıyorum
+GOREV_KISKAC_2_ACIKLAMA,Die 20 times to the Pincer,Kıskaç'ta 20 kez öl
+GOREV_KISKAC_3,Vise Regular,Mengene Müdavimi
+GOREV_KISKAC_3_ACIKLAMA,Die 50 times to the Pincer,Kıskaç'ta 50 kez öl
+GOREV_KISKAC_4,Checkmate,Şah Mat
+GOREV_KISKAC_4_ACIKLAMA,Die 100 times to the Pincer,Kıskaç'ta 100 kez öl
+GOREV_KUSATMA_1,Surrounded,Kuşatıldım
+GOREV_KUSATMA_1_ACIKLAMA,Die 5 times to the Siege,Kuşatma'da 5 kez öl
+GOREV_KUSATMA_2,No Escape,Kaçış Yok
+GOREV_KUSATMA_2_ACIKLAMA,Die 20 times to the Siege,Kuşatma'da 20 kez öl
+GOREV_KUSATMA_3,White Flag,Beyaz Bayrak
+GOREV_KUSATMA_3_ACIKLAMA,Die 50 times to the Siege,Kuşatma'da 50 kez öl
+GOREV_KUSATMA_4,SURROUNDED,KUŞATILDIM
+GOREV_KUSATMA_4_ACIKLAMA,Die 100 times to the Siege,Kuşatma'da 100 kez öl
+GOREV_ILK_OK,Unlucky,Talihsiz
+GOREV_ILK_OK_ACIKLAMA,Die to the very first arrow,İlk okta öl
+GOREVLER,Quests,Görevler
+BASARIMLAR,Achievements,Başarımlar
+GOREVLER_SEKME,Quests,Görevler
+TOPLA,Claim,Topla
+GIZLI_GOREV,Secret quest,Gizli görev
+EN_IYI_SEVIYE,best: level %d,en iyi: %d. seviye
+GOREV_TAMAM,Quest complete,Görev tamamlandı
+ODUL_SKIN,special shield,özel kalkan
+BU_OYUNDA,This run,Bu oyunda
+TUM_GOREVLER,All quests,Tüm görevler
+GOREV_HEPSI_BITTI,All quests done!,Tüm görevler bitti!
+SIRADAKI,Next,Sıradaki
+SIRADAKI_GOREV,Next quest,Sıradaki görev
+KALAN,%d to go,%d kaldı
+BASARIM_ACILDI,Achievement unlocked,Başarım açıldı
+SKIN_GOREV_KILIDI,Unlocked by Who's the Boss?,Kimmiş Patron? başarımıyla açılır
+KALKAN_PATRON,Boss,Patron

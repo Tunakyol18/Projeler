@@ -7,7 +7,7 @@ class_name CekirdekCizim
 const VARSAYILAN: String = "kristal"
 const SIRA: Array[String] = ["kristal", "kalp", "alev", "reaktor", "nova", "hilal"]
 const FIYATLAR: Dictionary = {
-	"kristal": 0, "kalp": 5, "alev": 5, "reaktor": 6, "nova": 8, "hilal": 8,
+	"kristal": 0, "kalp": 35, "alev": 35, "reaktor": 45, "nova": 60, "hilal": 60,
 }
 const NABIZ_HIZLARI: Array[float] = [0.9, 1.25, 1.65, 2.15]  # Hız kademesi 1..4 için nabız frekansı.
 

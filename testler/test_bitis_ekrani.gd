@@ -315,3 +315,44 @@ func test_bolum_zafer_yeni_rekor_ve_mavi_gizli() -> void:
 	dogrula(e.tekrar_butonu.text == TranslationServer.translate("YENIDEN"),
 		"zaferde ana buton YENIDEN olmalı")
 	e.free()
+
+
+# --- Görevler (PLAN.md §41) ---
+
+# Skorun altında bitmeye en yakın görev: ad, ilerleme çubuğu, kalan ve ödül.
+func test_siradaki_gorev_satiri() -> void:
+	var e := _kur()
+	Kayit.gorev_sayaclari = {"skor_tek": 412}
+	e.goster(412, 500, false, {"siradaki_gorev": "GOREV_SKOR_2"})
+	dogrula(e.siradaki_kutu.visible, "sıradaki görev satırı görünmeli")
+	dogrula(e.siradaki_etiket.text.contains(tr("GOREV_SKOR_2")),
+		"satır görev adını yazmalı, '%s'" % e.siradaki_etiket.text)
+	dogrula(e.siradaki_kalan.text == tr("KALAN") % 88, "88 kaldı yazmalı, '%s'" % e.siradaki_kalan.text)
+	dogrula(e.siradaki_rozet.metin() == "+4" and e.siradaki_rozet.ikonlu(),
+		"ödül +4 ve mavi ok ikonlu olmalı, '%s'" % e.siradaki_rozet.metin())
+	dogrula(e.siradaki_aciklama.text == tr(Gorevler.ceviri_aciklama("GOREV_SKOR_2")), "kart açıklamayı yazmalı")
+	dogrula(e.siradaki_cubuk.kademe_sayisi == 4 and e.siradaki_cubuk.biten == 1,
+		"çubuk 4 kademeli, 2. kademede olmalı (%d, %d)" % [e.siradaki_cubuk.kademe_sayisi, e.siradaki_cubuk.biten])
+	dogrula(absf(e.siradaki_cubuk.oran - 0.824) < 0.001, "çubuk 412/500 dolu olmalı, %.3f" % e.siradaki_cubuk.oran)
+	e.goster(412, 500, false, {})
+	dogrula(not e.siradaki_kutu.visible, "görev yoksa satır gizli olmalı")
+	e.free()
+	Kayit.gorev_sayaclari.clear()
+
+
+# Bölüm zaferinde açılan başarımlar; iki başarım iki satır.
+func test_basarim_acildi_satiri() -> void:
+	var e := _kur()
+	var tek: Array[String] = ["BASARIM_PINGPONG"]
+	e.bolum_goster("Ping-Pong", 8, 8, true, 0, 0, tek)
+	dogrula(e.basarim_etiket.visible, "başarım satırı görünmeli")
+	dogrula(e.basarim_etiket.text.contains(tr("BASARIM_PINGPONG")),
+		"başarım adı yazılmalı, '%s'" % e.basarim_etiket.text)
+	dogrula(e.basarim_etiket.text.contains(tr("BASARIM_ACILDI")), "BAŞARIM_ACILDI ile başlamalı")
+	var iki: Array[String] = ["BASARIM_PINGPONG", "BASARIM_PATRON"]
+	e.bolum_goster("Ping-Pong", 8, 8, true, 0, 0, iki)
+	dogrula(e.basarim_etiket.text.count("\n") == 1, "iki başarım iki satır olmalı: '%s'" % e.basarim_etiket.text)
+	var bos: Array[String] = []
+	e.bolum_goster("Ping-Pong", 8, 8, false, 0, 0, bos)
+	dogrula(not e.basarim_etiket.visible, "başarım yoksa satır gizli olmalı")
+	e.free()

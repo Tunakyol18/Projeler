@@ -20,6 +20,7 @@ const BAM_FLAS_SURESI: float = 0.24
 const BAM_PARCACIK_SAYISI: int = 18
 const DAMLA_SAYISI: int = 5
 const DAMLA_DONGU: float = 1.35
+const KART_EN := 0.80  # Görev kartının en çok eni (kısa kenar oranı).
 
 @onready var ust_kutu: VBoxContainer = $UstKutu
 @onready var baslik: Label = $UstKutu/Baslik
@@ -41,6 +42,16 @@ var _mavi_ok_stok: int = 0
 var _aglayan_rekor: bool = false
 var mavi_devam_butonu: Button
 var _alt_satir: HBoxContainer
+# Görev satırı (PLAN.md §41): "Sıradaki: <ad>", ilerleme çubuğu, "N kaldı", "+ödül".
+var siradaki_kutu: PanelContainer     # Görev kartı.
+var siradaki_baslik: Label            # "Sıradaki görev" küçük üst yazı.
+var siradaki_etiket: Label            # Kademenin adı.
+var siradaki_aciklama: Label
+var siradaki_alt: HBoxContainer
+var siradaki_cubuk: IlerlemeCubugu
+var siradaki_kalan: Label
+var siradaki_rozet: OdulRozeti
+var basarim_etiket: Label  # Bölüm zaferinde yeni açılan başarımlar.
 var _dugme_yazi_boyu: int = 20
 var _eski_rekor: int = 0
 var _ekran: Vector2 = Vector2(1280.0, 800.0)
@@ -137,6 +148,7 @@ func _ready() -> void:
 	butonlar.add_child(_alt_satir)
 	tekrar_butonu.pressed.connect(_ana_buton_basildi)
 	menu_butonu.pressed.connect(menu_istendi.emit)
+	_gorev_satirlarini_kur()
 	ust_kutu.sort_children.connect(queue_redraw)
 	visible = false
 	set_process(false)
@@ -158,8 +170,133 @@ func guvenli_alan_uygula(_sol: float, _ust: float, sag: float, alt: float) -> vo
 		queue_redraw()
 
 
+# Görev kartı kodla kurulur (PLAN.md §41): skorun altında bu oyunda ilerleyebilecek görevlerden
+# rastgele biri; üstte "Sıradaki görev" + kademe adı ve sağda ödül (mavi ok), altında açıklama ve
+# kademeli çubuk + kalan. Bölüm zaferinde "Başarım açıldı" satırı.
+func _gorev_satirlarini_kur() -> void:
+	siradaki_kutu = PanelContainer.new()
+	siradaki_kutu.name = "SiradakiGorev"
+	siradaki_kutu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	siradaki_kutu.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	siradaki_kutu.visible = false
+	ust_kutu.add_child(siradaki_kutu)
+	ust_kutu.move_child(siradaki_kutu, skor_satiri.get_index() + 1)
+
+	var ic := VBoxContainer.new()
+	ic.name = "Ic"
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	siradaki_kutu.add_child(ic)
+	var ust := HBoxContainer.new()
+	ust.name = "Ust"
+	ust.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ic.add_child(ust)
+	var adlar := VBoxContainer.new()
+	adlar.name = "Adlar"
+	adlar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	adlar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	adlar.add_theme_constant_override("separation", 0)
+	ust.add_child(adlar)
+	siradaki_baslik = Label.new()
+	siradaki_baslik.name = "Baslik"
+	siradaki_baslik.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	adlar.add_child(siradaki_baslik)
+	siradaki_etiket = Label.new()
+	siradaki_etiket.name = "Etiket"
+	siradaki_etiket.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	adlar.add_child(siradaki_etiket)
+	siradaki_rozet = OdulRozeti.new()
+	siradaki_rozet.name = "Rozet"
+	siradaki_rozet.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ust.add_child(siradaki_rozet)
+
+	siradaki_aciklama = Label.new()
+	siradaki_aciklama.name = "Aciklama"
+	siradaki_aciklama.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	siradaki_aciklama.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ic.add_child(siradaki_aciklama)
+
+	siradaki_alt = HBoxContainer.new()
+	siradaki_alt.name = "Alt"
+	siradaki_alt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ic.add_child(siradaki_alt)
+	siradaki_cubuk = IlerlemeCubugu.new()
+	siradaki_cubuk.name = "Cubuk"
+	siradaki_cubuk.custom_minimum_size = Vector2(0.0, 6.0)
+	siradaki_cubuk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	siradaki_cubuk.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	siradaki_alt.add_child(siradaki_cubuk)
+	siradaki_kalan = Label.new()
+	siradaki_kalan.name = "Kalan"
+	siradaki_kalan.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	siradaki_alt.add_child(siradaki_kalan)
+
+	basarim_etiket = Label.new()
+	basarim_etiket.name = "BasarimAcildi"
+	basarim_etiket.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	basarim_etiket.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	basarim_etiket.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	basarim_etiket.visible = false
+	ust_kutu.add_child(basarim_etiket)
+
+
+# Verilen görevi kartta gösterir; boş id kartı gizler.
+func _siradaki_gorevi_goster(id: String) -> void:
+	var tanim := Gorevler.bul(id)
+	if id.is_empty() or tanim.is_empty():
+		siradaki_kutu.visible = false
+		return
+	var simdiki: int = Gorevler.ilerleme(id, Kayit.gorev_sayaclari)
+	var hedef: int = maxi(int(tanim["hedef"]), 1)
+	var kademeler: Array[String] = Gorevler.grup_kademeleri(String(tanim["sayac"]))
+	siradaki_baslik.text = tr("SIRADAKI_GOREV")
+	siradaki_etiket.text = tr(Gorevler.ceviri_ad(id))
+	siradaki_aciklama.text = tr(Gorevler.ceviri_aciklama(id))
+	siradaki_cubuk.oran = float(simdiki) / float(hedef)
+	siradaki_cubuk.kademe_sayisi = maxi(kademeler.size(), 1)
+	siradaki_cubuk.biten = maxi(kademeler.find(id), 0)
+	siradaki_kalan.text = tr("KALAN") % maxi(hedef - simdiki, 0)
+	siradaki_rozet.ayarla(tanim)
+	siradaki_kutu.visible = true
+
+
+# Kart: üst kutunun enini aşmaz, kısa kenara göre en çok KART_EN; köşeli, kenarlı yarı saydam zemin.
+func _siradaki_kart_yerlesimi(ust_en: float, s: float) -> void:
+	var en: float = minf(ust_en, s * KART_EN)
+	var kutu := StyleBoxFlat.new()
+	var zemin := Tema.renk("arka_plan_ic")
+	zemin.a = 0.72
+	kutu.bg_color = zemin
+	var kenar := Tema.renk("dugme")
+	kenar.a = 0.55
+	kutu.border_color = kenar
+	kutu.set_border_width_all(maxi(1, roundi(s * 0.0025)))
+	kutu.set_corner_radius_all(maxi(6, roundi(s * 0.022)))
+	kutu.anti_aliasing = true
+	kutu.content_margin_left = s * 0.024
+	kutu.content_margin_right = s * 0.024
+	kutu.content_margin_top = s * 0.012
+	kutu.content_margin_bottom = s * 0.014
+	siradaki_kutu.add_theme_stylebox_override("panel", kutu)
+	siradaki_kutu.custom_minimum_size = Vector2(en, 0.0)
+	var ic_en: float = maxf(en - s * 0.048, 0.0)
+	siradaki_aciklama.custom_minimum_size = Vector2(ic_en, 0.0)
+	siradaki_kutu.get_node("Ic").add_theme_constant_override("separation", int(s * 0.005))
+	siradaki_kutu.get_node("Ic/Ust").add_theme_constant_override("separation", int(s * 0.020))
+	siradaki_alt.add_theme_constant_override("separation", int(s * 0.014))
+	siradaki_cubuk.custom_minimum_size = Vector2(0.0, maxf(s * 0.010, 4.0))
+
+
+# Bölüm zaferinde yeni açılan başarımlar: her biri ayrı satırda (Patron da açıldıysa iki satır).
+func _basarimlari_goster(basarimlar: Array[String]) -> void:
+	var metinler: Array[String] = []
+	for id: String in basarimlar:
+		metinler.append("%s: %s" % [tr("BASARIM_ACILDI"), tr(Gorevler.ceviri_ad(id))])
+	basarim_etiket.text = "\n".join(metinler)
+	basarim_etiket.visible = not metinler.is_empty()
+
+
 # secenekler: { "tur": String, "eski_rekor": int, "soz_metni": String,
-#               "ucretsiz_devam": bool, "aglayan_rekor": bool }
+#               "ucretsiz_devam": bool, "aglayan_rekor": bool, "siradaki_gorev": String }
 # 3 parametreli eski çağrılarla tam geriye dönük uyumlu.
 func goster(skor: int, en_yuksek: int, yeni_mi: bool, secenekler: Dictionary = {}) -> void:
 	_animasyonlari_durdur()
@@ -197,6 +334,8 @@ func goster(skor: int, en_yuksek: int, yeni_mi: bool, secenekler: Dictionary = {
 
 	soz.text = soz_metni
 	soz.visible = not soz_metni.is_empty()
+	_siradaki_gorevi_goster(String(secenekler.get("siradaki_gorev", "")))
+	basarim_etiket.visible = false
 	tekrar_butonu.text = tr("DEVAM") if _ucretsiz_devam else tr("YENIDEN")
 	menu_butonu.text = tr("ANA_MENU")
 	var ekran: Vector2 = get_viewport_rect().size if is_inside_tree() else _ekran
@@ -205,9 +344,10 @@ func goster(skor: int, en_yuksek: int, yeni_mi: bool, secenekler: Dictionary = {
 
 
 # Bölüm sonu: seviye 0 tabanlı; seviye == seviye_sayisi() boss demek. zafer true ise bölüm
-# tamamlandı; devam_maliyet yalnızca kaybedişte mavi devam düğmesini açar.
+# tamamlandı; devam_maliyet yalnızca kaybedişte mavi devam düğmesini açar. basarimlar doluysa
+# açılan başarımlar yazılır (PLAN.md §41).
 func bolum_goster(saldiri_metni: String, seviye: int, seviye_sayisi: int, zafer: bool,
-		devam_maliyet: int, mavi_ok_stok: int) -> void:
+		devam_maliyet: int, mavi_ok_stok: int, basarimlar: Array[String] = []) -> void:
 	_animasyonlari_durdur()
 	_bolum_modu = true
 	_tur = "tamam" if zafer else "normal"
@@ -232,6 +372,8 @@ func bolum_goster(saldiri_metni: String, seviye: int, seviye_sayisi: int, zafer:
 	yeni_rekor.visible = zafer
 	soz.text = ""
 	soz.visible = false
+	siradaki_kutu.visible = false
+	_basarimlari_goster(basarimlar)
 	tekrar_butonu.text = tr("YENIDEN") if zafer else tr("BASTAN_BASLA")
 	menu_butonu.text = tr("BOLUMLER")
 	var ekran: Vector2 = get_viewport_rect().size if is_inside_tree() else _ekran
@@ -265,6 +407,8 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	# harf harf kırılıp üst kutuyu patlatmasın diye genişlik önceden verilir.
 	soz.custom_minimum_size = Vector2(ust.size.x, 0.0)
 	soz.size = Vector2(ust.size.x, 0.0)
+	_siradaki_kart_yerlesimi(ust.size.x, s)
+	basarim_etiket.custom_minimum_size = Vector2(ust.size.x, 0.0)
 	rekor.custom_minimum_size = Vector2(ust.size.x, 0.0) if _bolum_modu else Vector2.ZERO
 	if _bolum_modu:
 		rekor.size = Vector2(ust.size.x, 0.0)
@@ -549,6 +693,14 @@ func _ust_yazi_stillerini_uygula(baslik_boy: int, skor_boy: int, kucuk_boy: int,
 	_neon_etiket(rekor, null, kucuk_boy, rekor_c)
 	_neon_etiket(yeni_rekor, ArayuzStil.BASLIK_FONTU, kucuk_boy, durum_c)
 	_neon_etiket(soz, null, soz_boy, yazi_c)
+	var kart_kucuk: int = maxi(int(float(kucuk_boy) * 0.66), 8)
+	_neon_etiket(siradaki_baslik, null, kart_kucuk, rekor_c)
+	_neon_etiket(siradaki_etiket, ArayuzStil.BASLIK_FONTU, maxi(int(float(kucuk_boy) * 0.88), 10), yazi_c)
+	_neon_etiket(siradaki_aciklama, null, kart_kucuk, yazi_c)
+	siradaki_aciklama.modulate.a = 0.78
+	_neon_etiket(siradaki_kalan, null, kart_kucuk, rekor_c)
+	siradaki_rozet.yazi_boy = maxi(int(float(kucuk_boy) * 0.9), 10)
+	_neon_etiket(basarim_etiket, null, kucuk_boy, durum_c)
 	if _soz_tween == null or not _soz_tween.is_running():
 		soz.modulate = Color(1.0, 1.0, 1.0, 0.92)
 

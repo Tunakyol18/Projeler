@@ -32,8 +32,7 @@ const ISKELET := [
 const BOSS_HIZ := 160.0
 const BOSS_NEFES := 0.9
 const BOSS_ASIRI := [0.5, 0.8, 1.0]  # Aşama başına.
-const DEVAM_BEDELLERI := [1, 1, 1, 2, 2, 2, 3, 3, 4]
-const ZAFER_ODULU := 5
+const DEVAM_BEDELLERI := [1, 1, 1, 2, 2, 2, 3, 3, 4]  # Kullanıcı: bölümler zaten zor, bedeller düşük kalsın.
 
 static var _onbellek := {}
 
@@ -54,7 +53,7 @@ static func varsayilan_tablo(ad: String) -> Dictionary:
 			"hiz": hiz, "asiri": 0.0, "saldiri_sayisi": 2, "serbest": 0.0, "saldiri": {},
 			"hak": bool(tanim.get("cifte_kalkan", false)),
 		})
-	return {"seviyeler": seviyeler, "boss": {}, "devam_bedelleri": [1, 1, 2, 2], "zafer_odulu": 0}
+	return {"seviyeler": seviyeler, "boss": {}, "devam_bedelleri": [1, 1, 2, 2]}
 
 
 static func seviye_sayisi(ad: String) -> int:
@@ -96,7 +95,6 @@ static func _kur(ad: String, seviyeler: Array, boss_dalgalari: Array) -> Diction
 		"seviyeler": satirlar,
 		"boss": {"hiz": BOSS_HIZ, "nefes": BOSS_NEFES, "asamalar": asamalar},
 		"devam_bedelleri": DEVAM_BEDELLERI.duplicate(),
-		"zafer_odulu": ZAFER_ODULU,
 	}
 
 

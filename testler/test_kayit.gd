@@ -523,3 +523,179 @@ func test_bolum_ilerleme_kaydedilip_yuklenir() -> void:
 	dogrula(not yeni.boss_yenildi_mi("GIRDAP"), "başka saldırının boss'u yenilmemiş olmalı")
 	yeni.free()
 	_dosyayi_sil()
+
+
+# --- Görevler ve başarımlar (PLAN.md §41) ---
+
+const BOSS_ADLARI := ["YAGMUR", "FIRTINA", "PINGPONG", "GIRDAP", "ALDATMACA", "KISKAC", "KUSATMA"]
+
+
+func test_sayac_ekle_yeni_bitenleri_doner() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	if not kayit.has_method("sayac_ekle"):
+		dogrula(false, "Kayit.sayac_ekle() yok")
+		kayit.free()
+		_dosyayi_sil()
+		return
+	kayit.gorev_sayaclari = {"tam_kalkan": 19}
+	var yeni: Array[String] = kayit.sayac_ekle("tam_kalkan")
+	var beklenen: Array[String] = ["GOREV_KALKAN_1"]
+	dogrula(yeni == beklenen, "20. tam kalkan GOREV_KALKAN_1'i bitirmeli, %s" % [yeni])
+	dogrula(kayit.sayac("tam_kalkan") == 20, "sayaç 20 olmalı, %d" % kayit.sayac("tam_kalkan"))
+	dogrula(kayit.sayac_ekle("tam_kalkan").is_empty(), "bitmiş görev yeniden dönmemeli")
+	dogrula(kayit.sayac("tam_kalkan") == 21, "sayaç 21'e çıkmalı, %d" % kayit.sayac("tam_kalkan"))
+	dogrula(kayit.sayac_en_az("tam_kalkan", 5).is_empty(), "düşük değer sayacı geri almamalı")
+	dogrula(kayit.sayac("tam_kalkan") == 21, "en_az düşük değerde sayacı değiştirmemeli")
+	kayit.free()
+	_dosyayi_sil()
+
+
+func test_gorev_topla_bir_kez() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	if not kayit.has_method("gorev_topla"):
+		dogrula(false, "Kayit.gorev_topla() yok")
+		kayit.free()
+		_dosyayi_sil()
+		return
+	kayit.gorev_sayaclari = {"skor_tek": 500}
+	kayit.mavi_ok = 0
+	dogrula(kayit.gorev_toplanabilir("GOREV_SKOR_2"), "500 puanda GOREV_SKOR_2 toplanabilir olmalı")
+	dogrula(kayit.gorev_topla("GOREV_SKOR_2"), "toplama true dönmeli")
+	dogrula(kayit.mavi_ok == 4, "4 mavi ok eklenmeli, %d geldi" % kayit.mavi_ok)
+	dogrula(not kayit.gorev_topla("GOREV_SKOR_2"), "aynı görev ikinci kez toplanamamalı")
+	dogrula(kayit.mavi_ok == 4, "ikinci toplama bakiyeyi değiştirmemeli, %d" % kayit.mavi_ok)
+	dogrula(not kayit.gorev_toplanabilir("GOREV_SKOR_3"), "bitmemiş görev toplanabilir olmamalı")
+	dogrula(kayit.toplanacak_var(), "GOREV_SKOR_1 hâlâ toplanabilir olmalı")
+	kayit.gorev_topla("GOREV_SKOR_1")
+	dogrula(not kayit.toplanacak_var(), "toplanacak kalmayınca false dönmeli")
+	kayit.free()
+	_dosyayi_sil()
+
+
+func test_patron_toplaninca_kalkan_acilir() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	if not kayit.has_method("gorev_topla"):
+		dogrula(false, "Kayit.gorev_topla() yok")
+		kayit.free()
+		_dosyayi_sil()
+		return
+	for ad: String in BOSS_ADLARI:
+		kayit.sayac_en_az("boss_" + ad, 1)
+	dogrula(kayit.sayac("boss_hepsi") == 7, "yedi boss boss_hepsi'ni 7 yapmalı, %d" % kayit.sayac("boss_hepsi"))
+	dogrula(Gorevler.tamam_mi("BASARIM_PATRON", kayit.gorev_sayaclari), "yedi boss'ta Kimmiş Patron tamam olmalı")
+	dogrula(not kayit.skin_acik("kalkan", "patron"), "patron kalkanı toplanmadan açık olmamalı")
+	kayit.kalkan_skin_sec("patron")
+	dogrula(kayit.kalkan_skin != "patron", "toplanmadan patron kalkanı seçilememeli")
+	dogrula(kayit.gorev_topla("BASARIM_PATRON"), "Kimmiş Patron toplanabilmeli")
+	dogrula("patron" in kayit.acik_kalkanlar, "toplanınca patron kalkanı açık olmalı")
+	kayit.free()
+	_dosyayi_sil()
+
+
+func test_eski_kayit_geriye_donuk() -> void:
+	_dosyayi_sil()
+	var dosya := ConfigFile.new()
+	dosya.set_value("oyun", "rekor", 1200)
+	dosya.set_value("bolumler", "ilerleme", {"PINGPONG": {"seviye": 3, "boss": true}})
+	dosya.save(TEST_YOLU)
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	if not kayit.has_method("sayac"):
+		dogrula(false, "Kayit.sayac() yok")
+		kayit.free()
+		_dosyayi_sil()
+		return
+	kayit.yukle()
+	dogrula(kayit.sayac("skor_tek") == 1200, "rekor skor_tek sayacına geçmeli, %d" % kayit.sayac("skor_tek"))
+	dogrula(Gorevler.tamam_mi("GOREV_SKOR_3", kayit.gorev_sayaclari), "1200 rekorla GOREV_SKOR_3 tamam olmalı")
+	dogrula(not Gorevler.tamam_mi("GOREV_SKOR_4", kayit.gorev_sayaclari), "1200 rekorla GOREV_SKOR_4 bitmemeli")
+	dogrula(Gorevler.tamam_mi("BASARIM_PINGPONG", kayit.gorev_sayaclari), "yenilmiş boss başarımı tamam sayılmalı")
+	dogrula(not Gorevler.tamam_mi("BASARIM_PATRON", kayit.gorev_sayaclari), "tek boss Kimmiş Patron'u bitirmemeli")
+	dogrula(not kayit.toplanan_gorevler.has("GOREV_SKOR_3"), "geriye dönük tamamlanan toplanmamış olmalı")
+	dogrula(kayit.gorev_toplanabilir("GOREV_SKOR_3"), "geriye dönük tamamlanan toplanabilmeli")
+	kayit.free()
+	_dosyayi_sil()
+
+
+func test_gorevler_kaydet_yukle() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	if not kayit.has_method("gorev_topla"):
+		dogrula(false, "Kayit.gorev_topla() yok")
+		kayit.free()
+		_dosyayi_sil()
+		return
+	kayit.gorev_sayaclari = {"tam_kalkan": 120, "mavi_ok": 3, "boss_PINGPONG": 1, "boss_hepsi": 1}
+	kayit.mavi_ok = 10
+	kayit.gorev_topla("GOREV_KALKAN_2")
+	kayit.kaydet()
+	var toplanan: Array[String] = kayit.toplanan_gorevler.duplicate()
+	kayit.free()
+
+	var yeni = _yeni_kayit()
+	yeni.yukle()
+	dogrula(yeni.sayac("tam_kalkan") == 120, "sayaç kalıcı olmalı, %d" % yeni.sayac("tam_kalkan"))
+	dogrula(yeni.sayac("mavi_ok") == 3, "mavi ok sayacı kalıcı olmalı, %d" % yeni.sayac("mavi_ok"))
+	dogrula(yeni.toplanan_gorevler == toplanan, "toplananlar kalıcı olmalı, %s" % [yeni.toplanan_gorevler])
+	dogrula(yeni.mavi_ok == 16, "toplanan ödül de kalıcı olmalı (10+6=16), %d" % yeni.mavi_ok)
+	dogrula(not yeni.gorev_toplanabilir("GOREV_KALKAN_2"), "toplanmış görev yeniden toplanabilir olmamalı")
+
+	var bozuk := ConfigFile.new()
+	bozuk.set_value("gorevler", "sayaclar", 5)
+	bozuk.set_value("gorevler", "toplanan", "YOK")
+	bozuk.save(TEST_YOLU)
+	yeni.yukle()
+	dogrula(yeni.gorev_sayaclari.is_empty() or yeni.sayac("skor_tek") == 0, "bozuk sayaçlar yok sayılmalı")
+	dogrula(yeni.toplanan_gorevler.is_empty(), "bozuk toplanan listesi yok sayılmalı")
+	yeni.free()
+	_dosyayi_sil()
+
+
+# Ekonomi (PLAN.md §41): yeni fiyatlar ve yalnızca başarımla açılan "patron" kalkanı.
+func test_fiyatlar_ve_patron_skini() -> void:
+	dogrula(CekirdekCizim.fiyat("nova") == 60, "çekirdek nova 60 olmalı, %d" % CekirdekCizim.fiyat("nova"))
+	dogrula(CekirdekCizim.fiyat("kalp") == 35, "çekirdek kalp 35 olmalı, %d" % CekirdekCizim.fiyat("kalp"))
+	dogrula(CekirdekCizim.fiyat("reaktor") == 45, "çekirdek reaktör 45 olmalı, %d" % CekirdekCizim.fiyat("reaktor"))
+	dogrula(KalkanCizim.fiyat("alev") == 30, "kalkan alev 30 olmalı, %d" % KalkanCizim.fiyat("alev"))
+	dogrula(KalkanCizim.fiyat("hilal") == 50, "kalkan hilal 50 olmalı, %d" % KalkanCizim.fiyat("hilal"))
+	dogrula(OkCizim.fiyat("glitch") == 40, "ok glitch 40 olmalı, %d" % OkCizim.fiyat("glitch"))
+	dogrula(OkCizim.fiyat("alev") == 25, "ok alev 25 olmalı, %d" % OkCizim.fiyat("alev"))
+	dogrula(OkCizim.fiyat("diken") == 30, "ok diken 30 olmalı, %d" % OkCizim.fiyat("diken"))
+	dogrula("patron" in KalkanCizim.SIRA, "patron kalkanı SIRA'da olmalı")
+	dogrula(KalkanCizim.fiyat("patron") < 0, "patron kalkanı satılmaz (fiyat negatif), %d" % KalkanCizim.fiyat("patron"))
+
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	if not kayit.has_method("gorev_topla"):
+		dogrula(false, "Kayit.gorev_topla() yok")
+		kayit.free()
+		_dosyayi_sil()
+		return
+	kayit.mavi_ok = 500
+	var once: Array[String] = kayit.acik_kalkanlar.duplicate()
+	dogrula(not kayit.skin_satin_al("kalkan", "patron", -1), "patron kalkanı satın alınamamalı")
+	dogrula(kayit.acik_kalkanlar == once, "satın alma denemesi açık listeyi değiştirmemeli")
+	dogrula(kayit.mavi_ok == 500, "satın alma denemesi mavi ok harcamamalı, %d" % kayit.mavi_ok)
+	dogrula(not kayit.skin_acik("kalkan", "patron"), "patron kalkanı başarımsız açık olmamalı")
+	for ad: String in BOSS_ADLARI:
+		kayit.sayac_en_az("boss_" + ad, 1)
+	dogrula(kayit.gorev_topla("BASARIM_PATRON"), "Kimmiş Patron toplanabilmeli")
+	dogrula(kayit.skin_acik("kalkan", "patron"), "toplanınca patron kalkanı açık olmalı")
+	kayit.kalkan_skin_sec("patron")
+	dogrula(kayit.kalkan_skin == "patron", "açıldıktan sonra patron kalkanı seçilebilmeli, %s" % kayit.kalkan_skin)
+	kayit.free()
+	_dosyayi_sil()

@@ -9,12 +9,14 @@ signal oyna_istendi
 signal bolumler_istendi
 signal magaza_istendi
 signal ayarlar_istendi
+signal gorevler_istendi
 
 const SUTUN_OPAKLIK := 0.86
 const SUTUN_CIZGI := 2
 const DIKEY_OLCU := 0.6   # Dikeyde genel ölçü tabanı / kısa kenar.
 const KOSE_EN := 0.64     # Dikeyde orta alt buton eni / kısa kenar.
-const KOSE_BOY := 0.125   # Dikeyde Bölümler/Mağaza boyu / kısa kenar.
+const KOSE_BOY := 0.105   # Dikeyde Bölümler/Mağaza/Görevler boyu / kısa kenar.
+const DIKEY_ARENA_TABANI := 0.5  # Dikeyde düğme bloğu en fazla arena merkezinin bu kadar yarıçap altına çıkar.
 const OYNA_BOY_DIKEY := 0.14  # Dikeyde Oyna butonu boyu / kısa kenar (eni KOSE_EN).
 const AYAR_TUS := 0.11    # Ayarlar ikon tuşu kenarı / kısa kenar.
 const SUTUN_DOLULUK := 0.92  # Yatay sütun içeriği ekran yüksekliğinin en çok bu kadarını kaplar.
@@ -33,6 +35,8 @@ const SUTUN_DOLULUK := 0.92  # Yatay sütun içeriği ekran yüksekliğinin en �
 var rekor_baslik: Label
 var mavi_rozet: Control
 var magaza_butonu: Button
+var gorevler_butonu: Button
+var gorev_noktasi: Control  # Toplanacak ödül varsa düğmenin sağında pembe nokta (PLAN.md §41).
 var _dikey_alt_satir: HBoxContainer
 
 var _en_yuksek: int = 0
@@ -71,6 +75,17 @@ func _ready() -> void:
 	magaza_butonu.focus_mode = Control.FOCUS_NONE
 	magaza_butonu.pressed.connect(magaza_istendi.emit)
 	icerik.add_child(magaza_butonu)
+	gorevler_butonu = Button.new()
+	gorevler_butonu.name = "GorevlerButonu"
+	gorevler_butonu.focus_mode = Control.FOCUS_NONE
+	gorevler_butonu.pressed.connect(gorevler_istendi.emit)
+	icerik.add_child(gorevler_butonu)
+	gorev_noktasi = Control.new()
+	gorev_noktasi.name = "GorevNoktasi"
+	gorev_noktasi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gorev_noktasi.visible = false
+	gorev_noktasi.draw.connect(_gorev_noktasi_ciz)
+	gorevler_butonu.add_child(gorev_noktasi)
 	_dikey_alt_satir = HBoxContainer.new()
 	_dikey_alt_satir.name = "AltSatir"
 	_dikey_alt_satir.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -97,6 +112,7 @@ func goster(en_yuksek: int, mavi_ok_sayisi: int = 0, mavi_rozet_goster: bool = f
 	queue_redraw()
 	if mavi_rozet != null:
 		mavi_rozet.queue_redraw()
+	nokta_guncelle()
 
 
 func gizle() -> void:
@@ -130,9 +146,50 @@ func dugmeleri_gizle(gizli: bool) -> void:
 
 
 func etkilesim(acik: bool) -> void:
-	for dugme in [oyna_butonu, bolumler_butonu, magaza_butonu, ayarlar_butonu]:
+	for dugme in [oyna_butonu, bolumler_butonu, magaza_butonu, gorevler_butonu, ayarlar_butonu]:
 		if dugme != null:
 			dugme.disabled = not acik
+
+
+# Toplanacak ödül varsa Görevler düğmesinin sağında pembe nokta (PLAN.md §41).
+func nokta_guncelle() -> void:
+	if gorev_noktasi == null:
+		return
+	var var_mi: bool = Kayit.toplanacak_var()
+	gorev_noktasi.visible = var_mi
+	if var_mi:
+		gorev_noktasi.queue_redraw()
+
+
+func _gorev_noktasi_yerlestir(taban: float) -> void:
+	if gorev_noktasi == null or gorevler_butonu == null:
+		return
+	var boy := maxf(taban * 0.024, 10.0)
+	var pay := maxf(taban * 0.010, 4.0)
+	# Düğmenin sağ üst köşesine bağlanır: konteyner yerleşimi değişse de yerinde kalır.
+	gorev_noktasi.anchor_left = 1.0
+	gorev_noktasi.anchor_right = 1.0
+	gorev_noktasi.anchor_top = 0.0
+	gorev_noktasi.anchor_bottom = 0.0
+	gorev_noktasi.offset_left = -boy - pay
+	gorev_noktasi.offset_right = -pay
+	gorev_noktasi.offset_top = pay
+	gorev_noktasi.offset_bottom = pay + boy
+
+
+func _gorev_noktasi_ciz() -> void:
+	var boyut: Vector2 = gorev_noktasi.size
+	if boyut.x <= 0.0 or boyut.y <= 0.0:
+		return
+	var merkez := boyut * 0.5
+	var yaricap: float = minf(boyut.x, boyut.y) * 0.32
+	var renk: Color = Tema.renk("kalp")
+	var isima: float = Tema.efekt("isima")
+	if isima > 0.0:
+		var hale := renk
+		hale.a = 0.4 * isima
+		Isima.parilti(gorev_noktasi, merkez, yaricap * 3.0, hale)
+	gorev_noktasi.draw_circle(merkez, yaricap, renk, true, -1.0, true)
 
 
 # Ekran boyutuna göre sütunu (yatay) ya da dikey düzeni ve tüm boyutları hesaplar.
@@ -150,7 +207,8 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	ipucu.visible = false
 	if _yatay:
 		_dikey_alt_satir.visible = false
-		var sira: Array[Control] = [rekor_baslik, rekor, mavi_rozet, bosluk, oyna_butonu, bolumler_butonu, magaza_butonu]
+		var sira: Array[Control] = [rekor_baslik, rekor, mavi_rozet, bosluk, oyna_butonu, bolumler_butonu,
+			magaza_butonu, gorevler_butonu]
 		for i in sira.size():
 			_tasi(sira[i], icerik, i)
 	else:
@@ -162,6 +220,7 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 		_tasi(_dikey_alt_satir, kose, 1)
 		_tasi(bolumler_butonu, _dikey_alt_satir, 0)
 		_tasi(magaza_butonu, _dikey_alt_satir, 1)
+		_tasi(gorevler_butonu, kose, 2)
 	_tasi(ayarlar_butonu, self, get_child_count())  # Ayarlar sütundan bağımsız, sağ üst köşede.
 	var taban := Yerlesim.ui_taban(ekran)
 	var pay := taban * 0.03
@@ -200,10 +259,11 @@ func _dikey_yerlestir(ekran: Vector2, taban: float, pay: float) -> void:
 	mavi_rozet.position = Vector2((ekran.x - rozet_boy.x) * 0.5, ust_y)
 
 	kose.size = kose.get_combined_minimum_size()
-	var alt_sinir: float = ekran.y - _guvenli_alt - pay
+	var alt_sinir: float = ekran.y - _guvenli_alt - pay * 2.5  # Alt kenardan biraz yukarıda dursun.
 	var bos_alan: float = maxf(alt_sinir - (arena_alt + pay * 0.5), kose.size.y)
 	var kose_y: float = minf(arena_alt + pay * 0.5 + (bos_alan - kose.size.y) * 0.5, alt_sinir - kose.size.y)
-	kose_y = maxf(kose_y, arena_alt)
+	# Yer yetmezse blok yukarı, arenanın alt yarısına kayar; çekirdek ve kalkanın üstüne çıkmaz.
+	kose_y = maxf(kose_y, float(menu_arena["arena_merkez"].y) + arena_yari * DIKEY_ARENA_TABANI)
 	kose.position = Vector2((ekran.x - kose.size.x) * 0.5, kose_y)
 
 
@@ -216,7 +276,7 @@ func _ayar_yerlestir(ekran: Vector2, taban: float, pay: float) -> void:
 
 # Yatay sütunun tahmini yüksekliği ekranın SUTUN_DOLULUK'unu aşarsa tüm ölçüleri orantılı küçültür.
 func _yatay_sutun_olcegi(taban: float, olcu: float) -> float:
-	var tahmin := olcu * (0.135 + 2.0 * 0.105 + 6.0 * 0.020 + 0.018)
+	var tahmin := olcu * (0.135 + 3.0 * 0.105 + 6.0 * 0.020 + 0.018)
 	if _en_yuksek > 0:
 		tahmin += clampf(taban * 0.028, 16.0, 44.0) * 1.4 + clampf(taban * 0.11, 48.0, 160.0) * 1.35
 		if _mavi_rozet_goster:
@@ -274,17 +334,24 @@ func _stil_uygula() -> void:
 	bosluk.custom_minimum_size = Vector2(0.0, olcu * 0.018)
 	var en_siniri: float = _ekran.x * Yerlesim.EN_SINIRI
 	var kose_en := 0.0 if _yatay else minf(clampf(taban * KOSE_EN, 260.0, 560.0), en_siniri)
-	oyna_butonu.custom_minimum_size = Vector2(kose_en, olcu * 0.135 if _yatay else clampf(taban * OYNA_BOY_DIKEY, 70.0, 150.0))
-	var kose_boy: float = olcu * 0.105 if _yatay else clampf(taban * KOSE_BOY, 64.0, 128.0)
+	# Dikeyde butonlar küçülmez: blok ekranın altına yaslanır, gerekirse arenanın alt yarısına taşar
+	# (menüdeki arena yalnızca süs; kaydırınca butonlar kalkar).
+	var dikey_oyna: float = clampf(taban * OYNA_BOY_DIKEY, 70.0, 150.0)
+	var dikey_kose: float = clampf(taban * KOSE_BOY, 60.0, 120.0)
+	var dikey_ara: int = int(taban * 0.026)
+	oyna_butonu.custom_minimum_size = Vector2(kose_en, olcu * 0.135 if _yatay else dikey_oyna)
+	var kose_boy: float = olcu * 0.105 if _yatay else dikey_kose
 	var satir_ara: int = int(taban * 0.026)
 	var yarim_en: float = 0.0 if _yatay else maxf((kose_en - float(satir_ara)) * 0.5, 120.0)
 	bolumler_butonu.custom_minimum_size = Vector2(kose_en if _yatay else yarim_en, kose_boy)
 	magaza_butonu.custom_minimum_size = Vector2(kose_en if _yatay else yarim_en, kose_boy)
+	gorevler_butonu.custom_minimum_size = Vector2(kose_en if _yatay else kose_en, kose_boy)
 	bolumler_butonu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	magaza_butonu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gorevler_butonu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_dikey_alt_satir.add_theme_constant_override("separation", satir_ara)
 	_dikey_alt_satir.custom_minimum_size = Vector2(kose_en, kose_boy)
-	kose.add_theme_constant_override("separation", int(olcu * 0.032) if _yatay else int(taban * 0.030))
+	kose.add_theme_constant_override("separation", int(olcu * 0.032) if _yatay else dikey_ara)
 
 	if rekor_baslik != null:
 		var baslik_ls := LabelSettings.new()
@@ -315,13 +382,17 @@ func _stil_uygula() -> void:
 	ArayuzStil.vurgulu_buton(oyna_butonu, oyna_boy)
 	ArayuzStil.buton(bolumler_butonu, dugme_boy)
 	ArayuzStil.buton(magaza_butonu, alt_dugme_boy)
+	ArayuzStil.buton(gorevler_butonu, alt_dugme_boy)
 
 	oyna_butonu.text = tr("OYNA")
 	bolumler_butonu.text = tr("BOLUMLER")
 	magaza_butonu.text = tr("MAGAZA")
+	gorevler_butonu.text = tr("GOREVLER")
 	ArayuzStil.ikon_ekle(oyna_butonu, "oyna")
 	ArayuzStil.ikon_ekle(bolumler_butonu, "liste")
 	ArayuzStil.ikon_ekle(magaza_butonu, "elmas")
+	ArayuzStil.ikon_ekle(gorevler_butonu, "tik")
+	_gorev_noktasi_yerlestir(taban)
 	ArayuzStil.ikon_tusu(ayarlar_butonu, "cark", taban * AYAR_TUS)
 	ayarlar_butonu.tooltip_text = tr("AYARLAR")
 	ipucu.visible = false

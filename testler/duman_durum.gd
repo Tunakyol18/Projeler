@@ -237,6 +237,19 @@ func _kayan_listeye_dokunus_takmaz() -> void:
 	await _temel_bolumde_yok()
 	await _temel_duraklat_devam()
 	await _kiskac_uyarisi()
+	# Görevler ve başarımlar (PLAN.md §41).
+	if kayit != null and kayit.has_method("sayac"):
+		await _gorev_skor_sayaci()
+		await _gorev_boss_sayaci()
+		await _gorev_ilk_okta_olum()
+		await _gorev_test_modu_ana_oyunu_etkilemez()
+		await _gorev_bildirim_seridi()
+		await _patron_skini_cizilir()
+		await _gorevler_ekrani_menu()
+		await _gorevler_duraklatmadan()
+		await _bitis_ekrani_gorev_satiri()
+	else:
+		_dogrula(false, "Kayit görev API'si yok (sayac)")
 	root.get_node("Ses").acik_ayarla(false)  # Çıkışta çalan ses akışı kalmasın (başsızda sızıntı uyarısı).
 	await create_timer(0.7).timeout  # Bekleyen await'ler bitsin, çıkışta sızıntı kalmasın.
 	for h in hatalar:
@@ -1025,7 +1038,8 @@ func _diger_ekranlar_tasmaz() -> void:
 		await process_frame
 		var duraklat_pencere: Rect2 = sahne.pause_ekrani.sutun.get_global_rect()
 		_dogrula(alan.encloses(duraklat_pencere), "%s: duraklat penceresi ekran içinde olmalı, %s" % [ekran, duraklat_pencere])
-		_tuslari_denetle("Duraklat", sahne.pause_ekrani, alan, duraklat_pencere, ekran)
+		_tuslari_denetle("Duraklat", sahne.pause_ekrani, alan, duraklat_pencere, ekran,
+			[sahne.pause_ekrani.gorev_paneli.get_global_rect()])
 		sahne.ana_menuye_don()
 		await process_frame
 
@@ -1070,14 +1084,19 @@ func _kayma_bekle() -> void:
 
 # Tuşların görünen kutusu: kaydırılan kaptaki (ScrollContainer) kısım kırpılır, çünkü orada
 # görünmeyen kısım çizilmez. Tamamen dışarı kaymış tuş atlanır.
-func _tuslari_denetle(ad: String, kok: Node, alan: Rect2, pencere: Rect2, ekran: Vector2) -> void:
+# ek_pencereler: pencerenin dışında duran ama kendi panellerinde olan tuşlar (duraklatmada görev paneli).
+func _tuslari_denetle(ad: String, kok: Node, alan: Rect2, pencere: Rect2, ekran: Vector2,
+		ek_pencereler: Array = []) -> void:
 	var tuslar := _gorunur_tuslar(kok)
 	for dugme: Button in tuslar:
 		var kutu := _kirpilmis_kutu(dugme)
 		if kutu.size.x <= 0.0 or kutu.size.y <= 0.0:
 			continue
 		_dogrula(alan.encloses(kutu), "%s %s: '%s' ekran içinde olmalı, %s" % [ad, ekran, dugme.text, kutu])
-		_dogrula(pencere.encloses(kutu), "%s %s: '%s' pencerenin içinde olmalı, %s" % [ad, ekran, dugme.text, kutu])
+		var pencere_icinde: bool = pencere.encloses(kutu)
+		for ek: Rect2 in ek_pencereler:
+			pencere_icinde = pencere_icinde or ek.encloses(kutu)
+		_dogrula(pencere_icinde, "%s %s: '%s' pencerenin içinde olmalı, %s" % [ad, ekran, dugme.text, kutu])
 	for i in tuslar.size():
 		for j in range(i + 1, tuslar.size()):
 			var a := _kirpilmis_kutu(tuslar[i])
@@ -1129,12 +1148,20 @@ func _bolumler_tam_ekran() -> void:
 	sahne.ana_menuye_don()
 
 
-# Dikeyde duraklat menüsü de ortada pencere olur (alt panel yok).
+# Dikeyde duraklat menüsü ortada pencere olur; görev paneli hemen altında, ikisi birlikte ortalanır
+# ve ekrana sığar (PLAN.md §41).
 func _dikeyde_pause_ortada_pencere() -> void:
 	var dikey := Vector2(800, 1280)
+	sahne.pause_ekrani.gorevleri_guncelle()
 	sahne.pause_ekrani.yerlesimi_uygula(dikey)
 	var kutu: Rect2 = sahne.pause_ekrani.sutun.get_rect()
-	_dogrula(kutu.get_center().distance_to(dikey / 2.0) < 1.0, "dikeyde pause ortada olmalı, %s" % kutu)
+	var panel: Rect2 = sahne.pause_ekrani.gorev_paneli.get_rect()
+	var birlesik: Rect2 = kutu.merge(panel)
+	_dogrula(absf(kutu.get_center().x - dikey.x * 0.5) < 1.0, "dikeyde pause yatayda ortada olmalı, %s" % kutu)
+	_dogrula(absf(birlesik.get_center().y - dikey.y * 0.5) < 1.0,
+		"dikeyde pause + görev paneli birlikte ortalanmalı, %s" % birlesik)
+	_dogrula(panel.position.y >= kutu.end.y and birlesik.end.y <= dikey.y,
+		"görev paneli pencerenin altında ve ekran içinde olmalı, %s / %s" % [kutu, panel])
 	sahne.pause_ekrani.yerlesimi_uygula(sahne.get_viewport_rect().size)
 
 
@@ -2583,7 +2610,7 @@ func _skinler_ekrani_ve_secim() -> void:
 	kayit.skin = "kristal"
 	kayit.kalkan_skin = "kalp"
 	kayit.ok_skin = "kalp"
-	kayit.mavi_ok = 20
+	kayit.mavi_ok = 120
 
 	sahne.ana_menuye_don()
 	_dogrula(sahne.skinler_ekrani != null and not sahne.skinler_ekrani.visible,
@@ -2592,7 +2619,7 @@ func _skinler_ekrani_ve_secim() -> void:
 	_dogrula(sahne.skinler_ekrani.visible, "Skinler butonuna basınca Skinler ekranı açılmalı")
 	sahne.gecisi_baslat()
 	_dogrula(not sahne._geciste, "Skinler açıkken kaydırma/geçiş oyunu başlatmamalı")
-	# Basılı tutarak 'kalp' çekirdek (5 ok), 'alev' kalkan (4 ok), 'su' ok (4 ok) açılır ve takılır.
+	# Basılı tutarak 'kalp' çekirdek (35 ok), 'alev' kalkan (30 ok), 'su' ok (30 ok) açılır ve takılır.
 	sahne.skinler_ekrani.sekme_sec("cekirdek")
 	sahne.skinler_ekrani.dokunus_basladi("kalp")
 	_skin_tut(sahne.skinler_ekrani.SATIN_ALMA_TUTMA + 0.1)
@@ -2602,7 +2629,7 @@ func _skinler_ekrani_ve_secim() -> void:
 	sahne.skinler_ekrani.sekme_sec("ok")
 	sahne.skinler_ekrani.dokunus_basladi("su")
 	_skin_tut(sahne.skinler_ekrani.SATIN_ALMA_TUTMA + 0.1)
-	_dogrula(kayit.mavi_ok == 7, "5+4+4=13 mavi ok harcanıp 7 kalmalı, %d" % kayit.mavi_ok)
+	_dogrula(kayit.mavi_ok == 25, "35+30+30=95 mavi ok harcanıp 25 kalmalı, %d" % kayit.mavi_ok)
 	_dogrula(sahne.arena_cizim.skin == "kalp" and sahne.kalkan.skin == "alev" and kayit.ok_skin == "su",
 		"satın alınan skinler anında sahneye uygulanmalı (%s / %s / %s)" % [sahne.arena_cizim.skin, sahne.kalkan.skin, kayit.ok_skin])
 	sahne._geri_tusu()
@@ -2817,4 +2844,206 @@ func _skinler_ses_onizleme_ve_geri_donus() -> void:
 	kayit.acik_skinler.assign(eski_acik_c)
 	kayit.acik_oklar.assign(eski_acik_o)
 	sahne._skinleri_uygula()
+	sahne.ana_menuye_don()
+
+
+# --- Görevler ve başarımlar (PLAN.md §41) ---
+
+# Her görev testi kendi sayaç tabanını kurar (sıra bağımsız).
+func _gorev_sayaclarini_sifirla() -> void:
+	kayit.gorev_sayaclari.clear()
+	kayit.toplanan_gorevler.clear()
+	sahne.hud.gorev_bildirimlerini_temizle()
+
+
+# Ana oyunda bloklarla tek oyun skoru sayacı artar; eşik geçilince HUD bildirim gösterir.
+func _gorev_skor_sayaci() -> void:
+	_gorev_sayaclarini_sifirla()
+	sahne.oyunu_baslat()
+	for i in 250:
+		sahne._blok_say()
+	_dogrula(kayit.sayac("skor_tek") >= 250, "250 blokta skor_tek en az 250 olmalı, %d" % kayit.sayac("skor_tek"))
+	_dogrula(sahne.hud.gorev_gosterilen == "GOREV_SKOR_1" or sahne.hud.gorev_kuyrugu.has("GOREV_SKOR_1"),
+		"HUD GOREV_SKOR_1 bildirmeli: gösterilen '%s', kuyruk %s" % [sahne.hud.gorev_gosterilen, sahne.hud.gorev_kuyrugu])
+	sahne.ana_menuye_don()
+
+
+# Test modunda bölüm zaferi başarım saymaz; normal zafer 1 yapar ve eski +5 ödül kalkmıştır.
+func _gorev_boss_sayaci() -> void:
+	_gorev_sayaclarini_sifirla()
+	sahne.bolumler_ekrani.test_modu = true
+	sahne.bolumu_baslat("PINGPONG", 8)
+	await create_timer(0.1).timeout
+	sahne._zafer()
+	await process_frame
+	_dogrula(kayit.sayac("boss_PINGPONG") == 0, "test modunda boss başarımı sayılmamalı, %d" % kayit.sayac("boss_PINGPONG"))
+	sahne.ana_menuye_don()
+	sahne.bolumler_ekrani.test_modu = false
+	var mavi: int = kayit.mavi_ok
+	sahne.bolumu_baslat("PINGPONG", 8)
+	await create_timer(0.1).timeout
+	sahne._zafer()
+	await process_frame
+	_dogrula(kayit.sayac("boss_PINGPONG") == 1, "normal zafer boss başarımını 1 yapmalı, %d" % kayit.sayac("boss_PINGPONG"))
+	_dogrula(kayit.mavi_ok == mavi, "boss zaferi mavi ok vermemeli (%d → %d)" % [mavi, kayit.mavi_ok])
+	sahne.ana_menuye_don()
+
+
+# Ana oyunda ilk okta ölmek gizli görevi (GOREV_ILK_OK) tamamlar.
+func _gorev_ilk_okta_olum() -> void:
+	_gorev_sayaclarini_sifirla()
+	sahne.oyunu_baslat()
+	sahne.skor = 0
+	sahne.oyunu_bitir()
+	_dogrula(kayit.sayac("ilk_ok_olum") == 1, "skor 0'ken ölüm ilk_ok_olum'u 1 yapmalı, %d" % kayit.sayac("ilk_ok_olum"))
+	sahne.ana_menuye_don()
+
+
+# Bölümler'in test bayrağı açıkken ana oyun normal sayılır (inceleme odağı 3).
+func _gorev_test_modu_ana_oyunu_etkilemez() -> void:
+	_gorev_sayaclarini_sifirla()
+	sahne.bolumler_ekrani.test_modu = true
+	sahne.oyunu_baslat()
+	for i in 10:
+		sahne._blok_say()
+	_dogrula(kayit.sayac("skor_tek") >= 10, "test bayrağı açıkken ana oyunda skor sayılmalı, %d" % kayit.sayac("skor_tek"))
+	sahne.bolumler_ekrani.test_modu = false
+	sahne.ana_menuye_don()
+
+
+# Bildirim şeridi ince ve dokunulmaz; gerçek cihaz boyutlarında arena çemberine girmez (adillik, odak 6).
+func _gorev_bildirim_seridi() -> void:
+	Engine.time_scale = 1.0  # Önceki senaryolardan hızlandırma kalmış olabilir; bu adım gerçek zamanı ölçer.
+	_gorev_sayaclarini_sifirla()
+	sahne.oyunu_baslat()
+	await process_frame
+	var serit: Control = sahne.hud.gorev_bildirim
+	if serit == null:
+		_dogrula(false, "hud.gorev_bildirim yok")
+		sahne.ana_menuye_don()
+		return
+	_dogrula(serit.mouse_filter == Control.MOUSE_FILTER_IGNORE, "şerit dokunuşu yememeli (mouse_filter IGNORE)")
+	var metin_gorundu := false
+	for ekran: Vector2 in [Vector2(1280, 800), Vector2(540, 1200), Vector2(800, 1280)]:
+		sahne.hud.yerlesimi_uygula(ekran)
+		sahne.hud.gorev_bildirimlerini_temizle()
+		sahne.hud.gorev_bildirimi("GOREV_SKOR_1")
+		await process_frame
+		var s: float = minf(ekran.x, ekran.y)
+		var kutu := Rect2(serit.position, serit.size)
+		var yaricap: float = Arena.DOGMA_ORANI * s
+		var daire := Rect2(ekran * 0.5 - Vector2.ONE * yaricap, Vector2.ONE * yaricap * 2.0)
+		_dogrula(serit.visible and kutu.size.y > 0.0, "%s: bildirim şeridi görünmeli, kutu %s" % [ekran, kutu])
+		_dogrula(kutu.size.y <= 0.09 * s, "%s: şerit ince olmalı (%.1f > %.1f)" % [ekran, kutu.size.y, 0.09 * s])
+		_dogrula(Rect2(Vector2.ZERO, ekran).encloses(kutu), "%s: şerit ekran içinde olmalı, %s" % [ekran, kutu])
+		_dogrula(not kutu.intersects(daire), "%s: bildirim şeridi arena çemberine girmemeli: %s / %s" % [ekran, kutu, daire])
+		metin_gorundu = metin_gorundu or sahne.hud.gorev_metni.contains(tr("GOREV_SKOR_1"))
+	_dogrula(metin_gorundu, "şerit görev adını yazmalı, '%s' geldi" % sahne.hud.gorev_metni)
+	# 2 sn görünür: oyun duraklatılır (ok doğmasın, gerçek zamanlı tween yine aksın).
+	sahne.duraklat()
+	await process_frame
+	sahne.hud.gorev_bildirimlerini_temizle()
+	sahne.hud.gorev_bildirimi("GOREV_SKOR_1")
+	await process_frame
+	await create_timer(3.0, true, false, true).timeout
+	_dogrula(not serit.visible, "bildirim 2 sn görünüp kalkmalı (gösterilen '%s')" % sahne.hud.gorev_gosterilen)
+	sahne.hud.yerlesimi_uygula(sahne.get_viewport_rect().size)
+	sahne.ana_menuye_don()
+
+
+# Kimmiş Patron ödülü "patron" kalkanı: kalkan ve tam kalkan halkası o stilde çizilir (çökme yok).
+func _patron_skini_cizilir() -> void:
+	var eski: String = kayit.kalkan_skin
+	if not "patron" in kayit.acik_kalkanlar:
+		kayit.acik_kalkanlar.append("patron")
+	kayit.kalkan_skin = "patron"
+	sahne.oyunu_baslat()
+	sahne.arena_cizim.halka_var = false
+	sahne._skinleri_uygula()
+	sahne.cifte.halka_var = true
+	sahne._halkayi_goster()
+	await process_frame
+	await process_frame
+	_dogrula(sahne.kalkan.skin == "patron", "kalkan patron stilinde olmalı (%s)" % sahne.kalkan.skin)
+	_dogrula(sahne.arena_cizim.halka_stil == "patron", "tam kalkan patron stilinde olmalı (%s)" % sahne.arena_cizim.halka_stil)
+	# HalkaCizim doğrudan (sınıf adıyla) yüklenemez: Tema autoload'una bağlı betikler başsız
+	# SceneTree betiğinde derlenmez (AGENTS.md); load ile çağrılır.
+	var halka = load("res://scriptler/halka_cizim.gd")
+	_dogrula(halka.ana_renk("patron") != halka.ana_renk("kalp"), "patron halkası kendi renginde olmalı")
+	kayit.kalkan_skin = eski
+	sahne.cifte.halka_var = false
+	sahne.ana_menuye_don()
+
+
+# Ana menüde "Görevler" düğmesi + pembe nokta; ekran açılır, geri tuşu menüye döner (PLAN.md §41).
+func _gorevler_ekrani_menu() -> void:
+	_gorev_sayaclarini_sifirla()
+	sahne.ana_menuye_don()
+	await process_frame
+	var menu = sahne.ana_menu
+	_dogrula(menu.gorevler_butonu != null and menu.gorevler_butonu.text == tr("GOREVLER"),
+		"ana menüde Görevler düğmesi olmalı, '%s'" % (menu.gorevler_butonu.text if menu.gorevler_butonu else ""))
+	_dogrula(not menu.gorev_noktasi.visible, "toplanacak ödül yokken nokta gizli olmalı")
+	kayit.gorev_sayaclari = {"skor_tek": 250}  # Yalnızca GOREV_SKOR_1 biter.
+	menu.nokta_guncelle()
+	await process_frame
+	_dogrula(menu.gorev_noktasi.visible, "toplanacak ödül varken pembe nokta görünmeli")
+	_gorev_sayaclarini_sifirla()
+	menu.nokta_guncelle()
+	menu.gorevler_butonu.pressed.emit()
+	await process_frame
+	_dogrula(sahne.gorevler_ekrani.visible and sahne.durum == Durum.MENU, "Görevler düğmesi ekranı açmalı")
+	_dogrula(not menu.sutun.visible, "görevler açıkken ana menü düğmeleri gizlenmeli")
+	_dogrula(sahne.gorevler_ekrani.satir_idleri().size() == 8, "ilk sekme başarımlar (8 satır) olmalı")
+	sahne.gorevler_ekrani.sekme_sec("gorev")
+	await process_frame
+	_dogrula(sahne.gorevler_ekrani.satir_idleri().size() == 6, "görev sekmesinde kademe grubu başına 1, toplam 6 satır olmalı")
+	sahne._geri_tusu()
+	await process_frame
+	_dogrula(not sahne.gorevler_ekrani.visible and sahne.durum == Durum.MENU and menu.sutun.visible,
+		"geri tuşu görevleri kapatıp menüye dönmeli")
+	sahne.ana_menuye_don()
+
+
+# Duraklatmada bitmeye en yakın 3 görev canlı ilerlemeyle; "Tüm görevler" görevler ekranını açar
+# ve kapanınca duraklatmaya döner (PLAN.md §41).
+func _gorevler_duraklatmadan() -> void:
+	_gorev_sayaclarini_sifirla()
+	sahne.oyunu_baslat()
+	for i in 100:
+		sahne._blok_say()
+	sahne.duraklat()
+	await process_frame
+	var panel = sahne.pause_ekrani.gorev_paneli
+	_dogrula(panel != null and panel.visible, "duraklatmada görev paneli görünmeli")
+	_dogrula(sahne.pause_ekrani.gorev_baslik.text == tr("BU_OYUNDA"),
+		"panel başlığı 'Bu oyunda' olmalı, '%s'" % sahne.pause_ekrani.gorev_baslik.text)
+	_dogrula(sahne.pause_ekrani.gorev_ilerleme_metni("GOREV_SKOR_1").contains("100 / 250"),
+		"panelde GOREV_SKOR_1 '100 / 250' yazmalı, '%s'" % sahne.pause_ekrani.gorev_ilerleme_metni("GOREV_SKOR_1"))
+	sahne.pause_ekrani.tum_gorevler_butonu.pressed.emit()
+	await process_frame
+	_dogrula(sahne.gorevler_ekrani.visible and not sahne.pause_ekrani.visible,
+		"'Tüm görevler' görevler ekranını açmalı, duraklatma gizlenmeli")
+	sahne._geri_tusu()
+	await process_frame
+	_dogrula(not sahne.gorevler_ekrani.visible and sahne.pause_ekrani.visible and sahne.durum == Durum.DURAKLADI,
+		"geri tuşu görevleri kapatıp duraklatmaya dönmeli (durum %d)" % sahne.durum)
+	sahne.ana_menuye_don()
+
+
+# Oyun bitti ekranı skorun altında bitmemiş görevlerden rastgele birini kartta gösterir (PLAN.md §41).
+func _bitis_ekrani_gorev_satiri() -> void:
+	_gorev_sayaclarini_sifirla()
+	kayit.gorev_sayaclari = {"skor_tek": 412}
+	sahne.oyunu_baslat()
+	sahne.skor = 412
+	sahne.oyunu_bitir()
+	await create_timer(sahne.kaybetme.TOPLAM + sahne.KAYBETME_SONRASI + 0.2).timeout
+	_dogrula(sahne.bitis_ekrani.visible, "bitiş ekranı açılmalı")
+	_dogrula(sahne.bitis_ekrani.siradaki_kutu.visible, "bitiş ekranında sıradaki görev satırı görünmeli")
+	var adlar: Array[String] = []
+	for id: String in Gorevler.en_yakin(kayit.gorev_sayaclari, Gorevler.LISTE.size()):
+		adlar.append(tr(Gorevler.ceviri_ad(id)))
+	_dogrula(sahne.bitis_ekrani.siradaki_etiket.text in adlar,
+		"kart bitmemiş grupların şu anki kademelerinden birini göstermeli, '%s'" % sahne.bitis_ekrani.siradaki_etiket.text)
 	sahne.ana_menuye_don()

@@ -42,6 +42,8 @@ var _ucretsiz_devam_kullanildi: bool = false
 var _ucretsiz_tepki_bekliyor: bool = false
 var _mavi_devam_sayisi: int = 0
 var _kosu_basi_rekor: int = 0
+var _zafer_basarimlari: Array[String] = []  # Boss zaferinde yeni açılan başarımlar (bitiş ekranı yazar).
+var _gorevler_duraklatmadan := false       # Görevler ekranı duraklatmadan mı açıldı (kapanınca oraya döner).
 var _geri_sayim_no := 0  # Değişince süren geri sayım iptal olur.
 var _son_guvenli_alan := Rect2()
 var _son_ekran_boyutu := Vector2()
@@ -62,6 +64,7 @@ var _gecis_suresi := 0.0
 @onready var ayarlar_ekrani: Control = $Arayuz/AyarlarEkrani
 @onready var fps_gostergesi: Label = $Arayuz/FpsGostergesi  # Son çocuk: tüm ekranların üstünde.
 var skinler_ekrani: Control
+var gorevler_ekrani: Control  # Görevler/başarımlar ekranı (PLAN.md §41; Ayarlar gibi pencere).
 var efektler: Node2D  # Blok kıvılcımları ve ok parçaları (kalkanın üstünde çizilir).
 var hayalet: Node2D  # Hayalet gösterim katmanı (PLAN.md §25; efektlerin hemen üstünde).
 var isaretler: Node2D  # Temel öğreticinin yön işaretleri (tasarım §5.2).
@@ -95,6 +98,9 @@ func _ready() -> void:
 	skinler_ekrani = preload("res://arayuz/skinler_ekrani.gd").new()
 	$Arayuz.add_child(skinler_ekrani)
 	$Arayuz.move_child(skinler_ekrani, fps_gostergesi.get_index())
+	gorevler_ekrani = preload("res://arayuz/gorevler_ekrani.gd").new()
+	$Arayuz.add_child(gorevler_ekrani)
+	$Arayuz.move_child(gorevler_ekrani, fps_gostergesi.get_index())
 	_skinleri_uygula()
 	RenderingServer.set_default_clear_color(Tema.renk("arka_plan"))
 	Tema.degisti.connect(_tema_degisti)
@@ -151,7 +157,10 @@ func _ready() -> void:
 	ana_menu.magaza_istendi.connect(skinleri_ac)
 	skinler_ekrani.geri_istendi.connect(skinleri_kapat)
 	skinler_ekrani.skin_degisti.connect(_skin_degisti)
+	gorevler_ekrani.geri_istendi.connect(gorevleri_kapat)
+	ana_menu.gorevler_istendi.connect(gorevleri_ac)
 	pause_ekrani.ayarlar_istendi.connect(ayarlari_ac)
+	pause_ekrani.gorevler_istendi.connect(gorevleri_ac)
 	ayarlar_ekrani.geri_istendi.connect(ayarlari_kapat)
 	ana_menuye_don()
 
@@ -187,6 +196,9 @@ func _ekranlari_kapat() -> void:
 	ayarlar_ekrani.gizle()
 	if skinler_ekrani != null:
 		skinler_ekrani.gizle()
+	if gorevler_ekrani != null:
+		gorevler_ekrani.gizle()
+	_gorevler_duraklatmadan = false
 
 
 func ana_menuye_don() -> void:
@@ -207,7 +219,9 @@ func ana_menuye_don() -> void:
 
 # Ana menüden oyuna geçiş: demo okları silinir, arena büyüyüp merkeze kayar, sütun solarak çıkar.
 func gecisi_baslat() -> void:
-	if durum != Durum.MENU or _geciste or ayarlar_ekrani.visible or (skinler_ekrani != null and skinler_ekrani.visible):
+	if durum != Durum.MENU or _geciste or ayarlar_ekrani.visible \
+			or (skinler_ekrani != null and skinler_ekrani.visible) \
+			or (gorevler_ekrani != null and gorevler_ekrani.visible):
 		return
 	_geciste = true
 	_gecis_suresi = 0.0
@@ -244,10 +258,38 @@ func skinleri_kapat() -> void:
 		_menu_yerlesimini_uygula()
 
 
-# Skinler ve Ayarlar'ın ikisi de kapalıysa ana menü düğmeleri geri gelir.
+# Görevler ekranı Ayarlar gibi davranır: menüde ana menü düğmeleri gizlenir, duraklatmada pause gizlenir
+# (kapanınca duraklatmaya döner, PLAN.md §41).
+func gorevleri_ac() -> void:
+	if gorevler_ekrani == null:
+		return
+	_gorevler_duraklatmadan = durum == Durum.DURAKLADI and pause_ekrani.visible
+	gorevler_ekrani.goster()
+	if durum == Durum.MENU:
+		ana_menu.dugmeleri_gizle(true)
+		_menu_yerlesimini_uygula()
+	elif _gorevler_duraklatmadan:
+		pause_ekrani.gizle()
+
+
+func gorevleri_kapat() -> void:
+	if gorevler_ekrani != null:
+		gorevler_ekrani.gizle()
+	_menu_dugmelerini_geri_ver()
+	if ana_menu.visible:
+		ana_menu.goster(Kayit.rekor, Kayit.mavi_ok, Kayit.mavi_ok > 0 or Kayit.ogretici_gorulmus("MAVI_OK"))
+		ana_menu.nokta_guncelle()
+		_menu_yerlesimini_uygula()
+	if _gorevler_duraklatmadan and durum == Durum.DURAKLADI:
+		pause_ekrani.goster()
+	_gorevler_duraklatmadan = false
+
+
+# Skinler, Ayarlar ve Görevler kapalıysa ana menü düğmeleri geri gelir.
 func _menu_dugmelerini_geri_ver() -> void:
 	var skin_acik: bool = skinler_ekrani != null and skinler_ekrani.visible
-	if not skin_acik and not ayarlar_ekrani.visible:
+	var gorev_acik: bool = gorevler_ekrani != null and gorevler_ekrani.visible
+	if not skin_acik and not gorev_acik and not ayarlar_ekrani.visible:
 		ana_menu.dugmeleri_gizle(false)
 
 
@@ -357,6 +399,7 @@ func _tekrar() -> void:
 
 # Bitiş/pause ekranındaki Menü: bölümden o saldırının Bölümler sayfasına, ana oyundan ana menüye.
 func _menuye_don() -> void:
+	Kayit.kaydet()  # Yarıda kalan sayaçlar kaybolmasın (PLAN.md §41).
 	if bolum_adi == "":
 		ana_menuye_don()
 	else:
@@ -406,11 +449,13 @@ func _boss_darbesi(dalga: int, toplam: int) -> void:
 	hud.boss_hasari(float(dalga) / maxf(float(toplam), 1.0))
 
 
-# Bölüm zaferi: boss ilk kez yenildiyse ödülü ver, sonra bitiş ekranı.
+# Bölüm zaferi: boss ilk kez yenildiyse başarım sayacı artar (eski doğrudan mavi ok ödülü kalktı;
+# ödülü oyuncu görev ekranından "Topla" ile alır). Bitiş ekranı yeni başarımları yazar.
 func _zafer() -> void:
+	_zafer_basarimlari = []
 	if not _bolum_test_modu() and BolumTablolari.boss_var(bolum_adi):
-		if Kayit.boss_yenildi_kaydet(bolum_adi):
-			Kayit.mavi_ok_ekle(int(BolumTablolari.tablo(bolum_adi).get("zafer_odulu", 0)))
+		Kayit.boss_yenildi_kaydet(bolum_adi)
+		_zafer_basarimlari = Kayit.sayac_en_az("boss_" + bolum_adi, 1)
 	_zafer_ani()
 
 
@@ -575,10 +620,19 @@ func _bitis_hazirla() -> Dictionary:
 		"aglayan_rekor": bool(secim["aglayan_rekor"]),
 		"mavi_devam_maliyet": mavi_maliyet,
 		"mavi_ok_stok": Kayit.mavi_ok,
+		"siradaki_gorev": _siradaki_gorev(),
 	}
 
 
+# Bitiş ekranı kartındaki görev: bitmemiş görev gruplarının şu anki kademelerinden rastgele biri
+# (her ölümde başka bir hedef görünsün diye); yoksa boş (PLAN.md §41).
+func _siradaki_gorev() -> String:
+	var adaylar: Array[String] = Gorevler.en_yakin(Kayit.gorev_sayaclari, Gorevler.LISTE.size())
+	return adaylar[randi() % adaylar.size()] if not adaylar.is_empty() else ""
+
+
 func oyunu_bitir() -> void:
+	_olum_say()
 	durum_degistir(Durum.BITTI)
 	_gosterimi_temizle()
 	_kiskac_uyarisi_sifirla()
@@ -605,6 +659,8 @@ func oyunu_bitir() -> void:
 
 # Bölüm sonu: vurulunca (tamam = false) ya da son kademe geçilince (tamam = true).
 func _bolum_bitir(tamam: bool) -> void:
+	if not tamam:
+		_olum_say()
 	Engine.time_scale = 1.0
 	_boss_efektlerini_sifirla()
 	_geri_sayim_no += 1
@@ -629,7 +685,9 @@ func _bolum_bitir(tamam: bool) -> void:
 		_donusum_uygula(Transform2D.IDENTITY)
 		bitis_ekrani.bolum_goster(tr("SALDIRI_" + bolum_adi), bolum_seviye,
 				bolum_akisi.seviye_sayisi(), tamam,
-				BolumTablolari.devam_bedeli(bolum_adi, bolum_seviye), Kayit.mavi_ok)
+				BolumTablolari.devam_bedeli(bolum_adi, bolum_seviye), Kayit.mavi_ok,
+				_zafer_basarimlari)
+		_zafer_basarimlari = []
 		if tamam:
 			_menu_muzigi()
 		else:
@@ -672,6 +730,8 @@ func _menu_yerlesimini_uygula() -> void:
 		ekran_dugumu.yerlesimi_uygula(ekran)
 	if skinler_ekrani != null:
 		skinler_ekrani.yerlesimi_uygula(ekran)
+	if gorevler_ekrani != null:
+		gorevler_ekrani.yerlesimi_uygula(ekran)
 	if _geciste:
 		return
 	if durum == Durum.MENU:
@@ -969,6 +1029,8 @@ func _tema_degisti() -> void:
 			ekran_dugumu.yerlesimi_uygula(boyut)
 	if skinler_ekrani != null and skinler_ekrani.visible:
 		skinler_ekrani.yerlesimi_uygula(boyut)
+	if gorevler_ekrani != null and gorevler_ekrani.visible:
+		gorevler_ekrani.yerlesimi_uygula(boyut)
 
 
 func _guvenli_alani_uygula(olcek: float) -> void:
@@ -1006,11 +1068,14 @@ func _guvenli_alani_kontrol_et(guvenli: Rect2, ekran: Vector2, olcek: float) -> 
 	ana_menu.guvenli_alan_uygula(sol, ust, sag, alt)
 	if skinler_ekrani != null:
 		skinler_ekrani.guvenli_alan_uygula(sol, ust, sag, alt)
+	if gorevler_ekrani != null:
+		gorevler_ekrani.guvenli_alan_uygula(sol, ust, sag, alt)
 
 
 func _notification(bildirim: int) -> void:
 	match bildirim:
 		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED:
+			Kayit.kaydet()  # Uygulama arka plana gidince görev sayaçları yazılsın.
 			if _geciste:
 				ana_menuye_don()  # Geçiş yarıda kalmasın.
 			elif durum == Durum.OYUN or durum == Durum.DURAKLADI:
@@ -1032,6 +1097,9 @@ func _geri_tusu() -> void:
 		return
 	if skinler_ekrani != null and skinler_ekrani.visible:
 		skinleri_kapat()
+		return
+	if gorevler_ekrani != null and gorevler_ekrani.visible:
+		gorevleri_kapat()
 		return
 	if _geciste:
 		ana_menuye_don()  # Geçişte yarım dönüşüm kalmasın, uygulamadan çıkmasın.
@@ -1125,10 +1193,14 @@ func _process(delta: float) -> void:
 					efektler.mavi_topla(arena.merkez, arena.kisa_kenar)
 					Ses.an_cal("hak")
 					hud.mavi_ok_kazanildi()
+					if _gorev_sayilir():
+						_gorev_bitti(Kayit.sayac_ekle("mavi_ok", 1, false))
 				elif cifte.hakki_kullan():
 					arena_cizim.halka_kirildi()
 					_yetenekleri_guncelle()
 					Ses.an_cal("ayna_kir")
+					if _gorev_sayilir():
+						_gorev_bitti(Kayit.sayac_ekle("tam_kalkan", 1, false))
 				elif bolum_adi != "":
 					_bolum_bitir(false)
 					return
@@ -1198,11 +1270,63 @@ func _blok_say(ses_anahtari: String = "") -> void:
 		return
 	skor += 1
 	hud.skor_goster(skor)
+	if _gorev_sayilir():
+		_gorev_bitti(Kayit.sayac_en_az("skor_tek", skor, false))
 	var kazanc := cifte.blok_kaydet(HizOku.kademe_bul(gecen_sure))
 	if kazanc != 0:
 		_halkayi_goster()
 		_yetenekleri_guncelle()
 		Ses.an_cal("hak")
+
+
+# --- Görevler ve başarımlar (PLAN.md §41) ---
+
+# Görev sayaçları yalnızca gerçek oyunda artar: Bölümler'in "Test: tümü açık" modunda ve öğretici
+# gösterilirken sayılmaz. Ana oyun, test bayrağı açıkken de normal sayılır (ana oyun başka bir mod).
+func _gorev_sayilir() -> bool:
+	if bolum_adi != "" and _bolum_test_modu():
+		return false
+	if ogretici.aktif():
+		return false
+	return true
+
+
+# Yeni biten görevleri HUD şeridiyle bildirir (sırayla) ve bir kez ses çalar.
+func _gorev_bitti(idler: Array[String]) -> void:
+	if idler.is_empty():
+		return
+	for id: String in idler:
+		hud.gorev_bildirimi(id)
+	Ses.an_cal("hak")
+
+
+# Ölüm anında görev sayaçları: Kıskaç/Kuşatma ölümleri ve ilk okta ölme. Sonra kayıt bir kez yazılır.
+func _olum_say() -> void:
+	var idler: Array[String] = []
+	if _gorev_sayilir():
+		if bolum_adi != "":
+			if bolum_adi == "KISKAC" or bolum_adi == "KUSATMA":
+				idler.append_array(Kayit.sayac_ekle("olum_" + bolum_adi, 1, false))
+		else:
+			var saldiri := _aktif_saldiri()
+			if saldiri == "KISKAC" or saldiri == "KUSATMA":
+				idler.append_array(Kayit.sayac_ekle("olum_" + saldiri, 1, false))
+			if skor == 0:
+				idler.append_array(Kayit.sayac_en_az("ilk_ok_olum", 1, false))
+	Kayit.kaydet()
+	_gorev_bitti(idler)
+
+
+# O an oynanan saldırının adı (serbest bölümde ya da ana oyunda boş).
+func _aktif_saldiri() -> String:
+	if uretici == null or uretici.akis == null:
+		return ""
+	var akis = uretici.akis
+	if not ("aktif_ad" in akis) or not ("asama" in akis):
+		return ""
+	if akis.asama == SaldiriAkisi.Asama.SERBEST:
+		return ""
+	return String(akis.aktif_ad)
 
 
 # Hak varsa ayna kalkanını (kodda çifte kalkan) açar: çift dokunuş ya da Boşluk tuşu;
@@ -1271,7 +1395,8 @@ func _unhandled_input(olay: InputEvent) -> void:
 
 
 func _yon_girdisi(yon: int) -> void:
-	if yon == Yon.YOK or ayarlar_ekrani.visible or (skinler_ekrani != null and skinler_ekrani.visible):  # Ayarlar/Skinler açıkken oyunu başlatmasın.
+	if yon == Yon.YOK or ayarlar_ekrani.visible or (skinler_ekrani != null and skinler_ekrani.visible) \
+			or (gorevler_ekrani != null and gorevler_ekrani.visible):  # Ayarlar/Skinler/Görevler açıkken oyunu başlatmasın.
 		return
 	match durum:
 		Durum.OYUN:

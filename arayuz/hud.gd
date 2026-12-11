@@ -45,6 +45,16 @@ const MAVI_BELIRME: float = 0.25
 const MAVI_DURUS: float = 1.40
 const MAVI_SOLMA: float = 0.75
 const MAVI_TOPLAM: float = MAVI_BELIRME + MAVI_DURUS + MAVI_SOLMA
+# Görev bildirimi: skor kutusunun hemen altında ince şerit (PLAN.md §41). Yatayda arenanın solunda
+# kalacak kadar dar, dikeyde çemberin üstünde kalacak kadar geniş.
+const GOREV_BILDIRIM_SURE := 2.0
+const GOREV_BILDIRIM_GECIS := 0.2
+const GOREV_SERIT_EN := 0.35
+const GOREV_SERIT_EN_DIKEY := 0.72
+const GOREV_SERIT_BOY := 0.062
+const GOREV_SERIT_ARA := 0.018
+const GOREV_SERIT_YAZI := 0.032
+const GOREV_SERIT_PAY := 0.012
 
 @onready var skor_kutusu: SkorKutusu = $SkorKutusu
 @onready var duraklat_butonu: Button = $DuraklatButonu
@@ -75,6 +85,11 @@ var _sira_yazi_boyu := 0
 var _mavi_bildirim_adet: int = 0
 var _mavi_bildirim_sure: float = 0.0
 var _mavi_bildirim_t: float = 0.0
+var gorev_bildirim: Control            # Görev tamamlandı şeridi (kodla kurulur).
+var gorev_metni: String = ""           # Şeritte yazan metin (test ve çizim için).
+var gorev_gosterilen: String = ""      # O an gösterilen görev id'si; boşsa şerit kapalı.
+var gorev_kuyrugu: Array[String] = []  # Sırada bekleyen görev id'leri.
+var _gorev_tween: Tween
 var _son_hud_ekran: Vector2 = Vector2.ZERO
 var _son_hud: Dictionary = {}
 
@@ -103,6 +118,12 @@ func _ready() -> void:
 	mavi_bildirim.visible = false
 	mavi_bildirim.draw.connect(_mavi_bildirim_ciz)
 	add_child(mavi_bildirim)
+	gorev_bildirim = Control.new()
+	gorev_bildirim.name = "GorevBildirim"
+	gorev_bildirim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gorev_bildirim.visible = false
+	gorev_bildirim.draw.connect(_gorev_bildirim_ciz)
+	add_child(gorev_bildirim)
 	set_process(false)
 	duraklat_butonu.pressed.connect(duraklat_istendi.emit)
 	resized.connect(func(): yerlesimi_uygula(size))
@@ -123,6 +144,8 @@ func stil_uygula() -> void:
 	yetenekler.queue_redraw()
 	if mavi_bildirim != null:
 		mavi_bildirim.queue_redraw()
+	if gorev_bildirim != null:
+		gorev_bildirim.queue_redraw()
 	if gec_butonu != null:
 		gec_butonu.text = tr("OGRETICI_GEC")
 		_gec_stili(_son_hud_ekran)
@@ -188,6 +211,7 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	sira_sende.size = Vector2(ekran.x, sira_h)
 	sira_sende.pivot_offset = sira_sende.size * 0.5
 	_mavi_bildirim_yerlestir()
+	_gorev_bildirim_yerlestir()
 	_gec_yerlestir()
 
 
@@ -374,6 +398,7 @@ func temizle() -> void:
 	tanitim_gizle()
 	sira_sende_gizle()
 	_mavi_bildirim_gizle()
+	gorev_bildirimlerini_temizle()
 
 
 # Mavi ok toplandığında skor kutusunun altında +1 ve çapraz büyülü mavi ok gösterir, sonra yavaşça solar.
@@ -627,3 +652,95 @@ func guvenli_alan_uygula(sol: float, ust: float, sag: float, alt: float) -> void
 	offset_top = ust
 	offset_right = -sag
 	offset_bottom = -alt
+
+
+# --- Görev bildirimi (PLAN.md §41) ---
+
+# Görev/başarım tamamlandı: 2 sn'lik ince şerit. Aynı anda birkaç görev biterse sıraya alınır.
+func gorev_bildirimi(id: String) -> void:
+	if gorev_bildirim == null or id.is_empty():
+		return
+	gorev_kuyrugu.append(id)
+	if gorev_gosterilen.is_empty():
+		_gorev_sonraki()
+
+
+func gorev_bildirimlerini_temizle() -> void:
+	if _gorev_tween != null:
+		_gorev_tween.kill()
+		_gorev_tween = null
+	gorev_kuyrugu.clear()
+	gorev_gosterilen = ""
+	gorev_metni = ""
+	if gorev_bildirim != null:
+		gorev_bildirim.visible = false
+		gorev_bildirim.modulate.a = 1.0
+
+
+func _gorev_sonraki() -> void:
+	if gorev_kuyrugu.is_empty():
+		gorev_gosterilen = ""
+		gorev_metni = ""
+		if gorev_bildirim != null:
+			gorev_bildirim.visible = false
+			gorev_bildirim.modulate.a = 1.0
+		return
+	gorev_gosterilen = gorev_kuyrugu.pop_front()
+	var tanim := Gorevler.bul(gorev_gosterilen)
+	var odul: int = int(tanim.get("odul", 0))
+	var ek: String = tr("ODUL_SKIN") if String(tanim.get("skin", "")) != "" else "+%d" % odul
+	gorev_metni = "%s · %s · %s" % [tr("GOREV_TAMAM"), tr(gorev_gosterilen), ek]
+	gorev_bildirim.visible = true
+	gorev_bildirim.modulate.a = 0.0
+	_gorev_bildirim_yerlestir()
+	gorev_bildirim.queue_redraw()
+	_gorev_tween = create_tween()
+	_gorev_tween.set_ignore_time_scale(true)
+	_gorev_tween.tween_property(gorev_bildirim, "modulate:a", 1.0, GOREV_BILDIRIM_GECIS)
+	_gorev_tween.tween_interval(GOREV_BILDIRIM_SURE)
+	_gorev_tween.tween_property(gorev_bildirim, "modulate:a", 0.0, GOREV_BILDIRIM_GECIS)
+	_gorev_tween.tween_callback(_gorev_sonraki)
+
+
+# Şerit skor kutusunun hemen altında, sola yaslı; yatayda arena çemberinin solunda kalır.
+func _gorev_bildirim_yerlestir() -> void:
+	if gorev_bildirim == null or _son_hud.is_empty():
+		return
+	var ekran: Vector2 = _son_hud_ekran
+	var s: float = minf(ekran.x, ekran.y)
+	var kutu: Rect2 = _son_hud["kutu"]
+	var ara: float = GOREV_SERIT_ARA * s
+	var en: float = GOREV_SERIT_EN * s
+	if ekran.x >= ekran.y:
+		# Yatayda çember sol kenardan hemen sonra başlar: şerit onun solunda kalmalı.
+		var daire_sol: float = ekran.x * 0.5 - Arena.DOGMA_ORANI * s
+		en = minf(en, maxf(daire_sol - kutu.position.x - ara, 0.12 * s))
+	else:
+		en = minf(GOREV_SERIT_EN_DIKEY * s, ekran.x - 2.0 * kutu.position.x)
+	var boy: float = maxf(GOREV_SERIT_BOY * s, 26.0)
+	gorev_bildirim.position = Vector2(kutu.position.x, kutu.end.y + ara)
+	gorev_bildirim.size = Vector2(en, boy)
+
+
+func _gorev_bildirim_ciz() -> void:
+	if gorev_bildirim == null or not gorev_bildirim.visible or gorev_metni.is_empty():
+		return
+	var s: float = minf(_son_hud_ekran.x, _son_hud_ekran.y) if _son_hud_ekran.x > 0.0 else 720.0
+	var boyut: Vector2 = gorev_bildirim.size
+	var zemin := Color(Tema.renk("arka_plan"), 0.62)
+	var kenar := Tema.renk("dugme")
+	kenar.a = 0.85
+	gorev_bildirim.draw_rect(Rect2(Vector2.ZERO, boyut), zemin, true)
+	gorev_bildirim.draw_rect(Rect2(Vector2.ZERO, boyut), kenar, false, maxf(1.0, 0.002 * s))
+	var pay: float = maxf(GOREV_SERIT_PAY * s, 5.0)
+	var font: Font = ArayuzStil.BASLIK_FONTU
+	var boy: int = maxi(roundi(GOREV_SERIT_YAZI * s), 10)
+	# Şerit dar: yazı sığana kadar küçülür (en az 10 px).
+	var sinir: float = maxf(boyut.x - pay * 2.0, 1.0)
+	var olcu: float = font.get_string_size(gorev_metni, HORIZONTAL_ALIGNMENT_LEFT, -1, boy).x
+	if olcu > sinir and olcu > 0.0:
+		boy = maxi(int(float(boy) * sinir / olcu), 10)
+	var yazi := Tema.renk("rekor")
+	var baseline: float = boyut.y * 0.5 + font.get_ascent(boy) * 0.36
+	gorev_bildirim.draw_string(font, Vector2(pay, baseline), gorev_metni,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, boy, yazi)

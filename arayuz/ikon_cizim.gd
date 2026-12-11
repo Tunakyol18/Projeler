@@ -2,7 +2,7 @@ class_name IkonCizim
 
 # Menü tuşlarının kodla çizilen ikonları (PNG yok). Hepsi `boy` kenarlı bir kutuya sığar.
 
-const VARLIKLAR: Array[String] = ["oyna", "liste", "elmas", "cark"]
+const VARLIKLAR: Array[String] = ["oyna", "liste", "elmas", "cark", "tik"]
 const CARK_DIS_SAYISI := 8
 const CIZGI_ORANI := 0.12   # Çizgi kalınlığı / boy.
 
@@ -35,3 +35,9 @@ static func ciz(hedef: CanvasItem, ad: String, merkez: Vector2, boy: float, renk
 			for i in CARK_DIS_SAYISI:
 				var yon := Vector2.RIGHT.rotated(TAU * i / CARK_DIS_SAYISI)
 				hedef.draw_line(merkez + yon * halka_yaricap, merkez + yon * yari, renk, kalin * 1.4, true)
+		"tik":
+			hedef.draw_polyline(PackedVector2Array([
+				merkez + Vector2(-yari * 0.85, 0.08 * boy),
+				merkez + Vector2(-yari * 0.2, yari * 0.72),
+				merkez + Vector2(yari, -yari * 0.75),
+			]), renk, kalin * 1.25, true)

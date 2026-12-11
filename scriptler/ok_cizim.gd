@@ -13,8 +13,8 @@ const SIRA: Array[String] = [
 ]
 const FIYATLAR: Dictionary = {
 	"kalp": 0,
-	"su": 4, "sonik": 4, "glitch": 5, "karadelik": 5, "gunes": 5, "diken": 4,
-	"alev": 3, "kristal": 3, "reaktor": 4, "nova": 4, "hilal": 4,
+	"su": 30, "sonik": 30, "glitch": 40, "karadelik": 40, "gunes": 40, "diken": 30,
+	"alev": 25, "kristal": 25, "reaktor": 30, "nova": 30, "hilal": 30,
 }
 const ISIMA_KATMANI: float = 2.6
 

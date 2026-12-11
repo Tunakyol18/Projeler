@@ -35,20 +35,22 @@ func test_kalkan_ve_ok_listeleri_ve_fiyatlari() -> void:
 	var kc: Script = load(KALKAN_CIZIM_YOL)
 	var oc: Script = load(OK_CIZIM_YOL)
 	var cc: Script = load(CEKIRDEK_YOL)
-	dogrula(kc.SIRA.size() == 6 and kc.SIRA[0] == "kalp", "6 kalkan skini olmalı ve ilki 'kalp': %s" % [kc.SIRA])
+	dogrula(kc.SIRA.size() == 7 and kc.SIRA[0] == "kalp" and kc.SIRA[6] == "patron",
+		"7 kalkan skini olmalı (sonuncusu görev ödülü 'patron') ve ilki 'kalp': %s" % [kc.SIRA])
 	dogrula(oc.SIRA.size() == 12 and oc.SIRA[0] == "kalp", "12 ok skini olmalı ve ilki 'kalp': %s" % [oc.SIRA])
 	for nem: String in ["su", "sonik", "glitch", "karadelik", "gunes", "diken"]:
 		dogrula(oc.gecerli_mi(nem), "zıt ok '%s' tanımlı olmalı" % nem)
 		dogrula(oc.fiyat(nem) > 0, "zıt ok '%s' mavi ok fiyatına sahip olmalı" % nem)
 	dogrula(cc.fiyat("kristal") == 0 and kc.fiyat("kalp") == 0 and oc.fiyat("kalp") == 0,
 		"başlangıç skinleri (çekirdek kristal, kalkan/ok kalp) 0 fiyatlı (ücretsiz) olmalı")
-	dogrula(cc.fiyat("kalp") == 5, "kalp çekirdeği 5 mavi ok olmalı, %d" % cc.fiyat("kalp"))
+	dogrula(cc.fiyat("kalp") == 35, "kalp çekirdeği 35 mavi ok olmalı, %d" % cc.fiyat("kalp"))
 	for ad: String in cc.SIRA:
 		if ad != "kristal":
 			dogrula(cc.fiyat(ad) > 0, "çekirdek '%s' ücretli olmalı" % ad)
 	for ad: String in kc.SIRA:
-		if ad != "kalp":
+		if ad != "kalp" and not kc.gorev_skini_mi(ad):  # Görev ödülü deriler satılmaz (PLAN.md §41).
 			dogrula(kc.fiyat(ad) > 0, "kalkan '%s' ücretli olmalı" % ad)
+	dogrula(kc.gorev_skini_mi("patron") and kc.fiyat("patron") < 0, "patron kalkanı satılmamalı (görev ödülü)")
 	for ad: String in oc.SIRA:
 		if ad != "kalp":
 			dogrula(oc.fiyat(ad) > 0, "ok '%s' ücretli olmalı" % ad)
@@ -170,7 +172,7 @@ func test_skinler_ekrani_uc_sekme_ve_basili_tutarak_satin_alma() -> void:
 		dogrula(false, "SkinlerEkrani veya Kayit.skin_satin_al eksik")
 		return
 	var d := _skin_durumu_kaydet()
-	_skin_durumu_sifirla(10)
+	_skin_durumu_sifirla(80)
 
 	var ekran: Control = load(SKINLER_EKRANI_YOL).new()
 	ekran._ready()
@@ -185,31 +187,31 @@ func test_skinler_ekrani_uc_sekme_ve_basili_tutarak_satin_alma() -> void:
 	ekran.skin_degisti.connect(func(ad: String): degisti[0] = ad)
 	ekran.geri_istendi.connect(func(): geri[0] = true)
 
-	# 1. Çekirdek: kısa dokunuş harcamaz; basılı tutma 'alev'i (5 ok) alıp takar.
+	# 1. Çekirdek: kısa dokunuş harcamaz; basılı tutma 'alev'i (35 ok) alıp takar.
 	ekran.dokunus_basladi("alev")
 	ekran.dokunus_bitti()
-	dogrula(Kayit.mavi_ok == 10 and Kayit.skin == "kristal",
+	dogrula(Kayit.mavi_ok == 80 and Kayit.skin == "kristal",
 		"kısa dokunuş mavi ok harcamamalı (mavi=%d, skin=%s)" % [Kayit.mavi_ok, Kayit.skin])
 	ekran.dokunus_basladi("alev")
 	_tut(ekran, ekran.SATIN_ALMA_TUTMA + 0.02)
-	dogrula(Kayit.mavi_ok == 5 and Kayit.skin == "alev" and degisti[0] == "alev",
-		"tutma alev çekirdeğini (5 ok) açıp takmalı (mavi=%d, skin=%s)" % [Kayit.mavi_ok, Kayit.skin])
+	dogrula(Kayit.mavi_ok == 45 and Kayit.skin == "alev" and degisti[0] == "alev",
+		"tutma alev çekirdeğini (35 ok) açıp takmalı (mavi=%d, skin=%s)" % [Kayit.mavi_ok, Kayit.skin])
 
-	# 2. Ok sekmesi: 12 ok kartı; 'su' (4 ok) tutarak alınır.
+	# 2. Ok sekmesi: 12 ok kartı; 'su' (30 ok) tutarak alınır.
 	ekran.sekme_sec("ok")
 	dogrula(ekran.kart_butonu("su") != null and ekran.kart_butonu("karadelik") != null and ekran.kart_butonu("kalp") != null,
 		"Ok sekmesinde 12 ok kartı (klasik + 6 zıt + 5 tematik) olmalı")
 	ekran.dokunus_basladi("su")
 	_tut(ekran, ekran.SATIN_ALMA_TUTMA + 0.02)
-	dogrula(Kayit.mavi_ok == 1 and Kayit.ok_skin == "su",
-		"su oku (4 ok) açılıp takılmalı (mavi=%d, ok_skin=%s)" % [Kayit.mavi_ok, Kayit.ok_skin])
+	dogrula(Kayit.mavi_ok == 15 and Kayit.ok_skin == "su",
+		"su oku (30 ok) açılıp takılmalı (mavi=%d, ok_skin=%s)" % [Kayit.mavi_ok, Kayit.ok_skin])
 
-	# 3. Kalkan sekmesi: kalan 1 okla 'alev' (4 ok) alınamaz.
+	# 3. Kalkan sekmesi: kalan 15 okla 'alev' (30 ok) alınamaz.
 	ekran.sekme_sec("kalkan")
 	ekran.dokunus_basladi("alev")
 	_tut(ekran, 2.0)
 	ekran.dokunus_bitti()
-	dogrula(Kayit.mavi_ok == 1 and Kayit.kalkan_skin == "kalp",
+	dogrula(Kayit.mavi_ok == 15 and Kayit.kalkan_skin == "kalp",
 		"yetersiz mavi okla kalkan satın alınamamalı")
 
 	ekran.geri_butonu.pressed.emit()
@@ -266,11 +268,11 @@ func _ok_ekrani(mavi: int) -> Control:
 # Ardışık kısa dokunuşlar asla satın almaz.
 func test_hizli_dokunuslar_satin_almaz() -> void:
 	var d := _skin_durumu_kaydet()
-	var ekran := _ok_ekrani(20)
+	var ekran := _ok_ekrani(100)
 	for i in 5:
 		ekran.dokunus_basladi("su")
 		ekran.dokunus_bitti()
-	dogrula(Kayit.mavi_ok == 20 and not Kayit.skin_acik("ok", "su"),
+	dogrula(Kayit.mavi_ok == 100 and not Kayit.skin_acik("ok", "su"),
 		"5 kısa dokunuş satın almamalı (mavi=%d)" % Kayit.mavi_ok)
 	ekran.free()
 	_skin_durumu_geri_yukle(d)
@@ -278,13 +280,13 @@ func test_hizli_dokunuslar_satin_almaz() -> void:
 
 func test_basili_tutma_satin_alir() -> void:
 	var d := _skin_durumu_kaydet()
-	var ekran := _ok_ekrani(20)
+	var ekran := _ok_ekrani(100)
 	ekran.dokunus_basladi("su")
 	_tut(ekran, 0.5)
 	dogrula(absf(ekran.tutma_orani("su") - 0.625) < 0.001 and not Kayit.skin_acik("ok", "su"),
 		"0.5 sn sonra oran 0.625 ve alınmamış olmalı (%f)" % ekran.tutma_orani("su"))
 	_tut(ekran, 0.35)
-	dogrula(Kayit.skin_acik("ok", "su") and Kayit.mavi_ok == 20 - OkCizim.fiyat("su") and Kayit.ok_skin == "su",
+	dogrula(Kayit.skin_acik("ok", "su") and Kayit.mavi_ok == 100 - OkCizim.fiyat("su") and Kayit.ok_skin == "su",
 		"tutma dolunca alınıp takılmalı (mavi=%d, ok=%s)" % [Kayit.mavi_ok, Kayit.ok_skin])
 	var bakiye: int = Kayit.mavi_ok
 	ekran.dokunus_bitti()
@@ -295,12 +297,12 @@ func test_basili_tutma_satin_alir() -> void:
 
 func test_kaydirma_tutmayi_iptal_eder() -> void:
 	var d := _skin_durumu_kaydet()
-	var ekran := _ok_ekrani(20)
+	var ekran := _ok_ekrani(100)
 	ekran.dokunus_basladi("su")
 	_tut(ekran, 0.6)
 	ekran.dokunus_iptal()
 	_tut(ekran, 1.0)
-	dogrula(not Kayit.skin_acik("ok", "su") and Kayit.mavi_ok == 20, "iptal edilen tutma satın almamalı")
+	dogrula(not Kayit.skin_acik("ok", "su") and Kayit.mavi_ok == 100, "iptal edilen tutma satın almamalı")
 	dogrula(ekran.tutma_orani("su") < 0.001, "iptalden sonra kaplama geri çekilmeli (%f)" % ekran.tutma_orani("su"))
 	ekran.free()
 	_skin_durumu_geri_yukle(d)
@@ -362,10 +364,10 @@ func test_su_oku_acik_mavi_gelir_siradaki_olunca_kademe_rengine_doner() -> void:
 # Tek karelik takılma (delta 2 sn) kısa dokunuşu satın almaya çevirmemeli.
 func test_tek_kare_takilmasi_satin_almaz() -> void:
 	var d := _skin_durumu_kaydet()
-	var ekran := _ok_ekrani(20)
+	var ekran := _ok_ekrani(100)
 	ekran.dokunus_basladi("su")
 	ekran.tutma_ilerle(2.0)
-	dogrula(not Kayit.skin_acik("ok", "su") and Kayit.mavi_ok == 20,
+	dogrula(not Kayit.skin_acik("ok", "su") and Kayit.mavi_ok == 100,
 		"tek büyük delta satın almamalı (mavi=%d)" % Kayit.mavi_ok)
 	ekran.free()
 	_skin_durumu_geri_yukle(d)
@@ -375,12 +377,12 @@ func test_tek_kare_takilmasi_satin_almaz() -> void:
 func test_odak_kaybi_tutmayi_iptal_eder() -> void:
 	var d := _skin_durumu_kaydet()
 	for bildirim in [Node.NOTIFICATION_APPLICATION_FOCUS_OUT, Node.NOTIFICATION_APPLICATION_PAUSED]:
-		var ekran := _ok_ekrani(20)
+		var ekran := _ok_ekrani(100)
 		ekran.dokunus_basladi("su")
 		_tut(ekran, 0.3)
 		ekran._notification(bildirim)
 		_tut(ekran, 2.0)
-		dogrula(not Kayit.skin_acik("ok", "su") and Kayit.mavi_ok == 20,
+		dogrula(not Kayit.skin_acik("ok", "su") and Kayit.mavi_ok == 100,
 			"bildirim %d sonrası tutma satın almamalı" % bildirim)
 		dogrula(ekran._parmak == -1 and not ekran._surukledi, "bildirim parmak durumunu sıfırlamalı")
 		ekran.free()
