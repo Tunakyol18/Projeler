@@ -25,6 +25,7 @@ const HEDEF_KALINLIK_ORANI := 0.005 # Kalkan çizgisindeki ince hedef yay.
 const IKINCI_SEFFAFLIK := 0.35
 const MUKEMMEL_PENCERE := 0.07   # ± sn
 const IYI_PENCERE := 0.14        # ± sn
+const DOKUNUS_ERKEN_PAYI := 0.35  # Dokunma modunda pencereden bu kadar önceki dokunuş ERKEN sayılır (sn).
 const YAZI_SURESI := 0.45        # Yargı yazısının ekranda kalma süresi (sn).
 const YAZI_BOYU_ORANI := 0.045
 const YAZI_YUKSEKLIK_ORANI := 0.22  # Yazının merkezden yukarı uzaklığı (kısa kenar oranı).
@@ -84,6 +85,8 @@ var _oklar: Array[Dictionary] = []   # Yalnız "ok" olayları, varışa göre s�
 var _yargi_sira := 0                 # Henüz yargılanmamış ilk yay.
 var _tutulan := -1                   # Tutulan uzun notanın indeksi (-1: tutma yok).
 var _son_yon := -1
+var dokunma_modu := false            # Hamle = dokunuş (aynı yöne yeniden dokunmak da sayılır).
+var _son_dokunus := {}               # { yon: saat } — dokunma modunda son dokunuşlar.
 var _parilti_yon := -1
 var _parilti_zamani := -100.0
 var _yazi := ""
@@ -121,6 +124,13 @@ static func yargi(fark: float) -> String:
 	return ERKEN if fark < 0.0 else GEC
 
 
+# Dokunma modunda hamle: kalkan zaten o yöne baksa da dokunuş anı yargılanır.
+func dokunus(yon: int, simdi: float) -> void:
+	_son_dokunus[yon] = simdi
+	_son_yon = yon
+	donus(yon, simdi)
+
+
 # Kalkan `yon`e döndü: sıradaki yay o yöndeyse ve pencere içindeyse hemen yargıla.
 func donus(yon: int, simdi: float) -> void:
 	if _tutulan >= 0:
@@ -141,7 +151,11 @@ func ilerle(simdi: float, bakilan_yon: int) -> void:
 		return  # Tutma sürerken sıradaki yaylar yargılanabilir hâle gelmez.
 	while _yargi_sira < _oklar.size() and float(_oklar[_yargi_sira]["zaman"]) + IYI_PENCERE < simdi:
 		var ok: Dictionary = _oklar[_yargi_sira]
-		_yargila(ERKEN if bakilan_yon == int(ok["yon"]) else ISKA, simdi, int(ok["yon"]))
+		var erken := bakilan_yon == int(ok["yon"])
+		if dokunma_modu:  # Dokunmadan bakmak yetmez: o yöne az önce dokunulmuş olmalı.
+			var son := float(_son_dokunus.get(int(ok["yon"]), -100.0))
+			erken = erken and son >= float(ok["zaman"]) - IYI_PENCERE - DOKUNUS_ERKEN_PAYI
+		_yargila(ERKEN if erken else ISKA, simdi, int(ok["yon"]))
 
 
 # Uzun notanın tutulması: her karede çağrılır. `simdi < bitis - IYI_PENCERE` iken yön
@@ -253,7 +267,8 @@ func _process(_delta: float) -> void:
 	var yon: int = _oyun.kalkan.yon
 	if yon != _son_yon:
 		_son_yon = yon
-		donus(yon, simdi)
+		if not dokunma_modu:  # Dokunma modunda yalnız dokunuş yargılanır (`dokunus`).
+			donus(yon, simdi)
 	ilerle(simdi, yon)
 	var basili := false
 	if _basili_getir.is_valid():

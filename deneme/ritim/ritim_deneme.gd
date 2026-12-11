@@ -29,6 +29,7 @@ const WEB_GECIKME_ADIMI := 0.01 # Ekrandaki −/+ tuşlarının adımı (sn).
 const MOBIL_SARKILAR := "user://sarkilar"  # Android: şarkılar buraya adb ile konur (pakette ses yok).
 const SURUM_DOSYASI := "res://deneme/ritim/surum.txt"  # Yayın betiği dışa aktarırken yazar ("Son güncelleme").
 const MOBIL_DUGME_ORANI := 0.07   # Android menü düğmesi yüksekliği (kısa kenar oranı).
+const DOKUNUS_OLU_ORAN := 0.04  # Dokunma modunda merkeze bu kadar yakın dokunuş yön vermez (kısa kenar oranı).
 const AYAR_DOSYASI := "user://ritim_ayar.cfg"  # Gecikme cihazda saklanır (kullanıcı +70 ms buldu).
 # Kıvrık tutma (B: açılı sürükleme): parmak joystick gibi döner, kalkan serbest açıyı izler.
 const JOYSTICK_ESIK_ORANI := 0.03  # Basma noktasından bu kadar (kısa kenar) uzaklaşınca joystick.
@@ -87,6 +88,7 @@ var _bolum_sayisi := 0
 var _saldiri_adi := ""
 var _dokunma := 0            # Ekrandaki parmak sayısı (uzun nota tutma bilgisi).
 var _mobil_menu: VBoxContainer
+var _dokunma_kontrol := false  # true: ekranın bir tarafına dokunmak kalkanı o yöne çevirir (kaydırma yok).
 var _mobil_gecikme: HBoxContainer
 var _fare_basili := false    # Fare sol tuşu basılı mı (uzun nota tutma bilgisi).
 var _parmaklar := {}         # { indeks: konum } — kıvrık tutma bitince kaydırma sıfırlanır.
@@ -220,6 +222,17 @@ func _mobil_kur() -> void:
 	zorluk.custom_minimum_size.y = boy
 	zorluk.add_theme_font_size_override("font_size", yazi)
 	_mobil_menu.add_child(zorluk)
+	var kontrol := Button.new()
+	kontrol.custom_minimum_size.y = boy
+	kontrol.add_theme_font_size_override("font_size", yazi)
+	var kontrol_yaz := func(): kontrol.text = "Kontrol: DOKUNMA (ekranın o tarafına dokun)" if _dokunma_kontrol \
+		else "Kontrol: KAYDIRMA"
+	kontrol_yaz.call()
+	kontrol.pressed.connect(func():
+		_dokunma_kontrol = not _dokunma_kontrol
+		_ayar_kaydet()
+		kontrol_yaz.call())
+	_mobil_menu.add_child(kontrol)
 	var sarkilar := DirAccess.get_files_at(MOBIL_SARKILAR) if DirAccess.dir_exists_absolute(MOBIL_SARKILAR) \
 		else PackedStringArray()
 	for ad in sarkilar:
@@ -248,7 +261,7 @@ func _mobil_kur() -> void:
 	_mobil_gecikme = gecikme
 	var surum := FileAccess.get_file_as_string(SURUM_DOSYASI).strip_edges() if FileAccess.file_exists(SURUM_DOSYASI) else ""
 	_etiket.text = ("Şarkı seç. Gecikme: %+.0f ms" % (_gecikme * 1000.0)) + ("\n" + surum if surum != "" else "")
-	if _mobil_menu.get_child_count() <= 1:
+	if _mobil_menu.get_child_count() <= 2:
 		_hata("Şarkı yok: adb ile %s içine mp3 koy." % ProjectSettings.globalize_path(MOBIL_SARKILAR))
 
 
@@ -268,16 +281,24 @@ func _web_gecikme(args: Array) -> void:
 
 func _gecikme_degistir(fark: float) -> void:
 	_gecikme = clampf(snappedf(_gecikme + fark, 0.001), -GECIKME_SINIRI, GECIKME_SINIRI)
+	_ayar_kaydet()
+	_yaz()
+
+
+func _ayar_kaydet() -> void:
 	var ayar := ConfigFile.new()
 	ayar.set_value("ritim", "gecikme", _gecikme)
+	ayar.set_value("ritim", "dokunma", _dokunma_kontrol)
 	ayar.save(AYAR_DOSYASI)
-	_yaz()
 
 
 func _gecikme_yukle() -> void:
 	var ayar := ConfigFile.new()
 	if ayar.load(AYAR_DOSYASI) == OK:
 		_gecikme = clampf(float(ayar.get_value("ritim", "gecikme", 0.0)), -GECIKME_SINIRI, GECIKME_SINIRI)
+		_dokunma_kontrol = bool(ayar.get_value("ritim", "dokunma", OS.has_feature("android")))
+	else:
+		_dokunma_kontrol = OS.has_feature("android")
 
 
 static func _baytlardan_ses(ad: String, veri: PackedByteArray) -> AudioStream:
@@ -458,6 +479,9 @@ func _sarki_kur() -> void:
 	_yay = RitimYay.new()
 	add_child(_yay)
 	_yay.kur(oyun, harita, _simdiki_saat, bpm, _basili_getir, _joystick_aci_getir)
+	_yay.dokunma_modu = _dokunma_kontrol
+	if _dokunma_kontrol:
+		oyun.set_process_unhandled_input(false)  # Kaydırma ve çift dokunuş (ayna) kapalı; girdi `_unhandled_input`ta.
 	_yay.kivrik_tutma_basladi.connect(_kivrik_basladi)
 	_yay.kivrik_tutma_bitti.connect(_kivrik_bitti)
 	_geribildirim = preload("res://deneme/ritim/ritim_geribildirim.gd").new()
@@ -611,6 +635,8 @@ func _basili_getir(yon: int) -> bool:
 func _joystick_aci_getir() -> float:
 	if not _joystick_var or oyun == null or oyun.arena == null:
 		return NAN
+	if _dokunma_kontrol:  # Dokunma modunda parmak doğrudan kalkanın bakacağı yeri gösterir (merkeze göre).
+		return joystick_acisi(oyun.arena.merkez, _joystick_konum, DOKUNUS_OLU_ORAN * oyun.arena.kisa_kenar)
 	return joystick_acisi(_joystick_referans, _joystick_konum, JOYSTICK_ESIK_ORANI * oyun.arena.kisa_kenar)
 
 
@@ -632,7 +658,7 @@ func _kivrik_bitti(bitis_yon: int, sonuc: String) -> void:
 	if oyun == null:
 		return
 	oyun.set_process_input(true)
-	oyun.set_process_unhandled_input(true)
+	oyun.set_process_unhandled_input(not _dokunma_kontrol)
 	oyun.kalkan.cevir(bitis_yon)
 	for indeks in _parmaklar:
 		var konum: Vector2 = _parmaklar[indeks]
@@ -689,6 +715,41 @@ func _girdi_say(olay: InputEvent) -> void:
 			_joystick_var = false
 	elif olay is InputEventMouseMotion and _fare_basili:
 		_joystick_konum = olay.position
+
+
+# Dokunma modu: ekranın merkeze göre hangi tarafına dokunulduysa kalkan o yöne döner ve hamle
+# o an yargılanır (aynı yöne yeniden dokunmak da sayılır). Düğmeler olayı önce yakalar.
+func _unhandled_input(olay: InputEvent) -> void:
+	if not _dokunma_kontrol or oyun == null or _yay == null or oyun.arena == null:
+		return
+	if olay is InputEventScreenTouch and olay.pressed:
+		_dokun(olay.position)
+	elif olay is InputEventMouseButton and olay.pressed and olay.button_index == MOUSE_BUTTON_LEFT \
+			and olay.device != InputEvent.DEVICE_ID_EMULATION:
+		_dokun(olay.position)
+	elif olay is InputEventKey and olay.pressed and not olay.echo:
+		if olay.keycode == KEY_ESCAPE:
+			oyun.duraklat()
+			return
+		var tuslar: Dictionary = oyun.get_script().get_script_constant_map().get("TUS_YONLERI", {})
+		if tuslar.has(olay.keycode):
+			_dokun_yon(int(tuslar[olay.keycode]))
+
+
+func _dokun(konum: Vector2) -> void:
+	var fark: Vector2 = konum - oyun.arena.merkez
+	if fark.length() < DOKUNUS_OLU_ORAN * oyun.arena.kisa_kenar:
+		return
+	_dokun_yon(Yon.vektorden(fark))
+
+
+func _dokun_yon(yon: int) -> void:
+	if yon == Yon.YOK:
+		return
+	if _yay.tutulan_yon() >= 0 and absf(_yay.tutulan_kivrim()) > 0.0001:
+		return  # Kıvrık tutmada kalkanı parmağın açısı sürer.
+	oyun.kalkan.cevir(yon)
+	_yay.dokunus(yon, _simdiki_saat())
 
 
 func _input(olay: InputEvent) -> void:

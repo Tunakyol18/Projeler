@@ -845,3 +845,13 @@ func test_yay_yargi_sinyali() -> void:
 	yay.donus(Yon.SAG, 10.0)
 	dogrula(gelen.size() == 1 and gelen[0][0] == RitimYay.MUKEMMEL, "mükemmel sinyali gelmeli (%s)" % str(gelen))
 	yay.free()
+
+
+func test_dokunma_modu_ayni_yone_dokunus_sayilir() -> void:
+	var yay := _yay_kur([{"tur": "ok", "zaman": 10.0, "yon": Yon.SAG}, {"tur": "ok", "zaman": 11.0, "yon": Yon.SAG}])
+	yay.dokunma_modu = true
+	yay.dokunus(Yon.SAG, 10.02)
+	dogrula(yay.sayilar[RitimYay.MUKEMMEL] == 1, "zaten bakılan yöne dokunuş da yargılanmalı")
+	yay.ilerle(11.5, Yon.SAG)  # İkinci yaya dokunulmadı: bakmak yetmez.
+	dogrula(yay.sayilar[RitimYay.ISKA] == 1, "dokunuşsuz yay ıska sayılmalı (%s)" % str(yay.sayilar))
+	yay.free()
