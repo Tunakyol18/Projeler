@@ -1,27 +1,43 @@
 class_name Ogretici
 extends RefCounted
 
-# İlk kez görülen saldırıda / tam kalkanda tanıtım → hayalet gösterim → "Sıra sende!" → oyun
-# durum makinesi (PLAN.md §25–26). Tanıtım, gösterim ve "Sıra sende!" boyunca gerçek oyun durur
-# (hız çarpanı 0); girdi yalnızca "Sıra sende!"de açılır.
+# Öğretici adım makinesi (PLAN.md §25–26, tasarım §7): kart(lar) → hayalet gösterim → "Sıra sende!"
+# → oyun. Kartlar süreyle kapanmaz; "Geç" tuşu ilerletir. TEMEL öğreticisi üç sayfadır: kart,
+# kaydırma denemesi (girdi açık), kart; ardından gösterim gelir. Öğretici boyunca gerçek oyun durur
+# (hız çarpanı 0); girdi yalnızca DENEME ve "Sıra sende!"de açıktır.
 
-const TANITIM_SURESI := 2.5
+const ASGARI_KART := 0.6        # Kart/deneme açıldıktan sonra "Geç"in etkin olduğu an (sn).
+const DENEME_BITIS := 0.4       # Dört yön tamamlanınca bir sonraki adıma kadar (sn).
 const SIRA_SENDE_SURESI := 0.9
-const AZAMI_GOSTERIM := 14.0  # Güvenlik sınırı: gösterim bu süreden uzun sürmez (gerçek sn).
+const AZAMI_GOSTERIM := 14.0    # Güvenlik sınırı: gösterim bu süreden uzun sürmez (gerçek sn).
+const DENEME_YON_SAYISI := 4
 
-enum Asama { YOK, TANITIM, GOSTERIM, SIRA_SENDE }
+enum Asama { YOK, TANITIM, DENEME, GOSTERIM, SIRA_SENDE }
 
 var asama: int = Asama.YOK
 var ad := ""
+var sayfa: int = 0              # TEMEL'de 1..3 (kart metni), diğerlerinde 0.
+
 var _sure := 0.0
+var _adimlar: Array[int] = []
+var _sayfalar: Array[int] = []
+var _adim := 0
+var _deneme_yapilan: Array[int] = []
+var _deneme_bekle := 0.0
 
 
 func basla(ad_: String) -> bool:
 	if asama != Asama.YOK:
 		return false
 	ad = ad_
-	asama = Asama.TANITIM
-	_sure = 0.0
+	if ad_ == "TEMEL":
+		_adimlar = [Asama.TANITIM, Asama.DENEME, Asama.TANITIM, Asama.GOSTERIM, Asama.SIRA_SENDE]
+		_sayfalar = [1, 2, 3, 0, 0]
+	else:
+		_adimlar = [Asama.TANITIM, Asama.GOSTERIM, Asama.SIRA_SENDE]
+		_sayfalar = [0, 0, 0]
+	_adim = 0
+	_adim_uygula()
 	return true
 
 
@@ -29,14 +45,16 @@ func ilerle(gercek_delta: float, gosterim_bitti: bool) -> String:
 	match asama:
 		Asama.TANITIM:
 			_sure += gercek_delta
-			if _sure >= TANITIM_SURESI - 1e-6:
-				asama = Asama.GOSTERIM
-				_sure = 0.0
+		Asama.DENEME:
+			_sure += gercek_delta
+			if _deneme_yapilan.size() >= DENEME_YON_SAYISI:
+				_deneme_bekle += gercek_delta
+				if _deneme_bekle >= DENEME_BITIS - 1e-6:
+					_sonraki_adim()
 		Asama.GOSTERIM:
 			_sure += gercek_delta
 			if gosterim_bitti or _sure >= AZAMI_GOSTERIM - 1e-6:
-				asama = Asama.SIRA_SENDE
-				_sure = 0.0
+				_sonraki_adim()
 		Asama.SIRA_SENDE:
 			_sure += gercek_delta
 			if _sure >= SIRA_SENDE_SURESI - 1e-6:
@@ -46,12 +64,47 @@ func ilerle(gercek_delta: float, gosterim_bitti: bool) -> String:
 	return ""
 
 
+# "Geç" tuşu ya da Enter: kartları ve denemeyi (asgari süre dolduysa), gösterimi atlar.
+func gec() -> bool:
+	match asama:
+		Asama.TANITIM, Asama.DENEME:
+			if _sure < ASGARI_KART - 1e-6:
+				return false
+			_sonraki_adim()
+			return true
+		Asama.GOSTERIM:
+			_sonraki_adim()
+			return true
+	return false
+
+
+# "Geç" tuşu basılabilir mi (asgari kart süresi doldu mu)?
+func gec_etkin() -> bool:
+	match asama:
+		Asama.TANITIM, Asama.DENEME:
+			return _sure >= ASGARI_KART - 1e-6
+		Asama.GOSTERIM:
+			return true
+	return false
+
+
+# DENEME'de oyuncunun kaydırdığı yönleri biriktirir; dördü dolunca adım kendiliğinden ilerler.
+func deneme_yon(yon: int) -> void:
+	if asama != Asama.DENEME or not (yon in Yon.HEPSI) or _deneme_yapilan.has(yon):
+		return
+	_deneme_yapilan.append(yon)
+
+
+func deneme_yapilan() -> Array:
+	return _deneme_yapilan.duplicate()
+
+
 func hiz_carpani() -> float:
 	return 0.0 if aktif() else 1.0
 
 
 func girdi_acik() -> bool:
-	return asama != Asama.TANITIM and asama != Asama.GOSTERIM
+	return asama == Asama.YOK or asama == Asama.DENEME or asama == Asama.SIRA_SENDE
 
 
 func aktif() -> bool:
@@ -61,4 +114,27 @@ func aktif() -> bool:
 func iptal() -> void:
 	asama = Asama.YOK
 	ad = ""
+	sayfa = 0
 	_sure = 0.0
+	_adimlar.clear()
+	_sayfalar.clear()
+	_adim = 0
+	_deneme_yapilan.clear()
+	_deneme_bekle = 0.0
+
+
+func _adim_uygula() -> void:
+	asama = _adimlar[_adim]
+	sayfa = _sayfalar[_adim]
+	_sure = 0.0
+	_deneme_bekle = 0.0
+	if asama == Asama.DENEME:
+		_deneme_yapilan.clear()
+
+
+func _sonraki_adim() -> void:
+	_adim += 1
+	if _adim >= _adimlar.size():
+		iptal()
+		return
+	_adim_uygula()

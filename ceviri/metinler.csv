@@ -35,15 +35,23 @@ KILITLI_IPUCU,Unlocks when you meet it in the game,Oyunda karşılaşınca açı
 KADEME_IPUCU,Locked speeds unlock when you meet them at that speed,Kilitli hızlar oyunda o hızda karşılaşınca açılır
 KILIT_NOTU,"The next speed unlocks when\nyou meet it in the main game","Sonraki hız, ana oyunda\no hızla karşılaşınca açılır"
 OGRETICI_SIRA_SENDE,Your turn!,Sıra sende!
+TEMEL_1_BASLIK,Protect the Heart,Kalbi Koru
+TEMEL_1_METIN,"Arrows come at the heart from four sides. If one hits it, the game ends.",Oklar dört yönden kalbe gelir. Bir ok kalbe değerse oyun biter.
+TEMEL_2_BASLIK,Turn the Shield,Kalkanı Çevir
+TEMEL_2_METIN,Swipe in any direction. The shield turns that way.,Parmağını bir yöne kaydır. Kalkan o yöne döner.
+TEMEL_2_GOREV,Swipe in all four directions.,Dört yöne de kaydır.
+TEMEL_3_BASLIK,Block the Glowing One First,Önce Parlayanı Karşıla
+TEMEL_3_METIN,The arrow that arrives first glows. Turn the shield to it first.,Kalbe ilk varacak ok renkli parlar. Kalkanı önce ona çevir.
+OGRETICI_GEC,Skip,Geç
 HALKA_ADI,Full shield,Tam kalkan
-ACIKLAMA_YAGMUR,Arrows keep falling from one side.,Oklar hep aynı yerden yağar.
-ACIKLAMA_FIRTINA,"Short bursts, each from a new side.","Kısa sağanaklar, her biri başka yönden."
-ACIKLAMA_PINGPONG,The lights call the order; arrows follow it.,"Işıklar sırayı söyler, oklar o sırayla gelir."
-ACIKLAMA_GIRDAP,Arrows spiral in; watch where they hit.,Oklar dönerek gelir; çarptığı yere bak.
-ACIKLAMA_ALDATMACA,The colored arrow lies: the fast white ones hit first.,Renkli ok yalan söyler: önce hızlı beyazlar çarpar.
-ACIKLAMA_KISKAC,Bites from both sides at once. Double-tap → mirror shield.,İki yandan aynı anda ısırır. Çift dokun → ayna kalkanı.
-ACIKLAMA_KUSATMA,"Slow, but from every side, and many.",Yavaş ama her yönden ve çok.
-ACIKLAMA_HALKA,Takes one hit for you.,Bir oku senin yerine karşılar.
+ACIKLAMA_YAGMUR,Arrows come one after another from one side.,Oklar art arda aynı yönden gelir.
+ACIKLAMA_FIRTINA,Arrows come in short groups. Each group comes from a new side.,Oklar kısa gruplar hâlinde gelir. Her grup başka bir yönden gelir.
+ACIKLAMA_PINGPONG,The lights show the order. Arrows follow the same order.,Işıklar sırayı gösterir. Oklar aynı sırayla gelir.
+ACIKLAMA_GIRDAP,Arrows spiral in. Watch the side where they land.,Oklar dönerek yaklaşır. Kalbe vardıkları yöne odaklan.
+ACIKLAMA_ALDATMACA,The colored arrow is a decoy. The fast white arrows hit first.,Renkli ok seni yanıltır. Önce hızlı beyaz oklar çarpar.
+ACIKLAMA_KISKAC,"Two arrows come from opposite sides at once. Double-tap; the mirror shield guards your back.","İki ok, zıt yönlerden aynı anda gelir. Ekrana çift dokun; ayna kalkanı arkanı korur."
+ACIKLAMA_KUSATMA,Arrows are slow but come from every side. Block them one by one.,Oklar yavaş ama her yönden gelir. Hepsini sırayla karşıla.
+ACIKLAMA_HALKA,It stops one arrow that reaches the heart. Then it breaks.,Kalbe değen bir oku senin yerine durdurur. Sonra kırılır.
 OGRETICILER,Tutorials,Öğreticiler
 SIFIRLA,Reset,Sıfırla
 SIFIRLANDI,Done,Sıfırlandı
@@ -73,8 +81,7 @@ DIL,Language,Dil
 DIL_ADI,English,Türkçe
 EMIN_MISIN,Sure?,Emin misin?
 MAVI_OK_ADI,Blue Arrow,Mavi Ok
-ACIKLAMA_MAVI_OK,Don't block it! Let it hit your heart to collect.,"Bloklama! Kalbine gelsin, devam hakkı kazan."
-KADEME_ATLA,Skip Tier,Kademe Atla
+ACIKLAMA_MAVI_OK,"Don't block the blue arrow; let it reach the heart. Blue arrows buy continues and skins.","Mavi oku karşılama, kalbe ulaşsın. Mavi oklarla devam edebilir ve skin alabilirsin."
 SKINLER,Skins,Skinler
 MAGAZA,Shop,MAĞAZA
 SKIN_KALP,Glass Heart,Cam Kalp

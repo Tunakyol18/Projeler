@@ -1,6 +1,7 @@
 extends TestTemel
 
-# Ogretici durum makinesi testleri (PLAN.md §25–26 — tanıtım → hayalet gösterim → "Sıra sende!" → oyun).
+# Ogretici adım makinesi testleri (tasarım §7): TEMEL üç sayfalıdır (kart → deneme → kart →
+# gösterim), diğer öğreticiler kart → gösterim. Kartlar süreyle kapanmaz; "Geç" ilerletir.
 
 const BETIK := "res://scriptler/ogretici.gd"
 
@@ -12,106 +13,137 @@ func _yeni() -> Object:
 	return load(BETIK).new()
 
 
-func test_basla_tanitimla_baslar() -> void:
+func _asamalar_tam(o: Object) -> bool:
+	var tam: bool = o != null and o.Asama.has("YOK") and o.Asama.has("TANITIM") and o.Asama.has("DENEME") \
+		and o.Asama.has("GOSTERIM") and o.Asama.has("SIRA_SENDE")
+	dogrula(tam, "Ogretici.Asama YOK/TANITIM/DENEME/GOSTERIM/SIRA_SENDE içermeli")
+	return tam
+
+
+func test_asamalar_var() -> void:
 	var o := _yeni()
-	if o == null or not o.Asama.has("TANITIM"):
-		dogrula(false, "Ogretici.Asama.TANITIM yok")
+	_asamalar_tam(o)
+
+
+func test_tanitim_sureyle_bitmez() -> void:
+	var o := _yeni()
+	if not _asamalar_tam(o):
 		return
 	dogrula(o.basla("YAGMUR"), "boştayken basla true dönmeli")
-	dogrula(o.asama == o.Asama.TANITIM, "basla TANITIM aşamasına geçmeli, %d" % o.asama)
+	dogrula(o.asama == o.Asama.TANITIM and o.sayfa == 0, "YAGMUR TANITIM ve sayfa 0 ile başlamalı (%d/%d)" % [o.asama, o.sayfa])
+	dogrula(o.ilerle(10.0, false) == "" and o.asama == o.Asama.TANITIM, "TANITIM süreyle bitmemeli, %d" % o.asama)
 
 
-func test_tanitim_suresi_dolunca_gosterim() -> void:
+func test_gec_asgari_kart_surer() -> void:
 	var o := _yeni()
-	if o == null or not o.Asama.has("TANITIM"):
-		dogrula(false, "Ogretici.Asama.TANITIM yok")
+	if not _asamalar_tam(o):
 		return
 	o.basla("YAGMUR")
-	dogrula(o.ilerle(2.4, false) == "" and o.asama == o.Asama.TANITIM, "2,4 sn'de hâlâ TANITIM olmalı")
-	dogrula(o.ilerle(0.1, false) == "" and o.asama == o.Asama.GOSTERIM, "2,5 sn'de GOSTERIM olmalı, %d" % o.asama)
+	o.ilerle(0.3, false)
+	dogrula(not o.gec(), "0,3 sn'de Geç etkisiz olmalı")
+	dogrula(o.asama == o.Asama.TANITIM, "etkisiz Geç aşamayı değiştirmemeli, %d" % o.asama)
+	o.ilerle(0.3, false)
+	dogrula(o.gec(), "0,6 sn'de Geç geçmeli")
+	dogrula(o.asama == o.Asama.GOSTERIM, "Geç GOSTERIM'e geçirmeli, %d" % o.asama)
 
 
-func test_tanitimdan_gecerken_gosterim_bitti_yok_sayilir() -> void:
+func test_gosterimden_sira_sende() -> void:
 	var o := _yeni()
-	if o == null or not o.Asama.has("TANITIM"):
-		dogrula(false, "Ogretici.Asama.TANITIM yok")
+	if not _asamalar_tam(o):
 		return
 	o.basla("YAGMUR")
-	dogrula(o.ilerle(2.5, true) == "", "TANITIM'den geçerken biten ad dönmemeli")
-	dogrula(o.asama == o.Asama.GOSTERIM, "TANITIM bitince gosterim_bitti=true olsa da GOSTERIM olmalı, %d" % o.asama)
+	o.ilerle(o.ASGARI_KART, false)
+	o.gec()
+	dogrula(o.gec(), "gösterimde Geç hemen geçmeli")
+	dogrula(o.asama == o.Asama.SIRA_SENDE, "Geç SIRA_SENDE'ye geçirmeli, %d" % o.asama)
+	dogrula(not o.gec(), "SIRA_SENDE'de Geç bir şey yapmamalı")
+	dogrula(o.ilerle(o.SIRA_SENDE_SURESI, false) == "YAGMUR", "SIRA_SENDE bitince öğretilen ad dönmeli")
+	dogrula(o.asama == o.Asama.YOK and not o.aktif(), "bitince YOK olmalı")
 
 
-func test_tanitimda_girdi_kapali() -> void:
+func test_gosterim_bitis_yollari() -> void:
 	var o := _yeni()
-	if o == null or not o.Asama.has("TANITIM"):
-		dogrula(false, "Ogretici.Asama.TANITIM yok")
+	if not _asamalar_tam(o):
 		return
 	o.basla("YAGMUR")
-	dogrula(not o.girdi_acik(), "TANITIM'de girdi kapalı olmalı")
-	dogrula(is_equal_approx(o.hiz_carpani(), 0.0), "TANITIM'de hız çarpanı 0 olmalı")
+	o.ilerle(o.ASGARI_KART, false)
+	o.gec()
+	dogrula(o.ilerle(0.1, true) == "" and o.asama == o.Asama.SIRA_SENDE, "gosterim_bitti SIRA_SENDE'ye geçirmeli")
+	var o2 := _yeni()
+	o2.basla("GIRDAP")
+	o2.ilerle(o2.ASGARI_KART, false)
+	o2.gec()
+	var kare := 0
+	while o2.asama == o2.Asama.GOSTERIM and kare < 200:
+		o2.ilerle(0.1, false)
+		kare += 1
+	dogrula(o2.asama == o2.Asama.SIRA_SENDE and kare >= 140, "AZAMI_GOSTERIM sonrası SIRA_SENDE olmalı (%d kare)" % kare)
 
 
-func test_baslayinca_oyun_durur() -> void:
+func test_temel_adim_sirasi() -> void:
 	var o := _yeni()
-	if o == null or not o.Asama.has("TANITIM"):
-		dogrula(false, "Ogretici.Asama.TANITIM yok")
+	if not _asamalar_tam(o):
 		return
-	dogrula(is_equal_approx(o.hiz_carpani(), 1.0) and o.girdi_acik(), "başta çarpan 1 ve girdi açık")
-	dogrula(o.basla("YAGMUR"), "boştayken basla true dönmeli")
-	dogrula(o.aktif() and is_equal_approx(o.hiz_carpani(), 0.0), "tanıtımda hız çarpanı 0 olmalı, %.2f" % o.hiz_carpani())
-	dogrula(not o.girdi_acik(), "tanıtımda girdi kapalı olmalı")
-	o.ilerle(o.TANITIM_SURESI, false)
-	dogrula(o.asama == o.Asama.GOSTERIM and is_equal_approx(o.hiz_carpani(), 0.0) and not o.girdi_acik(),
-		"gösterimde de oyun durgun ve girdi kapalı olmalı")
+	dogrula(o.basla("TEMEL"), "TEMEL başlamalı")
+	dogrula(o.asama == o.Asama.TANITIM and o.sayfa == 1, "TEMEL sayfa 1 ile başlamalı (%d)" % o.sayfa)
+	o.ilerle(o.ASGARI_KART, false)
+	dogrula(o.gec() and o.asama == o.Asama.DENEME and o.sayfa == 2, "1. sayfadan DENEME'ye geçmeli (%d/%d)" % [o.asama, o.sayfa])
+	o.ilerle(o.ASGARI_KART, false)
+	dogrula(o.gec() and o.asama == o.Asama.TANITIM and o.sayfa == 3, "denemeden 3. sayfaya geçmeli (%d/%d)" % [o.asama, o.sayfa])
+	o.ilerle(o.ASGARI_KART, false)
+	dogrula(o.gec() and o.asama == o.Asama.GOSTERIM, "3. sayfadan GOSTERIM'e geçmeli (%d)" % o.asama)
+	dogrula(o.gec() and o.asama == o.Asama.SIRA_SENDE, "gösterimden SIRA_SENDE'ye geçmeli (%d)" % o.asama)
+	dogrula(o.ilerle(o.SIRA_SENDE_SURESI, false) == "TEMEL", "TEMEL bitince adı dönmeli")
+	dogrula(o.asama == o.Asama.YOK, "TEMEL bitince YOK olmalı")
 
 
-func test_gosterim_bitince_sira_sende() -> void:
+func test_deneme_dort_yon_bekler() -> void:
 	var o := _yeni()
-	if o == null or not o.Asama.has("TANITIM"):
-		dogrula(false, "Ogretici.Asama.TANITIM yok")
+	if not _asamalar_tam(o):
 		return
-	o.basla("YAGMUR")
-	o.ilerle(o.TANITIM_SURESI, false)
-	dogrula(o.ilerle(0.1, false) == "" and o.asama == o.Asama.GOSTERIM, "gösterim bitmeden GOSTERIM kalmalı")
-	dogrula(o.ilerle(0.1, true) == "", "SIRA_SENDE'ye geçerken henüz biten ad dönmemeli")
-	dogrula(o.asama == o.Asama.SIRA_SENDE, "gösterim bitince SIRA_SENDE olmalı, %d" % o.asama)
-	dogrula(o.girdi_acik() and is_equal_approx(o.hiz_carpani(), 0.0), "SIRA_SENDE'de girdi açık ama oyun durgun olmalı")
-	dogrula(o.ilerle(0.5, false) == "", "0,5 sn'de SIRA_SENDE hâlâ sürmeli")
-	dogrula(o.ilerle(0.5, false) == "YAGMUR", "SIRA_SENDE bitince öğretilen ad dönmeli")
-	dogrula(not o.aktif() and is_equal_approx(o.hiz_carpani(), 1.0) and o.girdi_acik(), "bitince normal oyuna dönmeli")
+	o.basla("TEMEL")
+	o.ilerle(o.ASGARI_KART, false)
+	o.gec()
+	dogrula(o.asama == o.Asama.DENEME, "deneme aşamasında olmalı")
+	for yon: int in [Yon.YUKARI, Yon.SAG, Yon.ASAGI, Yon.SOL]:
+		o.deneme_yon(yon)
+	dogrula(o.deneme_yapilan().size() == 4, "dört yön de sayılmalı, %d" % o.deneme_yapilan().size())
+	o.deneme_yon(Yon.SAG)
+	dogrula(o.deneme_yapilan().size() == 4, "aynı yön iki kez sayılmamalı, %d" % o.deneme_yapilan().size())
+	o.ilerle(0.39, false)
+	dogrula(o.asama == o.Asama.DENEME, "0,39 sn'de hâlâ DENEME olmalı, %d" % o.asama)
+	o.ilerle(0.02, false)
+	dogrula(o.asama == o.Asama.TANITIM and o.sayfa == 3, "0,4 sn sonra 3. sayfaya geçmeli (%d/%d)" % [o.asama, o.sayfa])
 
 
-func test_guvenlik_siniri() -> void:
+func test_girdi_ve_hiz() -> void:
 	var o := _yeni()
-	if o == null or not o.Asama.has("TANITIM"):
-		dogrula(false, "Ogretici.Asama.TANITIM yok")
+	if not _asamalar_tam(o):
 		return
-	o.basla("YAGMUR")
-	o.ilerle(o.TANITIM_SURESI, false)
-	# AZAMI_GOSTERIM yalnızca GOSTERIM süresini sayar (13,9 sn'de hâlâ GOSTERIM).
-	for i in 139:
-		o.ilerle(0.1, false)
-	dogrula(o.asama == o.Asama.GOSTERIM, "13,9 sn'de hâlâ GOSTERIM olmalı, %d" % o.asama)
-	o.ilerle(0.1, false)
-	dogrula(o.asama == o.Asama.SIRA_SENDE, "14 sn sonra güvenlik sınırı SIRA_SENDE'ye geçirmeli, %d" % o.asama)
+	dogrula(o.girdi_acik() and is_equal_approx(o.hiz_carpani(), 1.0), "boştayken girdi açık, hız 1")
+	o.basla("TEMEL")
+	dogrula(not o.girdi_acik() and is_equal_approx(o.hiz_carpani(), 0.0), "TANITIM'de girdi kapalı, hız 0")
+	o.ilerle(o.ASGARI_KART, false)
+	o.gec()
+	dogrula(o.girdi_acik() and is_equal_approx(o.hiz_carpani(), 0.0), "DENEME'de girdi açık, oyun durgun")
+	o.ilerle(o.ASGARI_KART, false)
+	o.gec()
+	dogrula(not o.girdi_acik() and is_equal_approx(o.hiz_carpani(), 0.0), "TANITIM (3. sayfa) girdi kapalı, hız 0")
+	o.ilerle(o.ASGARI_KART, false)
+	o.gec()
+	dogrula(not o.girdi_acik() and is_equal_approx(o.hiz_carpani(), 0.0), "GOSTERIM'de girdi kapalı, hız 0")
+	o.gec()
+	dogrula(o.girdi_acik() and is_equal_approx(o.hiz_carpani(), 0.0), "SIRA_SENDE'de girdi açık, oyun durgun")
 
 
-func test_aktifken_ikinci_basla_reddedilir() -> void:
+func test_ikinci_basla_ve_iptal() -> void:
 	var o := _yeni()
-	if o == null:
+	if not _asamalar_tam(o):
 		return
 	dogrula(o.basla("YAGMUR"), "ilk basla true")
 	dogrula(not o.basla("GIRDAP"), "aktifken ikinci basla false olmalı")
-	dogrula(o.ad == "YAGMUR", "aktif saldırı adı değişmemeli")
-
-
-func test_iptal_sifirlar() -> void:
-	var o := _yeni()
-	if o == null or not o.has_method("girdi_acik"):
-		dogrula(false, "Ogretici.girdi_acik() yok")
-		return
-	o.basla("YAGMUR")
+	dogrula(o.ad == "YAGMUR", "aktif ad değişmemeli")
 	o.iptal()
-	dogrula(not o.aktif() and o.ad == "" and is_equal_approx(o.hiz_carpani(), 1.0) and o.girdi_acik(),
+	dogrula(not o.aktif() and o.ad == "" and o.sayfa == 0 and o.girdi_acik() and is_equal_approx(o.hiz_carpani(), 1.0),
 		"iptal her şeyi sıfırlamalı")
-	dogrula(o.ilerle(1.0, true) == "", "iptalden sonra ilerle hep boş dönmeli")
+	dogrula(o.ilerle(1.0, true) == "", "iptalden sonra ilerle boş dönmeli")

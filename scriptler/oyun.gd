@@ -17,7 +17,6 @@ const GUVENLI_ALAN_KONTROL_ARALIGI := 0.5
 const GERI_TUSU_TEKRAR_MS := 250
 const GERCEK_SOLUK := 0.2          # Hayalet gösterimde gerçek ok/uyarı saydamlığı.
 const GERCEK_BELIRME := 0.3        # "Sıra sende!"de gerçek okların tekrar belirme süresi (sn).
-const KADEME_ATLA_SURESI: float = 8.0  # Oyun başında kademe atlama butonunun açık kalma penceresi (sn).
 
 var arena: Arena
 var kaydirma: KaydirmaAlgilayici
@@ -29,6 +28,8 @@ var ogretici := Ogretici.new()
 var kiskac_uyarisi := YanipSonme.new()
 var _soluk_tween: Tween
 var _ogretici_saldiri := ""  # Öğretici açıldığında kartın taşıdığı saldırı adı.
+var _ogretici_asama: int = Ogretici.Asama.YOK  # Ekrana en son uygulanan öğretici adımı.
+var _ogretici_sayfa := 0
 var bolum_adi := ""        # Boşsa ana oyun; doluysa o saldırının bölümü oynanıyor (PLAN.md §14).
 var bolum_kademe := 0      # Bölümde o an oynanan kademe (0 tabanlı).
 var bolum_akisi: BolumAkisi
@@ -39,9 +40,6 @@ var _ucretsiz_devam_kullanildi: bool = false
 var _ucretsiz_tepki_bekliyor: bool = false
 var _mavi_devam_sayisi: int = 0
 var _kosu_basi_rekor: int = 0
-var _kademe_atla_acik: bool = false
-var _kademe_atla_kalan: float = 0.0
-var _kademe_atla_son_kademe: int = 0
 var _geri_sayim_no := 0  # Değişince süren geri sayım iptal olur.
 var _son_guvenli_alan := Rect2()
 var _son_ekran_boyutu := Vector2()
@@ -64,6 +62,7 @@ var _gecis_suresi := 0.0
 var skinler_ekrani: Control
 var efektler: Node2D  # Blok kıvılcımları ve ok parçaları (kalkanın üstünde çizilir).
 var hayalet: Node2D  # Hayalet gösterim katmanı (PLAN.md §25; efektlerin hemen üstünde).
+var isaretler: Node2D  # Temel öğreticinin yön işaretleri (tasarım §5.2).
 var kaybetme: Kaybetme  # Kaybetme canlandırması (en üstte çizilir).
 
 
@@ -78,9 +77,12 @@ func _ready() -> void:
 	efektler = preload("res://scriptler/efektler.gd").new()
 	add_child(efektler)
 	move_child(efektler, kalkan.get_index() + 1)
+	isaretler = preload("res://scriptler/deneme_isaretleri.gd").new()
+	add_child(isaretler)
+	move_child(isaretler, efektler.get_index() + 1)
 	hayalet = preload("res://scriptler/hayalet_gosterim.gd").new()
 	add_child(hayalet)
-	move_child(hayalet, efektler.get_index() + 1)
+	move_child(hayalet, isaretler.get_index() + 1)
 	kaybetme = Kaybetme.new()
 	add_child(kaybetme)
 	move_child(kaybetme, hayalet.get_index() + 1)
@@ -100,7 +102,6 @@ func _ready() -> void:
 	_bitis_rng.randomize()
 	uretici.saldiri_basladi.connect(func(ad: String):
 		if durum == Durum.OYUN:
-			_kademe_atla_kapat()
 			var ogretici_acildi := false
 			if bolum_adi == "":  # Ana oyunda görülen saldırı Bölümler'de o hıza kadar açılır (PLAN.md §20).
 				Kayit.saldiri_gordu(ad, HizOku.kademe_bul(gecen_sure))
@@ -109,7 +110,7 @@ func _ready() -> void:
 				if hedef != "" and ogretici.basla(hedef):
 					ogretici_acildi = true
 					_ogretici_saldiri = ad
-					_tanitimi_baslat(hedef)
+					_ogretici_durumu_uygula()
 			if ad == "KISKAC" and not ogretici_acildi:
 				_kiskac_uyarisi_baslat()
 			if not ogretici_acildi:
@@ -122,7 +123,7 @@ func _ready() -> void:
 	uretici.bolum_tamamlandi.connect(func(): _bolum_bitir(true))
 	uretici.duyuru_yandi.connect(func(a: bool): Ses.an_cal("ping" if a else "pong"))
 	hud.duraklat_istendi.connect(duraklat)
-	hud.kademe_atla_istendi.connect(_kademe_atla)
+	hud.ogretici_gec_istendi.connect(_ogretici_gec)
 	pause_ekrani.devam_istendi.connect(devam_et)
 	pause_ekrani.tekrar_istendi.connect(_tekrar)
 	pause_ekrani.menu_istendi.connect(_menuye_don)
@@ -156,7 +157,6 @@ func durum_degistir(yeni: int) -> void:
 func _ekranlari_kapat() -> void:
 	_geciste = false
 	_gecis_suresi = 0.0
-	_kademe_atla_kapat()
 	_gosterimi_temizle()
 	_kiskac_uyarisi_sifirla()
 	Ses.kaybetme_sustur()
@@ -292,8 +292,12 @@ func oyunu_baslat(baslangic := 0.0) -> void:
 	hud.hiz_kademesi(bas_kademe, false)
 	_ana_oyun_akisini_kur()
 	durum_degistir(Durum.OYUN)
-	_kademe_atla_baslat()
 	Ses.kosu_basladi(HizOku.kademe_bul(baslangic))  # Pad hız kademesinde (PLAN.md §21).
+	# İlk ana oyunda, oklar başlamadan önce temel öğretici (tasarım §5.2).
+	if bolum_adi == "" and not Kayit.ogretici_gorulmus("TEMEL"):
+		if ogretici.basla("TEMEL"):
+			_ogretici_saldiri = ""
+			_ogretici_durumu_uygula()
 
 
 func _ana_oyun_akisini_kur(ilk_serbest: float = SaldiriAkisi.ILK_SERBEST) -> void:
@@ -304,61 +308,6 @@ func _ana_oyun_akisini_kur(ilk_serbest: float = SaldiriAkisi.ILK_SERBEST) -> voi
 		return bolum_adi == "" and (_halka_ogretici_hazir() or not Kayit.ogretici_gorulmus(ad))
 	uretici.akis.mavi_ogretici_bekle = func() -> bool:
 		return bolum_adi == "" and not Kayit.ogretici_gorulmus("MAVI_OK")
-
-
-static func kademe_atla_maliyeti(kademe: int) -> int:
-	if kademe == 1:
-		return 1
-	if kademe == 2:
-		return 2
-	return 0
-
-
-func _kademe_atla_baslat() -> void:
-	_kademe_atla_acik = true
-	_kademe_atla_kalan = KADEME_ATLA_SURESI
-	_kademe_atla_guncelle()
-
-
-func _kademe_atla_kapat() -> void:
-	_kademe_atla_acik = false
-	_kademe_atla_kalan = 0.0
-	_kademe_atla_son_kademe = 0
-	if hud != null and hud.has_method("kademe_atla_gizle"):
-		hud.kademe_atla_gizle()
-
-
-func _kademe_atla_guncelle() -> void:
-	if not _kademe_atla_acik or bolum_adi != "" or durum != Durum.OYUN or ogretici.aktif():
-		_kademe_atla_kapat()
-		return
-	var kademe: int = HizOku.kademe_bul(gecen_sure)
-	_kademe_atla_son_kademe = kademe
-	var maliyet: int = kademe_atla_maliyeti(kademe)
-	if maliyet <= 0 or Kayit.mavi_ok < maliyet:
-		_kademe_atla_kapat()
-		return
-	hud.kademe_atla_goster(maliyet)
-
-
-func _kademe_atla() -> void:
-	if durum != Durum.OYUN or bolum_adi != "" or not _kademe_atla_acik or ogretici.aktif():
-		return
-	var kademe: int = HizOku.kademe_bul(gecen_sure)
-	var maliyet: int = kademe_atla_maliyeti(kademe)
-	if maliyet <= 0 or not Kayit.mavi_ok_harca(maliyet):
-		_kademe_atla_guncelle()
-		return
-	var yeni_kademe: int = kademe + 1
-	gecen_sure = float(BolumAkisi.KADEMELER[kademe])
-	_oklari_temizle()
-	_ana_oyun_akisini_kur(SaldiriAkisi.serbest_suresi(gecen_sure))
-	hud.hiz_kademesi(yeni_kademe, true)
-	arena_cizim.hiz_kademesi = yeni_kademe
-	Ses.hiz_kademesi(yeni_kademe)
-	efektler.mavi_topla(arena.merkez, arena.kisa_kenar)
-	_kademe_atla_kalan = KADEME_ATLA_SURESI
-	_kademe_atla_guncelle()
 
 
 # Bir saldırının bölümünü verilen kademeden (0 tabanlı) başlatır (PLAN.md §14.4).
@@ -550,7 +499,6 @@ func _bitis_hazirla() -> Dictionary:
 
 
 func oyunu_bitir() -> void:
-	_kademe_atla_kapat()
 	durum_degistir(Durum.BITTI)
 	_gosterimi_temizle()
 	_kiskac_uyarisi_sifirla()
@@ -667,21 +615,95 @@ func _mavi_ogretici_baslat() -> void:
 	if durum != Durum.OYUN or bolum_adi != "":
 		return
 	if ogretici.basla("MAVI_OK"):
-		_kademe_atla_kapat()
 		_ogretici_saldiri = ""
-		_tanitimi_baslat("MAVI_OK")
+		_ogretici_durumu_uygula()
 		Ses.an_cal("kart")
 
 
-func _tanitimi_baslat(ad: String) -> void:
+# Açık öğreticinin kartını o anki sayfaya göre gösterir; "Geç" tuşu kartın altına gelir.
+func _ogretici_karti_goster(ust: bool) -> void:
 	var baslik: String
-	if ad == "HALKA":
+	var metin: String
+	var gorev := ""
+	if ogretici.ad == "TEMEL":
+		var sayfa: int = maxi(ogretici.sayfa, 1)
+		baslik = tr("TEMEL_%d_BASLIK" % sayfa)
+		metin = tr("TEMEL_%d_METIN" % sayfa)
+		if ogretici.sayfa == 2:
+			gorev = tr("TEMEL_2_GOREV")
+	elif ogretici.ad == "HALKA":
 		baslik = tr("HALKA_ADI")
-	elif ad == "MAVI_OK":
+		metin = tr("ACIKLAMA_HALKA")
+	elif ogretici.ad == "MAVI_OK":
 		baslik = tr("MAVI_OK_ADI")
+		metin = tr("ACIKLAMA_MAVI_OK")
 	else:
-		baslik = tr("SALDIRI_" + ad)
-	hud.tanitim_goster(baslik, tr("ACIKLAMA_" + ad))
+		baslik = tr("SALDIRI_" + ogretici.ad)
+		metin = tr("ACIKLAMA_" + ogretici.ad)
+	hud.tanitim_goster(baslik, metin, gorev, ust)
+
+
+# "Geç" tuşu / Enter: kartı ya da gösterimi atlar; adım değişimini hemen uygular.
+func _ogretici_gec() -> void:
+	if durum != Durum.OYUN:
+		return
+	if ogretici.gec():
+		_ogretici_durumu_uygula()
+
+
+# Öğretici adımına göre kartı, hayalet gösterimi, "Sıra sende!"yi ve "Geç" tuşunu ayarlar.
+func _ogretici_durumu_uygula() -> void:
+	var asama := ogretici.asama
+	var sayfa := ogretici.sayfa
+	var degisti: bool = asama != _ogretici_asama or sayfa != _ogretici_sayfa
+	_ogretici_asama = asama
+	_ogretici_sayfa = sayfa
+	if degisti:
+		match asama:
+			Ogretici.Asama.TANITIM:
+				_ogretici_karti_goster(false)
+				hud.gec_goster(true)
+				_deneme_gorsellerini_kapat()
+			Ogretici.Asama.DENEME:
+				_ogretici_karti_goster(true)
+				hud.gec_goster(false)
+				_deneme_isaretlerini_guncelle()
+			Ogretici.Asama.GOSTERIM:
+				hud.tanitim_gizle()
+				_gosterimi_baslat(ogretici.ad)
+				hud.gec_goster(false)
+				_deneme_gorsellerini_kapat()
+			Ogretici.Asama.SIRA_SENDE:
+				_sira_sende()
+				hud.gec_gizle()
+				_deneme_gorsellerini_kapat()
+			_:
+				hud.gec_gizle()
+				_deneme_gorsellerini_kapat()
+	hud.gec_etkin(ogretici.gec_etkin())
+
+
+# "Kalkanı Çevir" adımında yön işaretlerini ve tamamlanmamış ilk yöne parmak ipucunu ayarlar.
+func _deneme_isaretlerini_guncelle() -> void:
+	var yapilan: Array = ogretici.deneme_yapilan()
+	if isaretler != null:
+		isaretler.goster(yapilan)
+	var yon := Yon.YOK
+	for y: int in Yon.HEPSI:
+		if not yapilan.has(y):
+			yon = y
+			break
+	if yon == Yon.YOK:
+		hayalet.parmak_ipucu_durdur()
+	else:
+		hayalet.parmak_ipucu_baslat(yon)
+
+
+func _deneme_gorsellerini_kapat() -> void:
+	if isaretler != null:
+		isaretler.gizle()
+	if hayalet != null:
+		hayalet.parmak_ipucu_durdur()
 
 
 func _gosterimi_baslat(ad: String) -> void:
@@ -715,6 +737,8 @@ func _sira_sende() -> void:
 func _gosterimi_temizle() -> void:
 	ogretici.iptal()
 	_ogretici_saldiri = ""
+	_ogretici_asama = Ogretici.Asama.YOK
+	_ogretici_sayfa = 0
 	arena_cizim.halka_gizli = false
 	if hayalet != null:
 		hayalet.durdur()
@@ -723,7 +747,9 @@ func _gosterimi_temizle() -> void:
 	oklar.modulate.a = 1.0
 	uretici.modulate.a = 1.0
 	hud.tanitim_gizle()
+	hud.gec_gizle()
 	hud.sira_sende_gizle()
+	_deneme_gorsellerini_kapat()
 
 
 func _kiskac_uyarisi_baslat() -> void:
@@ -774,6 +800,8 @@ func _ekran_degisti() -> void:
 	arena_cizim.ayarla(arena)
 	kalkan.ayarla(arena)
 	uretici.arena = arena
+	if isaretler != null:
+		isaretler.ayarla(arena)
 	if hayalet != null:
 		hayalet.ayarla(arena)
 	for ok in oklar.get_children():
@@ -801,6 +829,8 @@ func _tema_degisti() -> void:
 		kaybetme.hale_rengi = bitis_ekrani.durum_rengi(bitis_ekrani.aktif_tur())
 	for dugum in [arena_cizim, kalkan, uretici, efektler, kaybetme]:
 		dugum.queue_redraw()
+	if isaretler != null:
+		isaretler.queue_redraw()
 	if hayalet != null:
 		hayalet.tema_degisti()
 	for ok in oklar.get_children():
@@ -937,15 +967,6 @@ func _process(delta: float) -> void:
 		arena_cizim.hiz_kademesi = hiz_kademesi
 		hud.hiz_kademesi(hiz_kademesi, true)  # Yükselişte kademe sesi (PLAN.md §19).
 		Ses.hiz_kademesi(hiz_kademesi)  # Pad sertleşir (PLAN.md §21); aynı kademede iş yapmaz.
-		if _kademe_atla_acik:
-			if ogretici.aktif():
-				_kademe_atla_kapat()
-			else:
-				_kademe_atla_kalan -= od
-				if _kademe_atla_kalan <= 0.0:
-					_kademe_atla_kapat()
-				elif _kademe_atla_son_kademe != hiz_kademesi:
-					_kademe_atla_guncelle()
 	else:
 		t = bolum_akisi.hiz_saniyesi()
 	cifte.ilerle(od)
@@ -993,12 +1014,8 @@ func _process(delta: float) -> void:
 	if ogretici.aktif():
 		if ogretici.asama == Ogretici.Asama.GOSTERIM:
 			hayalet.ilerle(delta, t)
-		var onceki := ogretici.asama
 		var biten: String = ogretici.ilerle(delta, hayalet.bitti())
-		if onceki == Ogretici.Asama.TANITIM and ogretici.asama == Ogretici.Asama.GOSTERIM:
-			_gosterimi_baslat(ogretici.ad)
-		elif onceki == Ogretici.Asama.GOSTERIM and ogretici.asama == Ogretici.Asama.SIRA_SENDE:
-			_sira_sende()
+		_ogretici_durumu_uygula()
 		if biten != "":
 			Kayit.ogretici_gordu(biten)
 			Kayit.kaydet()
@@ -1116,6 +1133,8 @@ func _unhandled_input(olay: InputEvent) -> void:
 	elif olay is InputEventKey and olay.pressed and not olay.echo:
 		if olay.keycode == KEY_ESCAPE:
 			duraklat()
+		elif ogretici.aktif() and (olay.keycode == KEY_ENTER or olay.keycode == KEY_KP_ENTER):
+			_ogretici_gec()  # Masaüstünde Enter da "Geç" sayılır.
 		elif olay.keycode == KEY_SPACE:
 			cifte_kalkan_ac()
 		else:
@@ -1129,6 +1148,9 @@ func _yon_girdisi(yon: int) -> void:
 		Durum.OYUN:
 			if ogretici.girdi_acik():
 				kalkan.cevir(yon)
+				if ogretici.asama == Ogretici.Asama.DENEME:
+					ogretici.deneme_yon(yon)
+					_deneme_isaretlerini_guncelle()
 		Durum.MENU:
 			gecisi_baslat()
 		Durum.BOLUMLER:  # Ok tuşları dizide gezer.

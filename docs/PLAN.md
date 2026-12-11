@@ -1562,7 +1562,7 @@ Ayarlar'da "Öğreticileri sıfırla". Öğretici sırasında ölünürse saldı
   Aynı kartta saldırının kendi öğreticisi de gerekiyorsa tam kalkan önce gelir, saldırınınki bir
   sonraki görülüşüne kalır. Gösterim: hayalet kalkan bir yöne sabit bakar, başka yönden tek hayalet
   ok gelir, hayalet halkaya çarpar, halka kırılır, kalp sağ kalır. Kayıt adı `"HALKA"`.
-- **Açıklamalar (TR / EN):**
+- **Açıklamalar (TR / EN)** *(§36 ile yenilendi; güncel metinler §36'da)*:
   | Saldırı | TR | EN |
   |---|---|---|
   | Yağmur | Oklar hep aynı yerden yağar. | Arrows keep falling from one side. |
@@ -1634,7 +1634,7 @@ Ayarlar'da "Öğreticileri sıfırla". Öğretici sırasında ölünürse saldı
 - **Kıskaç 90° Dik Geliş (`scriptler/saldiri.gd`):** Isırık (`KISKAC`) okları `OkYolu.DUZ` ve `sapma = 0.0` ile tam 90° eksenlerden gelir.
 - **Tam Kalkan vs Kıskaç Hologram Düzeltmesi (`scriptler/oyun.gd`):** Tüm hologram gösterimleri sırasında oyuncunun gerçek tam kalkan halkası gizlenir (`arena_cizim.halka_gizli = true`), ilk kez Kıskaç geldiğinde Kıskaç öğreticisi Tam Kalkan'dan öncelikli oynar (Tam Kalkan bir sonraki karta ertelenir).
 - **1. Kademe Kısaldı (`scriptler/bolum_akisi.gd`, `scriptler/zorluk.gd`, `scriptler/saldiri_akisi.gd`, `scriptler/saldirilar.gd`):** Kademe sınırları `[0, 40, 100, 160]` sn, `Zorluk.TABAN_SURESI = 160` sn; saldırı giriş ve hal eşikleri buna hizalandı (`FIRTINA: 25`, `GIRDAP/PINGPONG: 35`, `KUSATMA/ALDATMACA: 40`, `KUSATMA` halleri `100 / 160`).
-- **Oyun Başında Kademe Atlama Tuşu (`arayuz/hud.gd`, `scriptler/oyun.gd`, `ceviri/metinler.csv`):** Ana oyunun başında (8 sn pencere, ilk saldırıya kadar) yeterli mavi ok varsa `Kademe Atla [mavi ok ×1 / ×2]` butonu görünür. 1. kademe 1 okla (→ 40 sn / 2. kademe), 2. kademe 2 okla (→ 100 sn / 3. kademe) geçilir; skor 0 kalır, hız, ses ve efekt anında güncellenir.
+- **Oyun Başında Kademe Atlama Tuşu (kaldırıldı, 2026-12-11)** (`arayuz/hud.gd`, `scriptler/oyun.gd`, `ceviri/metinler.csv`): Ana oyunun başında (8 sn pencere, ilk saldırıya kadar) yeterli mavi ok varsa `Kademe Atla [mavi ok ×1 / ×2]` butonu görünür. 1. kademe 1 okla (→ 40 sn / 2. kademe), 2. kademe 2 okla (→ 100 sn / 3. kademe) geçilir; skor 0 kalır, hız, ses ve efekt anında güncellenir.
 
 ---
 
@@ -1761,3 +1761,105 @@ tasarım/plan: `docs/superpowers/specs|plans/2026-12-11-proje2-arayuz*.md`.
   yüksekliğinin %62'sini kullanıyor, Bölümler ve Mağaza yazı/kart boyları da tabanla büyüyor.
   Testler: `test_yerlesim::test_ui_olcek_uzun_ekran`, duman `_uzun_ekranda_menu_ve_bitis`
   (780×1688 ve 720×1600: tuşlar ekran içinde/çakışmasız, Oyna en az ekran yüksekliğinin %7'si).
+
+## 36. Öğreticiler yenilemesi (2026-12-11)
+
+Tasarım: `docs/superpowers/specs/2026-12-11-ogreticiler-design.md`;
+plan: `docs/superpowers/plans/2026-12-11-ogreticiler.md`. Uygulayıcı: DeepSeek.
+
+Amaç: ilk kez oynayan biri zorluk çekmesin. Oyunun nasıl oynandığını anlatan **temel öğretici** eklendi,
+bütün öğretici metinleri daha resmî ve kısa cümlelerle yeniden yazıldı, kartlar artık süreyle değil
+**"Geç" / "Skip"** tuşuyla kapanıyor ve **"Kademe Atla"** butonu tamamen kaldırıldı.
+
+### 36.1 Metinler (tasarım §4 tabloları, birebir)
+
+| Anahtar | TR | EN |
+|---|---|---|
+| `TEMEL_1_BASLIK` | Kalbi Koru | Protect the Heart |
+| `TEMEL_1_METIN` | Oklar dört yönden kalbe gelir. Bir ok kalbe değerse oyun biter. | Arrows come at the heart from four sides. If one hits it, the game ends. |
+| `TEMEL_2_BASLIK` | Kalkanı Çevir | Turn the Shield |
+| `TEMEL_2_METIN` | Parmağını bir yöne kaydır. Kalkan o yöne döner. | Swipe in any direction. The shield turns that way. |
+| `TEMEL_2_GOREV` | Dört yöne de kaydır. | Swipe in all four directions. |
+| `TEMEL_3_BASLIK` | Önce Parlayanı Karşıla | Block the Glowing One First |
+| `TEMEL_3_METIN` | Kalbe ilk varacak ok renkli parlar. Kalkanı önce ona çevir. | The arrow that arrives first glows. Turn the shield to it first. |
+| `OGRETICI_GEC` | Geç | Skip |
+| `ACIKLAMA_YAGMUR` | Oklar art arda aynı yönden gelir. | Arrows come one after another from one side. |
+| `ACIKLAMA_FIRTINA` | Oklar kısa gruplar hâlinde gelir. Her grup başka bir yönden gelir. | Arrows come in short groups. Each group comes from a new side. |
+| `ACIKLAMA_PINGPONG` | Işıklar sırayı gösterir. Oklar aynı sırayla gelir. | The lights show the order. Arrows follow the same order. |
+| `ACIKLAMA_GIRDAP` | Oklar dönerek yaklaşır. Kalbe vardıkları yöne odaklan. | Arrows spiral in. Watch the side where they land. |
+| `ACIKLAMA_ALDATMACA` | Renkli ok seni yanıltır. Önce hızlı beyaz oklar çarpar. | The colored arrow is a decoy. The fast white arrows hit first. |
+| `ACIKLAMA_KISKAC` | İki ok, zıt yönlerden aynı anda gelir. Ekrana çift dokun; ayna kalkanı arkanı korur. | Two arrows come from opposite sides at once. Double-tap; the mirror shield guards your back. |
+| `ACIKLAMA_KUSATMA` | Oklar yavaş ama her yönden gelir. Hepsini sırayla karşıla. | Arrows are slow but come from every side. Block them one by one. |
+| `ACIKLAMA_HALKA` | Kalbe değen bir oku senin yerine durdurur. Sonra kırılır. | It stops one arrow that reaches the heart. Then it breaks. |
+| `ACIKLAMA_MAVI_OK` | Mavi oku karşılama, kalbe ulaşsın. Mavi oklarla devam edebilir ve skin alabilirsin. | Don't block the blue arrow; let it reach the heart. Blue arrows buy continues and skins. |
+
+### 36.2 Yapılanlar
+
+- **"Kademe Atla" kalktı** (`scriptler/oyun.gd`, `arayuz/hud.gd`, `ceviri/metinler.csv`,
+  `testler/test_mavi_ok.gd`, `testler/test_ceviri.gd`, `testler/duman_durum.gd`): sinyal, buton, bütün
+  `_kademe_atla_*` fonksiyon/değişkenleri, çeviri anahtarı ve testleri silindi; PLAN.md §31'deki madde
+  "kaldırıldı" notuyla işaretlendi. Kaynakta `kademe_atla` izi yok.
+- **`Ogretici` adım listesine çevrildi** (`scriptler/ogretici.gd`): aşamalar
+  `YOK, TANITIM, DENEME, GOSTERIM, SIRA_SENDE`; `TEMEL` üç sayfalıdır
+  (`TANITIM(1) → DENEME(2) → TANITIM(3) → GOSTERIM → SIRA_SENDE`), diğerleri kart → gösterim.
+  `sayfa`, `gec()`, `gec_etkin()`, `deneme_yon()`, `deneme_yapilan()` eklendi; `TANITIM_SURESI` kalktı.
+  Kartlar süreyle kapanmaz; "Geç" TANITIM/DENEME'de 0,6 sn sonra etkinleşir (`ASGARI_KART`), gösterimi
+  hemen atlar. Dört yön tamamlanınca 0,4 sn sonra (`DENEME_BITIS`) kendiliğinden 3. sayfaya geçilir.
+- **Kart zemini ve "Geç" tuşu** (`arayuz/hud.gd`): kartın arkasında yarı saydam koyu yuvarlak zemin
+  (`KART_ZEMIN_ALFA = 0.85`, Tema `arka_plan`), açıklamanın altında görev satırı, kartın altında (ya da
+  gösterimde ekranın altında, güvenli alan içinde) kapsül "Geç" tuşu. Tuş bir `Button`'dır: dokunuşu
+  tükettiği için kalkan dönmez, çift dokunuş sayılmaz. Masaüstünde Enter da "Geç" sayılır. Uzun başlık
+  kart enine sığsın diye yazı boyu ölçülüp küçültülür (`BASLIK_SIGMA`); kart açıkken skor kutusu gizlenir.
+- **Temel öğretici** (`scriptler/temel_akis.gd`, `scriptler/hayalet_gosterim.gd`,
+  `scriptler/deneme_isaretleri.gd`, `scriptler/oyun.gd`): ilk ana oyunda (`Kayit.ogretici_gorulmus("TEMEL")
+  == false`) oklar başlamadan başlar. 2. sayfada kart üst kısma kayar, dört yönde işaret görünür, kalkan
+  girdisi açıktır ve tamamlanmamış ilk yöne hayalet parmak ipucu döngüde kayar; tamamlanan işaret onay
+  rengine döner. Gösterimde `TemelAkis` dört yavaş tek ok verir (ilk saniyenin varışından yavaş, aralarında
+  boşluk), hayalet kalkan sıradakine döner. TEMEL yalnızca "Sıra sende!" bitince görülmüş sayılır (Geç ile
+  atlamak da sayılır); yarıda menüye dönülürse görülmemiş kalır. Ayarlar → Öğreticileri sıfırla TEMEL'i de
+  geri getirir; bölümlerde hiç açılmaz.
+- **Metinler** (`ceviri/metinler.csv`): §36.1 tablosu birebir; `KADEME_ATLA` silindi.
+- **Testler:** `testler/test_ogretici.gd` yeniden yazıldı, `testler/test_temel_akis.gd` eklendi,
+  `testler/test_ceviri.gd` yeni metinleri birebir ve her CSV satırının 3 sütun olduğunu denetliyor
+  (virgüllü hücre tırnaklanmazsa yakalar), `testler/duman_durum.gd` yeni denetimlerle genişletildi:
+  `_tanitim_suresiz_ve_gec`, `_gec_tusu_kalkani_cevirmez`, `_ogretici_kart_tasmaz`, `_temel_ogretici_akisi`,
+  `_temel_yarida_menu`, `_temel_bolumde_yok`, `_temel_duraklat_devam`; bot (`duman_oyun.gd`) kartlarda
+  "Geç"e basıyor.
+- **§31'deki "Kademe Atla" maddesi** kaldırıldı notuyla güncellendi.
+
+### 36.3 (uygulayıcı) kararları
+
+- `testler/test_mavi_ok.gd` içindeki iki "kademe atla" testi de silindi (plan dosya listesinde yoktu ama
+  silinen API'ye bağımlıydılar).
+- Duman testlerinde varsayılan "bütün öğreticiler görülmüş" yapıldı; TEMEL'e özel testler listeyi kendi
+  kuruyor. Böylece TEMEL eklenince eski senaryolar takılmıyor.
+- "Geç" tuşu DENEME adımında ekranın altına konuldu (kartın altına değil): kart üstteyken tuş arenala
+  çakışmasın.
+- Kart açıkken **skor kutusu gizlenir**: kart geniş olduğu için kutunun üstüne biniyordu; öğreticide skor
+  zaten donmuş durumda. `tanitim_gizle()` kutuyu geri getirir.
+- Kart + "Geç" bloğu kalbin üstünde kalacak biçimde yukarı kaydırılır (dikeyde `TANITIM_YUKSEKLIK_DIKEY`);
+  üst kart dar ekranda duraklat tuşunun altına iner.
+- Uzun başlıklar (`Önce Parlayanı Karşıla`, `Block the Glowing One First`) kart enine sığsın diye başlık
+  yazı boyu ölçülerek küçültülür.
+- `test_ceviri.gd`'ye `test_temel_metinleri_tabloyla_ayni` ve `test_her_satir_uc_sutun` eklendi; ilki
+  TEMEL_1_METIN'deki tırnaksız virgülün CSV'yi bozduğunu yakaladı ve düzeltildi.
+- Ekran görüntüleri geçici bir `SceneTree` betiğiyle (`build/ogretici_cek.gd`, git'e girmez) alındı:
+  `build/ogretici_goruntuler/` (1280×800 ve 540×1200; TEMEL 1–3, gösterim, Kıskaç kartı TR + EN).
+
+### 36.4 Test sonuçları
+
+- Tam koşu (`calistir.gd`): **TUMU GECTI (408 test)**.
+- `duman_oyun.gd` ×3: `DUMAN GECTI`; `duman_durum.gd`: `DUMAN DURUM GECTI`; `SCRIPT ERROR` yok.
+
+### 36.5 Tablette nasıl denenir
+
+1. Ayarlar → Öğreticileri sıfırla → Oyna. Oklar gelmeden "Kalbi Koru" kartı çıkar; "Geç" yarım saniye
+   soluk, sonra basılır.
+2. "Kalkanı Çevir": kart üstte, dört yönde işaret, hayalet parmak ipucu. Dört yöne kaydır → her işaret
+   onaylanır, sonra kendiliğinden ilerler.
+3. "Önce Parlayanı Karşıla" → Geç → hayalet kalkan dört oku tutar; alttaki "Geç" ile atlanabilir →
+   "Sıra sende!" → oyun başlar.
+4. İlk saldırı kartı yazı okunana kadar bekler; "Geç" → gösterim → "Sıra sende!".
+5. "Geç"e iki kez hızlı dokun: ayna kalkanı açılmamalı, kalkan dönmemeli.
+6. Oyunu bitir, tekrar Oyna: Temel öğretici bir daha çıkmaz. Oyun başında "Kademe Atla" butonu yok.
+7. Telefonda dikey: kart, görev satırı ve "Geç" ekrana sığar; İngilizce'de de.

@@ -21,6 +21,8 @@ const HALKA_SON_BEKLEME := 0.5  # Hayalet halka kırıldıktan sonra bekleme sü
 const MAVI_KACIS_ORANI: float = 0.55   # Mavi ok bu orana inince hayalet kalkan bilerek çekilir.
 const MAVI_EFEKT_SURESI: float = 0.45  # Hayalet toplama halkasının açılma süresi (sn).
 const MAVI_SON_BEKLEME: float = 0.5    # Toplama sonrası bekleme süresi (sn).
+const PARMAK_KAYMA_SURESI := 1.0       # Temel öğreticide parmak ipucunun bir turu (sn).
+const PARMAK_IZI := 3                  # Parmak ipucunun arkasındaki soluk iz sayısı.
 
 var uretici: Node2D
 var oklar: Node2D
@@ -46,6 +48,8 @@ var _mavi_efekt: float = 1.0
 var _mavi_son: float = 0.0
 var _gecen := 0.0
 var _dokunus_t := -1.0
+var _parmak_yon := Yon.YOK
+var _parmak_gecen := 0.0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -80,6 +84,7 @@ func baslat(ad: String, t: float, arena_: Arena) -> void:
 	durdur()
 	_arena = arena_
 	ayarla(arena_)
+	_parmak_yon = Yon.YOK
 	if ad == "HALKA":
 		_akis = HalkaAkis.new(Yon.SOL)
 		_kalkan_sabit = true
@@ -96,6 +101,9 @@ func baslat(ad: String, t: float, arena_: Arena) -> void:
 		_mavi_toplandi = false
 		_mavi_efekt = 0.0
 		_mavi_son = 0.0
+	elif ad == "TEMEL":
+		_akis = TemelAkis.new()
+		_kalkan_sabit = false
 	else:
 		var tanim := Saldirilar.bul(ad)
 		if ad == "KISKAC":
@@ -192,8 +200,11 @@ func ilerle(delta: float, t: float) -> void:
 	_dokunus_yenile()
 
 
-# Yalnızca çift dokunuş zamanlayıcısını yürütür (Kıskaç hayaleti).
+# Yalnızca çift dokunuş zamanlayıcısını ve parmak ipucunu yürütür (Kıskaç hayaleti, temel deneme).
 func dokunus_ilerle(delta: float) -> void:
+	if _parmak_yon != Yon.YOK:
+		_parmak_gecen += delta
+		_dokunus_yenile()
 	if _dokunus_t < 0.0:
 		return
 	_dokunus_t += delta
@@ -201,6 +212,31 @@ func dokunus_ilerle(delta: float) -> void:
 	if _dokunus_t >= bitis:
 		_dokunus_t = -1.0
 	_dokunus_yenile()
+
+
+# Temel öğreticinin "Kalkanı Çevir" adımında, kalpten verilen yöne kayan yarı saydam parmak ipucu.
+func parmak_ipucu_baslat(yon: int) -> void:
+	if yon == _parmak_yon:
+		return
+	_parmak_yon = yon
+	_parmak_gecen = 0.0
+	visible = true
+	if _katman != null:
+		_katman.visible = false
+	_dokunus_yenile()
+
+
+func parmak_ipucu_durdur() -> void:
+	if _parmak_yon == Yon.YOK:
+		return
+	_parmak_yon = Yon.YOK
+	if _akis == null:
+		visible = false
+	_dokunus_yenile()
+
+
+func parmak_ipucu_aktif() -> bool:
+	return _parmak_yon != Yon.YOK
 
 
 func bitti() -> bool:
@@ -243,6 +279,8 @@ func durdur() -> void:
 	_mavi_son = 0.0
 	_gecen = 0.0
 	_dokunus_t = -1.0
+	_parmak_yon = Yon.YOK
+	_parmak_gecen = 0.0
 	_halka_yenile()
 	_dokunus_yenile()
 
@@ -306,7 +344,11 @@ func _dokunus_yenile() -> void:
 
 
 func _dokunus_ciz() -> void:
-	if _arena == null or _dokunus_t < 0.0:
+	if _arena == null:
+		return
+	if _parmak_yon != Yon.YOK:
+		_parmak_ciz()
+	if _dokunus_t < 0.0:
 		return
 	var s := _arena.kisa_kenar
 	var renk := Tema.renk("kalkan")
@@ -336,6 +378,40 @@ func _dokunus_ciz() -> void:
 				halka_hale.a = HALKA_ISIMA_ALFA * solma * isima
 				Isima.yay(_dokunus, _arena.merkez, r_halka, 0.0, TAU, HALKA_NOKTA, halka_hale, kalinlik * HALKA_ISIMA_KATI)
 			_dokunus.draw_arc(_arena.merkez, r_halka, 0.0, TAU, HALKA_NOKTA, c, kalinlik, true)
+
+
+# Parmak ipucu: kalpten verilen yöne doğru kayan yarı saydam parmak ucu, döngüde tekrar eder.
+func _parmak_ciz() -> void:
+	var s := _arena.kisa_kenar
+	var renk := Tema.renk("kalkan")
+	var isima := Tema.efekt("isima")
+	var kalinlik := maxf(s * DOKUNUS_KALINLIK_ORANI, 2.0)
+	var parmak_r := s * PARMAK_ORANI
+	var yon := Yon.vektor(_parmak_yon)
+	if yon == Vector2.ZERO:
+		return
+	var bas := _arena.merkez + yon * _arena.kalp_yaricapi * 0.7
+	var son := _arena.merkez + yon * _arena.kalkan_yaricapi
+	var p: float = fmod(_parmak_gecen, PARMAK_KAYMA_SURESI) / PARMAK_KAYMA_SURESI
+	var egri: float = smoothstep(0.0, 1.0, minf(p * 1.6, 1.0))
+	var solma: float = sin(PI * minf(p * 1.15, 1.0))
+	for i in range(PARMAK_IZI, 0, -1):
+		var gecmis: float = maxf(egri - 0.12 * float(i), 0.0)
+		var iz_yer := bas.lerp(son, gecmis)
+		var iz := renk
+		iz.a = PARMAK_DOLGU_ALFA * solma * (1.0 - float(i) / float(PARMAK_IZI + 1)) * 0.6
+		_dokunus.draw_circle(iz_yer, parmak_r * (1.0 - 0.12 * float(i)), iz, true, -1.0, true)
+	var yer: Vector2 = bas.lerp(son, egri)
+	var dolgu := renk
+	dolgu.a = PARMAK_DOLGU_ALFA * solma
+	_dokunus.draw_circle(yer, parmak_r, dolgu, true, -1.0, true)
+	var c := renk
+	c.a = solma
+	if isima > 0.0:
+		var hale := renk
+		hale.a = PARMAK_ISIMA_ALFA * solma * isima
+		Isima.parilti(_dokunus, yer, parmak_r * PARMAK_ISIMA_KATI, hale)
+	_dokunus.draw_arc(yer, parmak_r, 0.0, TAU, HALKA_NOKTA, c, kalinlik, true)
 
 
 func _ok_dogdu(ok: Ok) -> void:

@@ -6,7 +6,7 @@ extends Control
 # içindeki) boyutuna göre; boyut değişince yeniden yerleşir.
 
 signal duraklat_istendi
-signal kademe_atla_istendi
+signal ogretici_gec_istendi
 
 # Saldırı adı süreleri SaldiriDuyurusu sabitleriyle aynı tutulur.
 const AD_GELIS := SaldiriDuyurusu.GELIS
@@ -15,6 +15,7 @@ const AD_GIDIS := SaldiriDuyurusu.GIDIS
 const AD_HARF_ARALIGI := SaldiriDuyurusu.HARF_ARALIGI
 const AD_EGIM := SaldiriDuyurusu.EGIM
 const TANITIM_YUKSEKLIK := 0.3          # Ekran merkezinin bu × S üstünde (Sıra sende ile aynı).
+const TANITIM_YUKSEKLIK_DIKEY := 0.4    # Dikeyde kart + "Geç" kalbin üstünde kalsın diye daha yukarı.
 const TANITIM_AZAMI_EN := 1.2           # Tanıtım bloğunun azami genişliği (kısa kenar oranı).
 const TANITIM_BASLIK_YAZI := 0.085      # Tanıtım başlığı yazı boyu (kısa kenar oranı).
 const TANITIM_ACIKLAMA_YAZI_YATAY := 0.04  # Yatayda açıklama yazı boyu (kısa kenar oranı).
@@ -22,6 +23,20 @@ const TANITIM_ACIKLAMA_YAZI_DIKEY := 0.05  # Dikeyde açıklama yazı boyu (kıs
 const TANITIM_ARA := 0.25               # Başlık–açıklama arası (başlık boyunun oranı).
 const TANITIM_ACILIS := 0.25            # Belirme süresi (sn).
 const TANITIM_KAPANIS := 0.3            # Kaybolma süresi (sn).
+const KART_ZEMIN_ALFA := 0.85           # Kartın arkasındaki koyu zeminin opaklığı.
+const KART_ZEMIN_PAYI := 0.35           # Zeminin metin bloğundan taşma payı (başlık boyu oranı).
+const KART_ZEMIN_KOSE := 0.05           # Zemin köşe yarıçapı (kısa kenar oranı).
+const KART_ZEMIN_KENAR := 0.002         # Zemin ince çerçevesi (kısa kenar oranı).
+const UST_OLCEK := 0.82                 # Üst karta kayınca yazıların küçülme oranı (arena görünsün).
+const UST_ARA := 0.02                   # Üst kartın duraklat tuşuyla arası (kısa kenar oranı).
+const BASLIK_SIGMA := 0.92              # Başlığın kart enine sığma payı.
+const GOREV_ARA := 0.35                 # Açıklama ile görev satırı arası (açıklama boyu oranı).
+const GEC_EN := 0.34                    # "Geç" tuşu eni (kısa kenar oranı).
+const GEC_BOY := 0.09                   # "Geç" tuşu boyu (kısa kenar oranı).
+const GEC_ASGARI_BOY := 44.0            # Dokunma hedefi alt sınırı.
+const GEC_YAZI := 0.045                 # "Geç" yazı boyu (kısa kenar oranı).
+const GEC_ARA := 0.03                   # Kart ile tuş arası (kısa kenar oranı).
+const GEC_PASIF_ALFA := 0.45            # İlk 0,6 sn tuşun soluk görünümü.
 const SIRA_SENDE_YAZI := 0.09           # "Sıra sende!" yazı boyu (kısa kenar oranı).
 const SIRA_SENDE_YUKSEKLIK := 0.3       # Ekran merkezinin bu × S üstünde.
 const SIRA_SENDE_ACILIS := 0.25
@@ -45,7 +60,11 @@ var saldiri_adi: Label:
 	get:
 		return saldiri_duyurusu.etiket if saldiri_duyurusu != null else null
 var mavi_bildirim: Control
-var kademe_atla_butonu: Button
+var tanitim_zemini: Panel
+var tanitim_gorev: Label
+var gec_butonu: Button
+var _tanitim_ust := false
+var _gec_kart_altinda := false
 var _tanitim_tween: Tween
 var _tanitim_baslik_boyu := 0
 var _tanitim_aciklama_boyu := 0
@@ -54,9 +73,6 @@ var _sira_yazi_boyu := 0
 var _mavi_bildirim_adet: int = 0
 var _mavi_bildirim_sure: float = 0.0
 var _mavi_bildirim_t: float = 0.0
-var _kademe_atla_maliyet: int = 0
-var _kademe_atla_istenen: bool = false
-var _kademe_atla_yazi_boyu: int = 24
 var _son_hud_ekran: Vector2 = Vector2.ZERO
 var _son_hud: Dictionary = {}
 
@@ -70,21 +86,13 @@ func _ready() -> void:
 	tanitim_aciklama.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tanitim_baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sira_sende.visible = false
+	tanitim_zeminini_kur()
 	mavi_bildirim = Control.new()
 	mavi_bildirim.name = "MaviOkBildirim"
 	mavi_bildirim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mavi_bildirim.visible = false
 	mavi_bildirim.draw.connect(_mavi_bildirim_ciz)
 	add_child(mavi_bildirim)
-	kademe_atla_butonu = Button.new()
-	kademe_atla_butonu.name = "KademeAtlaButonu"
-	kademe_atla_butonu.focus_mode = Control.FOCUS_NONE
-	kademe_atla_butonu.text = ""
-	kademe_atla_butonu.visible = false
-	kademe_atla_butonu.pressed.connect(kademe_atla_istendi.emit)
-	kademe_atla_butonu.draw.connect(_kademe_atla_ciz)
-	add_child(kademe_atla_butonu)
-	_kademe_atla_stili()
 	set_process(false)
 	duraklat_butonu.pressed.connect(duraklat_istendi.emit)
 	resized.connect(func(): yerlesimi_uygula(size))
@@ -97,13 +105,38 @@ func stil_uygula() -> void:
 	saldiri_duyurusu.stil_uygula()
 	_tanitim_stili()
 	_sira_sende_stili()
+	if tanitim.visible and _son_hud_ekran.x > 0.0:
+		var ekran: Vector2 = _son_hud_ekran
+		var h := Yerlesim.hud(ekran)
+		_tanitimi_yerlestir(ekran, h["kutu"].position.x, minf(ekran.x, ekran.y), _tanitim_ust)
 	duraklat_butonu.queue_redraw()
 	yetenekler.queue_redraw()
 	if mavi_bildirim != null:
 		mavi_bildirim.queue_redraw()
-	_kademe_atla_stili()
-	if kademe_atla_butonu != null:
-		kademe_atla_butonu.queue_redraw()
+	if gec_butonu != null:
+		gec_butonu.text = tr("OGRETICI_GEC")
+		_gec_stili(_son_hud_ekran)
+
+
+# Tanıtım kartının arkasındaki koyu zemin, görev satırı ve "Geç" tuşu (tasarım §5.1).
+func tanitim_zeminini_kur() -> void:
+	tanitim_zemini = Panel.new()
+	tanitim_zemini.name = "TanitimZemini"
+	tanitim_zemini.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tanitim.add_child(tanitim_zemini)
+	tanitim.move_child(tanitim_zemini, 0)
+	tanitim_gorev = Label.new()
+	tanitim_gorev.name = "TanitimGorev"
+	tanitim_gorev.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tanitim_gorev.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tanitim_gorev.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tanitim.add_child(tanitim_gorev)
+	gec_butonu = Button.new()
+	gec_butonu.name = "GecButonu"
+	gec_butonu.focus_mode = Control.FOCUS_NONE
+	gec_butonu.visible = false
+	gec_butonu.pressed.connect(ogretici_gec_istendi.emit)
+	add_child(gec_butonu)
 
 
 # Göstergeleri ekrana yerleştirir (ekran = HUD'un boyutu).
@@ -131,7 +164,7 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 		_tanitim_baslik_boyu = baslik_boy
 		_tanitim_aciklama_boyu = aciklama_boy
 		_tanitim_stili()
-	_tanitimi_yerlestir(ekran, kutu.position.x, s)
+	_tanitimi_yerlestir(ekran, kutu.position.x, s, _tanitim_ust)
 	var sira_boy := roundi(SIRA_SENDE_YAZI * s)
 	if sira_boy != _sira_yazi_boyu:
 		_sira_yazi_boyu = sira_boy
@@ -141,23 +174,78 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	sira_sende.size = Vector2(ekran.x, sira_h)
 	sira_sende.pivot_offset = sira_sende.size * 0.5
 	_mavi_bildirim_yerlestir()
-	_kademe_atla_yerlestir()
+	_gec_yerlestir()
 
 
-func _tanitimi_yerlestir(ekran: Vector2, kenar: float, s: float) -> void:
+# Kartı, metinleri ve zemini yerleştirir; ust true ise arena görünsün diye üst kısma yerleşir.
+func _tanitimi_yerlestir(ekran: Vector2, kenar: float, s: float, ust := false) -> void:
+	_tanitim_ust = ust
+	var yatay := ekran.x >= ekran.y
 	var en := minf(ekran.x - 2.0 * kenar, TANITIM_AZAMI_EN * s)
-	var baslik_boy := maxi(_tanitim_baslik_boyu, 1)
+	var olcek := UST_OLCEK if ust else 1.0
+	var baslik_boy := maxi(roundi(TANITIM_BASLIK_YAZI * olcek * s), 1)
+	var aciklama_taban := TANITIM_ACIKLAMA_YAZI_YATAY if yatay else TANITIM_ACIKLAMA_YAZI_DIKEY
+	var aciklama_boy := maxi(roundi(aciklama_taban * olcek * s), 1)
+	_egik_baslik_stili(tanitim_baslik, baslik_boy)
+	ArayuzStil.yazi(tanitim_aciklama, aciklama_boy, false, "yazi")
+	if tanitim_gorev != null:
+		ArayuzStil.yazi(tanitim_gorev, aciklama_boy, true, "vurgu")
+	# Uzun başlık (ör. "Önce Parlayanı Karşıla") kart enine sığsın.
+	if not tanitim_baslik.text.is_empty():
+		var font_baslik: Font = tanitim_baslik.get_theme_font("font")
+		var olcu := font_baslik.get_string_size(tanitim_baslik.text, HORIZONTAL_ALIGNMENT_LEFT, -1, baslik_boy)
+		var sinir := en * BASLIK_SIGMA
+		if olcu.x > sinir and olcu.x > 0.0:
+			baslik_boy = maxi(roundi(float(baslik_boy) * sinir / olcu.x), 12)
+			_egik_baslik_stili(tanitim_baslik, baslik_boy)
 	var baslik_h := maxf(tanitim_baslik.get_minimum_size().y, baslik_boy * 1.2)
 	tanitim_baslik.position = Vector2.ZERO
 	tanitim_baslik.size = Vector2(en, baslik_h)
 	var ara := baslik_boy * TANITIM_ARA
 	tanitim_aciklama.position = Vector2(0.0, baslik_h + ara)
 	tanitim_aciklama.size = Vector2(en, 0.0)
-	var aciklama_h := maxf(tanitim_aciklama.get_minimum_size().y, float(maxi(_tanitim_aciklama_boyu, 1)) * 1.3)
+	var aciklama_h := maxf(tanitim_aciklama.get_minimum_size().y, float(aciklama_boy) * 1.3)
 	tanitim_aciklama.size = Vector2(en, aciklama_h)
 	var toplam_h := baslik_h + ara + aciklama_h
+	if tanitim_gorev != null:
+		var gorev_metni: bool = not tanitim_gorev.text.is_empty()
+		if gorev_metni:
+			tanitim_gorev.position = Vector2(0.0, toplam_h + float(aciklama_boy) * GOREV_ARA)
+			tanitim_gorev.size = Vector2(en, 0.0)
+			var gorev_h := maxf(tanitim_gorev.get_minimum_size().y, float(aciklama_boy) * 1.3)
+			tanitim_gorev.size = Vector2(en, gorev_h)
+			toplam_h += float(aciklama_boy) * GOREV_ARA + gorev_h
+		tanitim_gorev.visible = gorev_metni
 	tanitim.size = Vector2(en, toplam_h)
-	tanitim.position = Vector2((ekran.x - en) * 0.5, ekran.y * 0.5 - TANITIM_YUKSEKLIK * s - toplam_h * 0.5)
+	var y := ekran.y * 0.5 - (TANITIM_YUKSEKLIK if yatay else TANITIM_YUKSEKLIK_DIKEY) * s - toplam_h * 0.5
+	# "Geç" kartın altına geleceği için kart + tuş bloğu kalkanın üstünde kalsın (kalp görünsün).
+	if not ust:
+		var blok_alt := y + toplam_h + GEC_ARA * s + maxf(GEC_BOY * s, GEC_ASGARI_BOY)
+		var blok_sinir := ekran.y * 0.5 - Arena.KALP_ORANI * s - GEC_ARA * s
+		if blok_alt > blok_sinir:
+			y = maxf(y - (blok_alt - blok_sinir), kenar)
+	if ust:
+		y = kenar
+		# Kart duraklat tuşunun hizasına geliyorsa (dar ekran) tuşun altına in.
+		if _son_hud.has("duraklat"):
+			var duraklat: Rect2 = _son_hud["duraklat"]
+			if ekran.x * 0.5 + en * 0.5 > duraklat.position.x:
+				y = maxf(kenar, duraklat.end.y + UST_ARA * s)
+	tanitim.position = Vector2((ekran.x - en) * 0.5, y)
+	if tanitim_zemini != null:
+		var pay := float(baslik_boy) * KART_ZEMIN_PAYI
+		tanitim_zemini.position = Vector2(-pay, -pay)
+		tanitim_zemini.size = Vector2(en + pay * 2.0, toplam_h + pay * 2.0)
+		tanitim_zemini.add_theme_stylebox_override("panel", _kart_zemini_stili(s))
+
+
+func _kart_zemini_stili(s: float) -> StyleBoxFlat:
+	var kutu := StyleBoxFlat.new()
+	kutu.bg_color = Color(Tema.renk("arka_plan"), KART_ZEMIN_ALFA)
+	kutu.border_color = Color(Tema.renk("kilavuz"), 0.5)
+	kutu.set_border_width_all(maxi(1, roundi(KART_ZEMIN_KENAR * s)))
+	kutu.set_corner_radius_all(maxi(2, roundi(KART_ZEMIN_KOSE * s)))
+	return kutu
 
 
 func skor_goster(skor: int) -> void:
@@ -177,8 +265,6 @@ func bolumde_goster() -> void:
 func duraklat_butonu_goster(goster: bool) -> void:
 	duraklat_butonu.visible = goster
 	yetenekler.visible = goster
-	if kademe_atla_butonu != null:
-		kademe_atla_butonu.visible = goster and _kademe_atla_istenen
 	_process_guncelle()
 
 
@@ -210,7 +296,6 @@ func temizle() -> void:
 	tanitim_gizle()
 	sira_sende_gizle()
 	_mavi_bildirim_gizle()
-	kademe_atla_gizle()
 
 
 # Mavi ok toplandığında skor kutusunun altında +1 ve çapraz büyülü mavi ok gösterir, sonra yavaşça solar.
@@ -233,116 +318,9 @@ func _mavi_bildirim_gizle() -> void:
 	_process_guncelle()
 
 
-func kademe_atla_goster(maliyet: int) -> void:
-	if kademe_atla_butonu == null or maliyet <= 0:
-		kademe_atla_gizle()
-		return
-	_kademe_atla_maliyet = maliyet
-	_kademe_atla_istenen = true
-	kademe_atla_butonu.visible = duraklat_butonu == null or duraklat_butonu.visible
-	_kademe_atla_yerlestir()
-	kademe_atla_butonu.queue_redraw()
-	_process_guncelle()
-
-
-func kademe_atla_gizle() -> void:
-	_kademe_atla_maliyet = 0
-	_kademe_atla_istenen = false
-	if kademe_atla_butonu != null:
-		kademe_atla_butonu.visible = false
-	_process_guncelle()
-
-
 func _process_guncelle() -> void:
 	var mavi_acik: bool = mavi_bildirim != null and mavi_bildirim.visible
-	var atla_acik: bool = kademe_atla_butonu != null and kademe_atla_butonu.visible
-	set_process(mavi_acik or atla_acik)
-
-
-func _kademe_atla_stili() -> void:
-	if kademe_atla_butonu == null:
-		return
-	ArayuzStil.buton(kademe_atla_butonu, _kademe_atla_yazi_boyu)
-	var ana: Color = Tema.renk("mavi_ok")
-	var parilti: Color = Tema.renk("mavi_ok_parilti")
-	var cekirdek: Color = Tema.renk("mavi_ok_cekirdek")
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = ana.lerp(parilti, 0.35)
-	normal.bg_color.a = 0.88
-	normal.border_color = cekirdek
-	normal.set_border_width_all(2)
-	normal.set_corner_radius_all(14)
-	var basili: StyleBoxFlat = normal.duplicate()
-	basili.bg_color = parilti.lerp(ana, 0.35)
-	basili.bg_color.a = 0.96
-	kademe_atla_butonu.add_theme_stylebox_override("normal", normal)
-	kademe_atla_butonu.add_theme_stylebox_override("hover", normal)
-	kademe_atla_butonu.add_theme_stylebox_override("pressed", basili)
-
-
-func _kademe_atla_yerlestir() -> void:
-	if kademe_atla_butonu == null or _son_hud.is_empty():
-		return
-	var ekran: Vector2 = _son_hud_ekran
-	var s: float = minf(ekran.x, ekran.y)
-	var kenar: float = Yerlesim.HUD_KENAR * s
-	var telefon: bool = bool(_son_hud.get("telefon", false))
-	var alt: float = kenar + (Yerlesim.TELEFON_ALT * s if telefon else 0.0)
-	var yetenek: Rect2 = _son_hud["yetenek"]
-	var yatay: bool = ekran.x >= ekran.y
-	var en: float
-	var boy: float
-	var konum: Vector2
-	if yatay:
-		en = clampf(0.36 * s, 180.0, minf(ekran.x * 0.32, ekran.x - 2.0 * kenar))
-		boy = maxf(0.095 * s, 44.0)
-		konum = Vector2(ekran.x - kenar - en, ekran.y - alt - boy)
-	else:
-		en = clampf(0.56 * s, 180.0, ekran.x - 2.0 * kenar)
-		boy = maxf(0.105 * s, 44.0)
-		var arena_alt: float = ekran.y * 0.5 + Arena.DOGMA_ORANI * s
-		var ust_sinir: float = arena_alt + 0.03 * s
-		var alt_sinir: float = minf(yetenek.position.y - 0.025 * s, ekran.y - alt)
-		var y: float = ust_sinir + maxf((alt_sinir - ust_sinir - boy) * 0.5, 0.0)
-		konum = Vector2((ekran.x - en) * 0.5, y)
-	kademe_atla_butonu.position = konum
-	kademe_atla_butonu.size = Vector2(en, boy)
-	_kademe_atla_yazi_boyu = maxi(roundi(boy * 0.38), 14)
-	_kademe_atla_stili()
-
-
-func _kademe_atla_ciz() -> void:
-	if kademe_atla_butonu == null or not kademe_atla_butonu.visible or _kademe_atla_maliyet <= 0:
-		return
-	var b_boy: Vector2 = kademe_atla_butonu.size
-	if b_boy.x <= 4.0 or b_boy.y <= 4.0:
-		return
-	var font: Font = ArayuzStil.BASLIK_FONTU
-	var yazi_boy: int = maxi(roundi(b_boy.y * 0.38), 13)
-	var sol_metin: String = tr("KADEME_ATLA")
-	var sag_metin: String = "×%d" % _kademe_atla_maliyet
-	var sol_olcu: Vector2 = font.get_string_size(sol_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy)
-	var sag_olcu: Vector2 = font.get_string_size(sag_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy)
-	var ikon_boy: float = minf(b_boy.y * 0.56, float(yazi_boy) * 1.45)
-	var ara: float = maxf(b_boy.y * 0.14, 5.0)
-	var toplam_en: float = sol_olcu.x + ara + ikon_boy + ara * 0.45 + sag_olcu.x
-	var max_en: float = maxf(b_boy.x - 24.0, 40.0)
-	if toplam_en > max_en and toplam_en > 0.0:
-		var olcek: float = max_en / toplam_en
-		yazi_boy = maxi(roundi(float(yazi_boy) * olcek), 11)
-		sol_olcu = font.get_string_size(sol_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy)
-		sag_olcu = font.get_string_size(sag_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy)
-		ikon_boy *= olcek
-		ara *= olcek
-		toplam_en = sol_olcu.x + ara + ikon_boy + ara * 0.45 + sag_olcu.x
-	var bas_x: float = (b_boy.x - toplam_en) * 0.5
-	var cy: float = b_boy.y * 0.5
-	var baseline_y: float = cy + font.get_ascent(yazi_boy) * 0.36
-	kademe_atla_butonu.draw_string(font, Vector2(bas_x, baseline_y), sol_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy, Tema.renk("yazi"))
-	var ikon_x: float = bas_x + sol_olcu.x + ara + ikon_boy * 0.5
-	MaviOkCizim.ikon_ciz(kademe_atla_butonu, Vector2(ikon_x, cy), ikon_boy, _mavi_bildirim_t, 1.0)
-	var sag_x: float = ikon_x + ikon_boy * 0.5 + ara * 0.45
-	kademe_atla_butonu.draw_string(font, Vector2(sag_x, baseline_y), sag_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy, Tema.renk("mavi_ok_cekirdek"))
+	set_process(mavi_acik)
 
 
 func _mavi_bildirim_yerlestir() -> void:
@@ -368,8 +346,6 @@ func _process(delta: float) -> void:
 			_mavi_bildirim_gizle()
 		else:
 			mavi_bildirim.queue_redraw()
-	if kademe_atla_butonu != null and kademe_atla_butonu.visible:
-		kademe_atla_butonu.queue_redraw()
 	_process_guncelle()
 
 
@@ -442,26 +418,29 @@ func _egik_baslik_stili(etiket: Label, boy: int) -> void:
 func _tanitim_stili() -> void:
 	_egik_baslik_stili(tanitim_baslik, _tanitim_baslik_boyu)
 	ArayuzStil.yazi(tanitim_aciklama, maxi(_tanitim_aciklama_boyu, 1), false, "yazi")
+	if tanitim_gorev != null:
+		ArayuzStil.yazi(tanitim_gorev, maxi(_tanitim_aciklama_boyu, 1), true, "vurgu")
 
 
-# İlk kez görülen saldırı ya da tam kalkan tanıtım kartı (PLAN.md §26).
-func tanitim_goster(baslik: String, aciklama: String) -> void:
+# İlk kez görülen saldırı, tam kalkan ya da temel öğretici kartı (PLAN.md §26, tasarım §5.1).
+# Kart süreyle kapanmaz; "Geç" tuşu ilerletir. gorev doluysa açıklamanın altında ikinci satır olur;
+# ust true ise kart arena görünsün diye ekranın üst kısmına yerleşir.
+func tanitim_goster(baslik: String, aciklama: String, gorev := "", ust := false) -> void:
 	if _tanitim_tween:
 		_tanitim_tween.kill()
 	tanitim_baslik.text = baslik
 	tanitim_aciklama.text = aciklama
-	if size.x > 0.0 and size.y > 0.0:
-		var h := Yerlesim.hud(size)
-		_tanitimi_yerlestir(size, h["kutu"].position.x, minf(size.x, size.y))
+	if tanitim_gorev != null:
+		tanitim_gorev.text = gorev
+	var ekran: Vector2 = _son_hud_ekran if (_son_hud_ekran.x > 0.0 and _son_hud_ekran.y > 0.0) else size
+	if ekran.x > 0.0 and ekran.y > 0.0:
+		var h := Yerlesim.hud(ekran)
+		_tanitimi_yerlestir(ekran, h["kutu"].position.x, minf(ekran.x, ekran.y), ust)
 	tanitim.modulate.a = 0.0
 	tanitim.visible = true
+	skor_kutusu.visible = false  # Kartın arkasında skor kutusu kalmasın; öğreticide skor donmuştur.
 	_tanitim_tween = create_tween()
 	_tanitim_tween.tween_property(tanitim, "modulate:a", 1.0, TANITIM_ACILIS)
-	var bekle := maxf(Ogretici.TANITIM_SURESI - TANITIM_ACILIS - TANITIM_KAPANIS, 0.0)
-	if bekle > 0.0:
-		_tanitim_tween.tween_interval(bekle)
-	_tanitim_tween.tween_property(tanitim, "modulate:a", 0.0, TANITIM_KAPANIS)
-	_tanitim_tween.tween_callback(func(): tanitim.visible = false)
 
 
 func tanitim_gizle() -> void:
@@ -469,6 +448,7 @@ func tanitim_gizle() -> void:
 		_tanitim_tween.kill()
 	tanitim.visible = false
 	tanitim.modulate.a = 1.0
+	skor_kutusu.visible = true
 
 
 func tanitim_duraklat(durakla: bool) -> void:
@@ -477,6 +457,59 @@ func tanitim_duraklat(durakla: bool) -> void:
 			_tanitim_tween.pause()
 		else:
 			_tanitim_tween.play()
+
+
+# "Geç" tuşunu gösterir: kart_altinda ise kartın hemen altında, değilse ekranın altında (güvenli alan içinde).
+func gec_goster(kart_altinda: bool) -> void:
+	if gec_butonu == null:
+		return
+	_gec_kart_altinda = kart_altinda
+	gec_butonu.text = tr("OGRETICI_GEC")
+	gec_butonu.visible = true
+	_gec_yerlestir()
+
+
+func gec_gizle() -> void:
+	if gec_butonu != null:
+		gec_butonu.visible = false
+
+
+# İlk 0,6 sn tuş soluk ve devre dışıdır; kazara dokunuş öğreticiyi geçmesin.
+func gec_etkin(etkin: bool) -> void:
+	if gec_butonu == null:
+		return
+	gec_butonu.disabled = not etkin
+	gec_butonu.modulate.a = 1.0 if etkin else GEC_PASIF_ALFA
+
+
+func _gec_yerlestir() -> void:
+	if gec_butonu == null or _son_hud.is_empty() or not gec_butonu.visible:
+		return
+	var ekran: Vector2 = _son_hud_ekran
+	var s := minf(ekran.x, ekran.y)
+	var kenar: float = Yerlesim.HUD_KENAR * s
+	var en := minf(GEC_EN * s, ekran.x - 2.0 * kenar)
+	var boy := maxf(GEC_BOY * s, GEC_ASGARI_BOY)
+	gec_butonu.size = Vector2(en, boy)
+	var x := (ekran.x - en) * 0.5
+	var y: float
+	if _gec_kart_altinda:
+		y = tanitim.position.y + tanitim.size.y + GEC_ARA * s
+		var alt_sinir: float = ekran.y - kenar - boy
+		y = minf(y, alt_sinir)
+	else:
+		var telefon: bool = bool(_son_hud.get("telefon", false))
+		var alt: float = kenar + (Yerlesim.TELEFON_ALT * s if telefon else 0.0)
+		y = ekran.y - alt - boy
+	gec_butonu.position = Vector2(x, maxf(y, kenar))
+	_gec_stili(ekran)
+
+
+func _gec_stili(ekran: Vector2) -> void:
+	if gec_butonu == null:
+		return
+	var s := minf(ekran.x, ekran.y) if ekran.x > 0.0 and ekran.y > 0.0 else 720.0
+	ArayuzStil.vurgulu_buton(gec_butonu, maxi(roundi(GEC_YAZI * s), 14))
 
 
 func sira_sende_goster() -> void:
