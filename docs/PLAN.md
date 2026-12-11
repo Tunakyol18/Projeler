@@ -3,6 +3,9 @@
 > Bu dosya projenin tek doğruluk kaynağıdır. Kararlar burada; ilerleme en altta.
 > "(Claude'un kararı)" ile işaretli maddeler konuşmada önerilen ve itiraz edilmeyen,
 > gerektiğinde değiştirilebilecek varsayılanlardır.
+> Bölümler tarih sırasıyla eklenir; iki bölüm çelişirse **sonraki bölüm geçerlidir**.
+> Kaldırılan özelliklerin (Siyah-beyaz tema, ses stili seçimi, Kademe Atla, test kısayolu)
+> eski kuralları belgeden silindi (2026-12-11).
 
 ## 1. Amaç ve neden
 
@@ -113,13 +116,13 @@ commit olan `eda0342`'ye konur; yeniden yazım mevcut `refactor` dalında yapıl
 - (Claude'un kararı) Ok belirmeden önceki uyarı parıltısı ~0.3 sn.
 
 ### 5.6 Ekranlar
-- **Ana menü:** oyun adı, "Kaydırarak başla", rekor skor, tema butonu. İlk kaydırma oyunu başlatır.
+- **Ana menü (§35):** üstte rekor, arkada oyun boyutunda demo; **Oyna / Bölümler / Mağaza** kapsül
+  tuşları, köşede Ayarlar ikonu. Kaydırarak başlatma da çalışır. Tema Mağaza → Temalar'dan seçilir.
 - **Oyun içi:** skor (sol üst), pause (sağ üst). Pause butonu sadece oyun sırasında görünür.
 - **Pause:** devam et, yeniden başla, ana menü. Uygulama arka plana atılınca veya ekran
   yönü değişince otomatik pause. (Claude'un kararı) Devam edince kısa bir 3-2-1 geri
   sayımı olur; klavyede Esc pause yapar. Butonlara dokunmak kaydırma sayılmaz.
 - **Game Over:** skor, rekor (yeni rekorsa vurgulu), yeniden başla, ana menü.
-- ~~Test kısayolu ("Test: 130 sn")~~ **Kaldırıldı (2026-12-11, Proje 2 Görev 1).**
 
 ### 5.7 Görsel stil ve temalar
 - Modern, sade, kodla çizilmiş şekiller. Tüm renkler tek bir tema tanımında toplanır.
@@ -127,8 +130,8 @@ commit olan `eda0342`'ye konur; yeniden yazım mevcut `refactor` dalında yapıl
 - **Çoklu tema (2026-12-11, Proje 2):** `Tema.TEMALAR` + `Tema.SIRA` = neon, synthwave, zumrut,
   kehribar (hepsi ücretsiz). Seçim `Kayit.tema`'da (`ayarlar/tema`); bilinmeyen/eski değer → neon.
   `Tema.sec(ad)` kaydeder ve `degisti` yayar. Yeni tema = tüm anahtarları dolduran sözlük
-  (`test_tema` anahtarları ve okunabilirliği denetler). Siyah-beyaz tema kaldırılmıştı (§ eski karar).
-  Tema Mağaza'daki Temalar sekmesinden seçilir (Görev 5).
+  (`test_tema` anahtarları ve okunabilirliği denetler).
+  Tema Mağaza'daki Temalar sekmesinden seçilir.
 - (Claude'un kararı) Yazı tipi: başlık/skor için mevcut `ArchivoBlack`, geri kalan için
   Godot varsayılan fontu. Diğer fontlar kaldırılır.
 
@@ -136,11 +139,12 @@ commit olan `eda0342`'ye konur; yeniden yazım mevcut `refactor` dalında yapıl
 - Oyun **Türkçe ve İngilizce**. Cihaz dili Türkçe ise Türkçe, değilse İngilizce açılır.
 - Tüm yazılar en baştan Godot'nun çeviri sisteminden geçer (`tr()` + tek bir CSV tablo);
   scriptlere ekranda görünen metin sabiti yazılmaz.
-- (Claude'un kararı) Elle dil seçme butonu bu aşamada yok; gerekirse sonra eklenir.
+- Ayarlar → DİL'den elle seçilir (§29, §34); diller çeviri tablosundan okunur (`Kayit.diller()`).
 
 ### 5.9 Ses
-- Küçük `.wav` efektleri: blok, halka kırılması, ölüm, menü tıklaması.
-- Mevcut `Shield.wav`, `hitHurt.wav`, `Click.wav` uygunsa korunur.
+- Tüm sesler `araclar/ses_uret.py` ile üretilen `.ogg` dosyalarıdır (§18, §33b); hazır `.wav` yok.
+- Blok sesi müzikal nota (oka göre: `sesler/oklar/<ok>/`), arka müzik seçili çekirdekten
+  (`sesler/cekirdek/<çekirdek>/arka_1..4.ogg`), hız kademesiyle sertleşir (§21).
 - Konumsal olmayan oynatıcı (`AudioStreamPlayer`) ve küçük bir havuz; sesler birbirini kesmez.
 
 ## 6. Eski koddan kaldırılanlar
@@ -158,12 +162,8 @@ boşluk tuşu hilesi, tüm PNG arayüz ve rakam görselleri, kullanılmayan font
   (son an kurtarışı). Bu yöntem çözünürlükten bağımsızdır.
 
 ## 8. Sonraki aşamalar (şimdi yapılmayacak)
-- ~~2. aşama — desenler~~ → kararlaştırıldı, bkz. **§11 Saldırılar**.
-- Ek temalar (ör. açık pastel), skorla açılan temalar.
-- Müzik.
+- Daha fazla tema (ör. açık pastel), skorla açılan temalar.
 - Play Store hazırlığı (paket adı şu an varsayılan `com.example.theshield`, değişmeli).
-  **Unutma (kullanıcı):** Bölümler ekranındaki "Test: tümü açık" düğmesini kaldır (release'te
-  zaten gizli, ama kod da temizlensin). ("Test: 130 sn" kısayolu 2026-12-11'de kaldırıldı.)
 - Ayna kalkan yükseltmeleri (daha uzun süre, daha çok ok) — §13.
 - **Açılabilir tınılar ve melodiler** (kullanıcı, 2026-12-07): Fiziksel/Neon'a ek tınılar ve
   başka melodiler/akor dizileri; oyunda ilerledikçe açılan "ses kostümleri" — oyunun nasıl
@@ -176,16 +176,7 @@ boşluk tuşu hilesi, tüm PNG arayüz ve rakam görselleri, kullanılmayan font
   karşılanamaz dizileri zaten engeller; saldırana enerji barı, kazanma koşulu ve rol
   değişimli turlar gerekir. Ayrıntılar o aşamanın tasarımında netleşecek.
   Kullanıcı: oyunda **hem tek kişilik hem iki kişilik mod** mutlaka olmalı (ana menüde seçim).
-- **Saldırı öğreticileri** (kullanıcı, 2026-12-07): oyuncu bir saldırıyla **ilk kez** karşılaşınca
-  oyun iyice yavaşlar ve o saldırı anlatılır — her saldırı için (ör. Kıskaç'ta "çift dokun → ayna").
-  "Görüldü" bilgisi zaten var (§14.6). §19'da bilinçli olarak yok. → Tasarım: **§23**, yerine
-  **§25** (hayalet gösterim).
-- **Ses geri bildirimleri** (kullanıcı, 2026-12-07; §19'dan sonra): arka tını hız kademesiyle
-  sertleşsin (daha parlak / hareketli katman); saldırı adının sesle bildirilmesi de düşünülebilir.
-- **Bitiş ekranı** (kullanıcı, 2026-12-07): arkada oynayan demo kalksın, yerine daha uygun bir
-  görüntü ve **döngüde çalan bir kaybetme melodisi** gelsin. Bitiş ekranına saldırı görseli konmaz. → Tasarım: **§22**.
-- **Bölümler dizisinde sürükleme** (2026-12-07): kartlar parmağı takip etsin, bırakınca en yakın karta
-  otursun (§20.2, yol 2). → Tasarım: **§24**.
+- **Saldırı adının sesle bildirilmesi** (kullanıcı, 2026-12-07): düşünülebilir.
 - **Saldırıların daha havalı girişi** (kullanıcı, 2026-12-07): saldırı ortama daha gösterişli girsin.
   Henüz konuşulmadı; §25'e dahil değil.
 
@@ -197,8 +188,7 @@ boşluk tuşu hilesi, tüm PNG arayüz ve rakam görselleri, kullanılmayan font
 
 ## 10. İlerleme
 
-Ayrıntılı adımlar: [UYGULAMA_PLANI.md](UYGULAMA_PLANI.md). Her görev tablette test edilip
-onaylanınca işaretlenir.
+Her görev tablette test edilip onaylanınca işaretlenir.
 
 - [x] Görev 0 — Hazırlık ve Android'e yükleme hattı (eski oyun tablette açılıyor) — 2026-11-29
 - [x] Görev 1 — Temizlik, iskelet, test çalıştırıcı, Tema ve Kayit — 2026-11-29
@@ -311,8 +301,7 @@ Kod yapısı (saldırı tanımlarının ve oynatıcının hangi dosyalarda oldu�
 animasyonu, serbest bölüm ile saldırı arasındaki geçişin tam zamanlaması.
 
 ### 11.11 İlerleme
-Ayrıntılı adımlar: [UYGULAMA_PLANI_2.md](UYGULAMA_PLANI_2.md). Her görev tablette test edilip
-onaylanınca işaretlenir.
+Her görev tablette test edilip onaylanınca işaretlenir.
 
 - [x] Görev 1 — Saldırı mantığı ve oyuna bağlanması (seriler görünür, isim yok) — 2026-11-29
 - [x] Görev 2 — İsim kartı, çeviriler, duman testleri — 2026-11-29
@@ -474,8 +463,7 @@ ayarlanabilecekler: ısırık arası çarpan (0,8), adım sayısı (10, aynanın
 `SaldiriAkisi.AYNA_YOKLAMA` / `AYNA_PAYI`.
 
 ### 13.12 İlerleme
-Ayrıntılı adımlar: [UYGULAMA_PLANI_3.md](UYGULAMA_PLANI_3.md). Her adım tablette test edilip
-onaylanınca işaretlenir.
+Her adım tablette test edilip onaylanınca işaretlenir.
 
 - [x] Adım 1 — Ayna kalkan + hak — 2026-12-06
 - [x] Adım 2 — Ok yolları — 2026-12-06 (kullanıcı: Girdap hissi ileride daha iyileştirilebilir)
@@ -625,7 +613,6 @@ sonrası bekleme, `SaldiriAkisi`'nda varış listesini dışarı açan küçük 
 akışın nasıl verileceği, bitiş ekranının bölüm metinleri için nasıl genişleyeceği.
 
 ### 14.11 İlerleme
-Ayrıntılı adımlar: [UYGULAMA_PLANI_4.md](UYGULAMA_PLANI_4.md).
 
 - [ ] Adım 1 — Bölüm oynanır (her şey açık) — kodlandı, tablet testi bekliyor. Ana menüde
   Bölümler ve Tema butonları kalbe binmesin diye yan yana alt satırda.
@@ -636,9 +623,8 @@ Ayrıntılı adımlar: [UYGULAMA_PLANI_4.md](UYGULAMA_PLANI_4.md).
 **Neden:** Oyun durağan ve sıkıcı görünüyor; kullanıcı "animasyonlar şart" dedi. Saldırılar
 beğenildi; bu tur yalnızca **görüntü ve ses** — oynanış, çarpışma ve zamanlama değişmez.
 
-**Tarz (kullanıcının kararı):** neon temada neon (ışıma, bol kıvılcım, uzun iz); siyah-beyaz
-temada sade ve keskin (ışıma yok, az parça, kısa iz). Animasyonlar iki temada aynı; farkı
-`Tema`'daki **efekt ayarları** belirler (renklerin yanında, temaya göre: ışıma, iz uzunluğu,
+**Tarz (kullanıcının kararı):** neon (ışıma, bol kıvılcım, uzun iz). Animasyonlar her temada aynı;
+farkı `Tema`'daki **efekt ayarları** belirler (renklerin yanında, temaya göre: ışıma, iz uzunluğu,
 kıvılcım sayısı). Böylece "renk ve görünüm yalnızca temadan" kuralı korunur.
 
 **Değerlendirilen yaklaşımlar:** (a) her temaya ayrı çizim kodu — iki kat iş, tutarsızlaşır;
@@ -689,8 +675,8 @@ yeni Aldatmaca ve açılı oklar (oynanış değiştiği için ayrı adım).
   (`araclar/ses_denemeleri.py`). **Seçim:** ok için yumuşak rüzgar + savurma (her okta biri
   rastgele), Girdap için dönen rüzgar. Üretim `araclar/ses_uret.py`; `Ses.SESLER`'de
   "dosyalar" ile rastgele dosya, fiyuv -8 dB, perde ±%12. Ses havuzu 8.
-  Aynı turda: ok hangi renkteyse (sarı/beyaz) o renkte kırılır (yeni Aldatmaca'da beyaz);
-  siyah-beyaz temada da iz belirgin (ışımasız).
+  Aynı turda: ok hangi renkteyse (sarı/beyaz) o renkte kırılır (yeni Aldatmaca'da beyaz).
+  (Rüzgar/savurma fiyuv sesleri sonra §18'deki müzikal sistemle değişti.)
 - [ ] Adım 4 — Kaybetme (sarsıntı, kalp, TV kapanması) — kodlandı, tablet testi bekliyor.
   `scriptler/kaybetme.gd`: 0–0,3 sn sönen sarsıntı; kalp 0,18 sn titreyip 8 dilime ayrılıp
   savrulur; 0,35–0,55 sn görüntü (HUD dahil) dikeyde çizgiye ezilir, 0,7 sn'de noktaya küçülür,
@@ -705,33 +691,24 @@ yeni Aldatmaca ve açılı oklar (oynanış değiştiği için ayrı adım).
 
 ## 16. Ayarlar menüsü (kısa tasarım, 2026-12-06)
 
-**Neden:** Kullanıcı ses efektlerini açıp kapatmak, ses düzeyini ve ok sesini (rüzgar / savurma)
-seçmek, temayı buradan değiştirmek istedi; "zaten bir ayarlar menüsü şarttı". Ok sesi iki
-çeşitten **biri** olur (ikisi karışık çalmaz).
+> **Güncel Ayarlar düzeni §34'te** (SES / DİL / GÖRÜNTÜ / OYUN başlıklı tek liste); tema artık
+> Mağaza'dan seçilir (§35). Bu bölümde yalnızca hâlâ geçerli olan ilk kararlar kaldı.
+
+**Neden:** Kullanıcı ses efektlerini açıp kapatmak ve ses düzeyini seçmek istedi; "zaten bir
+ayarlar menüsü şarttı".
 
 **Yerleşim (kullanıcı onayladı):**
-- Ana menü: sağ üstte kodla çizilen **çark** (Ayarlar); **Bölümler** sağ alt köşede; Tema
-  butonu ana menüden kalkar. "Başlamak için kaydır" biraz yukarı alınır (dar ekranda Bölümler'le
-  çakışmasın). Test kısayolu sol altta kalır.
-- Duraklat menüsüne **Ayarlar** butonu (Devam / Tekrar / Ayarlar / Menü).
-- Ayarlar ekranı: Geri + başlık; satırlar: **Tema** (Neon / Siyah-beyaz), **Ses efektleri**
-  (Açık / Kapalı), **Ses düzeyi** (kaydırıcı; bırakınca örnek ses), **Ok sesi** (Rüzgar /
-  Savurma; seçince bir kez çalar). Girdap'ın sesi sabit (dönen rüzgar). Müzik yok.
+- Duraklat menüsünde **Ayarlar** butonu (Devam / Tekrar / Ayarlar / Menü).
 - Ayarlar ekranı üstte açılan bir katman: oyunun durumunu değiştirmez (duraklatılmış oyun
   duraklatılmış kalır); Geri ya da Android geri tuşu açıldığı ekrana döner.
 
-**Kayıt:** `Kayit`'a `ses_acik` (varsayılan açık), `ses_duzeyi` (0–1, varsayılan 1),
-`ok_sesi` ("ruzgar" / "savurma", varsayılan rüzgar). Bozuk değer → varsayılan.
-Ses düzeyi algıya uygun olsun diye karesiyle uygulanır (yarım → yaklaşık −12 dB).
-
-**Testler:** kayıt yaz/oku ve bozuk değerler; ses düzeyi hesabı, kapalıyken çalmama, ok sesi
-seçimi; `Tema.sec`; çeviri anahtarları; duman: ana menü → ayarlar → geri, duraklat → ayarlar →
-geri tuşu → duraklat ekranı, ayar değişince kaydedilmesi.
+**Kayıt:** `Kayit`'a `ses_acik` (varsayılan açık), `ses_duzeyi` (0–1, varsayılan 1).
+Bozuk değer → varsayılan. Ses düzeyi algıya uygun olsun diye karesiyle uygulanır
+(yarım → yaklaşık −12 dB).
 
 ### 16.1 İlerleme
-- [x] Ayarlar menüsü, çark, Bölümler sağ altta, duraklat menüsünde Ayarlar — tablette
-  onaylandı (2026-12-06). Seçili seçenek vurgu rengiyle dolu (`ArayuzStil.secenek`); fiyuv artık
-  ayardaki tek sesi çalar (`Ses.ok_sesi_adi`).
+- [x] Ayarlar menüsü ve duraklat menüsünde Ayarlar — tablette onaylandı (2026-12-06). Seçili
+  seçenek vurgu rengiyle dolu (`ArayuzStil.secenek`).
 
 ## 17. Arayüz, logo ve optimizasyon (tasarım, 2026-12-06)
 
@@ -747,7 +724,7 @@ yavaş oklar gelir, kalkan kendi kendine savuşturur; görüntü uzaktan ve bula
 - Arkada kendi kendine oynayan bulanık demo; kaydırınca netleşip yakınlaşan geçiş.
 - Tüm menü ekranlarında tek görsel dil (C düzeni, neon çizgi, Archivo Black, buton tepkisi).
 - Logo (işaret + yazı) ve uygulama ikonu.
-- Parlama iki temada da; Ayarlar'da **Parlama: Açık / Kapalı**.
+- Parlama her temada; Ayarlar'da **Parlama: Açık / Kapalı**.
 - Ölçerek optimizasyon: ekranda FPS sayacı; Poco Pad ve web sürümüyle Apple cihazlarda test.
 
 **Hedef olmayanlar (bu aşamada)**
@@ -805,8 +782,7 @@ vurgu rengi). **Uygulama ikonu bir dosya olmak zorunda** (Android başlatıcı i
 kodundan bir araç betiğiyle üretilen SVG olur — elle çizilmiş PNG değil. *(kural istisnası;
 kullanıcı onayına sunuldu)*
 
-**Parlama.** `Tema.efekt("isima")` artık temaya bağlı değil: siyah-beyaz temada da parlama var
-(beyaz). Ayarlar'a **Parlama: Açık / Kapalı** satırı; `Kayit`'ta saklanır (varsayılan açık).
+**Parlama.** `Tema.efekt("isima")` her temada parlama verir. Ayarlar'a **Parlama: Açık / Kapalı** satırı; `Kayit`'ta saklanır (varsayılan açık).
 Kapalıyken tüm ışıma katmanları çizilmez — performans anahtarı da budur.
 
 **Optimizasyon.**
@@ -821,7 +797,7 @@ Kapalıyken tüm ışıma katmanları çizilmez — performans anahtarı da budu
 
 ### 17.5 Sıra (her adım tablette ayrı test edilir)
 1. FPS sayacı + web dışa aktarımı ve yerel yayın → Poco Pad ve iPhone'da **ilk ölçüm**.
-2. Parlama iki temada + Ayarlar'da Parlama düğmesi.
+2. Parlama her temada + Ayarlar'da Parlama düğmesi.
 3. Bulanıklık denemesi (mipmap, Compatibility) + arkadaki demo.
 4. Ana menü C düzeni, Oyna, netleşme/yakınlaşma/kayma geçişi, dikey ekranda alt panel.
 5. Logo (menüde) + uygulama ikonu (SVG).
@@ -855,10 +831,9 @@ yeri (`araclar/` gibi).
   (kullanıcı) **alt ortaya** taşındı; skor yerinde kaldı.
   - **İlk ölçüm (Poco Pad, 120 Hz ekran):** ana menü ve Kuşatma Hız 4/4 — **sabit 120 FPS**.
     Darboğaz yok; Görev 8'deki 60 FPS sınırı pil/ısınma için hâlâ anlamlı (120 Hz'de iki kat çizim).
-- [x] **Görev 2 — Parlama iki temada ve Ayarlar'da açma/kapama** (2026-12-07):
-  `Tema.EFEKTLER["siyah_beyaz"]["isima"]` 0 → 0,8 (beyaz parlama neondan biraz yumuşak),
+- [x] **Görev 2 — Parlama ve Ayarlar'da açma/kapama** (2026-12-07):
   `Tema.parlama_ayarla(acik)` (`Kayit.parlama` varsayılan `true`, kaydeder, `degisti` yayar;
-  kapalıyken `Tema.efekt("isima")` iki temada da 0 döner). Ayarlar'da **Parlama: Açık / Kapalı**
+  kapalıyken `Tema.efekt("isima")` 0 döner). Ayarlar'da **Parlama: Açık / Kapalı**
   satırı (`PARLAMA`, TR + EN). `_tema_degisti()` artık `efektler` ve `kaybetme`'yi de yeniden çizer.
   Testler (174) + duman (`_parlama_ayardan_kapanir`) geçti, tablete yüklendi.
 - [x] **Görev 3 — Arkadaki demo (bulanıklık kullanıcı kararıyla kaldırıldı)** (2026-12-07):
@@ -1004,28 +979,26 @@ seçilen 60 aday ("berbat"). Ortak kusur: sesleri bağlayan bir fikir yoktu. Bu 
   (`saldiri_basladi`) → akor ilerler, pad geçer; ayna açıldı / kırıldı / hak kazanıldı / ölüm → ilgili
   an. Yeni koşu ve yeni bölüm melodiyi ve akoru başa alır. Menüdeki demo sessizdir (bloklar nota
   çalmaz).
-- **Ayarlar:** "Ok sesi (Rüzgar / Savurma)" satırı kaldırılır, yerine **"Ses stili: Fiziksel / Neon"**
-  (`Kayit.ses_stili`, varsayılan `neon`; TR + EN). Eski rüzgar sesleri bu sisteme uymadığı için dönmez.
+- **Ayarlar:** "Ok sesi (Rüzgar / Savurma)" satırı kaldırılır; eski rüzgar sesleri dönmez.
+  (Burada eklenen "Ses stili" seçimi §33b'de kaldırıldı: ses dünyası seçili çekirdekten gelir.)
 
 ### 18.6 Benim kararlarım (kullanıcı düzeltebilir)
 - Pad **menüde de** çalar (oyunun havası ilk ekranda başlar); duraklatmada sürer, ölümde söner,
   bitiş ekranında ve menüye dönünce yeniden başlar.
 - Melodi her yeni koşuda baştan başlar.
-- Varsayılan stil Neon (görüntü neon).
 - Ok doğuş sesi (fiyuv) şimdilik yok; melodiyle çakışmaması için. İstenirse sonra aynı paletten eklenir.
 
 ### 18.7 Sıra (her adım ayrı dinlenir / tablette denenir)
 1. Üretici + doğrulama sayfası → kullanıcı "aynı" der.
-2. Oyunda: blok melodisi, pad, dört an, Ses stili ayarı → tablette.
+2. Oyunda: blok melodisi, pad, dört an → tablette.
 3. Kalan anlar aynı paletten (kademe geçişi, yeni rekor, bölüm tamamlandı, saldırı adı, 3-2-1, buton
    tıklaması, Ping-Pong duyurusu, Girdap, menüden oyuna geçiş): önce deneme sayfasında dinlenir,
    seçilenler oyuna girer.
 
 ### 18.8 Testler
-`Muzik` (melodi sırası, başa dönüş, sıfırlama, akor ilerlemesi), `Kayit.ses_stili` (yaz/oku, bozuk
-değer → varsayılan), `Ses` (stil → dosya yolu, kapalıyken çalmama, eksik dosyada sessizce geçme, havuz
-dolunca en eskiyi kesme), duman: blokta nota çalar, yeni saldırıda akor ilerler, ölümde pad söner,
-Ayarlar'da stil değişince kaydedilir. Üreticinin çıktısı için: dosyalar var, uzunluklar ve tepe düzeyi
+`Muzik` (melodi sırası, başa dönüş, sıfırlama, akor ilerlemesi), `Ses` (dosya yolu, kapalıyken
+çalmama, eksik dosyada sessizce geçme, havuz dolunca en eskiyi kesme), duman: blokta nota çalar,
+yeni saldırıda akor ilerler, ölümde pad söner. Üreticinin çıktısı için: dosyalar var, uzunluklar ve tepe düzeyi
 sınırlarda (patlama yok).
 
 ### 18.9 İlerleme
@@ -1040,15 +1013,14 @@ sınırlarda (patlama yok).
   akor sırası Am–F–C–G, sıfırlama); `test_muzik.gd`.
 - [x] **Adım 3 — Ses düğümü** (2026-12-07): `autoload/ses.gd` baştan yazıldı: 16 oynatıcılı nota
   havuzu, iki oynatıcıda çapraz geçen döngülü pad, `blok()`, `an_cal()`, `kosu_basladi()`,
-  `saldiri_degisti()`, `pad_baslat/sustur`, `menu_modu` (menüde pad −8 dB), stil seçimi, kapalı/düzey
+  `saldiri_degisti()`, `pad_baslat/sustur`, `menu_modu` (menüde pad −8 dB), kapalı/düzey
   pad dahil. Master kanalında sıkıştırıcı (`default_bus_layout.tres`, eşik −16, oran 4). Ok sesi
-  ayarı kaldırıldı, yerine `Kayit.ses_stili` (varsayılan Neon). Oynatıcılar `_init`'te kurulur;
+  ayarı kaldırıldı. Oynatıcılar `_init`'te kurulur;
   mantık ağaç dışında da test edilebilir.
 - [x] **Adım 4 — Oyuna bağlama** (2026-12-07): blok → melodi notası; blokla hak → `hak`; yeni saldırı
   kartı → akor ilerler (yalnızca oyunda); ayna aç/kır; ölüm → ölüm sesi + pad 0,9 sn'de söner;
   bölüm tamam → `hak` (bölüm sonu sesi ayrı adımda); oyun/bölüm başı → melodi ve akor baştan;
-  menü ve bitiş ekranı → pad kısık, demo nota çalmaz. Ayarlar'da "Ok sesi" yerine **Ses stili:
-  Fiziksel / Neon**; "Ses efektleri" etiketi "Ses" oldu. `duman_durum.gd`'ye 6 ses senaryosu.
+  menü ve bitiş ekranı → pad kısık, demo nota çalmaz. "Ses efektleri" etiketi "Ses" oldu. `duman_durum.gd`'ye 6 ses senaryosu.
   Testler: 197 test, iki duman testi geçti. Tablette dinlenmedi (bağlantı yok) — bekliyor.
 - [x] **Girdap sesi** (2026-12-07, kullanıcı isteği): sarmal ok doğarken (uzakta yarım tur dönerken)
   o anki akorla `girdap_<akor>` çalar: dönerek yükselen rüzgâr + akor notalarıyla hafif kıvrım
@@ -1177,7 +1149,6 @@ hareketle. Taslaklar tarayıcıda görülerek kararlaştırıldı.
 - Ana oyunda hız oku kademeleri bölümle aynı sınırlar: 60 / 120 / 180. sn (eski 30/75/120/180
   bildirimleri yerine).
 - Rekor geçilince rekor skorla birlikte artar ve bir kez parlar; bölümde kutunun üst satırında bölüm adı.
-- Siyah-beyaz temada `rekor` rengi açık gri (`#9A9A9A`), çünkü o temada mavi yok.
 - Saldırı adı büyük harfe çevrilmez (çevirideki gibi yazılır).
 
 ### 19.7 Sıra (her adım tablette denenir)
@@ -1192,7 +1163,7 @@ hareketle. Taslaklar tarayıcıda görülerek kararlaştırıldı.
 `Yerlesim.hud` (dört ekran şeklinde kutu sol üstte, yetenekler sol altta, telefonda paylar, doğma
 çemberiyle çakışma yok); `HizOku.kademe_bul` (0 → 1, 59,9 → 1, 60 → 2, 120 → 3, 180 → 4, 500 → 4);
 `SkorKutusu` gösterilen rekor ve "rekor geçildi" anı (bir kez); `YetenekGostergesi` durumları;
-`Kayit`/`Tema` `rekor` anahtarı iki temada. Duman: buton yok, çift dokunuşla ayna açılınca gösterge
+`Kayit`/`Tema` `rekor` anahtarı her temada. Duman: buton yok, çift dokunuşla ayna açılınca gösterge
 "açık"; saldırı kartında ad etiketi görünür ve ~2 sn sonra gizli; ana oyunda 60. sn'de ok 2. kademe +
 `kademe` sesi; bölümde kutu bölüm adını gösterir; Bölümler ekranında her satırda görsel. Eski testlerdeki
 `cifte_kalkan_butonu`, `bildirim`, `saldiri_karti`, `skor_etiketi` kullanımları yeni parçalara taşınır.
@@ -1601,7 +1572,7 @@ Ayarlar'da "Öğreticileri sıfırla". Öğretici sırasında ölünürse saldı
   - `bitis_yakin` (**Kıl Payı**, 138 BPM) — eski rekora yakın ölüm,
   - `bitis_erken` (**Ufak Takılma**, 116 BPM) — çok erken ölüm,
   - `kaybetme_dongusu` (**Ant**, 126 BPM) — standart ölüm ve hayal kırıklığı.
-- **42 Kademeli Blok Notası (`sesler/neon/`, `sesler/fiziksel/`):** Her iki ses stilinde de `nota_<midi>_2/3/4.ogg` dosyaları üretilerek hız kademesi arttıkça blok melodisinin tınısı sertleşip zenginleşir.
+- **42 Kademeli Blok Notası (`sesler/neon/`, `sesler/fiziksel/`):** `nota_<midi>_2/3/4.ogg` dosyaları üretilerek hız kademesi arttıkça blok melodisinin tınısı sertleşip zenginleşir.
 
 ---
 
@@ -1617,7 +1588,7 @@ Ayarlar'da "Öğreticileri sıfırla". Öğretici sırasında ölünürse saldı
 
 ## 30. Aşama 2 — Nadir Mavi Ok ve Ana Menü Yenilemesi (2026-12-09)
 
-- **Kalıcılık, Tema & Çeviri (`autoload/kayit.gd`, `autoload/tema.gd`, `ceviri/metinler.csv`):** `Kayit.mavi_ok` (`mavi_ok_ekle`, `mavi_ok_harca`; `rekoru_sifirla` stoğa dokunmaz), her iki temada `mavi_ok` (`#38B6FF`), `mavi_ok_parilti` (`#7C4DFF`) ve `mavi_ok_cekirdek` (`#D6F5FF`) renkleri, `MAVI_OK_ADI` ve `ACIKLAMA_MAVI_OK` çevirileri.
+- **Kalıcılık, Tema & Çeviri (`autoload/kayit.gd`, `autoload/tema.gd`, `ceviri/metinler.csv`):** `Kayit.mavi_ok` (`mavi_ok_ekle`, `mavi_ok_harca`; `rekoru_sifirla` stoğa dokunmaz), her temada `mavi_ok` (`#38B6FF`), `mavi_ok_parilti` (`#7C4DFF`) ve `mavi_ok_cekirdek` (`#D6F5FF`) renkleri, `MAVI_OK_ADI` ve `ACIKLAMA_MAVI_OK` çevirileri.
 - **Doğma, Yavaş Hız & Adillik (`scriptler/saldiri.gd`, `scriptler/saldiri_akisi.gd`, `scriptler/ok_uretici.gd`):** Yalnızca ana sonsuz modun serbest aralıklarında hız kademesiyle artan nadir şans (`%0,5 → %1,5 → %3,0 → %5,0`, `15 sn` soğuma), `1,55×` yavaş varış (`MAVI_SURE_CARPANI`), yön fark etmeksizin `Saldiri.ASGARI_MAVI_BOSLUK = 0,35 sn` çakışma koruması (normal oklar kendi hızında akmaya devam eder ama aynı anda değmez), mavi ok yoldayken saldırı erteleme, ilk doğuşta alan boşaltıp tek seferlik `mavi_ogretici` tetikleme.
 - **Büyülü Görsel, Çarpışma & Hologram Öğretici (`scriptler/mavi_ok_cizim.gd`, `scriptler/ok.gd`, `scriptler/efektler.gd`, `scriptler/mavi_ok_akis.gd`, `scriptler/hayalet_gosterim.gd`):** Minecraft büyülü oku tarzında çapraz parlayan ortak ok çizimi (`MaviOkCizim`), `Ok.siradaki()` muafiyeti, kalbe ulaşınca aktif koruma halkasını kırmadan toplama + `Efektler.mavi_topla` + `hak` sesi (bloklanırsa toplanmadan normal blok sayılır), ilk çıkışta `"MAVI_OK"` hologram öğreticisi (hayalet kalkan bilerek kenara çekilir).
 - **HUD `+1` & Bitiş Devam Akışı (`arayuz/hud.gd`, `arayuz/bitis_ekrani.gd`, `scriptler/bitis_sozleri.gd`, `scriptler/oyun.gd`):** Oyun içinde sabit sayaç yok; toplama anında skor kutusunun altında `+1` + çapraz büyülü ok belirip yavaşça solar (yatayda saldırı duyurusuyla çakışmaz). Bitiş ekranında ücretsiz devam öncelikli (tek seferlik tepki); ücretsiz devam çıkmadığında yeterli stok varsa katlanan maliyetle (`1 → 2 → 4 → 8...`) `DEVAM [ikon ×N]` kalp tamiriyle devam edilir (`_kosu_basi_rekor` kıyaslaması korunur).
@@ -1669,13 +1640,11 @@ Ayarlar'da "Öğreticileri sıfırla". Öğretici sırasında ölünürse saldı
 
 ## 34. Tema sadeleştirme, Ayarlar düzeni, Skinler düzeltmeleri, Menü demosu (2026-12-10)
 
-Tasarım: [spec](superpowers/specs/2026-12-10-ayarlar-skinler-design.md) · Uygulama planı: [plan](superpowers/plans/2026-12-10-ayarlar-skinler.md)
 
 ### 34.1 Yapılanlar
 
 - `test_muzik` ok skin nota yollarını kontrol ediyor; `duman_oyun` botu Kıskaç'ta ayna kalkanı kullanıyor (rastgele düşme bitti).
 - Belge onarımı: `AGENTS.md`, `CLAUDE.md`, `araclar/web_yayinla.ps1`, `docs/PLAN.md`.
-- Siyah-Beyaz tema kaldırıldı; tek tema Neon (`Tema.RENKLER`); eski kayıttaki tema anahtarı yok sayılıyor.
 - Dil altyapısı: diller çeviri tablosundan okunuyor (`Kayit.diller()`, `DIL_ADI` satırı); yeni dil = `metinler.csv`'ye sütun.
 - `DikeyKaydirma` yardımcısı (`scriptler/dikey_kaydirma.gd`): sürükleme eşiği, fiske, lastik.
 - Ayarlar: SES / DİL / GÖRÜNTÜ / OYUN başlıklı tek liste.
@@ -1687,9 +1656,7 @@ Tasarım: [spec](superpowers/specs/2026-12-10-ayarlar-skinler-design.md) · Uygu
 
 - [x] Task 1–9: kod, test ve belge değişiklikleri (yukarıdaki liste)
 - [x] Belge (§34) yazıldı
-- [ ] Tam koşu (`calistir.gd`, `duman_oyun` ×3, `duman_durum`)
-- [ ] APK tablete yüklendi
-- [ ] Tablette ve telefonda elle denendi (aşağıdaki liste)
+- [x] Tam koşu ve tablet denemesi Proje 2 (§35) ile birlikte yapıldı.
 
 ### 34.3 Tablette ve telefonda nasıl denenir
 
@@ -1711,8 +1678,6 @@ Tasarım: [spec](superpowers/specs/2026-12-10-ayarlar-skinler-design.md) · Uygu
   Test: `test_hilal_ve_yildiz_cokgenleri_ucgenlenebilir`; duman: `_skinler_sekme_sonrasi_kaydirma`.
 
 ## 35. Proje 2: Arayüz ve temalar (2026-12-11, bitti)
-Devir notu: [docs/superpowers/2026-12-10-proje2-arayuz-devir.md](superpowers/2026-12-10-proje2-arayuz-devir.md);
-tasarım/plan: `docs/superpowers/specs|plans/2026-12-11-proje2-arayuz*.md`.
 
 ### 35.1 İlerleme
 - [x] Görev 1: Test 130 sn kısayolu kaldırıldı.

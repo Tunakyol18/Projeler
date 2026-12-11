@@ -2,7 +2,7 @@ class_name CekirdekCizim
 
 # 6 merkez çekirdek görünümünün (skin) canlı, özel ölüm (bitiş) ve "Ama reddetti" tamir çizimleri.
 # Tüm görseller saf GDScript 2D vektör çizimi (_draw + Isima) ile üretilir; PNG yoktur.
-# Renkler Tema'dan alınır; hem Neon hem Siyah-Beyaz tema ve Parlama Kapalı moduyla tam uyumludur.
+# Kimlik renkleri skin'e aittir (temadan bağımsız); Parlama Kapalı moduyla uyumludur.
 
 const VARSAYILAN: String = "kristal"
 const SIRA: Array[String] = ["kristal", "kalp", "alev", "reaktor", "nova", "hilal"]

@@ -37,7 +37,9 @@ Bu dosya `CLAUDE.md` ile aynı kuralları taşır; ikisi çelişirse kullanıcı
 - **Renkler sadece tema tanımından** (`Tema.renk("...")`, `Tema.efekt("...")`); scriptlerde renk sabiti
   yazma.
   - İstisna: skin çizimlerinin (cekirdek_cizim, kalkan_cizim, ok_cizim) kendi kimlik renkleri.
-- Tek tema Neon (2026-12-10); yeni tema ekleme.
+- Temalar `Tema.TEMALAR`'da (neon, synthwave, zumrut, kehribar; hepsi ücretsiz, Mağaza → Temalar).
+  Yeni tema = tüm anahtarları dolduran sözlük + `Tema.SIRA`'ya ekleme; `test_tema` denetler.
+  Skin çizimleri temadan bağımsız kalır.
 - Ekranda görünen her metin `tr()` ile `ceviri/metinler.csv`'den gelir (TR + EN).
   - Sütunlar `keys,en,tr`.
   - Virgül içeren metni çift tırnakla sar.
@@ -78,8 +80,20 @@ Bu dosya `CLAUDE.md` ile aynı kuralları taşır; ikisi çelişirse kullanıcı
   `Transform2D(Vector2(1.0, EGIM), Vector2(0.0, 1.0), Vector2.ZERO)`.
 - Saydam yaylarda yuvarlak uç daireleri üst üste binip parlak nokta yapar; alfa < 0,95 ise uç çizme.
 - `ses_uret.py` her çalışmada **tüm** eski `.ogg`'leri yeniden yazar. Ses bit bit aynıdır ama baytlar
-  farklıdır. Yeni dosyaları ürettikten sonra eskileri çözüp karşılaştır, aynıysa
-  `git checkout -- sesler/` ile git'teki hâllerine döndür (bitiş planı Task 1 Adım 4'teki betik).
+  farklıdır. Yeni dosyaları ürettikten sonra değişmiş görünen her dosyayı HEAD ile çözüp karşılaştır,
+  hepsi aynıysa git'teki hâllerine döndür (sonra yeni `.ogg`'ler için `--import`):
+  ```bash
+  S=<karalama dizini>; fark=0
+  for f in $(git status --short sesler | awk '$1=="M"{print $2}'); do
+    git show HEAD:$f > "$S/eski.ogg"
+    r=$(python -c "
+  import soundfile as sf, numpy as np, sys
+  a,_=sf.read(sys.argv[1]); b,_=sf.read(sys.argv[2])
+  print('ok' if len(a)==len(b) and np.abs(a-b).max()==0 else 'FARK')" "$S/eski.ogg" "$f")
+    [ "$r" != ok ] && { echo "$f $r"; fark=1; }
+  done
+  [ $fark = 0 ] && git checkout -- sesler/
+  ```
 - `Input.parse_input_event` ile verilen `InputEventScreenDrag` olaylarında `velocity` kendiliğinden
   gelmez; testte açıkça ver.
 - `Engine.time_scale`'i oyun mantığı için kullanma: dumanlar onu hızlandırmak için kullanıyor.
