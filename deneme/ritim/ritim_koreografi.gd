@@ -25,7 +25,8 @@ const TERS_BOSLUK := 0.35                               # Ters yön (180°) içi
 const ASGARI_BOLUM := 1.0                               # Bundan kısa bölüm haritaya girmez.
 const SALDIRI_ESIK_YUKSEK := 0.9                        # Küme enerjisi / en yüksek küme.
 const SALDIRI_ESIK_ORTA := 0.5
-const SALDIRI_YUKSEK: Array[String] = ["KISKAC", "GIRDAP", "FIRTINA"]
+# Kıskaç şimdilik yok (kullanıcı 2026-12-11: ritimde aynayı kullanmaya fırsat olmuyor).
+const SALDIRI_YUKSEK: Array[String] = ["FIRTINA", "GIRDAP", "FIRTINA"]
 const SALDIRI_ORTA: Array[String] = ["FIRTINA", "PINGPONG"]
 const ALDATMACA_VARIS := 3.2                            # Yalancı okun uçuş çarpanı.
 const KUSATMA_VARIS := 1.5                              # Kuşatma oklarının uçuş çarpanı.
@@ -155,8 +156,6 @@ static func _saldiri_ata(analiz: RitimAnalizi, zorluk: int) -> Array[String]:
 			ad = "KUSATMA"
 		elif etiket != "intro":
 			ad = str(atak.get(int(bolum["kume"]), "YAGMUR"))
-		if zorluk == KOLAY and ad == "KISKAC":
-			ad = "GIRDAP"
 		sonuc[i] = ad
 	return sonuc
 
@@ -317,7 +316,7 @@ static func _ekle_aday(adaylar: Array[Dictionary], t: float, guc: float, olcu: b
 
 static func _mesafe_uygun(slotlar: Array[Dictionary], t: float) -> bool:
 	for s in slotlar:
-		if absf(float(s["t"]) - t) < AYNI_YON_BOSLUK - 0.0001:
+		if absf(float(s["t"]) - t) < KOMSU_BOSLUK - 0.0001:  # Her ok bir dönüş: en az komşu boşluğu.
 			return false
 	return true
 
@@ -482,31 +481,38 @@ static func _adillik_duzelt(sonuc: Array[Dictionary]) -> void:
 			continue
 		var dt := float(ok["zaman"]) - float(onceki["zaman"])
 		var gereken := gereken_bosluk(int(ok["yon"]), int(onceki["yon"]))
-		if dt < gereken - 0.0001:
-			# Isırık çiftinin aynası bozulmasın: yön değiştirme, gerekirse çifti sil.
-			if not bool(ok["isirik"]):
-				# Gereken boşluğu sağlayan ilk yön: önceki, sonra +1, sonra -1.
-				var bulundu := false
-				for yon in [int(onceki["yon"]), posmod(int(onceki["yon"]) + 1, 4), posmod(int(onceki["yon"]) - 1, 4)]:
-					if dt >= gereken_bosluk(int(yon), int(onceki["yon"])) - 0.0001:
-						ok["yon"] = int(yon)
-						bulundu = true
-						break
-				if bulundu:
-					onceki = ok
-					continue
-			ok["_sil"] = true
+		# Her ok bir dönüş (kullanıcı 2026-12-11): ritim hissi kalkanı vuruşta çevirmekten gelir,
+		# aynı yönden ardışık ok hareket yaptırmaz. Aynı yön ya da boşluk yetmiyorsa komşuya, sonra
+		# terse çevir; hiçbiri olmuyorsa oku sil.
+		if int(ok["yon"]) == int(onceki["yon"]) or dt < gereken - 0.0001:
 			if bool(ok["isirik"]):
+				ok["_sil"] = true
 				for diger in oklar:
 					if bool(diger["isirik"]) and int(diger["cift"]) == int(ok["cift"]):
 						diger["_sil"] = true
-			continue
+				continue
+			var bulundu := false
+			var o_yon := int(onceki["yon"])
+			# Komşu seçimi: önceki dönüşle aynı yöne devam (saat/ters saat), ilk okta saat yönü.
+			var adim := int(onceki.get("_adim", 1))
+			for yon in [int(ok["yon"]), posmod(o_yon + adim, 4), posmod(o_yon - adim, 4), Yon.ters(o_yon)]:
+				if int(yon) == o_yon:
+					continue
+				if dt >= gereken_bosluk(int(yon), o_yon) - 0.0001:
+					ok["yon"] = int(yon)
+					bulundu = true
+					break
+			if not bulundu:
+				ok["_sil"] = true
+				continue
+		ok["_adim"] = 1 if posmod(int(ok["yon"]) - int(onceki["yon"]), 4) != 3 else -1
 		onceki = ok
 	var temiz: Array[Dictionary] = []
 	for olay in sonuc:
 		if bool(olay.get("_sil", false)):
 			continue
 		olay.erase("_sil")
+		olay.erase("_adim")
 		temiz.append(olay)
 	sonuc.clear()
 	sonuc.append_array(temiz)

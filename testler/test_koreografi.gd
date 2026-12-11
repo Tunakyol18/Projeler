@@ -269,36 +269,27 @@ func test_adillik_bosluklari() -> void:
 		dogrula(dt >= gereken - 0.0001, "%d. ok çok yakın (%.3f < %.2f)" % [i, dt, gereken])
 
 
-func test_kiskac_ayna_once() -> void:
-	var harita := _harita(RitimKoreografi.ORTA)
-	var bolum := _saldiri_bul(harita, "KISKAC")
-	dogrula(bolum >= 0, "KISKAC bölümü olmalı")
-	if bolum < 0:
-		return
-	var aynalar: Array[float] = []
-	var isiriklar: Array[Dictionary] = []
-	for olay in harita:
-		if int(olay.get("bolum", -1)) != bolum:
-			continue
-		if str(olay.get("tur", "")) == "ayna_hakki":
-			aynalar.append(float(olay["zaman"]))
-		elif str(olay.get("tur", "")) == "ok" and bool(olay["isirik"]):
-			isiriklar.append(olay)
-	dogrula(not aynalar.is_empty(), "ayna hakkı verilmeli")
-	dogrula(isiriklar.size() >= 2, "en az bir ısırık çifti olmalı (%d)" % isiriklar.size())
-	if aynalar.is_empty() or isiriklar.size() < 2:
-		return
-	var ilk := float(isiriklar[0]["zaman"])
-	dogrula(aynalar[0] <= ilk - 2.0 + 0.001, "ilk ısırıktan en az 1 ölçü önce ayna hakkı (ayna %.2f, ısırık %.2f)" % [aynalar[0], ilk])
-	var ciftler := {}
-	for ok in isiriklar:
-		ciftler[int(ok["cift"])] = float(ok["zaman"])
-	for ayna in aynalar:
-		var sayi := 0
-		for c in ciftler:
-			if float(ciftler[c]) >= ayna - 0.001 and float(ciftler[c]) < ayna + 8.0:
-				sayi += 1
-		dogrula(sayi <= 6, "bir ayna süresinde en çok 6 ısırık olmalı (%d)" % sayi)
+# Kullanıcı (2026-12-11): Kıskaç şimdilik ritim modunda yok (aynayı kullanmaya fırsat olmuyor).
+func test_kiskac_yok() -> void:
+	for zorluk in [RitimKoreografi.KOLAY, RitimKoreografi.ORTA, RitimKoreografi.ZOR]:
+		for olay in _harita(zorluk):
+			dogrula(str(olay.get("saldiri", "")) != "KISKAC", "Kıskaç gelmemeli (zorluk %d)" % zorluk)
+			dogrula(str(olay.get("tur", "")) != "ayna_hakki", "ayna hakkı olmamalı (zorluk %d)" % zorluk)
+			dogrula(not bool(olay.get("isirik", false)), "ısırık olmamalı (zorluk %d)" % zorluk)
+
+
+# Kullanıcı (2026-12-11): ritim hissi kalkanı vuruşta ÇEVİRMEKTEN gelir; aynı yönden ardışık ok
+# hareket yaptırmaz. Her ok bir öncekinden farklı yönden gelir.
+func test_her_ok_bir_donus() -> void:
+	for zorluk in [RitimKoreografi.KOLAY, RitimKoreografi.ORTA, RitimKoreografi.ZOR]:
+		var onceki: Dictionary = {}
+		for olay in _harita(zorluk):
+			if str(olay.get("tur", "")) != "ok":
+				continue
+			if not onceki.is_empty():
+				dogrula(int(olay["yon"]) != int(onceki["yon"]),
+					"%.3f sn: ok önceki okla aynı yönden (%d, zorluk %d)" % [float(olay["zaman"]), int(olay["yon"]), zorluk])
+			onceki = olay
 
 
 func test_pingpong_isik_sirasi_ok_sirasi() -> void:
@@ -492,9 +483,9 @@ func test_yogunluk_muzige_yetisir() -> void:
 	dogrula(kita >= 16, "orta kıtada vuruş başına ~1 varış olmalı (16 vuruşta %d)" % kita)
 	var kolay := _varis_sayisi(_harita(RitimKoreografi.KOLAY), 2)
 	dogrula(kolay >= 32, "kolay nakaratta vuruş başına ~1 varış olmalı (32 vuruşta %d)" % kolay)
-	# ZOR'da Kıskaç çiftleri aynı ana iki ok koyar; varış değil ok sayısı hedeflenir.
-	var zor := _ok_sayisi(_bolum_oklari(_harita(RitimKoreografi.ZOR), 2))
-	dogrula(zor >= 70, "zor nakaratta vuruş başına ~2,2 ok olmalı (32 vuruşta %d)" % zor)
+	# ZOR: sentetik ızgarada vuruş başına iki aday var (vuruş + sekizlik); hepsi dolmalı.
+	var zor := _varis_sayisi(_harita(RitimKoreografi.ZOR), 2)
+	dogrula(zor >= 64, "zor nakaratta vuruş başına 2 varış olmalı (32 vuruşta %d)" % zor)
 
 
 # 1b-2: perkusif varken eskiden yalnız perkusifler aday oluyordu; melodik/vokal
