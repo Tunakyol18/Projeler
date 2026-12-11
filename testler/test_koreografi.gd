@@ -259,8 +259,13 @@ func test_adillik_bosluklari() -> void:
 		if ayni_cift:
 			continue
 		var dt := float(simdiki["zaman"]) - float(onceki["zaman"])
+		var ayni := int(simdiki["yon"]) == int(onceki["yon"])
 		var ters := int(simdiki["yon"]) == Yon.ters(int(onceki["yon"]))
-		var gereken := 0.35 if ters else 0.25
+		var gereken := RitimKoreografi.TERS_BOSLUK
+		if ayni:
+			gereken = RitimKoreografi.AYNI_YON_BOSLUK
+		elif not ters:
+			gereken = RitimKoreografi.KOMSU_BOSLUK
 		dogrula(dt >= gereken - 0.0001, "%d. ok çok yakın (%.3f < %.2f)" % [i, dt, gereken])
 
 
@@ -328,6 +333,123 @@ func test_enerji_hizi() -> void:
 		"yüksek enerjili bölümün varışı kısa olmalı (%.2f / %.2f)" % [float(nakarat[0]["varis"]), float(giris[0]["varis"])])
 
 
+# 1b-2: oklar hızlansın. Orta zorlukta normal okun uçuşu 0,6–1,1 sn arasında kalmalı;
+# Aldatmaca ve Kuşatma kendi çarpanlarını taşır, bu testte sayılmaz.
+func test_varis_araligi() -> void:
+	var harita := _harita(RitimKoreografi.ORTA)
+	dogrula(not harita.is_empty(), "harita boş olmamalı")
+	for olay in harita:
+		if str(olay.get("tur", "")) != "ok":
+			continue
+		var saldiri := str(olay.get("saldiri", ""))
+		if saldiri == "ALDATMACA" or saldiri == "KUSATMA":
+			continue
+		var varis := float(olay["varis"])
+		dogrula(varis >= 0.6 - 0.0001 and varis <= 1.1 + 0.0001,
+			"ok uçuşu 0,6–1,1 sn olmalı (%.3f, saldırı %s)" % [varis, saldiri])
+
+
+# --- 1b-2: salvo / zincir karışımı ---
+
+func _slot(t: float, guc: float, tur: String, olcu := false) -> Dictionary:
+	return {"t": t, "guc": guc, "tur": tur, "olcu": olcu, "cumle": 0}
+
+
+# Güçlü perkusif + 0,2 sn arayla iki yuva salvo olur: her ok 90° döner.
+# Sonrasındaki hafif diziler zincirdir: ilk dört ok aynı yönde akar.
+func test_karisim_salvo_ve_zincir() -> void:
+	var slotlar: Array[Dictionary] = [
+		_slot(0.0, 0.95, "perkusif", true),
+		_slot(0.2, 0.5, "perkusif"),
+		_slot(0.4, 0.3, "melodik"),
+		_slot(1.0, 0.3, "melodik"),
+		_slot(1.5, 0.3, "melodik"),
+		_slot(2.0, 0.3, "melodik"),
+		_slot(2.5, 0.3, "melodik"),
+		_slot(3.0, 0.3, "melodik"),
+		_slot(3.5, 0.3, "melodik"),
+	]
+	var yonler: Array[int] = RitimDesenleri.karisim_yonleri(slotlar, 0)
+	dogrula(yonler.size() == slotlar.size(), "her slot için yön dönmeli (%d/%d)" % [yonler.size(), slotlar.size()])
+	if yonler.size() != slotlar.size():
+		return
+	var donus := posmod(yonler[1] - yonler[0], 4)
+	dogrula(donus == 1 or donus == 3, "salvo 90° dönmeli (ilk fark %d)" % donus)
+	for k in range(1, 3):
+		dogrula(posmod(yonler[k] - yonler[k - 1], 4) == donus, "%d. salvo oku 90° dönmeli" % k)
+	for k in range(3, 7):
+		dogrula(yonler[k] == yonler[3], "%d. zincir oku ilk dörtle aynı yönde olmalı (%d / %d)" % [k, yonler[k], yonler[3]])
+
+
+# Sentetik haritada Fırtına bölümünde 0,6 sn içinde üç ayrı yönden ok gelmeli.
+func test_firtina_salvo_var() -> void:
+	var harita := _harita(RitimKoreografi.ORTA)
+	var bolum := _saldiri_bul(harita, "FIRTINA")
+	dogrula(bolum >= 0, "FIRTINA bölümü olmalı")
+	if bolum < 0:
+		return
+	var oklar := _bolum_oklari(harita, bolum)
+	dogrula(oklar.size() >= 3, "FIRTINA'da yeterli ok olmalı (%d)" % oklar.size())
+	var bulundu := false
+	for i in oklar.size():
+		var yonler := {}
+		for j in range(i, oklar.size()):
+			if float(oklar[j]["zaman"]) - float(oklar[i]["zaman"]) > 0.6 + 0.0001:
+				break
+			yonler[int(oklar[j]["yon"])] = true
+		if yonler.size() >= 3:
+			bulundu = true
+			break
+	dogrula(bulundu, "FIRTINA'da 0,6 sn içinde 3 farklı yönden ok olmalı")
+
+
+# Üç yüksek enerjili küme: Aldatmaca en çok ZOR'da, yalnız üçüncü kümede.
+func _uc_yuksek_kume_sozlugu() -> Dictionary:
+	var veri := _analiz_sozlugu()
+	veri["bolumler"] = [
+		{"bas": 0.0, "bit": 8.0, "etiket": "intro", "kume": 0},
+		{"bas": 8.0, "bit": 16.0, "etiket": "chorus", "kume": 1},
+		{"bas": 16.0, "bit": 32.0, "etiket": "chorus", "kume": 2},
+		{"bas": 32.0, "bit": 48.0, "etiket": "chorus", "kume": 3},
+		{"bas": 48.0, "bit": 64.0, "etiket": "chorus", "kume": 4},
+	]
+	var d := []
+	for i in int(SURE / 0.1):
+		d.append(0.15 if float(i) * 0.1 < 8.0 else 0.9)
+	veri["enerji"] = {"adim": 0.1, "degerler": d}
+	return veri
+
+
+func test_aldatmaca_yalniz_zorda() -> void:
+	var a := RitimAnalizi.sozlukten(_uc_yuksek_kume_sozlugu())
+	dogrula(a != null, "üç kümeli analiz kurulmalı: " + RitimAnalizi.son_hata)
+	if a == null:
+		return
+	for zorluk in [RitimKoreografi.KOLAY, RitimKoreografi.ORTA]:
+		var harita := RitimKoreografi.olustur(a, zorluk)
+		for olay in harita:
+			if str(olay.get("tur", "")) == "bolum":
+				dogrula(str(olay.get("saldiri", "")) != "ALDATMACA",
+					"%d zorlukta Aldatmaca bölümü olmamalı" % zorluk)
+		# Üçüncü yüksek küme ZOR dışında Fırtına'ya düşer.
+		var ucuncu := _saldiri_bul_bolum(harita, 3)
+		dogrula(ucuncu == "FIRTINA", "%d zorlukta 3. küme FIRTINA olmalı (%s)" % [zorluk, ucuncu])
+	var zor := RitimKoreografi.olustur(a, RitimKoreografi.ZOR)
+	var kumeler := {}
+	for olay in zor:
+		if str(olay.get("tur", "")) == "bolum" and str(olay.get("saldiri", "")) == "ALDATMACA":
+			kumeler[int(a.bolumler[int(olay["bolum"])]["kume"])] = true
+	dogrula(kumeler.size() == 1, "ZOR'da tam bir Aldatmaca kümesi olmalı (%d)" % kumeler.size())
+	dogrula(kumeler.has(3), "Aldatmaca üçüncü yüksek kümede olmalı")
+
+
+func _saldiri_bul_bolum(harita: Array[Dictionary], bolum: int) -> String:
+	for olay in harita:
+		if str(olay.get("tur", "")) == "bolum" and int(olay.get("bolum", -1)) == bolum:
+			return str(olay.get("saldiri", ""))
+	return ""
+
+
 func _ok_sayisi(harita: Array[Dictionary]) -> int:
 	var sayi := 0
 	for olay in harita:
@@ -363,8 +485,33 @@ func _varis_sayisi(harita: Array[Dictionary], bolum: int) -> int:
 
 
 func test_yogunluk_muzige_yetisir() -> void:
+	var orta := _harita(RitimKoreografi.ORTA)
+	var nakarat := _varis_sayisi(orta, 2)  # 16–32 sn, 32 vuruş, enerji 0,9
+	var kita := _varis_sayisi(orta, 1)     # 8–16 sn, 16 vuruş, enerji 0,5
+	dogrula(nakarat >= 54, "orta nakaratta vuruş başına ~1,7 varış olmalı (32 vuruşta %d)" % nakarat)
+	dogrula(kita >= 16, "orta kıtada vuruş başına ~1 varış olmalı (16 vuruşta %d)" % kita)
+	var kolay := _varis_sayisi(_harita(RitimKoreografi.KOLAY), 2)
+	dogrula(kolay >= 32, "kolay nakaratta vuruş başına ~1 varış olmalı (32 vuruşta %d)" % kolay)
+	# ZOR'da Kıskaç çiftleri aynı ana iki ok koyar; varış değil ok sayısı hedeflenir.
+	var zor := _ok_sayisi(_bolum_oklari(_harita(RitimKoreografi.ZOR), 2))
+	dogrula(zor >= 70, "zor nakaratta vuruş başına ~2,2 ok olmalı (32 vuruşta %d)" % zor)
+
+
+# 1b-2: perkusif varken eskiden yalnız perkusifler aday oluyordu; melodik/vokal
+# vurgular hiç ok almıyordu. Artık melodik vurgular da aday (gücü ağırlıklı).
+func test_melodik_vurgu_da_ok_alir() -> void:
 	var harita := _harita(RitimKoreografi.ORTA)
-	var nakarat := _varis_sayisi(harita, 2)  # 16–32 sn, 32 vuruş, enerji 0,9
-	var kita := _varis_sayisi(harita, 1)     # 8–16 sn, 16 vuruş, enerji 0,5
-	dogrula(nakarat >= 24, "orta nakaratta vuruş başına ~1 ok olmalı (32 vuruşta %d)" % nakarat)
-	dogrula(kita >= 6, "orta kıtada iki vuruşa ~1 ok olmalı (16 vuruşta %d)" % kita)
+	var nakarat := _bolum_oklari(harita, 2)  # 16–32 sn nakarat
+	dogrula(nakarat.size() > 0, "nakaratta ok olmalı")
+	if nakarat.is_empty():
+		return
+	var melodik := {}
+	for v in _analiz_sozlugu()["vurgular"]:
+		if str(v["tur"]) == "melodik":
+			melodik[snappedf(float(v["t"]), 0.001)] = true
+	var sayi := 0
+	for ok in nakarat:
+		if melodik.has(snappedf(float(ok["zaman"]), 0.001)):
+			sayi += 1
+	var oran := float(sayi) / float(nakarat.size())
+	dogrula(oran >= 0.3, "seçilen slotların en az %%30'u melodik vurgu olmalı (%.2f, %d/%d)" % [oran, sayi, nakarat.size()])

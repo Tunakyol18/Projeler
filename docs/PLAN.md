@@ -1925,3 +1925,11 @@ Kısa sonuç: iki şarkıda da aynı analiz + aynı zorluk birebir aynı harita;
 adillik boşlukları korunuyor; aynı kümedeki nakaratlar aynı yön dizisini alıyor. Orta zorlukta
 Gangnam Style 384 ok (30 ısırık), Despacito 270 ok (6 ısırık); yoğunluk 1a'daki "yavaş, ruhsuz"
 geri bildirimine göre artırıldı (nakaratta ~1 ok/vuruş).
+
+**1b-2 (2026-12-11):** yoğunluk, hız ve salvo/zincir karışımı (ayrıntı: `build/ritim/1b2_rapor.md`).
+- Yoğunluk: cümle tabanı 24, melodik vurgular da aday (×0,6); sentetik orta nakarat 64 varış (hedef ≥54),
+  kıta 16 (≥16), kolay nakarat 44 (≥32), zor nakarat 70 ok (≥70).
+- Hız: varış 1,1→0,6 sn (orta 0,6–1,1); Aldatmaca ×3,2 ve Kuşatma ×1,5 çarpanları korunur.
+- Salvo/zincir: güçlü perkusifte 0,6 sn içinde 90° dönen 2–3 ok, aralar 4 okta bir 90° kayan zincir
+  (Fırtına; Kıskaç'ın ısırık olmayan okları). Adillik yön çiftine göre 0,15 / 0,22 / 0,35 sn.
+- Aldatmaca: yalnız ZOR'da 3. yüksek küme; yalnız 2 ölçüde bir yalancı ok.
