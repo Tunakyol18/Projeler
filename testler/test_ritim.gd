@@ -551,3 +551,26 @@ func test_akis_sinyal_oku_geciktirmez() -> void:
 	dogrula(absf(varis_ani - 5.0) <= 0.001, "ok vuruş anında varmalı (%.4f)" % varis_ani)
 
 
+
+
+# --- Yaklaşma yayı ve dönüş zamanlaması (RitimYay) ---
+
+func test_yay_kalkana_varista_degiyor() -> void:
+	# Varış anında yay kalkan yarıçapında, YAY_SURESI önce en dışta, arada küçülüyor.
+	var ic := 10.0
+	var dis := 30.0
+	dogrula(absf(RitimYay.yay_yaricapi(0.0, ic, dis) - ic) < 0.001, "varışta yay kalkanda olmalı")
+	dogrula(absf(RitimYay.yay_yaricapi(RitimYay.YAY_SURESI, ic, dis) - dis) < 0.001, "başta yay en dışta olmalı")
+	var orta := RitimYay.yay_yaricapi(RitimYay.YAY_SURESI * 0.5, ic, dis)
+	dogrula(orta > ic and orta < dis, "yay arada küçülmeli (%f)" % orta)
+	dogrula(absf(RitimYay.yay_yaricapi(-0.05, ic, dis) - ic) < 0.001, "varıştan sonra kalkandan içeri girmemeli")
+
+
+func test_donus_zamanlamasi_yargisi() -> void:
+	dogrula(RitimYay.yargi(0.0) == RitimYay.MUKEMMEL, "tam anında mükemmel")
+	dogrula(RitimYay.yargi(-0.06) == RitimYay.MUKEMMEL, "60 ms erken mükemmel")
+	dogrula(RitimYay.yargi(0.06) == RitimYay.MUKEMMEL, "60 ms geç mükemmel")
+	dogrula(RitimYay.yargi(-0.12) == RitimYay.IYI, "120 ms erken iyi")
+	dogrula(RitimYay.yargi(0.12) == RitimYay.IYI, "120 ms geç iyi")
+	dogrula(RitimYay.yargi(-0.3) == RitimYay.ERKEN, "300 ms erken: erken")
+	dogrula(RitimYay.yargi(0.2) == RitimYay.GEC, "200 ms geç: geç")

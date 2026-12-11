@@ -63,6 +63,7 @@ var _gonderilen := 0
 var _isiklanan := 0
 var _zorluk := RitimHaritasi.ORTA
 var _dosya_adi := ""
+var _yay: RitimYay           # Sıradaki hamlenin yaklaşma yayı + dönüş zamanlaması.
 var _web_cb: Array = []      # JavaScript geri çağrıları (silinmesinler diye tutulur).
 var _web_bekliyor := false   # Şarkı hazır; ses kilidi için ekrana dokunuş bekleniyor.
 var _analiz_yolu := ""
@@ -307,6 +308,9 @@ func _sarki_kur() -> void:
 	akis.ayna_hakki_geldi.connect(_ayna_hakki)
 	akis.bolum_basladi.connect(_bolum_basladi)
 	oyun.uretici.baslat(akis)
+	_yay = RitimYay.new()
+	add_child(_yay)
+	_yay.kur(oyun, harita, _simdiki_saat)
 	oyun.uretici.ok_dogdu.connect(func(_ok): _gonderilen += 1)
 	Ses.pad_sustur(0.1)  # Oyun müziği şarkıyla çakışmasın.
 	_calar = AudioStreamPlayer.new()
@@ -394,9 +398,14 @@ func _yaz() -> void:
 	var toplam := maxi(_gonderilen, 1)
 	var isabet := maxi(_gonderilen - _isiklanan, 0)
 	var bolum := ("bölüm %d/%d · %s" % [_bolum_no + 1, _bolum_sayisi, _saldiri_adi]) if _bolum_sayisi > 0 else "eski harita"
-	_etiket.text = "ritim · %s\n%s · ok %d · ıska %d · isabet %%%.0f · BPM %.1f · gecikme %+.0f ms · tık %s" % [
+	var zamanlama := ""
+	if _yay != null:
+		var s := _yay.sayilar
+		zamanlama = "\nmükemmel %d · iyi %d · erken %d · geç %d" % [
+			s[RitimYay.MUKEMMEL], s[RitimYay.IYI], s[RitimYay.ERKEN], s[RitimYay.GEC]]
+	_etiket.text = "ritim · %s\n%s · ok %d · ıska %d · isabet %%%.0f · BPM %.1f · gecikme %+.0f ms · tık %s%s" % [
 		_dosya_adi, bolum, _gonderilen, _isiklanan, 100.0 * float(isabet) / float(toplam), bpm, _gecikme * 1000.0,
-		"açık" if _tikler else "kapalı"]
+		"açık" if _tikler else "kapalı", zamanlama]
 
 
 func _sarki_bitti() -> void:
