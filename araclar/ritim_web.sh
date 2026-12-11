@@ -10,7 +10,8 @@ WEB="C:/Users/tunak/Projeler/build/web"
 HTML="$WEB/ritim/index.html"
 # Web sürümünün ana sahnesi ritim denemesi: dışa aktarma süresince geçici değiştirilir.
 sed -i 's|^run/main_scene="res://sahneler/oyun.tscn"|run/main_scene="res://deneme/ritim/ritim_deneme.tscn"|' project.godot
-trap 'git checkout -q project.godot' EXIT
+KOK="$(pwd)"
+trap 'git -C "$KOK" checkout -q project.godot' EXIT
 "$GODOT" --headless --path . --export-release WebRitim "$HTML" 2>&1 | grep -iE "error|fail" || true
 ZAMAN="$(date '+%d.%m.%Y %H:%M')"
 METIN="Son güncelleme: $ZAMAN${NOT:+ · $NOT}"
