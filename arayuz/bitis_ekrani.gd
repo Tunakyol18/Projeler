@@ -451,16 +451,14 @@ func _mavi_buton_stili(yazi_boyu: int) -> void:
 	var ana: Color = Tema.renk("mavi_ok")
 	var parilti: Color = Tema.renk("mavi_ok_parilti")
 	var cekirdek: Color = Tema.renk("mavi_ok_cekirdek")
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = ana.lerp(parilti, 0.35)
-	normal.border_color = cekirdek
-	normal.set_border_width_all(2)
-	normal.set_corner_radius_all(12)
-	var basili: StyleBoxFlat = normal.duplicate()
-	basili.bg_color = parilti.lerp(ana, 0.35)
+	# Diğer tuşlarla aynı kapsül: ArayuzStil._kutu köşe, kenar kalınlığı ve parlamayı verir.
+	var normal: StyleBoxFlat = ArayuzStil._kutu(cekirdek, 1.0, yazi_boyu, ana.lerp(parilti, 0.35))
+	var basili: StyleBoxFlat = ArayuzStil._kutu(cekirdek, 1.0, yazi_boyu, parilti.lerp(ana, 0.35))
 	mavi_devam_butonu.add_theme_stylebox_override("normal", normal)
 	mavi_devam_butonu.add_theme_stylebox_override("hover", normal)
 	mavi_devam_butonu.add_theme_stylebox_override("pressed", basili)
+	# Dokunmatikte basılı kalan tuşta hover_pressed devreye girer; orada da mavi kalsın.
+	mavi_devam_butonu.add_theme_stylebox_override("hover_pressed", basili)
 	mavi_devam_butonu.add_theme_font_override("font", ArayuzStil.BASLIK_FONTU)
 	mavi_devam_butonu.add_theme_font_size_override("font_size", yazi_boyu)
 

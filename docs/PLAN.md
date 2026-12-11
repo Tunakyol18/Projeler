@@ -1792,3 +1792,4 @@ bütün öğretici metinleri daha resmî ve kısa cümlelerle yeniden yazıldı,
 - **"Kalp" yerine "çekirdek"**: merkezdeki çekirdek farklı skinler aldığı için öğretici ve açıklama
   metinleri ile bir bitiş sözü (`SOZ_NORMAL_3`) çekirdekten söz ediyor (TR + EN). "Cam Kalp" skin adı
   aynı kaldı.
+- Bitiş ekranı mavi devam tuşu kapsül stiline geçti (`_mavi_buton_stili` → `ArayuzStil._kutu`).

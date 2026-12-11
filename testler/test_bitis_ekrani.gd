@@ -251,3 +251,30 @@ func test_mavi_devam_butonu_tepki_ve_dar_olcek() -> void:
 		var olcek: float = e.mavi_buton_olcek(300.0, 200.0)
 		dogrula(olcek < 0.7 and olcek > 0.3, "taşan metin buton içine sığacak şekilde küçültülmeli: %.3f" % olcek)
 	e.free()
+
+
+# Mavi devam tuşu diğer tuşlarla aynı kapsül biçiminde olmalı (köşe, kenar kalınlığı, opak dolgu).
+func test_mavi_devam_butonu_kapsul_stilinde() -> void:
+	var e := _kur()
+	if not ("mavi_devam_butonu" in e) or e.mavi_devam_butonu == null:
+		dogrula(false, "BitisEkrani.mavi_devam_butonu yok")
+		e.free()
+		return
+	e.goster(90, 100, false, {
+		"tur": "normal",
+		"eski_rekor": 100,
+		"mavi_devam_maliyet": 2,
+		"mavi_ok_stok": 3,
+	})
+	dogrula(e.mavi_devam_butonu.visible, "mavi devam butonu görünür olmalı")
+	var normal: StyleBox = e.mavi_devam_butonu.get_theme_stylebox("normal")
+	dogrula(normal is StyleBoxFlat, "mavi devam tuşunun 'normal' kutusu StyleBoxFlat olmalı")
+	if normal is StyleBoxFlat:
+		var kutu := normal as StyleBoxFlat
+		dogrula(kutu.corner_radius_top_left == ArayuzStil.KAPSUL_KOSE,
+			"köşe yarıçapı ArayuzStil.KAPSUL_KOSE olmalı, %d" % kutu.corner_radius_top_left)
+		var tekrar: StyleBoxFlat = e.tekrar_butonu.get_theme_stylebox("normal") as StyleBoxFlat
+		dogrula(kutu.border_width_left == tekrar.border_width_left,
+			"kenar kalınlığı 'Yeniden' tuşuyla aynı olmalı: %d vs %d" % [kutu.border_width_left, tekrar.border_width_left])
+		dogrula(is_equal_approx(kutu.bg_color.a, 1.0), "dolgu opak olmalı, alfa %s" % kutu.bg_color.a)
+	e.free()
