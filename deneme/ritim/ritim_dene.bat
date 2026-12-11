@@ -20,7 +20,7 @@ for %%I in ("%SARKI%") do set "AD=%%~nI"
 set "ANALIZ=%KOK%\build\ritim\%AD%_beat_this_analiz.json"
 set "YENILE=0"
 if not exist "%ANALIZ%" set "YENILE=1"
-if exist "%ANALIZ%" "%PY%" -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); sys.exit(0 if d.get('surum')==2 else 1)" "%ANALIZ%"
+if exist "%ANALIZ%" "%PY%" -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); sys.exit(0 if d.get('surum',0)>=3 else 1)" "%ANALIZ%"
 if errorlevel 1 set "YENILE=1"
 if "%YENILE%"=="1" (
   echo [ritim] Analiz uretiliyor: %AD%

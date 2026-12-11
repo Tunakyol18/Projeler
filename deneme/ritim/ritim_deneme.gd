@@ -21,6 +21,7 @@ const ANALIZ_EKI := "_beat_this_analiz.json"
 const WEB_ANALIZLER: Array[String] = [
 	"res://deneme/ritim/analizler/GangamStyle_beat_this_analiz.json",
 	"res://deneme/ritim/analizler/Despacito_beat_this_analiz.json",
+	"res://deneme/ritim/analizler/feelgoodinc-beatit_beat_this_analiz.json",
 ]
 const WEB_SURE_PAYI := 3.0      # Seçilen şarkının süresi analizdekinden bu kadar sapabilir (sn).
 const WEB_GECIKME_ADIMI := 0.01 # Ekrandaki −/+ tuşlarının adımı (sn).
@@ -137,7 +138,7 @@ func _web_kur() -> void:
 	pencere.ritimDosya = _web_cb[0]
 	pencere.ritimGecikme = _web_cb[1]
 	JavaScriptBridge.eval(WEB_HTML, true)
-	_etiket.text = "Üstten şarkıyı seç: Gangnam Style ya da Despacito (mp3).\nIska ölüm değil. Ayna kalkanı: çift dokunuş."
+	_etiket.text = "Üstten şarkıyı seç: Gangnam Style, Despacito ya da Feel Good Inc × Beat It (mp3).\nIska ölüm değil. Ayna kalkanı: çift dokunuş."
 
 
 func _web_dosya(args: Array) -> void:
@@ -159,7 +160,7 @@ func _web_dosya(args: Array) -> void:
 			analiz = aday
 			break
 	if analiz == null:
-		_hata("Bu şarkının analizi yok (%.0f sn). Şimdilik yalnız Gangnam Style ve Despacito." % ses.get_length())
+		_hata("Bu şarkının analizi yok (%.0f sn). Şimdilik yalnız Gangnam Style, Despacito ve Feel Good Inc × Beat It." % ses.get_length())
 		return
 	bpm = analiz.bpm
 	_bolum_sayisi = analiz.bolumler.size()
