@@ -1,0 +1,113 @@
+"""`analiz.py` sentetik doğruluk testi (yavaş; gerçek model çalıştırır).
+
+120 BPM, 4/4, 30 sn sentetik davul üretir: ölçü başında güçlü kick, 2 ve 4'te snare,
+sekizlikte hi-hat; her ölçüde bas notası değişir (ölçü başını duymak için).
+Beat This! vuruşları ±20 ms içinde bulmalı, ölçü başları kabaca her 4 vuruşta bir olmalı.
+"""
+
+import numpy as np
+import pytest
+import soundfile as sf
+
+import analiz
+import sema
+
+SR = 44100
+BPM = 120.0
+VURUS = 60.0 / BPM  # 0,5 sn
+OLCU = 4 * VURUS  # 2,0 sn
+ILK_VURUS = 0.25
+SURE = 30.0
+
+
+def _ekle(y, baslangic, sinyal):
+    """sinyali y içine baslangic sn'de karıştır (taşmayı kırp)."""
+    i = int(round(baslangic * SR))
+    j = min(len(y), i + len(sinyal))
+    if i >= len(y) or j <= i:
+        return
+    y[i:j] += sinyal[: j - i]
+
+
+def _kick(siddet=1.0):
+    t = np.arange(int(0.18 * SR)) / SR
+    return siddet * np.sin(2 * np.pi * 60 * t) * np.exp(-t / 0.05)
+
+
+def _snare():
+    t = np.arange(int(0.12 * SR)) / SR
+    gurultu = np.random.default_rng(1).normal(0, 1, len(t))
+    return 0.45 * (gurultu * np.exp(-t / 0.04) + 0.3 * np.sin(2 * np.pi * 200 * t) * np.exp(-t / 0.03))
+
+
+def _hat(siddet):
+    t = np.arange(int(0.05 * SR)) / SR
+    gurultu = np.random.default_rng(2).normal(0, 1, len(t))
+    return siddet * gurultu * np.exp(-t / 0.012)
+
+
+def sentetik_uret(yol: str) -> None:
+    y = np.zeros(int(SURE * SR))
+    olcu_sayisi = int((SURE - ILK_VURUS) / OLCU) + 1
+    for olcu_i in range(olcu_sayisi):
+        olcu_basi = ILK_VURUS + olcu_i * OLCU
+        if olcu_basi >= SURE:
+            break
+        # 1. vuruş güçlü kick, 3. vuruş hafif kick
+        _ekle(y, olcu_basi, _kick(0.95))
+        _ekle(y, olcu_basi + 2 * VURUS, _kick(0.55))
+        # 2 ve 4. vuruşta snare
+        _ekle(y, olcu_basi + VURUS, _snare())
+        _ekle(y, olcu_basi + 3 * VURUS, _snare())
+        # sekizliklerde hi-hat (vuruşlarda biraz daha güçlü)
+        for sekizlik in range(8):
+            zaman = olcu_basi + sekizlik * VURUS / 2
+            if zaman >= SURE:
+                break
+            _ekle(y, zaman, _hat(0.16 if sekizlik % 2 == 0 else 0.09))
+        # her ölçüde değişen bas notası (armonik ipucu)
+        frekans = [110.0, 138.6, 164.8, 123.5, 146.8][olcu_i % 5]
+        t = np.arange(int(OLCU * SR)) / SR
+        bas = 0.12 * np.sin(2 * np.pi * frekans * t) * np.minimum(1.0, t / 0.05)
+        _ekle(y, olcu_basi, bas)
+    sf.write(yol, np.clip(y, -1, 1), SR, subtype="PCM_16")
+
+
+def _isabet_orani(beklenen, bulunan, tolerans=0.02) -> float:
+    """Beklenen her an için ±tolerans içinde bir bulunan var mı (oran)."""
+    if not len(beklenen):
+        return 1.0
+    bulunan = np.sort(np.asarray(bulunan, dtype=float))
+    if not len(bulunan):
+        return 0.0
+    i = np.searchsorted(bulunan, beklenen)
+    mesafe = np.full(len(beklenen), np.inf)
+    for k, idx in enumerate(i):
+        if idx < len(bulunan):
+            mesafe[k] = abs(bulunan[idx] - beklenen[k])
+        if idx > 0:
+            mesafe[k] = min(mesafe[k], abs(bulunan[idx - 1] - beklenen[k]))
+    return float(np.mean(mesafe <= tolerans))
+
+
+@pytest.mark.yavas
+def test_sentetik_120_bpm(tmp_path):
+    yol = str(tmp_path / "sentetik_120.wav")
+    sentetik_uret(yol)
+
+    sonuc = analiz.analiz_et(yol, "beat_this")
+
+    assert 119.0 <= sonuc["bpm"] <= 121.0, sonuc["bpm"]
+    assert sema.dogrula(sonuc) == [], sema.dogrula(sonuc)
+
+    beklenen_vurus = [ILK_VURUS + k * VURUS for k in range(int((SURE - ILK_VURUS) / VURUS) + 1)]
+    beklenen_olcu = [ILK_VURUS + k * OLCU for k in range(int((SURE - ILK_VURUS) / OLCU) + 1)]
+
+    vurus_isabet = _isabet_orani(beklenen_vurus, sonuc["vuruslar"])
+    olcu_isabet = _isabet_orani(beklenen_olcu, sonuc["olcu_baslari"])
+    # bulunan ölçü başları da gerçekten ölçü başı olmalı (fazla üretim yok)
+    olcu_kesinlik = _isabet_orani(sonuc["olcu_baslari"], beklenen_olcu)
+
+    assert vurus_isabet >= 0.95, f"vuruş isabeti {vurus_isabet:.3f}"
+    assert olcu_isabet >= 0.90, f"ölçü başı isabeti {olcu_isabet:.3f}"
+    assert olcu_kesinlik >= 0.90, f"ölçü başı kesinliği {olcu_kesinlik:.3f}"

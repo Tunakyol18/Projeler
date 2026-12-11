@@ -1851,3 +1851,48 @@ Tuşlar (PC): `T` tık sesini açar/kapatır, `+`/`-` gecikme ayarını 10 ms de
 2. `tik_kaydi.gd` ile `<ad>_tik.wav` üret ve dinle: tıklar müziğe oturuyor mu?
 3. Sahneyi `--sarki` ile aç: sayaçta isabet yüzdesi ve BPM görünür; `T` ile tık sesi, `+`/`-` ile gecikme.
 4. Oyun duraklatılınca şarkı da durur, devamda kaldığı yerden sürer.
+
+## 38. Ritim modu 1a — analiz (2026-12-11)
+
+İki şarkıyla (Gangnam Style, Despacito) **Beat This!** kullanılarak `analiz.json` (sürüm 1) üretildi;
+kulak kontrolü için tıklı kayıtlar çıkarıldı. Godot tarafına dokunulmadı. Ayrıntılı rapor:
+`build/ritim/1a_rapor.md` (repoya girmez).
+
+### 38.1 Dosyalar
+
+- `araclar/ritim_analiz/sema.py` — `analiz.json` sürüm 1 doğrulama (`dogrula`) ve yazma (`yaz`).
+- `araclar/ritim_analiz/analiz.py` — şarkı → `analiz.json` (`--yontem beat_this|allin1`).
+- `araclar/ritim_analiz/tik_kaydi.py` — tıklı kayıt (`.wav`) + bölüm listesi (`.txt`).
+- `araclar/ritim_analiz/test_analiz.py`, `test_analiz_sentetik.py`, `conftest.py`, `requirements.txt`.
+- Ortam ve çıktılar `build/ritim/` altında (repoya ve APK'ya girmez): `py/` sanal ortam,
+  `modeller/beat_this_final0.ckpt`, `<ad>_beat_this_analiz.json`, `<ad>_beat_this_tik.wav`,
+  `<ad>_beat_this_bolumler.txt`.
+
+### 38.2 Nasıl çalıştırılır
+
+```powershell
+# sanal ortam (build/ritim/py) kurulduktan sonra:
+build\ritim\py\Scripts\python.exe araclar\ritim_analiz\analiz.py build\ritim\sarkilar\GangamStyle.mp3 --yontem beat_this
+build\ritim\py\Scripts\python.exe araclar\ritim_analiz\tik_kaydi.py build\ritim\sarkilar\GangamStyle.mp3 build\ritim\GangamStyle_beat_this_analiz.json
+build\ritim\py\Scripts\python.exe -m pytest araclar\ritim_analiz -q
+```
+
+### 38.3 Özet sonuç (CPU)
+
+| Şarkı | Süre | BPM | Vuruş | Ölçü başı | Bölüm | Analiz süresi |
+|---|---|---|---|---|---|---|
+| Gangnam Style | 219,3 sn | 130,4 | 471 | 119 | 12 | ~12 sn |
+| Despacito | 281,6 sn | 88,2 | 377 | 106 | 12 | ~13 sn |
+
+- Ölçü başları vuruşların alt kümesi ve 4/4'te kabaca her 4 vuruşta bir.
+- Despacito'nun 0–24 sn arasındaki sessiz girişinde model vuruşları seyrek buluyor (boşluklar
+  raporda); şarkının geri kalanında ızgara düzenli.
+- Bölümler bitişik, boşluksuz ve şarkının tamamını kapsıyor.
+
+### 38.4 Test sonuçları
+
+- `pytest araclar/ritim_analiz -q`: **8 passed** (şema/yazma testleri 7 + sentetik model testi 1).
+- Sentetik 120 BPM/4/4: BPM 119–121 aralığında, vuruş isabeti ≥ %95, ölçü başı isabeti ≥ %90,
+  `dogrula` boş.
+- All-In-One kurulamadı (Windows'ta bağımlılık indirmeleri takıldı); bölümler yedek yöntemle
+  (librosa MFCC + agglomerative kümeleme) üretildi.
