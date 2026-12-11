@@ -23,7 +23,8 @@ const WEB_ANALIZLER: Array[String] = [
 	"res://deneme/ritim/analizler/Despacito_beat_this_analiz.json",
 ]
 const WEB_SURE_PAYI := 3.0      # Seçilen şarkının süresi analizdekinden bu kadar sapabilir (sn).
-const WEB_GECIKME_ADIMI := 0.02 # Ekrandaki −/+ tuşlarının adımı (sn).
+const WEB_GECIKME_ADIMI := 0.01 # Ekrandaki −/+ tuşlarının adımı (sn).
+const AYAR_DOSYASI := "user://ritim_ayar.cfg"  # Gecikme cihazda saklanır (kullanıcı +70 ms buldu).
 # Sayfanın üstüne gerçek HTML öğeleri: iOS dosya seçiciyi yalnız doğrudan dokunuşla açar.
 const WEB_HTML := """(function(){
 var eski=document.getElementById('ritimBar'); if(eski) eski.remove();
@@ -38,7 +39,8 @@ d.innerHTML='<label id="ritimSec" style="padding:10px 14px;border:1px solid;bord
 document.body.appendChild(d);
 document.getElementById('ritimDosya').onchange=function(e){
  var f=e.target.files[0]; if(!f) return;
- f.arrayBuffer().then(function(b){ window.ritimDosya(f.name, b, document.getElementById('ritimZorluk').value); });
+ document.getElementById('ritimSec').firstChild.textContent='Şarkı yükleniyor…';
+ setTimeout(function(){ f.arrayBuffer().then(function(b){ window.ritimDosya(f.name, b, document.getElementById('ritimZorluk').value); }); }, 50);
 };
 document.getElementById('ritimEksi').onclick=function(){ window.ritimGecikme(-1); };
 document.getElementById('ritimArti').onclick=function(){ window.ritimGecikme(1); };
@@ -87,6 +89,7 @@ func _ready() -> void:
 	_etiket.add_theme_color_override("font_color", Tema.renk("yazi"))
 	get_viewport().size_changed.connect(_yerlesim)
 	_yerlesim()
+	_gecikme_yukle()
 	if OS.has_feature("web"):
 		_web_kur()
 		return
@@ -161,13 +164,26 @@ func _web_dosya(args: Array) -> void:
 	harita = RitimKoreografi.olustur(analiz, _zorluk)
 	_ses = ses
 	_web_bekliyor = true
-	_etiket.text = "%s hazır. Başlamak için ekrana dokun." % _dosya_adi
+	_etiket.text = "%s hazır (gecikme %+.0f ms). Başlamak için ekrana dokun." % [_dosya_adi, _gecikme * 1000.0]
 
 
 func _web_gecikme(args: Array) -> void:
 	var yon := signf(float(args[0])) if args.size() > 0 else 0.0
-	_gecikme = clampf(_gecikme + yon * WEB_GECIKME_ADIMI, -GECIKME_SINIRI, GECIKME_SINIRI)
+	_gecikme_degistir(yon * WEB_GECIKME_ADIMI)
+
+
+func _gecikme_degistir(fark: float) -> void:
+	_gecikme = clampf(snappedf(_gecikme + fark, 0.001), -GECIKME_SINIRI, GECIKME_SINIRI)
+	var ayar := ConfigFile.new()
+	ayar.set_value("ritim", "gecikme", _gecikme)
+	ayar.save(AYAR_DOSYASI)
 	_yaz()
+
+
+func _gecikme_yukle() -> void:
+	var ayar := ConfigFile.new()
+	if ayar.load(AYAR_DOSYASI) == OK:
+		_gecikme = clampf(float(ayar.get_value("ritim", "gecikme", 0.0)), -GECIKME_SINIRI, GECIKME_SINIRI)
 
 
 static func _baytlardan_ses(ad: String, veri: PackedByteArray) -> AudioStream:
@@ -476,16 +492,13 @@ func _input(olay: InputEvent) -> void:
 		return
 	# Türkçe klavyede "+" ayrı tuş değil (Shift+4): karakterine de bakılır.
 	if olay.unicode == "+".unicode_at(0):
-		_gecikme = minf(_gecikme + GECIKME_ADIMI, GECIKME_SINIRI)
-		_yaz()
+		_gecikme_degistir(GECIKME_ADIMI)
 		return
 	match olay.keycode:
 		KEY_T:
 			_tikler = not _tikler
 			_yaz()
 		KEY_EQUAL, KEY_KP_ADD, KEY_PLUS:
-			_gecikme = minf(_gecikme + GECIKME_ADIMI, GECIKME_SINIRI)
-			_yaz()
+			_gecikme_degistir(GECIKME_ADIMI)
 		KEY_MINUS, KEY_KP_SUBTRACT:
-			_gecikme = maxf(_gecikme - GECIKME_ADIMI, -GECIKME_SINIRI)
-			_yaz()
+			_gecikme_degistir(-GECIKME_ADIMI)
