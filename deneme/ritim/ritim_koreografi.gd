@@ -10,20 +10,24 @@ extends RefCounted
 # Uzun notalar (A: düz tutma): analizin `uzunlar`ından gelen ses bölgeleri oka dönüşür;
 # ok olayına `bitis` (tutmanın bittiği an) yazılır. Normal hamlede `bitis` = 0,0.
 
+# Kullanıcı (2026-12-11, dokunma kontrolüyle): eski ORTA fazla zor → ZOR oldu, eski ZOR → UZMAN.
+# Yeni ORTA: kolayın bir tık üstü (vuruşlar + çok güçlü davul ara notaları) ve kıvrık tutmalar.
 const KOLAY := 0
 const ORTA := 1
 const ZOR := 2
+const UZMAN := 3
 
-const ZORLUK_CARPANI: Array[float] = [0.5, 0.75, 1.0]  # Ok yoğunluğu (kolay/orta/zor).
-const VARIS_ZORLUK: Array[float] = [1.2, 1.0, 0.85]    # Varış süresi çarpanı.
+const ZORLUK_CARPANI: Array[float] = [0.5, 0.6, 0.75, 1.0]  # Ok yoğunluğu (kolay/orta/zor/uzman).
+const VARIS_ZORLUK: Array[float] = [1.2, 1.1, 1.0, 0.85]    # Varış süresi çarpanı.
 const VARIS_BASLANGIC := 1.1                            # Düşük enerjide uçuş (sn).
 const VARIS_TABAN := 0.6                                # Yüksek enerjide uçuş (sn).
 const TABAN_OK_CUMLE := 24.0                            # 2 ölçülük (8 vuruş) cümlede en çok ok (enerji 1, zor).
 const MELODIK_AGIRLIK := 0.6                            # Melodik vurgunun aday gücü çarpanı.
 # Kullanıcı (2026-12-11): refleks kulaktan gelir. KOLAY yalnız vuruşlarda (dörtlük; yoğunluk = vuruş × enerji etkisi),
-# ORTA vuruşlar + yalnız güçlü davuldaki ara notalar, ZOR tüm vurgular.
-const ORTA_ARA_ESIK := 0.6                              # ORTA: vuruş dışı ara nota için en az perkusif güç.
-const VURUS_ADAY_GUCU := 0.3                            # KOLAY/ORTA: vurgusu olmayan vuruşun aday gücü.
+# ORTA vuruşlar + çok güçlü davuldaki ara notalar (az), ZOR vuruşlar + güçlü davuldaki ara notalar, UZMAN tüm vurgular.
+const ARA_ESIK: Array[float] = [INF, 0.85, 0.6, 0.0]    # Vuruş dışı ara nota için en az perkusif güç (zorluk sırasıyla).
+const ORTA_VURUS_ARTISI := 1.15                         # ORTA: kolayın vuruş başına yoğunluğunun bu katı.
+const VURUS_ADAY_GUCU := 0.3                            # KOLAY/ORTA/ZOR: vurgusu olmayan vuruşun aday gücü.
 const ENERJI_ALT := 0.35                                # Enerji 0 iken bile yoğunluğun bu kadarı kalır:
                                                         # orta zorlukta nakarat ~1,7 ok/vuruş, kıta ~1 ok/vuruş.
 const AYNI_YON_BOSLUK := 0.15                           # Aynı yöne ardışık varışlar arası en az (sn).
@@ -40,19 +44,19 @@ const KUSATMA_VARIS := 1.5                              # Kuşatma oklarının u
 const GUCLU_AN_GUC := 0.85                              # Ölçü başında bu güçte ters yön.
 const BUYUK_BOSLUK := 2.5                               # Yağmurda bundan büyük boşluk ızgaradan doldurulur (sn).
 # Uzun notalar (A): cümle başına en çok bir tane; en güçlü ve yeterince uzun olan.
-const UZUN_EN_KISA_VURUS: Array[float] = [3.0, 2.0, 2.0]  # Kolay/orta/zor: en kısa uzun nota (vuruş).
+const UZUN_EN_KISA_VURUS: Array[float] = [3.0, 2.0, 2.0, 2.0]  # Kolay/orta/zor/uzman: en kısa uzun nota (vuruş).
 const UZUN_EN_AZ_GUC := 0.3                              # Bundan zayıf uzun nota haritaya girmez.
 const UZUN_YAKINLIK_VURUS := 0.5                         # Uzunun başına bu kadar (vuruş) yakın hamle uzun olur.
 # Kıvrık tutma (B: açılı sürükleme): bazı uzun notaların kuyruğu çekirdeğin çevresinde döner.
-const KIVRIM_EN_KISA_VURUS := 3.0   # Bundan kısa uzun nota düz tutulur (vuruş).
-const KIVRIM_180_VURUS := 4.0       # ZOR'da bundan uzun olan uzun nota 180° döner (vuruş).
+const KIVRIM_EN_KISA_VURUS := 2.5   # Bundan kısa uzun nota düz tutulur (vuruş).
+const KIVRIM_180_VURUS := 4.0       # UZMAN'da bundan uzun olan uzun nota 180° döner (vuruş).
 
 
 static func olustur(analiz: RitimAnalizi, zorluk: int) -> Array[Dictionary]:
 	var sonuc: Array[Dictionary] = []
 	if analiz == null or analiz.bolumler.is_empty() or analiz.vuruslar.is_empty():
 		return sonuc
-	zorluk = clampi(zorluk, KOLAY, ZOR)
+	zorluk = clampi(zorluk, KOLAY, UZMAN)
 
 	var rng := RandomNumberGenerator.new()
 	# Tek sabit tohum: aynı süre + aynı vuruş sayısı aynı haritayı verir.
@@ -160,8 +164,8 @@ static func _saldiri_ata(analiz: RitimAnalizi, zorluk: int) -> Array[String]:
 	var atak := {}
 	for j in yuksek.size():
 		var ad: String = SALDIRI_YUKSEK[j] if j < SALDIRI_YUKSEK.size() else SALDIRI_ORTA[j % SALDIRI_ORTA.size()]
-		# Aldatmaca az kullanılsın: yalnız üçüncü yüksek küme ve yalnız ZOR'da.
-		if j == 2 and zorluk == ZOR:
+		# Aldatmaca az kullanılsın: yalnız üçüncü yüksek küme ve yalnız UZMAN'da.
+		if j == 2 and zorluk == UZMAN:
 			ad = "ALDATMACA"
 		atak[yuksek[j]] = ad
 	for j in orta.size():
@@ -232,6 +236,8 @@ static func _yuvalari_sec(
 		var adet := int(round(TABAN_OK_CUMLE * etki * ZORLUK_CARPANI[zorluk] * oran))
 		if zorluk == KOLAY:
 			adet = int(round(float(_vurus_sayisi(analiz, c_bas, c_bit)) * etki))
+		elif zorluk == ORTA:
+			adet = int(round(float(_vurus_sayisi(analiz, c_bas, c_bit)) * minf(etki * ORTA_VURUS_ARTISI, 1.0)))
 		# Yağmur sakin ama ölü değil: cümlede en az iki damla. Diğer saldırılarda taban 1.
 		adet = maxi(adet, 2 if saldiri == "YAGMUR" else 1)
 		if saldiri == "PINGPONG":
@@ -261,23 +267,23 @@ static func _yuvalari_sec(
 			secilen += 1
 	sonuc.sort_custom(_slot_sirala)
 	if saldiri == "YAGMUR":
-		_buyuk_bosluklari_doldur(sonuc, bas, bit, analiz.izgara() if zorluk != ZOR else tam_izgara)
+		_buyuk_bosluklari_doldur(sonuc, bas, bit, analiz.izgara() if zorluk != UZMAN else tam_izgara)
 	return sonuc
 
 
-# KOLAY: yalnız vuruşlar. ORTA: vuruşlar + güçlü perkusif ara notalar. ZOR: dokunulmaz.
+# KOLAY: yalnız vuruşlar. ORTA/ZOR: vuruşlar + `ARA_ESIK` üstü perkusif ara notalar. UZMAN: dokunulmaz.
 # Vurgusu olmayan vuruşlar da düşük güçle aday olur (tempo hiç kopmasın).
 static func _zorluga_gore(
 	adaylar: Array[Dictionary], analiz: RitimAnalizi, bas: float, bit: float, zorluk: int
 ) -> Array[Dictionary]:
-	if zorluk == ZOR:
+	if zorluk == UZMAN:
 		return adaylar
 	var vuruslar := analiz.izgara()
 	var sonuc: Array[Dictionary] = []
 	for aday in adaylar:
 		var t := float(aday["t"])
 		var vurusta := absf(_en_yakin(vuruslar, t) - t) <= 0.001
-		if vurusta or (zorluk == ORTA and str(aday["tur"]) == "perkusif" and float(aday["guc"]) >= ORTA_ARA_ESIK):
+		if vurusta or (str(aday["tur"]) == "perkusif" and float(aday["guc"]) >= ARA_ESIK[zorluk]):
 			sonuc.append(aday)
 	for t in vuruslar:
 		if _aralikta(t, bas, bit):
@@ -421,7 +427,7 @@ static func _kivrim_hesapla(zorluk: int, uzunluk_vurus: float, egim: int, sira: 
 	if zorluk == KOLAY or uzunluk_vurus < KIVRIM_EN_KISA_VURUS - 0.0001:
 		return 0.0
 	var buyukluk := PI * 0.5
-	if zorluk == ZOR and uzunluk_vurus >= KIVRIM_180_VURUS - 0.0001:
+	if zorluk == UZMAN and uzunluk_vurus >= KIVRIM_180_VURUS - 0.0001:
 		buyukluk = PI
 	var isaret := egim
 	if isaret == 0:

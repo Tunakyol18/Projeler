@@ -42,7 +42,7 @@ d.style.cssText='position:fixed;top:8px;left:8px;z-index:10;display:flex;gap:8px
 d.innerHTML='<label id="ritimSec" style="padding:10px 14px;border:1px solid;border-radius:20px;background:Canvas;color:CanvasText">Şarkı seç'
  +'<input id="ritimDosya" type="file" accept="audio/mpeg,audio/ogg,audio/wav,.mp3,.ogg,.wav" style="display:none"></label>'
  +'<select id="ritimZorluk" style="padding:8px;border-radius:12px"><option value="0">Kolay</option>'
- +'<option value="1" selected>Orta</option><option value="2">Zor</option></select>'
+ +'<option value="1" selected>Orta</option><option value="2">Zor</option><option value="3">Uzman</option></select>'
  +'<button id="ritimEksi" style="padding:8px 14px;border-radius:12px">− gecikme</button>'
  +'<button id="ritimArti" style="padding:8px 14px;border-radius:12px">+ gecikme</button>';
 document.body.appendChild(d);
@@ -74,7 +74,7 @@ var _tikler := false
 var _tik_sira := 0
 var _gonderilen := 0
 var _isiklanan := 0
-var _zorluk := RitimHaritasi.ORTA
+var _zorluk := RitimKoreografi.ORTA
 var _dosya_adi := ""
 var _yay: RitimYay
 var _geribildirim: Node2D
@@ -168,7 +168,7 @@ func _web_dosya(args: Array) -> void:
 	if oyun != null or _web_bekliyor:
 		_hata("Yeni şarkı için sayfayı yenile.")
 		return
-	var zorluk := clampi(int(str(args[2])), RitimKoreografi.KOLAY, RitimKoreografi.ZOR)
+	var zorluk := clampi(int(str(args[2])), RitimKoreografi.KOLAY, RitimKoreografi.UZMAN)
 	if not _baytlardan_hazirla(str(args[0]), JavaScriptBridge.js_buffer_to_packed_byte_array(args[1]), zorluk):
 		return
 	_web_bekliyor = true
@@ -216,7 +216,7 @@ func _mobil_kur() -> void:
 	_mobil_menu.add_theme_constant_override("separation", int(boy * 0.25))
 	katman.add_child(_mobil_menu)
 	var zorluk := OptionButton.new()
-	for ad in ["Kolay", "Orta", "Zor"]:
+	for ad in ["Kolay", "Orta", "Zor", "Uzman"]:
 		zorluk.add_item(ad)
 	zorluk.select(RitimKoreografi.ORTA)
 	zorluk.custom_minimum_size.y = boy
@@ -328,10 +328,12 @@ static func joystick_acisi(referans: Vector2, konum: Vector2, esik: float) -> fl
 func _zorluk_coz(ad: String) -> int:
 	match ad.to_lower():
 		"kolay":
-			return RitimHaritasi.KOLAY
+			return RitimKoreografi.KOLAY
 		"zor":
-			return RitimHaritasi.ZOR
-	return RitimHaritasi.ORTA
+			return RitimKoreografi.ZOR
+		"uzman":
+			return RitimKoreografi.UZMAN
+	return RitimKoreografi.ORTA
 
 
 func _yerlesim() -> void:

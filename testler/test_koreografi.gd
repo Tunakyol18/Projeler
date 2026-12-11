@@ -205,8 +205,8 @@ func _olay_esit(a: Dictionary, b: Dictionary) -> bool:
 
 
 func test_koreografi_deterministik() -> void:
-	var a := _harita(RitimKoreografi.ORTA)
-	var b := _harita(RitimKoreografi.ORTA)
+	var a := _harita(RitimKoreografi.ZOR)
+	var b := _harita(RitimKoreografi.ZOR)
 	dogrula(a.size() > 0, "harita boş olmamalı")
 	dogrula(a.size() == b.size(), "iki çağrı aynı sayıda olay vermeli (%d / %d)" % [a.size(), b.size()])
 	for i in mini(a.size(), b.size()):
@@ -214,7 +214,7 @@ func test_koreografi_deterministik() -> void:
 
 
 func test_ayni_kume_ayni_desen() -> void:
-	var harita := _harita(RitimKoreografi.ORTA)
+	var harita := _harita(RitimKoreografi.ZOR)
 	var bir := _bolum_oklari(harita, 2)  # ilk nakarat (küme 2)
 	var iki := _bolum_oklari(harita, 4)  # ikinci nakarat (küme 2)
 	dogrula(bir.size() > 0 and iki.size() > 0, "iki nakaratta da ok olmalı (%d / %d)" % [bir.size(), iki.size()])
@@ -232,7 +232,7 @@ func test_ayni_kume_ayni_desen() -> void:
 
 func test_oklar_izgarada() -> void:
 	var a := _analiz()
-	var harita := RitimKoreografi.olustur(a, RitimKoreografi.ORTA)
+	var harita := RitimKoreografi.olustur(a, RitimKoreografi.ZOR)
 	var alt := a.alt_izgara(4)
 	dogrula(not harita.is_empty(), "harita boş olmamalı")
 	for olay in harita:
@@ -245,7 +245,7 @@ func test_oklar_izgarada() -> void:
 
 
 func test_adillik_bosluklari() -> void:
-	var harita := _harita(RitimKoreografi.ORTA)
+	var harita := _harita(RitimKoreografi.ZOR)
 	var oklar: Array[Dictionary] = []
 	for olay in harita:
 		if str(olay.get("tur", "")) == "ok":
@@ -271,7 +271,7 @@ func test_adillik_bosluklari() -> void:
 
 # Kullanıcı (2026-12-11): Kıskaç şimdilik ritim modunda yok (aynayı kullanmaya fırsat olmuyor).
 func test_kiskac_yok() -> void:
-	for zorluk in [RitimKoreografi.KOLAY, RitimKoreografi.ORTA, RitimKoreografi.ZOR]:
+	for zorluk in [RitimKoreografi.KOLAY, RitimKoreografi.ZOR, RitimKoreografi.UZMAN]:
 		for olay in _harita(zorluk):
 			dogrula(str(olay.get("saldiri", "")) != "KISKAC", "Kıskaç gelmemeli (zorluk %d)" % zorluk)
 			dogrula(str(olay.get("tur", "")) != "ayna_hakki", "ayna hakkı olmamalı (zorluk %d)" % zorluk)
@@ -281,7 +281,7 @@ func test_kiskac_yok() -> void:
 # Kullanıcı (2026-12-11): ritim hissi kalkanı vuruşta ÇEVİRMEKTEN gelir; aynı yönden ardışık ok
 # hareket yaptırmaz. Her ok bir öncekinden farklı yönden gelir.
 func test_her_ok_bir_donus() -> void:
-	for zorluk in [RitimKoreografi.KOLAY, RitimKoreografi.ORTA, RitimKoreografi.ZOR]:
+	for zorluk in [RitimKoreografi.KOLAY, RitimKoreografi.ZOR, RitimKoreografi.UZMAN]:
 		var onceki: Dictionary = {}
 		for olay in _harita(zorluk):
 			if str(olay.get("tur", "")) != "ok":
@@ -293,7 +293,7 @@ func test_her_ok_bir_donus() -> void:
 
 
 func test_pingpong_isik_sirasi_ok_sirasi() -> void:
-	var harita := _harita(RitimKoreografi.ORTA)
+	var harita := _harita(RitimKoreografi.ZOR)
 	var bolum := _saldiri_bul(harita, "PINGPONG")
 	dogrula(bolum >= 0, "PINGPONG bölümü olmalı")
 	if bolum < 0:
@@ -314,7 +314,7 @@ func test_pingpong_isik_sirasi_ok_sirasi() -> void:
 
 
 func test_enerji_hizi() -> void:
-	var harita := _harita(RitimKoreografi.ORTA)
+	var harita := _harita(RitimKoreografi.ZOR)
 	var nakarat := _bolum_oklari(harita, 2)
 	var giris := _bolum_oklari(harita, 0)
 	dogrula(not nakarat.is_empty() and not giris.is_empty(), "iki bölümde de ok olmalı")
@@ -327,7 +327,7 @@ func test_enerji_hizi() -> void:
 # 1b-2: oklar hızlansın. Orta zorlukta normal okun uçuşu 0,6–1,1 sn arasında kalmalı;
 # Aldatmaca ve Kuşatma kendi çarpanlarını taşır, bu testte sayılmaz.
 func test_varis_araligi() -> void:
-	var harita := _harita(RitimKoreografi.ORTA)
+	var harita := _harita(RitimKoreografi.ZOR)
 	dogrula(not harita.is_empty(), "harita boş olmamalı")
 	for olay in harita:
 		if str(olay.get("tur", "")) != "ok":
@@ -374,7 +374,7 @@ func test_karisim_salvo_ve_zincir() -> void:
 
 # Sentetik haritada Fırtına bölümünde 0,6 sn içinde üç ayrı yönden ok gelmeli.
 func test_firtina_salvo_var() -> void:
-	var harita := _harita(RitimKoreografi.ZOR)
+	var harita := _harita(RitimKoreografi.UZMAN)
 	var bolum := _saldiri_bul(harita, "FIRTINA")
 	dogrula(bolum >= 0, "FIRTINA bölümü olmalı")
 	if bolum < 0:
@@ -416,7 +416,7 @@ func test_aldatmaca_yalniz_zorda() -> void:
 	dogrula(a != null, "üç kümeli analiz kurulmalı: " + RitimAnalizi.son_hata)
 	if a == null:
 		return
-	for zorluk in [RitimKoreografi.KOLAY, RitimKoreografi.ORTA]:
+	for zorluk in [RitimKoreografi.KOLAY, RitimKoreografi.ZOR]:
 		var harita := RitimKoreografi.olustur(a, zorluk)
 		for olay in harita:
 			if str(olay.get("tur", "")) == "bolum":
@@ -425,7 +425,7 @@ func test_aldatmaca_yalniz_zorda() -> void:
 		# Üçüncü yüksek küme ZOR dışında Fırtına'ya düşer.
 		var ucuncu := _saldiri_bul_bolum(harita, 3)
 		dogrula(ucuncu == "FIRTINA", "%d zorlukta 3. küme FIRTINA olmalı (%s)" % [zorluk, ucuncu])
-	var zor := RitimKoreografi.olustur(a, RitimKoreografi.ZOR)
+	var zor := RitimKoreografi.olustur(a, RitimKoreografi.UZMAN)
 	var kumeler := {}
 	for olay in zor:
 		if str(olay.get("tur", "")) == "bolum" and str(olay.get("saldiri", "")) == "ALDATMACA":
@@ -451,8 +451,8 @@ func _ok_sayisi(harita: Array[Dictionary]) -> int:
 
 func test_zorluk_yogunluk() -> void:
 	var kolay := _ok_sayisi(_harita(RitimKoreografi.KOLAY))
-	var orta := _ok_sayisi(_harita(RitimKoreografi.ORTA))
-	var zor := _ok_sayisi(_harita(RitimKoreografi.ZOR))
+	var orta := _ok_sayisi(_harita(RitimKoreografi.ZOR))
+	var zor := _ok_sayisi(_harita(RitimKoreografi.UZMAN))
 	dogrula(kolay < orta, "KOLAY (%d) < ORTA (%d) olmalı" % [kolay, orta])
 	dogrula(orta < zor, "ORTA (%d) < ZOR (%d) olmalı" % [orta, zor])
 
@@ -462,7 +462,7 @@ func test_bos_analiz_bos_harita() -> void:
 	dogrula(a != null, "boş analiz kurulmalı: " + RitimAnalizi.son_hata)
 	if a == null:
 		return
-	var harita := RitimKoreografi.olustur(a, RitimKoreografi.ORTA)
+	var harita := RitimKoreografi.olustur(a, RitimKoreografi.ZOR)
 	dogrula(harita.is_empty(), "boş analiz boş harita vermeli (%d olay)" % harita.size())
 
 
@@ -476,7 +476,7 @@ func _varis_sayisi(harita: Array[Dictionary], bolum: int) -> int:
 
 
 func test_yogunluk_muzige_yetisir() -> void:
-	var orta := _harita(RitimKoreografi.ORTA)
+	var orta := _harita(RitimKoreografi.ZOR)
 	var nakarat := _varis_sayisi(orta, 2)  # 16–32 sn, 32 vuruş, enerji 0,9
 	var kita := _varis_sayisi(orta, 1)     # 8–16 sn, 16 vuruş, enerji 0,5
 	dogrula(nakarat >= 30, "orta nakaratta vuruş başına ~1 varış olmalı (32 vuruşta %d)" % nakarat)
@@ -485,14 +485,14 @@ func test_yogunluk_muzige_yetisir() -> void:
 	var kolay := _varis_sayisi(_harita(RitimKoreografi.KOLAY), 2)
 	dogrula(kolay >= 28, "kolay nakaratta vuruş başına ~1 varış olmalı (32 vuruşta %d)" % kolay)
 	# ZOR: sentetik ızgarada vuruş başına iki aday var (vuruş + sekizlik); hepsi dolmalı.
-	var zor := _varis_sayisi(_harita(RitimKoreografi.ZOR), 2)
+	var zor := _varis_sayisi(_harita(RitimKoreografi.UZMAN), 2)
 	dogrula(zor >= 64, "zor nakaratta vuruş başına 2 varış olmalı (32 vuruşta %d)" % zor)
 
 
 # 1b-2: perkusif varken eskiden yalnız perkusifler aday oluyordu; melodik/vokal
 # vurgular hiç ok almıyordu. Artık melodik vurgular da aday (gücü ağırlıklı).
 func test_melodik_vurgu_da_ok_alir() -> void:
-	var harita := _harita(RitimKoreografi.ZOR)
+	var harita := _harita(RitimKoreografi.UZMAN)
 	var nakarat := _bolum_oklari(harita, 2)  # 16–32 sn nakarat
 	dogrula(nakarat.size() > 0, "nakaratta ok olmalı")
 	if nakarat.is_empty():
@@ -527,9 +527,22 @@ func test_kolay_yalniz_vuruslarda() -> void:
 
 
 func test_orta_ara_notalar_yalniz_guclu_davulda() -> void:
+	for z in [RitimKoreografi.ORTA, RitimKoreografi.ZOR]:
+		_ara_notalar_esikte(z)
+
+
+# Zorluk 2026-12-11'de kaydı: yeni ORTA kolay ile eski orta (şimdi ZOR) arasında.
+func test_yeni_orta_kolay_ile_zor_arasinda() -> void:
+	var kolay := _ok_sayisi(_harita(RitimKoreografi.KOLAY))
+	var orta := _ok_sayisi(_harita(RitimKoreografi.ORTA))
+	var zor := _ok_sayisi(_harita(RitimKoreografi.ZOR))
+	dogrula(kolay <= orta and orta < zor, "KOLAY (%d) ≤ ORTA (%d) < ZOR (%d) olmalı" % [kolay, orta, zor])
+
+
+func _ara_notalar_esikte(zorluk: int) -> void:
 	var a := _analiz()
 	var vuruslar := a.izgara()
-	for olay in RitimKoreografi.olustur(a, RitimKoreografi.ORTA):
+	for olay in RitimKoreografi.olustur(a, zorluk):
 		if str(olay.get("tur", "")) != "ok":
 			continue
 		var t := float(olay["zaman"])
@@ -543,7 +556,7 @@ func test_orta_ara_notalar_yalniz_guclu_davulda() -> void:
 		var guclu_davul := false
 		for v in a.vurgular:
 			if absf(float(v["t"]) - t) <= 0.001 and str(v["tur"]) == "perkusif" \
-				and float(v["guc"]) >= RitimKoreografi.ORTA_ARA_ESIK:
+				and float(v["guc"]) >= RitimKoreografi.ARA_ESIK[zorluk]:
 				guclu_davul = true
 		dogrula(guclu_davul, "ortada ara nota yalnız güçlü davulda olmalı (%.3f sn)" % t)
 
@@ -613,7 +626,7 @@ func test_analiz_v3_uzunlar_okunur() -> void:
 
 
 func test_uzun_nota_haritada() -> void:
-	var harita := _uzun_harita([{"bas": 18.0, "bit": 20.0, "guc": 0.8}], RitimKoreografi.ORTA)
+	var harita := _uzun_harita([{"bas": 18.0, "bit": 20.0, "guc": 0.8}], RitimKoreografi.ZOR)
 	dogrula(not harita.is_empty(), "harita boş olmamalı")
 	# Tüm ok olaylarında `bitis` alanı bulunur (normal hamlede 0,0).
 	var bitis_alani := true
@@ -642,13 +655,13 @@ func test_uzun_nota_kolayda_kisa_atlanir() -> void:
 	var kolay := _uzun_harita(uzunlar, RitimKoreografi.KOLAY)
 	dogrula(_uzun_sayisi_aralik(kolay, 18.0, 19.0) == 0,
 		"KOLAY'da 2 vuruşluk uzun atlanmalı (%d)" % _uzun_sayisi_aralik(kolay, 18.0, 19.0))
-	var orta := _uzun_harita(uzunlar, RitimKoreografi.ORTA)
+	var orta := _uzun_harita(uzunlar, RitimKoreografi.ZOR)
 	dogrula(_uzun_sayisi_aralik(orta, 18.0, 19.0) == 1,
 		"ORTA'da 2 vuruşluk uzun olmalı (%d)" % _uzun_sayisi_aralik(orta, 18.0, 19.0))
 
 
 func test_uzun_sonrasi_bosluk() -> void:
-	var harita := _uzun_harita([{"bas": 18.0, "bit": 20.0, "guc": 0.8}], RitimKoreografi.ORTA)
+	var harita := _uzun_harita([{"bas": 18.0, "bit": 20.0, "guc": 0.8}], RitimKoreografi.ZOR)
 	var uzun := _bolum_uzunu(harita, 2)
 	dogrula(not uzun.is_empty(), "uzun nota bulunmalı")
 	if uzun.is_empty():
@@ -676,7 +689,7 @@ func test_ayni_kume_uzun_ayni() -> void:
 	var harita := _uzun_harita([
 		{"bas": 18.0, "bit": 20.0, "guc": 0.8},
 		{"bas": 42.0, "bit": 44.0, "guc": 0.75},
-	], RitimKoreografi.ORTA)
+	], RitimKoreografi.ZOR)
 	var bir := _bolum_uzunu(harita, 2)
 	var iki := _bolum_uzunu(harita, 4)
 	dogrula(not bir.is_empty() and not iki.is_empty(), "iki nakaratta da uzun nota olmalı")
@@ -722,7 +735,7 @@ func test_kolayda_kivrim_yok() -> void:
 func test_orta_kivrim_90() -> void:
 	# 3 vuruşluk uzun (1,5 sn), egim 1: saat yönünde 90°.
 	var harita := _uzun_harita([{"bas": 18.0, "bit": 19.5, "guc": 0.8, "egim": 1}],
-		RitimKoreografi.ORTA)
+		RitimKoreografi.ZOR)
 	var uzun := _bolum_uzunu(harita, 2)
 	dogrula(not uzun.is_empty(), "orta zorlukta kıvrık uzun nota olmalı")
 	if uzun.is_empty():
@@ -736,7 +749,7 @@ func test_orta_kivrim_90() -> void:
 func test_zor_kivrim_180() -> void:
 	# 4 vuruşluk uzun (2,0 sn), egim -1: 180° (ters yön).
 	var harita := _uzun_harita([{"bas": 18.0, "bit": 20.0, "guc": 0.8, "egim": -1}],
-		RitimKoreografi.ZOR)
+		RitimKoreografi.UZMAN)
 	var uzun := _bolum_uzunu(harita, 2)
 	dogrula(not uzun.is_empty(), "zor zorlukta kıvrık uzun nota olmalı")
 	if uzun.is_empty():
@@ -749,7 +762,7 @@ func test_zor_kivrim_180() -> void:
 
 func test_kivrim_sonrasi_yon_farkli() -> void:
 	var harita := _uzun_harita([{"bas": 18.0, "bit": 20.0, "guc": 0.8, "egim": 1}],
-		RitimKoreografi.ORTA)
+		RitimKoreografi.ZOR)
 	var uzun := _bolum_uzunu(harita, 2)
 	dogrula(not uzun.is_empty(), "kıvrık uzun nota bulunmalı")
 	if uzun.is_empty():
@@ -790,7 +803,7 @@ func test_ayni_kume_kivrim_ayni() -> void:
 	var harita := _uzun_harita([
 		{"bas": 18.0, "bit": 20.0, "guc": 0.8, "egim": 1},
 		{"bas": 42.0, "bit": 44.0, "guc": 0.75, "egim": -1},
-	], RitimKoreografi.ORTA)
+	], RitimKoreografi.ZOR)
 	var bir := _bolum_uzunu(harita, 2)
 	var iki := _bolum_uzunu(harita, 4)
 	dogrula(not bir.is_empty() and not iki.is_empty(), "iki nakaratta da kıvrık uzun olmalı")

@@ -1961,3 +1961,12 @@ joystick gibi döner: kalkan serbest açıyla yolu izler (±35°, 0,15 sn affı)
 kapalıdır; bitince kalkan bitiş yönüne oturur ve parmak referansları sıfırlanır. Klavyede yönün tuşu basılıysa
 kalkan yolu kendisi izler. Ayrıntı: `build/ritim/kivrik_rapor.md`.
 
+
+**Dokunma kontrolü ve dört zorluk — 2026-12-11:** kullanıcı tablette denedi: kaydırma ritim gibi hissettirmiyordu,
+**dokunma** ("artık ritim gibi hissettiriyor") ritim denemesinin Android'deki varsayılanı oldu (kaydırma menüde
+seçenek olarak kalır). Ekranın merkeze göre hangi tarafına dokunulursa kalkan o yöne döner ve hamle dokunuş anında
+yargılanır (zaten bakılan yöne dokunmak da sayılır, dokunuşsuz yay ıska); kıvrık tutmada kalkan parmağın merkeze
+göre açısını izler; ayna (çift dokunuş) bu modda kapalı. Zorluk: eski ORTA fazla zor geldi → **ZOR** oldu, eski ZOR
+→ **UZMAN**; yeni **ORTA** kolayın bir tık üstü (vuruşlar + ≥0,85 güçlü davul ara notaları, vuruş yoğunluğu ×1,15)
+ve kıvrık tutmalı. Kıvrım eşiği 3 → 2,5 vuruş (Hips'te de kıvrık çıksın). Ritim denemesi tablete ayrı uygulama
+olarak kurulur: `bash araclar/ritim_apk.sh "not"` ("TheShield Ritim"; şarkılar adb ile uygulama klasörüne).
