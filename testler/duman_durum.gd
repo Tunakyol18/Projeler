@@ -1814,7 +1814,8 @@ func _ogretici_kart_tasmaz() -> void:
 	kayit.ogretilen.assign(yedek)
 
 
-# PLAN.md §26: Tam kalkan ilk kazanılınca sonraki saldırı kartında HALKA öğreticisi oynar.
+# PLAN.md §26: Tam kalkan ilk kazanılınca sonraki saldırı kartında HALKA öğreticisi oynar; saldırı da
+# yeniyse onun öğreticisi hemen ardından gelir (arada "Sıra sende!" yok), saldırı ikisinden sonra başlar.
 func _halka_ogreticisi() -> void:
 	var yedek: Array[String] = kayit.ogretilen.duplicate()
 	kayit.ogretilen.assign(["TEMEL"])
@@ -1825,19 +1826,38 @@ func _halka_ogreticisi() -> void:
 		"halka varken sonraki kartta HALKA TANITIM başlamalı (asama=%d, ad=%s)" % [sahne.ogretici.asama, sahne.ogretici.ad])
 	_dogrula(sahne.hud.tanitim.visible and sahne.hud.tanitim_baslik.text == tr("HALKA_ADI"),
 		"HALKA tanıtım başlığı HALKA_ADI olmalı, '%s'" % sahne.hud.tanitim_baslik.text)
+	var sira := await _ogreticileri_bitir()
+	_dogrula(sira == ["HALKA", "YAGMUR"], "HALKA'dan sonra YAGMUR öğreticisi gelmeli: %s" % [sira])
+	_dogrula(kayit.ogretici_gorulmus("HALKA") and kayit.ogretici_gorulmus("YAGMUR"),
+		"iki öğretici de kaydedilmeli")
+	sahne.ana_menuye_don()
+	kayit.ogretilen.assign(yedek)
+
+
+# Açık öğreticileri "Geç"e basarak sonuna kadar oynatır; sırayla görülen adları ve "Sıra sende!"
+# anındaki adı döner. "Sıra sende!" yalnızca son öğreticide görülmeli.
+func _ogreticileri_bitir() -> Array:
+	var sira: Array = []
+	var sira_sende_adlari: Array = []
 	Engine.time_scale = 4.0
 	var kare := 0
-	while sahne.ogretici.aktif() and kare < 1500:
+	while sahne.ogretici.aktif() and kare < 3000:
+		var ad: String = sahne.ogretici.ad
+		if sira.is_empty() or sira[-1] != ad:
+			sira.append(ad)
+			_dogrula(sahne.hud.tanitim.visible or sahne.ogretici.asama != Ogretici.Asama.TANITIM,
+				"%s kartı görünür olmalı" % ad)
+		if sahne.ogretici.asama == Ogretici.Asama.SIRA_SENDE and not sira_sende_adlari.has(ad):
+			sira_sende_adlari.append(ad)
 		await process_frame
 		kare += 1
 		if sahne.ogretici.asama == Ogretici.Asama.TANITIM and sahne.ogretici.gec_etkin():
 			_gec_bas()
 	Engine.time_scale = 1.0
-	_dogrula(not sahne.ogretici.aktif(), "HALKA öğreticisi bitip YOK aşamasına dönmeli")
-	_dogrula(kayit.ogretici_gorulmus("HALKA"), "tamamlanan HALKA öğreticisi kaydedilmeli")
-	_dogrula(not kayit.ogretici_gorulmus("YAGMUR"), "HALKA sırasında alttaki saldırı henüz öğretilmiş sayılmamalı")
-	sahne.ana_menuye_don()
-	kayit.ogretilen.assign(yedek)
+	_dogrula(not sahne.ogretici.aktif(), "öğreticiler bitip YOK aşamasına dönmeli")
+	_dogrula(sira_sende_adlari.size() == 1 and sira_sende_adlari[0] == sira[-1],
+		"'Sıra sende!' yalnızca son öğreticide olmalı: %s / %s" % [sira_sende_adlari, sira])
+	return sira
 
 
 func _halka_ve_kiskac_hologrami_karismaz() -> void:
@@ -1852,7 +1872,7 @@ func _halka_ve_kiskac_hologrami_karismaz() -> void:
 	Engine.time_scale = 4.0
 	var kare := 0
 	var gosterimde_halka_gizli := false
-	while sahne.ogretici.aktif() and kare < 1500:
+	while sahne.ogretici.aktif() and sahne.ogretici.ad == "KISKAC" and kare < 1500:
 		await process_frame
 		kare += 1
 		if sahne.ogretici.asama == Ogretici.Asama.TANITIM and sahne.ogretici.gec_etkin():
@@ -1861,13 +1881,15 @@ func _halka_ve_kiskac_hologrami_karismaz() -> void:
 			gosterimde_halka_gizli = true
 	Engine.time_scale = 1.0
 	_dogrula(gosterimde_halka_gizli, "KISKAC hologram gösterimi sırasında oyuncunun gerçek tam kalkan halkası gizlenmeli")
+	_dogrula(sahne.ogretici.ad == "HALKA" and sahne.ogretici.asama == Ogretici.Asama.TANITIM,
+		"KISKAC'tan hemen sonra HALKA kartı açılmalı (ad=%s, asama=%d)" % [sahne.ogretici.ad, sahne.ogretici.asama])
+	_dogrula(not sahne.arena_cizim.halka_gizli and sahne.kalkan.visible and not sahne.hayalet.visible,
+		"öğreticiler arasında hologram kapanmalı, gerçek kalkan ve halka görünmeli")
+	var sira := await _ogreticileri_bitir()
+	_dogrula(sira == ["HALKA"], "KISKAC'tan sonra yalnızca HALKA kalmalı: %s" % [sira])
 	_dogrula(not sahne.arena_cizim.halka_gizli, "hologram bitince gerçek tam kalkan halkası yeniden görünmeli")
-	_dogrula(kayit.ogretici_gorulmus("KISKAC") and not kayit.ogretici_gorulmus("HALKA"),
-		"KISKAC tamamlanmalı, HALKA sonraki karta ertelenmeli")
-	# Sonraki saldırıda HALKA öğreticisi temiz biçimde başlamalı.
-	sahne.uretici.saldiri_basladi.emit("YAGMUR")
-	_dogrula(sahne.ogretici.asama == Ogretici.Asama.TANITIM and sahne.ogretici.ad == "HALKA",
-		"KISKAC sonrası sonraki kartta HALKA öğreticisi başlamalı (ad=%s)" % sahne.ogretici.ad)
+	_dogrula(kayit.ogretici_gorulmus("KISKAC") and kayit.ogretici_gorulmus("HALKA"),
+		"KISKAC ve HALKA ikisi de tamamlanmalı")
 	sahne.ana_menuye_don()
 	kayit.ogretilen.assign(yedek)
 

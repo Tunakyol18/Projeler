@@ -28,6 +28,7 @@ var ogretici := Ogretici.new()
 var kiskac_uyarisi := YanipSonme.new()
 var _soluk_tween: Tween
 var _ogretici_saldiri := ""  # Öğretici açıldığında kartın taşıdığı saldırı adı.
+var _ogretici_kuyrugu: Array[String] = []  # Açık öğreticiden sonra art arda oynayacaklar (halka + saldırı).
 var _ogretici_asama: int = Ogretici.Asama.YOK  # Ekrana en son uygulanan öğretici adımı.
 var _ogretici_sayfa := 0
 var bolum_adi := ""        # Boşsa ana oyun; doluysa o saldırının bölümü oynanıyor (PLAN.md §14).
@@ -105,12 +106,18 @@ func _ready() -> void:
 			var ogretici_acildi := false
 			if bolum_adi == "":  # Ana oyunda görülen saldırı Bölümler'de o hıza kadar açılır (PLAN.md §20).
 				Kayit.saldiri_gordu(ad, HizOku.kademe_bul(gecen_sure))
-				var kiskac_once: bool = ad == "KISKAC" and not Kayit.ogretici_gorulmus("KISKAC")
-				var hedef := ad if kiskac_once else ("HALKA" if _halka_ogretici_hazir() else (ad if not Kayit.ogretici_gorulmus(ad) else ""))
-				if hedef != "" and ogretici.basla(hedef):
+				# Gereken öğreticiler art arda oynar; saldırı hepsi bitince başlar. Kıskaç önce gelir
+				# (çift dokunuşu öğretir), sonra tam kalkan, sonra saldırının kendisi.
+				var kuyruk: Array[String] = []
+				if ad == "KISKAC" and not Kayit.ogretici_gorulmus("KISKAC"):
+					kuyruk.append("KISKAC")
+				if _halka_ogretici_hazir():
+					kuyruk.append("HALKA")
+				if not Kayit.ogretici_gorulmus(ad) and not kuyruk.has(ad):
+					kuyruk.append(ad)
+				if _ogretici_sirasini_baslat(kuyruk):
 					ogretici_acildi = true
 					_ogretici_saldiri = ad
-					_ogretici_durumu_uygula()
 			if ad == "KISKAC" and not ogretici_acildi:
 				_kiskac_uyarisi_baslat()
 			if not ogretici_acildi:
@@ -611,6 +618,37 @@ func _halka_ogretici_hazir() -> bool:
 	return bolum_adi == "" and cifte.halka_var and not Kayit.ogretici_gorulmus("HALKA")
 
 
+# Öğreticileri sırayla başlatır; sonuncusu dışındakilerde "Sıra sende!" yoktur.
+func _ogretici_sirasini_baslat(kuyruk: Array[String]) -> bool:
+	if kuyruk.is_empty() or ogretici.aktif():
+		return false
+	_ogretici_kuyrugu = kuyruk.duplicate()
+	return _siradaki_ogretici()
+
+
+func _siradaki_ogretici() -> bool:
+	if _ogretici_kuyrugu.is_empty():
+		return false
+	var ad: String = _ogretici_kuyrugu.pop_front()
+	if not ogretici.basla(ad, _ogretici_kuyrugu.is_empty()):
+		_ogretici_kuyrugu.clear()
+		return false
+	_ogretici_durumu_uygula()
+	return true
+
+
+# Kendiliğinden biten öğreticiyi kaydeder; sırada başkası varsa gerçek görünümü geri getirip onu açar.
+func _ogretici_bitisini_isle() -> void:
+	var biten := ogretici.biten_al()
+	if biten == "":
+		return
+	Kayit.ogretici_gordu(biten)
+	Kayit.kaydet()
+	if not _ogretici_kuyrugu.is_empty():
+		_gercek_gorunumu_dondur()
+		_siradaki_ogretici()
+
+
 func _mavi_ogretici_baslat() -> void:
 	if durum != Durum.OYUN or bolum_adi != "":
 		return
@@ -649,6 +687,7 @@ func _ogretici_gec() -> void:
 		return
 	if ogretici.gec():
 		_ogretici_durumu_uygula()
+		_ogretici_bitisini_isle()
 
 
 # Öğretici adımına göre kartı, hayalet gösterimi, "Sıra sende!"yi ve "Geç" tuşunu ayarlar.
@@ -717,14 +756,7 @@ func _gosterimi_baslat(ad: String) -> void:
 
 
 func _sira_sende() -> void:
-	hayalet.durdur()
-	arena_cizim.halka_gizli = false
-	kalkan.visible = true
-	if _soluk_tween:
-		_soluk_tween.kill()
-	_soluk_tween = create_tween().set_parallel(true)
-	_soluk_tween.tween_property(oklar, "modulate:a", 1.0, GERCEK_BELIRME)
-	_soluk_tween.tween_property(uretici, "modulate:a", 1.0, GERCEK_BELIRME)
+	_gercek_gorunumu_dondur()
 	hud.sira_sende_goster()
 	if ogretici.ad != "MAVI_OK":
 		var gercek_ad: String = uretici.akis.aktif_ad if (uretici.akis != null and "aktif_ad" in uretici.akis and uretici.akis.aktif_ad != "") else _ogretici_saldiri
@@ -734,8 +766,21 @@ func _sira_sende() -> void:
 			_kiskac_uyarisi_baslat()
 
 
+# Hologramı kapatır; gerçek kalkan, halka ve oklar yeniden görünür.
+func _gercek_gorunumu_dondur() -> void:
+	hayalet.durdur()
+	arena_cizim.halka_gizli = false
+	kalkan.visible = true
+	if _soluk_tween:
+		_soluk_tween.kill()
+	_soluk_tween = create_tween().set_parallel(true)
+	_soluk_tween.tween_property(oklar, "modulate:a", 1.0, GERCEK_BELIRME)
+	_soluk_tween.tween_property(uretici, "modulate:a", 1.0, GERCEK_BELIRME)
+
+
 func _gosterimi_temizle() -> void:
 	ogretici.iptal()
+	_ogretici_kuyrugu.clear()
 	_ogretici_saldiri = ""
 	_ogretici_asama = Ogretici.Asama.YOK
 	_ogretici_sayfa = 0
@@ -1014,11 +1059,9 @@ func _process(delta: float) -> void:
 	if ogretici.aktif():
 		if ogretici.asama == Ogretici.Asama.GOSTERIM:
 			hayalet.ilerle(delta, t)
-		var biten: String = ogretici.ilerle(delta, hayalet.bitti())
+		ogretici.ilerle(delta, hayalet.bitti())
 		_ogretici_durumu_uygula()
-		if biten != "":
-			Kayit.ogretici_gordu(biten)
-			Kayit.kaydet()
+		_ogretici_bitisini_isle()
 
 
 # Menüde arkada kendi kendine oynayan demo: skora/rekora/hakka sayılmaz, ölüm yok.

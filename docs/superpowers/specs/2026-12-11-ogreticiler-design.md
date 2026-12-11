@@ -60,13 +60,13 @@ işareti (→) yok.
 ### 4.1 Temel öğretici (yeni anahtarlar)
 | Anahtar | TR | EN |
 |---|---|---|
-| `TEMEL_1_BASLIK` | Kalbi Koru | Protect the Heart |
-| `TEMEL_1_METIN` | Oklar dört yönden kalbe gelir. Bir ok kalbe değerse oyun biter. | Arrows come at the heart from four sides. If one hits it, the game ends. |
+| `TEMEL_1_BASLIK` | Çekirdeği Koru | Protect the Core |
+| `TEMEL_1_METIN` | Oklar dört yönden çekirdeğe gelir. Bir ok çekirdeğe değerse oyun biter. | Arrows come at the core from four sides. If one hits it, the game ends. |
 | `TEMEL_2_BASLIK` | Kalkanı Çevir | Turn the Shield |
 | `TEMEL_2_METIN` | Parmağını bir yöne kaydır. Kalkan o yöne döner. | Swipe in any direction. The shield turns that way. |
 | `TEMEL_2_GOREV` | Dört yöne de kaydır. | Swipe in all four directions. |
 | `TEMEL_3_BASLIK` | Önce Parlayanı Karşıla | Block the Glowing One First |
-| `TEMEL_3_METIN` | Kalbe ilk varacak ok renkli parlar. Kalkanı önce ona çevir. | The arrow that arrives first glows. Turn the shield to it first. |
+| `TEMEL_3_METIN` | Çekirdeğe ilk varacak ok renkli parlar. Kalkanı önce ona çevir. | The arrow that arrives first glows. Turn the shield to it first. |
 | `OGRETICI_GEC` | Geç | Skip |
 
 ### 4.2 Mevcut anahtarlar (yeniden yazım)
@@ -75,12 +75,12 @@ işareti (→) yok.
 | `ACIKLAMA_YAGMUR` | Oklar art arda aynı yönden gelir. | Arrows come one after another from one side. |
 | `ACIKLAMA_FIRTINA` | Oklar kısa gruplar hâlinde gelir. Her grup başka bir yönden gelir. | Arrows come in short groups. Each group comes from a new side. |
 | `ACIKLAMA_PINGPONG` | Işıklar sırayı gösterir. Oklar aynı sırayla gelir. | The lights show the order. Arrows follow the same order. |
-| `ACIKLAMA_GIRDAP` | Oklar dönerek yaklaşır. Kalbe vardıkları yöne odaklan. | Arrows spiral in. Watch the side where they land. |
+| `ACIKLAMA_GIRDAP` | Oklar dönerek yaklaşır. Çekirdeğe vardıkları yöne odaklan. | Arrows spiral in. Watch the side where they land. |
 | `ACIKLAMA_ALDATMACA` | Renkli ok seni yanıltır. Önce hızlı beyaz oklar çarpar. | The colored arrow is a decoy. The fast white arrows hit first. |
 | `ACIKLAMA_KISKAC` | İki ok, zıt yönlerden aynı anda gelir. Ekrana çift dokun; ayna kalkanı arkanı korur. | Two arrows come from opposite sides at once. Double-tap; the mirror shield guards your back. |
 | `ACIKLAMA_KUSATMA` | Oklar yavaş ama her yönden gelir. Hepsini sırayla karşıla. | Arrows are slow but come from every side. Block them one by one. |
-| `ACIKLAMA_HALKA` | Kalbe değen bir oku senin yerine durdurur. Sonra kırılır. | It stops one arrow that reaches the heart. Then it breaks. |
-| `ACIKLAMA_MAVI_OK` | Mavi oku karşılama, kalbe ulaşsın. Mavi oklarla devam edebilir ve skin alabilirsin. | Don't block the blue arrow; let it reach the heart. Blue arrows buy continues and skins. |
+| `ACIKLAMA_HALKA` | Çekirdeğe değen bir oku senin yerine durdurur. Sonra kırılır. | It stops one arrow that reaches the core. Then it breaks. |
+| `ACIKLAMA_MAVI_OK` | Mavi oku karşılama, çekirdeğe ulaşsın. Mavi oklarla devam edebilir ve skin alabilirsin. | Don't block the blue arrow; let it reach the core. Blue arrows buy continues and skins. |
 
 Başlıklar (`SALDIRI_*`, `HALKA_ADI`, `MAVI_OK_ADI`) değişmez. `KADEME_ATLA` satırı silinir.
 
@@ -105,7 +105,7 @@ Başlıklar (`SALDIRI_*`, `HALKA_ADI`, `MAVI_OK_ADI`) değişmez. `KADEME_ATLA` 
 İlk ana oyunda (`Kayit.ogretici_gorulmus("TEMEL") == false`), `oyunu_baslat()` sonrası hemen, ilk
 serbest ok doğmadan başlar. Oyun durur. Adımlar:
 
-1. **Sayfa 1 — kart** "Kalbi Koru". Kart ortada. [Geç] → 2.
+1. **Sayfa 1 — kart** "Çekirdeği Koru". Kart ortada. [Geç] → 2.
 2. **Sayfa 2 — deneme** "Kalkanı Çevir". Kart **üst kısma** kayar (arena görünsün). Kartın altında
    görev satırı "Dört yöne de kaydır." Arenanın dört yönünde, kalkan çeperinin dışında küçük **yön
    işaretleri** (Tema `vurgu`, kodla çizilmiş üçgen/ok başı). Bu adımda **girdi açık**: oyuncu kaydırınca

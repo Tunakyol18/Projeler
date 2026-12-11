@@ -30,15 +30,15 @@ const TEMEL_ANAHTARLARI := [
 
 # Tasarım §4.1 tablosunun birebir karşılığı (TR / EN).
 const TEMEL_METINLERI := {
-	"TEMEL_1_BASLIK": ["Kalbi Koru", "Protect the Heart"],
-	"TEMEL_1_METIN": ["Oklar dört yönden kalbe gelir. Bir ok kalbe değerse oyun biter.",
-		"Arrows come at the heart from four sides. If one hits it, the game ends."],
+	"TEMEL_1_BASLIK": ["Çekirdeği Koru", "Protect the Core"],
+	"TEMEL_1_METIN": ["Oklar dört yönden çekirdeğe gelir. Bir ok çekirdeğe değerse oyun biter.",
+		"Arrows come at the core from four sides. If one hits it, the game ends."],
 	"TEMEL_2_BASLIK": ["Kalkanı Çevir", "Turn the Shield"],
 	"TEMEL_2_METIN": ["Parmağını bir yöne kaydır. Kalkan o yöne döner.",
 		"Swipe in any direction. The shield turns that way."],
 	"TEMEL_2_GOREV": ["Dört yöne de kaydır.", "Swipe in all four directions."],
 	"TEMEL_3_BASLIK": ["Önce Parlayanı Karşıla", "Block the Glowing One First"],
-	"TEMEL_3_METIN": ["Kalbe ilk varacak ok renkli parlar. Kalkanı önce ona çevir.",
+	"TEMEL_3_METIN": ["Çekirdeğe ilk varacak ok renkli parlar. Kalkanı önce ona çevir.",
 		"The arrow that arrives first glows. Turn the shield to it first."],
 	"OGRETICI_GEC": ["Geç", "Skip"],
 }
@@ -48,12 +48,12 @@ const ACIKLAMA_TR := {
 	"ACIKLAMA_YAGMUR": "Oklar art arda aynı yönden gelir.",
 	"ACIKLAMA_FIRTINA": "Oklar kısa gruplar hâlinde gelir. Her grup başka bir yönden gelir.",
 	"ACIKLAMA_PINGPONG": "Işıklar sırayı gösterir. Oklar aynı sırayla gelir.",
-	"ACIKLAMA_GIRDAP": "Oklar dönerek yaklaşır. Kalbe vardıkları yöne odaklan.",
+	"ACIKLAMA_GIRDAP": "Oklar dönerek yaklaşır. Çekirdeğe vardıkları yöne odaklan.",
 	"ACIKLAMA_ALDATMACA": "Renkli ok seni yanıltır. Önce hızlı beyaz oklar çarpar.",
 	"ACIKLAMA_KISKAC": "İki ok, zıt yönlerden aynı anda gelir. Ekrana çift dokun; ayna kalkanı arkanı korur.",
 	"ACIKLAMA_KUSATMA": "Oklar yavaş ama her yönden gelir. Hepsini sırayla karşıla.",
-	"ACIKLAMA_HALKA": "Kalbe değen bir oku senin yerine durdurur. Sonra kırılır.",
-	"ACIKLAMA_MAVI_OK": "Mavi oku karşılama, kalbe ulaşsın. Mavi oklarla devam edebilir ve skin alabilirsin.",
+	"ACIKLAMA_HALKA": "Çekirdeğe değen bir oku senin yerine durdurur. Sonra kırılır.",
+	"ACIKLAMA_MAVI_OK": "Mavi oku karşılama, çekirdeğe ulaşsın. Mavi oklarla devam edebilir ve skin alabilirsin.",
 }
 
 

@@ -147,3 +147,40 @@ func test_ikinci_basla_ve_iptal() -> void:
 	dogrula(not o.aktif() and o.ad == "" and o.sayfa == 0 and o.girdi_acik() and is_equal_approx(o.hiz_carpani(), 1.0),
 		"iptal her şeyi sıfırlamalı")
 	dogrula(o.ilerle(1.0, true) == "", "iptalden sonra ilerle boş dönmeli")
+
+
+# Art arda öğreticiler (halka + saldırı): sırada başka öğretici varsa "Sıra sende!" atlanır ve
+# gösterim bitince öğretici kendiliğinden biter; biten ad bir kez okunur.
+func test_sira_sendesiz_zincir_halkasi() -> void:
+	var o := _yeni()
+	if not _asamalar_tam(o) or not o.has_method("biten_al"):
+		dogrula(false, "Ogretici.biten_al() olmalı")
+		return
+	dogrula(o.basla("HALKA", false), "sıra sendesiz basla true dönmeli")
+	o.ilerle(Ogretici.ASGARI_KART, false)
+	dogrula(o.gec() and o.asama == o.Asama.GOSTERIM, "kart Geç ile gösterime geçmeli")
+	o.ilerle(0.1, true)
+	dogrula(o.asama == o.Asama.YOK, "sıra sendesiz öğretici gösterim bitince bitmeli, %d" % o.asama)
+	dogrula(o.biten_al() == "HALKA" and o.biten_al() == "", "biten ad bir kez 'HALKA' okunmalı")
+
+
+func test_gosterim_gec_ile_biten_okunur() -> void:
+	var o := _yeni()
+	if not _asamalar_tam(o) or not o.has_method("biten_al"):
+		dogrula(false, "Ogretici.biten_al() olmalı")
+		return
+	o.basla("KISKAC", false)
+	o.ilerle(Ogretici.ASGARI_KART, false)
+	o.gec()
+	dogrula(o.gec() and o.asama == o.Asama.YOK, "gösterim Geç ile atlanınca sıra sendesiz öğretici bitmeli")
+	dogrula(o.biten_al() == "KISKAC", "Geç ile biten öğreticinin adı okunmalı")
+	o.basla("YAGMUR")
+	o.ilerle(Ogretici.ASGARI_KART, false)
+	o.gec()
+	o.ilerle(0.1, true)
+	dogrula(o.asama == o.Asama.SIRA_SENDE and o.biten_al() == "", "son öğretici Sıra sende'ye geçmeli, henüz bitmemeli")
+	o.ilerle(Ogretici.SIRA_SENDE_SURESI, false)
+	dogrula(o.biten_al() == "YAGMUR", "Sıra sende bitince biten ad okunmalı")
+	o.basla("AYNI")
+	o.iptal()
+	dogrula(o.biten_al() == "", "iptal edilen öğretici biten sayılmamalı")

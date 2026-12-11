@@ -1366,53 +1366,15 @@ Hız kademesi arttıkça arkadaki pad de sertleşsin; oyuncu hızlandığını k
 
 ## 23. Saldırı öğreticileri (tasarım, 2026-12-07)
 
-> **Değişti (2026-12-07):** Tablette yavaş çekimli öğretici işe yaramadı; yerine **§25 hayalet
-> gösterim** geldi. Kayıt (`Kayit.ogretilen`), "her saldırı bir kez", Bölümler'de yok ve Ayarlar'daki
-> sıfırlama §23'ten kalır; yavaş çekim, cümleler ve ipucu çizimleri kalkar.
+> İlk tasarım (yavaş çekim + cümle + ipucu çizimi) tablette işe yaramadı ve kaldırıldı; yerine §25
+> hayalet gösterim, §26 tanıtım kartı ve §36 öğretici yenilemesi geldi. Bu bölümden geçerli kalanlar:
 
-### 23.1 Kararlar (kullanıcı)
-Ana oyunda bir saldırıyla ilk kez karşılaşınca **yavaş çekimde oynarken öğrenir** (yol A): adı
-kaydığı anda oyun yumuşakça ⅓ hıza iner, üstte kısa bir cümle ve kodla çizilmiş bir ipucu çıkar;
-saldırının son oku karşılanınca 0,5 sn'de normale döner. Her saldırı için bir kez. Bölümler'de çıkmaz.
-Ayarlar'da "Öğreticileri sıfırla". Öğretici sırasında ölünürse saldırı öğretilmemiş sayılır.
-İlk ayna hakkında "Ayna hazır: çift dokun" öğreticisi.
-
-| Saldırı | TR | EN | İpucu |
-|---|---|---|---|
-| Yağmur | Oklar hep aynı yerden yağar. Yağmur bitene kadar kalkanı oradan ayırma. | Arrows keep falling from one side. Keep your shield there until the rain stops. | Okların geldiği tarafta parlayan yay |
-| Fırtına | Kısa sağanaklar, her biri başka yönden. | Short bursts, each from a new side. | En yakın okun tarafında parlayan yay |
-| Ping-Pong | Işıkların sırasını izle, oklar o sırayla gelir. | Watch the lights: arrows follow their order. | (metin; ışıklar zaten yanıyor) |
-| Girdap | Oklar dönerek gelir. Çıktığı yere değil, çarptığı yere bak. | Arrows spiral in. Watch where they hit, not where they start. | Sarmal okların çarpacağı tarafta yay |
-| Aldatmaca | Sarı yalan söylüyor: önce hızlı beyazlar çarpar. | Yellow lies: the fast white ones hit first. | Hızlı (beyaz) oklarda kısa parlama |
-| Kıskaç | İki yandan aynı anda ısırır. Çift dokun → ayna! | Bites from both sides at once. Double-tap → mirror! | Çift dokunuş halkası |
-| Kuşatma | Yavaş ama her yönden ve çok. Sırayla karşıla. | Slow but from everywhere. Block them in order. | Okların varış sırasıyla küçük numaralar (ilk 3) |
-| Ayna | Ayna hazır: çift dokun. | Mirror ready: double-tap. | Çift dokunuş halkası (yavaşlatma yok, 3 sn) |
-
-### 23.2 Claude'un kararları
-- **Ayrı kayıt:** öğretici görülenleri `Kayit.ogretilen` (`[ogretici] gorulen`) tutar; Bölümler
-  kilitlerini tutan `gorulen`e dokunulmaz (sıfırlama kilitleri geri kapatmasın, ölüm kilit açmayı
-  bozmasın). Mevcut oyuncu da her saldırının öğreticisini bir kez görür.
-- **Yavaş çekim yerel:** `Engine.time_scale` değil; `oyun._process`'te oyun deltası (`gecen_sure`,
-  oklar, üretici, ayna süresi) çarpanla küçülür. Arayüz tweenleri, saldırı adı, sesler, zamanlayıcılar
-  gerçek zamanda kalır.
-- "Saldırı bitti" = `SaldiriAkisi` `SERBEST`e döndü **ve** `kalan_varis() <= 0`.
-- Ping-Pong'un ışıklarına numara için üreticide yön bilgisi dışarı verilmiyor; ışıklar zaten
-  sırayla yandığı için ipucu yalnızca metin.
-
-### 23.3 İlerleme
-- [x] Kayıt + `Ogretici` mantığı (2026-12-07): `Kayit.ogretilen` (`[ogretici] gorulen`, Bölümler
-  kilitlerinden ayrı); `Ogretici` (1/3 yavaşlatma, 0,3 sn iniş, 0,5 sn dönüş, 15 sn gerçek zaman
-  güvenlik sınırı); `SaldiriAkisi.saldiri_kalan_varis()` (serbest okları beklemez).
-- [x] Oyuna bağlama (yavaş çekim) (2026-12-07): `oyun.gd` yerel oyun deltası `od`, bölümde kapalı,
-  ölümde/menüde iptal ve işaretlememe, 40 blokta 3 sn'lik ayna öğreticisi.
-- [x] Metin ve ipucu çizimleri (2026-12-07): `ceviri/metinler.csv` (11 anahtar, TR+EN), `Hud`
-  saldırı adının hemen altında sola hizalı öğretici yazısı (dikeyde daha büyük + satır sarmalı),
-  `ogretici_cizim.gd` (Yağmur/Fırtına/Girdap nabız atan parlak yaylar, Aldatmaca parlak beyaz ok
-  halkaları, Kıskaç/Ayna çift dokunuş halkaları, Kuşatma büyük tam opak 1–2–3 numaraları).
-- [x] Ayarlar'da sıfırlama (2026-12-07): `AyarlarEkrani` → **Öğreticiler → Sıfırla** (basınca
-  "Sıfırlandı" ve devre dışı, yeniden açınca etkin; yatayda `ScrollContainer` ile kaydırılır,
-  dikeyde sığar). Tüm testler (247) ve iki duman testi geçti.
-- [ ] Tablette deneme (kullanıcı).
+- Ana oyunda her saldırının öğreticisi **bir kez** oynar; Bölümler'de öğretici yoktur.
+- Görülenler `Kayit.ogretilen`'de (`[ogretici] gorulen`) tutulur; Bölümler kilitlerini tutan
+  `gorulen`den ayrıdır (sıfırlama kilitleri kapatmaz).
+- Ayarlar → **Öğreticiler → Sıfırla** hepsini geri getirir.
+- Öğretici yarıda kalırsa (ölüm, menüye dönüş) görülmemiş sayılır.
+- Yavaşlatma `Engine.time_scale` ile değil, `oyun._process`'teki yerel oyun deltasıyla (`od`) yapılır.
 
 ## 24. Bölümler dizisinde sürükleme (tasarım, 2026-12-07)
 
@@ -1459,10 +1421,7 @@ Ayarlar'da "Öğreticileri sıfırla". Öğretici sırasında ölünürse saldı
   sürer. Güvenlik: gösterim en çok 14 sn.
 - **Kıskaç hayaleti:** isim kartı süresinde iki hayalet dokunuş (genişleyen halka + parmak ucu,
   0,35 ve 0,6 sn), 0,75 sn'de hayalet ayna açılır; ısırıkların biri kalkana, eşi aynaya çarpar.
-- §23'ün **yavaş çekimi, cümleleri ve ipucu çizimleri kalkar**. "Her saldırı bir kez", Bölümler'de
-  yok ve Ayarlar → Öğreticileri sıfırla kalır. Gösterim yarıda menüye dönülürse görülmemiş sayılır.
-- **Ayna öğreticisi** *(§26 ile kalktı — bu bilgi Kıskaç tanıtım kartıyla verilir)* (ilk 40 blok, hak
-  dolunca): "Ayna hazır: çift dokun." yazısı + kalbin üstünde 2 hayalet dokunuş; oyun durmaz.
+- Gösterim yarıda menüye dönülürse görülmemiş sayılır.
 - **Kıskaç uyarısı ayrıntısı:** ünlem Tema "vurgu" renginde, kalkan çeperinin hemen üstünde. Her
   yanma 0,3 sn (yumuşak açılıp kapanır), arada 0,15 sn → toplam 0,75 sn; isim kartı süresine (1,5
   sn) sığar. Sol alttaki ayna simgesi de aynı anda parlar. Ana oyunda ve bölümde **her** Kıskaç'ta.
@@ -1488,9 +1447,6 @@ Ayarlar'da "Öğreticileri sıfırla". Öğretici sırasında ölünürse saldı
   dolgusu α 0,35 + tam parlak dış çizgi ve kalkan renginde `Isima` parıltısıyla kalbi örtmeden çizilir
   (kullanıcı onayıyla). Ayna öğreticisi (`cift_dokunus_goster`) aktif saldırı gösterimiyle çakışmaz ve
   duman testi için `dokunus_aktif()` eklendi.
-- **(uygulayıcı)** `arayuz/hud.gd`: *(§26 ile kalktı — yerini ortadaki tanıtım kartı aldı)* gösterim
-  sırasında saldırı adının hemen altında sola hizalı, 0,06 S boyda ve 0,7 alfalık `"İzle"`
-  (`OGRETICI_IZLE`) yazısı eklendi; `"Sıra sende!"` başlayınca gizlenir (kullanıcı onayıyla).
 
 ### 25.3 İlerleme
 - [x] **Ant 126 BPM ve arka katman** (2026-12-07): 126 BPM (32 vuruş = 15,238 sn), kullanıcı `"yumusak"`
@@ -1525,25 +1481,16 @@ Ayarlar'da "Öğreticileri sıfırla". Öğretici sırasında ölünürse saldı
 - **Boş alan beklemesi:** serbest bölüm bitip sıradaki saldırı seçildiğinde, öğreticisi gerekiyorsa
   (ana oyun, görülmemiş) akış o saldırıyı tutar; yeni serbest ok gelmez, yoldakiler bitince
   (`kalan_varis() = 0`) kart gelir. Akış öğreticiyi bilmez; oyun bir `Callable` bağlar.
-- **Öğretici aşamaları:** `YOK → TANITIM (2,5 sn) → GOSTERIM → SIRA_SENDE`. Tanıtım ve gösterimde
-  oyun durur ve girdi kapalıdır. Tanıtım kartı ekran ortasında: büyük ad + altında tek satır açıklama.
+- **Öğretici aşamaları:** `YOK → TANITIM → GOSTERIM → SIRA_SENDE` (kart süresiz, "Geç" ile kapanır,
+  §36). Tanıtım ve gösterimde oyun durur ve girdi kapalıdır. Tanıtım kartı ekran ortasında: büyük ad + altında tek satır açıklama.
   Öğretici olan saldırıda üstteki saldırı adı ayrıca gösterilmez (kart zaten adı söyler).
 - **Tam kalkan öğreticisi:** halka kazanılınca hemen değil, **bir sonraki saldırı kartında** (alan
   boşaltılarak) çalışır; o an halka hâlâ varsa gösterilir, kırıldıysa bir sonraki kazanışa kalır.
-  Aynı kartta saldırının kendi öğreticisi de gerekiyorsa tam kalkan önce gelir, saldırınınki bir
-  sonraki görülüşüne kalır. Gösterim: hayalet kalkan bir yöne sabit bakar, başka yönden tek hayalet
+  Aynı kartta saldırının kendi öğreticisi de gerekiyorsa **ikisi art arda** oynar (tam kalkan önce;
+  ilk Kıskaç'ta Kıskaç önce), "Sıra sende!" yalnızca sonuncusunda çıkar, saldırı ikisinden sonra
+  başlar (§36.6). Gösterim: hayalet kalkan bir yöne sabit bakar, başka yönden tek hayalet
   ok gelir, hayalet halkaya çarpar, halka kırılır, kalp sağ kalır. Kayıt adı `"HALKA"`.
-- **Açıklamalar (TR / EN)** *(§36 ile yenilendi; güncel metinler §36'da)*:
-  | Saldırı | TR | EN |
-  |---|---|---|
-  | Yağmur | Oklar hep aynı yerden yağar. | Arrows keep falling from one side. |
-  | Fırtına | Kısa sağanaklar, her biri başka yönden. | Short bursts, each from a new side. |
-  | Ping-Pong | Işıklar sırayı söyler, oklar o sırayla gelir. | The lights call the order; arrows follow it. |
-  | Girdap | Oklar dönerek gelir; çarptığı yere bak. | Arrows spiral in; watch where they hit. |
-  | Aldatmaca | Sarı yalan söyler: önce hızlı beyazlar çarpar. | Yellow lies: the fast white ones hit first. |
-  | Kıskaç | İki yandan aynı anda ısırır. Çift dokun → ayna kalkanı. | Bites from both sides at once. Double-tap → mirror shield. |
-  | Kuşatma | Yavaş ama her yönden ve çok. | Slow, but from every side, and many. |
-  | Tam kalkan | Bir oku senin yerine karşılar. | Takes one hit for you. |
+- Açıklama metinleri: §36.1.
 - **Halka çizimi** tek yerde (`HalkaCizim`): oyun halkası ve hayalet halka aynı kodu kullanır.
 
 ### 26.3 İlerleme
@@ -1597,15 +1544,14 @@ Ayarlar'da "Öğreticileri sıfırla". Öğretici sırasında ölünürse saldı
 
 ---
 
-## 31. Oynanış Dengeleme, Hologram Düzeltmesi ve Kademe Atlama (2026-12-09)
+## 31. Oynanış Dengeleme ve Hologram Düzeltmesi (2026-12-09)
 
 - **Godot Açılış Ekranı Kaldırıldı (`project.godot`, `export_presets.cfg`):** `boot_splash/show_image=false`, arka plan `#0f1024`; Android `disable_godot_boot_splash=true`, Web `#status-splash` / `#status-progress` gizli.
 - **Yağmur Sıklığı Kademeyle Azalır (`scriptler/saldirilar.gd`, `scriptler/saldiri.gd`):** `Saldiri.sec()` saldırının o saniyedeki hal ağırlığını (`Saldiri.hal(tanim, t)["agirlik"]`) okur; Yağmur ağırlığı kademeler boyunca düşer (`1,0 → 0,7 → 0,45 → 0,25`).
 - **Ping-Pong Tek Taraftan Gelmez & Blok Sesi Eşleşir (`scriptler/saldiri.gd`, `scriptler/saldiri_akisi.gd`, `scriptler/ok.gd`, `scriptler/ok_uretici.gd`, `scriptler/oyun.gd`, `scriptler/hayalet_gosterim.gd`):** `Saldiri.ac()` tüm adımların aynı yöne düşmesini engeller (en az bir adımı karşı yöne çevirir) ve her adıma `"ping"` / `"pong"` ses anahtarı ekler; kalkana çarpınca duyuru noktasıyla aynı ses çalar.
 - **Kıskaç 90° Dik Geliş (`scriptler/saldiri.gd`):** Isırık (`KISKAC`) okları `OkYolu.DUZ` ve `sapma = 0.0` ile tam 90° eksenlerden gelir.
-- **Tam Kalkan vs Kıskaç Hologram Düzeltmesi (`scriptler/oyun.gd`):** Tüm hologram gösterimleri sırasında oyuncunun gerçek tam kalkan halkası gizlenir (`arena_cizim.halka_gizli = true`), ilk kez Kıskaç geldiğinde Kıskaç öğreticisi Tam Kalkan'dan öncelikli oynar (Tam Kalkan bir sonraki karta ertelenir).
+- **Tam Kalkan vs Kıskaç Hologram Düzeltmesi (`scriptler/oyun.gd`):** Tüm hologram gösterimleri sırasında oyuncunun gerçek tam kalkan halkası gizlenir (`arena_cizim.halka_gizli = true`), ilk kez Kıskaç geldiğinde Kıskaç öğreticisi Tam Kalkan'dan önce oynar, Tam Kalkan hemen ardından gelir (§36.6).
 - **1. Kademe Kısaldı (`scriptler/bolum_akisi.gd`, `scriptler/zorluk.gd`, `scriptler/saldiri_akisi.gd`, `scriptler/saldirilar.gd`):** Kademe sınırları `[0, 40, 100, 160]` sn, `Zorluk.TABAN_SURESI = 160` sn; saldırı giriş ve hal eşikleri buna hizalandı (`FIRTINA: 25`, `GIRDAP/PINGPONG: 35`, `KUSATMA/ALDATMACA: 40`, `KUSATMA` halleri `100 / 160`).
-- **Oyun Başında Kademe Atlama Tuşu (kaldırıldı, 2026-12-11)** (`arayuz/hud.gd`, `scriptler/oyun.gd`, `ceviri/metinler.csv`): Ana oyunun başında (8 sn pencere, ilk saldırıya kadar) yeterli mavi ok varsa `Kademe Atla [mavi ok ×1 / ×2]` butonu görünür. 1. kademe 1 okla (→ 40 sn / 2. kademe), 2. kademe 2 okla (→ 100 sn / 3. kademe) geçilir; skor 0 kalır, hız, ses ve efekt anında güncellenir.
 
 ---
 
@@ -1740,23 +1686,23 @@ bütün öğretici metinleri daha resmî ve kısa cümlelerle yeniden yazıldı,
 
 | Anahtar | TR | EN |
 |---|---|---|
-| `TEMEL_1_BASLIK` | Kalbi Koru | Protect the Heart |
-| `TEMEL_1_METIN` | Oklar dört yönden kalbe gelir. Bir ok kalbe değerse oyun biter. | Arrows come at the heart from four sides. If one hits it, the game ends. |
+| `TEMEL_1_BASLIK` | Çekirdeği Koru | Protect the Core |
+| `TEMEL_1_METIN` | Oklar dört yönden çekirdeğe gelir. Bir ok çekirdeğe değerse oyun biter. | Arrows come at the core from four sides. If one hits it, the game ends. |
 | `TEMEL_2_BASLIK` | Kalkanı Çevir | Turn the Shield |
 | `TEMEL_2_METIN` | Parmağını bir yöne kaydır. Kalkan o yöne döner. | Swipe in any direction. The shield turns that way. |
 | `TEMEL_2_GOREV` | Dört yöne de kaydır. | Swipe in all four directions. |
 | `TEMEL_3_BASLIK` | Önce Parlayanı Karşıla | Block the Glowing One First |
-| `TEMEL_3_METIN` | Kalbe ilk varacak ok renkli parlar. Kalkanı önce ona çevir. | The arrow that arrives first glows. Turn the shield to it first. |
+| `TEMEL_3_METIN` | Çekirdeğe ilk varacak ok renkli parlar. Kalkanı önce ona çevir. | The arrow that arrives first glows. Turn the shield to it first. |
 | `OGRETICI_GEC` | Geç | Skip |
 | `ACIKLAMA_YAGMUR` | Oklar art arda aynı yönden gelir. | Arrows come one after another from one side. |
 | `ACIKLAMA_FIRTINA` | Oklar kısa gruplar hâlinde gelir. Her grup başka bir yönden gelir. | Arrows come in short groups. Each group comes from a new side. |
 | `ACIKLAMA_PINGPONG` | Işıklar sırayı gösterir. Oklar aynı sırayla gelir. | The lights show the order. Arrows follow the same order. |
-| `ACIKLAMA_GIRDAP` | Oklar dönerek yaklaşır. Kalbe vardıkları yöne odaklan. | Arrows spiral in. Watch the side where they land. |
+| `ACIKLAMA_GIRDAP` | Oklar dönerek yaklaşır. Çekirdeğe vardıkları yöne odaklan. | Arrows spiral in. Watch the side where they land. |
 | `ACIKLAMA_ALDATMACA` | Renkli ok seni yanıltır. Önce hızlı beyaz oklar çarpar. | The colored arrow is a decoy. The fast white arrows hit first. |
 | `ACIKLAMA_KISKAC` | İki ok, zıt yönlerden aynı anda gelir. Ekrana çift dokun; ayna kalkanı arkanı korur. | Two arrows come from opposite sides at once. Double-tap; the mirror shield guards your back. |
 | `ACIKLAMA_KUSATMA` | Oklar yavaş ama her yönden gelir. Hepsini sırayla karşıla. | Arrows are slow but come from every side. Block them one by one. |
-| `ACIKLAMA_HALKA` | Kalbe değen bir oku senin yerine durdurur. Sonra kırılır. | It stops one arrow that reaches the heart. Then it breaks. |
-| `ACIKLAMA_MAVI_OK` | Mavi oku karşılama, kalbe ulaşsın. Mavi oklarla devam edebilir ve skin alabilirsin. | Don't block the blue arrow; let it reach the heart. Blue arrows buy continues and skins. |
+| `ACIKLAMA_HALKA` | Çekirdeğe değen bir oku senin yerine durdurur. Sonra kırılır. | It stops one arrow that reaches the core. Then it breaks. |
+| `ACIKLAMA_MAVI_OK` | Mavi oku karşılama, çekirdeğe ulaşsın. Mavi oklarla devam edebilir ve skin alabilirsin. | Don't block the blue arrow; let it reach the core. Blue arrows buy continues and skins. |
 
 ### 36.2 Yapılanlar
 
@@ -1790,7 +1736,7 @@ bütün öğretici metinleri daha resmî ve kısa cümlelerle yeniden yazıldı,
   `_tanitim_suresiz_ve_gec`, `_gec_tusu_kalkani_cevirmez`, `_ogretici_kart_tasmaz`, `_temel_ogretici_akisi`,
   `_temel_yarida_menu`, `_temel_bolumde_yok`, `_temel_duraklat_devam`; bot (`duman_oyun.gd`) kartlarda
   "Geç"e basıyor.
-- **§31'deki "Kademe Atla" maddesi** kaldırıldı notuyla güncellendi.
+- **§31'deki "Kademe Atla" maddesi** silindi.
 
 ### 36.3 (uygulayıcı) kararları
 
@@ -1818,7 +1764,7 @@ bütün öğretici metinleri daha resmî ve kısa cümlelerle yeniden yazıldı,
 
 ### 36.5 Tablette nasıl denenir
 
-1. Ayarlar → Öğreticileri sıfırla → Oyna. Oklar gelmeden "Kalbi Koru" kartı çıkar; "Geç" yarım saniye
+1. Ayarlar → Öğreticileri sıfırla → Oyna. Oklar gelmeden "Çekirdeği Koru" kartı çıkar; "Geç" yarım saniye
    soluk, sonra basılır.
 2. "Kalkanı Çevir": kart üstte, dört yönde işaret, hayalet parmak ipucu. Dört yöne kaydır → her işaret
    onaylanır, sonra kendiliğinden ilerler.
@@ -1828,3 +1774,21 @@ bütün öğretici metinleri daha resmî ve kısa cümlelerle yeniden yazıldı,
 5. "Geç"e iki kez hızlı dokun: ayna kalkanı açılmamalı, kalkan dönmemeli.
 6. Oyunu bitir, tekrar Oyna: Temel öğretici bir daha çıkmaz. Oyun başında "Kademe Atla" butonu yok.
 7. Telefonda dikey: kart, görev satırı ve "Geç" ekrana sığar; İngilizce'de de.
+8. Öğreticileri sıfırla, tam kalkan kazanılana kadar oyna: sonraki saldırı yeniyse önce "Tam kalkan"
+   kartı ve gösterimi, hemen ardından o saldırının kartı ve gösterimi gelir; "Sıra sende!" bir kez,
+   sonda çıkar. Saldırı ikisinden önce başlamaz.
+
+### 36.6 Claude incelemesi ve düzeltmeleri (2026-12-11)
+
+- **Öğreticiler art arda** (kullanıcı tableti: "Aldatmaca öğreticisi gösterilmedi"): yeni saldırı
+  başlarken oyun tek öğretici seçiyordu; tam kalkan hazırsa HALKA, saldırının kendi öğreticisinin
+  **yerine** geçiyor, saldırı anlatılmadan başlıyordu. Artık `oyun._ogretici_kuyrugu` gereken
+  öğreticileri sırayla oynatır (ilk Kıskaç → KISKAC, tam kalkan hazırsa → HALKA, saldırı görülmemişse →
+  saldırı). `Ogretici.basla(ad, sira_sende)`: sonuncusu dışındakilerde "Sıra sende!" yok; öğretici
+  gösterim bitince (ya da Geç ile) biter, `Ogretici.biten_al()` biteni bir kez verir. Öğreticiler
+  arasında hologram kapanır, gerçek kalkan ve halka görünür. Testler: `test_ogretici`
+  (`test_sira_sendesiz_zincir_halkasi`, `test_gosterim_gec_ile_biten_okunur`), duman
+  `_halka_ogreticisi` (HALKA → YAGMUR) ve `_halka_ve_kiskac_hologrami_karismaz` (KISKAC → HALKA).
+- **"Kalp" yerine "çekirdek"**: merkezdeki çekirdek farklı skinler aldığı için öğretici ve açıklama
+  metinleri ile bir bitiş sözü (`SOZ_NORMAL_3`) çekirdekten söz ediyor (TR + EN). "Cam Kalp" skin adı
+  aynı kaldı.

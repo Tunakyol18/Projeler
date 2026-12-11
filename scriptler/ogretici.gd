@@ -24,9 +24,12 @@ var _sayfalar: Array[int] = []
 var _adim := 0
 var _deneme_yapilan: Array[int] = []
 var _deneme_bekle := 0.0
+var _biten := ""               # Kendiliğinden (iptal edilmeden) biten son öğretici; biten_al() bir kez okur.
 
 
-func basla(ad_: String) -> bool:
+# sira_sende false ise (ardından başka öğretici gelecekse) "Sıra sende!" adımı atlanır; öğretici
+# gösterim bitince biter.
+func basla(ad_: String, sira_sende: bool = true) -> bool:
 	if asama != Asama.YOK:
 		return false
 	ad = ad_
@@ -36,6 +39,9 @@ func basla(ad_: String) -> bool:
 	else:
 		_adimlar = [Asama.TANITIM, Asama.GOSTERIM, Asama.SIRA_SENDE]
 		_sayfalar = [0, 0, 0]
+	if not sira_sende:
+		_adimlar.pop_back()
+		_sayfalar.pop_back()
 	_adim = 0
 	_adim_uygula()
 	return true
@@ -60,8 +66,16 @@ func ilerle(gercek_delta: float, gosterim_bitti: bool) -> String:
 			if _sure >= SIRA_SENDE_SURESI - 1e-6:
 				var biten := ad
 				iptal()
+				_biten = biten
 				return biten
 	return ""
+
+
+# Kendiliğinden biten son öğreticinin adını bir kez döner (ilerle ya da Geç ile bitmiş olabilir).
+func biten_al() -> String:
+	var biten := _biten
+	_biten = ""
+	return biten
 
 
 # "Geç" tuşu ya da Enter: kartları ve denemeyi (asgari süre dolduysa), gösterimi atlar.
@@ -121,6 +135,7 @@ func iptal() -> void:
 	_adim = 0
 	_deneme_yapilan.clear()
 	_deneme_bekle = 0.0
+	_biten = ""
 
 
 func _adim_uygula() -> void:
@@ -135,6 +150,8 @@ func _adim_uygula() -> void:
 func _sonraki_adim() -> void:
 	_adim += 1
 	if _adim >= _adimlar.size():
+		var biten := ad
 		iptal()
+		_biten = biten
 		return
 	_adim_uygula()

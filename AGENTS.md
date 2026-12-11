@@ -12,8 +12,8 @@
 
 ---
 
-Undyne savaşından ilham alan Android refleks oyunu (Godot 4.7, GL Compatibility). Kalbin çevresinde
-dönen kalkanla dört yönden gelen okları karşılarsın.
+Undyne savaşından ilham alan Android refleks oyunu (Godot 4.7, GL Compatibility). Merkezdeki
+çekirdeğin çevresinde dönen kalkanla dört yönden gelen okları karşılarsın.
 Tasarım, kararlar ve ilerleme: **[docs/PLAN.md](docs/PLAN.md)**, işe başlamadan ilgili bölümünü oku.
 Bu dosya `CLAUDE.md` ile aynı kuralları taşır; ikisi çelişirse kullanıcıya sor.
 
@@ -40,6 +40,7 @@ Bu dosya `CLAUDE.md` ile aynı kuralları taşır; ikisi çelişirse kullanıcı
 - Temalar `Tema.TEMALAR`'da (neon, synthwave, zumrut, kehribar; hepsi ücretsiz, Mağaza → Temalar).
   Yeni tema = tüm anahtarları dolduran sözlük + `Tema.SIRA`'ya ekleme; `test_tema` denetler.
   Skin çizimleri temadan bağımsız kalır.
+- Oyuncuya görünen metinlerde merkezdeki şekle **"çekirdek"** de ("kalp" değil): skinle değişir.
 - Ekranda görünen her metin `tr()` ile `ceviri/metinler.csv`'den gelir (TR + EN).
   - Sütunlar `keys,en,tr`.
   - Virgül içeren metni çift tırnakla sar.
