@@ -415,7 +415,7 @@ static func _bitis_yon(yon: int, kivrim: float) -> int:
 	return posmod(yon + int(round(kivrim / (PI * 0.5))), 4)
 
 
-# Uzunluğa, zorluğa ve perde eğimine göre kıvrım (radyan). `egim 0` ise yön bölümdeki
+# Uzunluğa, zorluğa ve perde eğimine göre kıvrım (radyan). `egim 0` ise yön şarkıdaki
 # kıvrık notanın sırasına göre dönüşümlü (+, −, +…): deterministik.
 static func _kivrim_hesapla(zorluk: int, uzunluk_vurus: float, egim: int, sira: int) -> float:
 	if zorluk == KOLAY or uzunluk_vurus < KIVRIM_EN_KISA_VURUS - 0.0001:
@@ -727,6 +727,8 @@ static func _uzun_notalari_yerlestir(
 	if analiz.uzunlar.is_empty() or vurus <= 0.0:
 		return
 	var kume_ilk := {}
+	# `egim 0` dönüşümü tüm şarkı boyunca sürer (bölüm başına sıfırlanırsa her bölümün tek kıvrığı hep + olur).
+	var kivrim_sira := [0]
 	for i in analiz.bolumler.size():
 		var bolum: Dictionary = analiz.bolumler[i]
 		var bas := float(bolum["bas"])
@@ -753,7 +755,7 @@ static func _uzun_notalari_yerlestir(
 						"kivrim": float(u.get("kivrim", 0.0)),
 					})
 		else:
-			uzunlar = _cumle_uzunlari(analiz, bas, bit, zorluk, olcu, vurus)
+			uzunlar = _cumle_uzunlari(analiz, bas, bit, zorluk, olcu, vurus, kivrim_sira)
 			if not ozel:
 				kume_ilk[kume] = {"bas": bas, "uzunlar": uzunlar}
 		for u in uzunlar:
@@ -762,10 +764,10 @@ static func _uzun_notalari_yerlestir(
 
 # Her cümle için en güçlü uygun uzun notayı seçer (cümle başına en çok bir tane).
 static func _cumle_uzunlari(
-	analiz: RitimAnalizi, bas: float, bit: float, zorluk: int, olcu: float, vurus: float
+	analiz: RitimAnalizi, bas: float, bit: float, zorluk: int, olcu: float, vurus: float,
+	kivrim_sira: Array = [0]
 ) -> Array[Dictionary]:
 	var sonuc: Array[Dictionary] = []
-	var kivrim_sira := 0
 	for cumle in _cumleler(analiz, bas, bit, olcu):
 		var c_bas := float(cumle["bas"])
 		var c_bit := float(cumle["bit"])
@@ -787,9 +789,9 @@ static func _cumle_uzunlari(
 				}
 		if not en_iyi.is_empty():
 			var uzunluk_vurus := (float(en_iyi["bit"]) - float(en_iyi["bas"])) / vurus
-			var kivrim := _kivrim_hesapla(zorluk, uzunluk_vurus, int(en_iyi["egim"]), kivrim_sira)
+			var kivrim := _kivrim_hesapla(zorluk, uzunluk_vurus, int(en_iyi["egim"]), int(kivrim_sira[0]))
 			if absf(kivrim) > 0.0001:
-				kivrim_sira += 1
+				kivrim_sira[0] += 1
 			en_iyi["kivrim"] = kivrim
 			sonuc.append(en_iyi)
 	return sonuc
