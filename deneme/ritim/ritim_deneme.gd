@@ -23,6 +23,7 @@ const WEB_ANALIZLER: Array[String] = [
 	"res://deneme/ritim/analizler/Despacito_beat_this_analiz.json",
 	"res://deneme/ritim/analizler/feelgoodinc-beatit_beat_this_analiz.json",
 	"res://deneme/ritim/analizler/HipsDontLie_beat_this_analiz.json",
+	"res://deneme/ritim/analizler/LetMeLoveYou_beat_this_analiz.json",
 ]
 const WEB_SURE_PAYI := 1.0      # Seçilen şarkının süresi analizdekinden bu kadar sapabilir (sn); en yakını seçilir.
 const WEB_GECIKME_ADIMI := 0.01 # Ekrandaki −/+ tuşlarının adımı (sn).
@@ -159,7 +160,7 @@ func _web_kur() -> void:
 	pencere.ritimDosya = _web_cb[0]
 	pencere.ritimGecikme = _web_cb[1]
 	JavaScriptBridge.eval(WEB_HTML, true)
-	_etiket.text = "Üstten şarkıyı seç: Gangnam Style, Despacito, Feel Good Inc × Beat It ya da Hips Don't Lie (mp3).\nIska ölüm değil. Ayna kalkanı: çift dokunuş."
+	_etiket.text = "Üstten şarkıyı seç: Gangnam Style, Despacito, Feel Good Inc × Beat It, Hips Don't Lie ya da Let Me Love You (mp3).\nIska ölüm değil. Ayna kalkanı: çift dokunuş."
 
 
 func _web_dosya(args: Array) -> void:
@@ -191,7 +192,7 @@ func _baytlardan_hazirla(ad: String, veri: PackedByteArray, zorluk: int) -> bool
 			analiz = aday
 			en_az = absf(aday.sure - ses.get_length())
 	if analiz == null:
-		_hata("Bu şarkının analizi yok (%.0f sn). Şimdilik yalnız Gangnam Style, Despacito, Feel Good Inc × Beat It ve Hips Don't Lie." % ses.get_length())
+		_hata("Bu şarkının analizi yok (%.0f sn). Şimdilik yalnız Gangnam Style, Despacito, Feel Good Inc × Beat It, Hips Don't Lie ve Let Me Love You." % ses.get_length())
 		return false
 	bpm = analiz.bpm
 	_bolum_sayisi = analiz.bolumler.size()
