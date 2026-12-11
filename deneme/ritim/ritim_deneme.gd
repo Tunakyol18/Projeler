@@ -14,6 +14,34 @@ const YAZI_BOYU_ORANI := 0.026  # Geliştirici yazısı boyu (kısa kenar oranı
 const TIK_SOGUMA := 0.2         # Tık sesi: bu kadar eski vuruşa tık çalınmaz (sn).
 const ANALIZ_KLASORU := "res://build/ritim"
 const ANALIZ_EKI := "_beat_this_analiz.json"
+# Web denemesi (telefon): şarkı dosyası oyuncunun cihazından seçilir, pakete girmez.
+# Hazır analizler (yalnız vuruş/bölüm verisi, ses yok); şarkı süresiyle eşleşir.
+const WEB_ANALIZLER: Array[String] = [
+	"res://deneme/ritim/analizler/GangamStyle_beat_this_analiz.json",
+	"res://deneme/ritim/analizler/Despacito_beat_this_analiz.json",
+]
+const WEB_SURE_PAYI := 3.0      # Seçilen şarkının süresi analizdekinden bu kadar sapabilir (sn).
+const WEB_GECIKME_ADIMI := 0.02 # Ekrandaki −/+ tuşlarının adımı (sn).
+# Sayfanın üstüne gerçek HTML öğeleri: iOS dosya seçiciyi yalnız doğrudan dokunuşla açar.
+const WEB_HTML := """(function(){
+var eski=document.getElementById('ritimBar'); if(eski) eski.remove();
+var d=document.createElement('div'); d.id='ritimBar';
+d.style.cssText='position:fixed;top:8px;left:8px;z-index:10;display:flex;gap:8px;flex-wrap:wrap;font:16px sans-serif;';
+d.innerHTML='<label id="ritimSec" style="padding:10px 14px;border:1px solid;border-radius:20px;background:Canvas;color:CanvasText">Şarkı seç'
+ +'<input id="ritimDosya" type="file" accept="audio/mpeg,audio/ogg,audio/wav,.mp3,.ogg,.wav" style="display:none"></label>'
+ +'<select id="ritimZorluk" style="padding:8px;border-radius:12px"><option value="0">Kolay</option>'
+ +'<option value="1" selected>Orta</option><option value="2">Zor</option></select>'
+ +'<button id="ritimEksi" style="padding:8px 14px;border-radius:12px">− gecikme</button>'
+ +'<button id="ritimArti" style="padding:8px 14px;border-radius:12px">+ gecikme</button>';
+document.body.appendChild(d);
+document.getElementById('ritimDosya').onchange=function(e){
+ var f=e.target.files[0]; if(!f) return;
+ f.arrayBuffer().then(function(b){ window.ritimDosya(f.name, b, document.getElementById('ritimZorluk').value); });
+};
+document.getElementById('ritimEksi').onclick=function(){ window.ritimGecikme(-1); };
+document.getElementById('ritimArti').onclick=function(){ window.ritimGecikme(1); };
+})();"""
+const WEB_GIZLE := "['ritimSec','ritimZorluk'].forEach(function(i){var e=document.getElementById(i);if(e)e.style.display='none';});"
 
 var oyun: Node
 var akis: RitimAkisi
@@ -35,6 +63,8 @@ var _gonderilen := 0
 var _isiklanan := 0
 var _zorluk := RitimHaritasi.ORTA
 var _dosya_adi := ""
+var _web_cb: Array = []      # JavaScript geri çağrıları (silinmesinler diye tutulur).
+var _web_bekliyor := false   # Şarkı hazır; ses kilidi için ekrana dokunuş bekleniyor.
 var _analiz_yolu := ""
 var _eski := false
 var _bolum_no := 0
@@ -52,6 +82,9 @@ func _ready() -> void:
 	_etiket.add_theme_color_override("font_color", Tema.renk("yazi"))
 	get_viewport().size_changed.connect(_yerlesim)
 	_yerlesim()
+	if OS.has_feature("web"):
+		_web_kur()
+		return
 	var yol := ""
 	var argumanlar := OS.get_cmdline_user_args()
 	var i := 0
@@ -86,6 +119,65 @@ func _ready() -> void:
 		add_child(_secici)
 		_secici.popup_centered()
 		_etiket.text = "Şarkı seç…"
+
+
+func _web_kur() -> void:
+	_web_cb = [JavaScriptBridge.create_callback(_web_dosya), JavaScriptBridge.create_callback(_web_gecikme)]
+	var pencere = JavaScriptBridge.get_interface("window")
+	pencere.ritimDosya = _web_cb[0]
+	pencere.ritimGecikme = _web_cb[1]
+	JavaScriptBridge.eval(WEB_HTML, true)
+	_etiket.text = "Üstten şarkıyı seç: Gangnam Style ya da Despacito (mp3).\nIska ölüm değil. Ayna kalkanı: çift dokunuş."
+
+
+func _web_dosya(args: Array) -> void:
+	if args.size() < 3:
+		return
+	if oyun != null or _web_bekliyor:
+		_hata("Yeni şarkı için sayfayı yenile.")
+		return
+	_dosya_adi = str(args[0])
+	_zorluk = clampi(int(str(args[2])), RitimKoreografi.KOLAY, RitimKoreografi.ZOR)
+	var ses := _baytlardan_ses(_dosya_adi, JavaScriptBridge.js_buffer_to_packed_byte_array(args[1]))
+	if ses == null or ses.get_length() <= 0.0:
+		_hata("Dosya açılamadı (mp3, ogg ya da wav olmalı): " + _dosya_adi)
+		return
+	var analiz: RitimAnalizi = null
+	for yol in WEB_ANALIZLER:
+		var aday := RitimAnalizi.yukle(yol)
+		if aday != null and absf(aday.sure - ses.get_length()) <= WEB_SURE_PAYI:
+			analiz = aday
+			break
+	if analiz == null:
+		_hata("Bu şarkının analizi yok (%.0f sn). Şimdilik yalnız Gangnam Style ve Despacito." % ses.get_length())
+		return
+	bpm = analiz.bpm
+	_bolum_sayisi = analiz.bolumler.size()
+	harita = RitimKoreografi.olustur(analiz, _zorluk)
+	_ses = ses
+	_web_bekliyor = true
+	_etiket.text = "%s hazır. Başlamak için ekrana dokun." % _dosya_adi
+
+
+func _web_gecikme(args: Array) -> void:
+	var yon := signf(float(args[0])) if args.size() > 0 else 0.0
+	_gecikme = clampf(_gecikme + yon * WEB_GECIKME_ADIMI, -GECIKME_SINIRI, GECIKME_SINIRI)
+	_yaz()
+
+
+static func _baytlardan_ses(ad: String, veri: PackedByteArray) -> AudioStream:
+	if veri.is_empty():
+		return null
+	match ad.get_extension().to_lower():
+		"mp3":
+			var mp3 := AudioStreamMP3.new()
+			mp3.data = veri
+			return mp3
+		"ogg":
+			return AudioStreamOggVorbis.load_from_buffer(veri)
+		"wav":
+			return AudioStreamWAV.load_from_buffer(veri)
+	return null
 
 
 func _zorluk_coz(ad: String) -> int:
@@ -209,7 +301,9 @@ func _sarki_kur() -> void:
 	oyun.deneme_olumsuz = true
 	oyun.deneme_iskalandi.connect(func(): _isiklanan += 1)
 	oyun.bolumu_baslat("YAGMUR", 0)
-	akis = RitimAkisi.new(harita, _simdiki_saat, func() -> float: return oyun.uretici.varis_suresi * Arena.KALP_YOL_ORANI)
+	# Vuruş anı = okun kalkana değdiği an (blok sesi müzikle aynı anda): uçuşun kalkana kadarki kısmı.
+	akis = RitimAkisi.new(harita, _simdiki_saat, func() -> float:
+		return oyun.uretici.varis_suresi * (1.0 - Arena.KALKAN_VARIS_ORANI))
 	akis.ayna_hakki_geldi.connect(_ayna_hakki)
 	akis.bolum_basladi.connect(_bolum_basladi)
 	oyun.uretici.baslat(akis)
@@ -317,6 +411,12 @@ func _sarki_bitti() -> void:
 
 
 func _input(olay: InputEvent) -> void:
+	if _web_bekliyor and (olay is InputEventScreenTouch or olay is InputEventMouseButton) and olay.pressed:
+		_web_bekliyor = false  # Dokunuş tarayıcının ses kilidini de açar.
+		JavaScriptBridge.eval(WEB_GIZLE)
+		get_viewport().set_input_as_handled()
+		_sarki_kur()
+		return
 	if not (olay is InputEventKey) or not olay.pressed or olay.echo:
 		return
 	# Türkçe klavyede "+" ayrı tuş değil (Shift+4): karakterine de bakılır.
