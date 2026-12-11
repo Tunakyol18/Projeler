@@ -1896,3 +1896,31 @@ build\ritim\py\Scripts\python.exe -m pytest araclar\ritim_analiz -q
   `dogrula` boş.
 - All-In-One kurulamadı (Windows'ta bağımlılık indirmeleri takıldı); bölümler yedek yöntemle
   (librosa MFCC + agglomerative kümeleme) üretildi.
+
+### 38.5 1b-1 koreografi (2026-12-11)
+
+`analiz.json` sürüm 2 (vurgular + bölüm kümesi) ve şarkıya özel, **rastgele olmayan** ok haritası.
+Ayrıntılı rapor: `build/ritim/1b1_rapor.md` (repoya girmez). Nabız hareketi (B) bu adımda yok.
+
+- `araclar/ritim_analiz/analiz.py`, `sema.py` — sürüm 2: HPSS + onset strength + peak picking ile
+  `vurgular` (¼ ızgaraya oturtulmuş), bölümlerde `kume`; sürüm 1 dosyalar hâlâ geçerli.
+- `deneme/ritim/ritim_analizi.gd` — `RitimAnalizi`: dosyayı okur, `izgara()` boşlukları tamamlar,
+  `alt_izgara(4)` çeyrek ızgara.
+- `deneme/ritim/ritim_koreografi.gd` — bölüm → saldırı (küme enerjisi), 2 ölçülük cümleler,
+  vurgu yuvaları, aynı küme = aynı desen (göreli kopya), hız (A), adillik.
+- `deneme/ritim/ritim_desenleri.gd` — saldırı başına cümle desenleri (Yağmur, Fırtına, Ping-Pong,
+  Girdap, Aldatmaca, Kıskaç, Kuşatma).
+- `deneme/ritim/ritim_akisi.gd` — koreografi olaylarını ses saatine bağlar; `ayna_hakki_geldi` ve
+  `bolum_basladi` sinyalleri.
+- `deneme/ritim/ritim_deneme.gd`, `ritim_dene.bat` — `--sarki … [--analiz …] [--zorluk …]`;
+  analiz yoksa `ritim_dene.bat` önce Python analizini çalıştırır. `--eski` ilk denemedeki
+  VurusBulucu yolunu kullanır.
+- Testler: `testler/test_koreografi.gd` (analiz okuyucu + motor), `testler/test_ritim.gd` (akış).
+
+Nasıl oynanır: `deneme\ritim\ritim_dene.bat` (çift tık → şarkı seç) ya da bir şarkıyı bat üstüne
+sürükle; zorluk ikinci argüman (`kolay` / `orta` / `zor`). İlk çalıştırmada analiz JSON'u yoksa
+otomatik üretilir (~30–60 sn).
+
+Kısa sonuç: iki şarkıda da aynı analiz + aynı zorluk birebir aynı harita; tüm ok varışları ¼ ızgarada;
+adillik boşlukları korunuyor; aynı kümedeki nakaratlar aynı yön dizisini alıyor. Orta zorlukta
+Gangnam Style 136 ok (30 ısırık), Despacito 87 ok (6 ısırık).

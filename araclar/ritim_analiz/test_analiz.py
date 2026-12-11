@@ -24,8 +24,42 @@ def gecerli_ornek() -> dict:
     }
 
 
+def gecerli_v2_ornek() -> dict:
+    """Sürüm 2: bölümlerde `kume`, şarkıda `vurgular` (10 sn, 120 BPM, 4/4)."""
+    analiz = gecerli_ornek()
+    analiz["surum"] = 2
+    analiz["bolumler"] = [
+        {"bas": 0.5, "bit": 4.0, "etiket": "intro", "kume": 0},
+        {"bas": 4.0, "bit": 10.0, "etiket": "verse", "kume": 1},
+    ]
+    analiz["vurgular"] = [
+        {"t": 0.5, "guc": 0.9, "tur": "perkusif"},
+        {"t": 1.0, "guc": 0.4, "tur": "melodik"},
+        {"t": 2.5, "guc": 0.7, "tur": "perkusif"},
+    ]
+    return analiz
+
+
 def test_gecerli_ornek_gecer():
     assert dogrula(gecerli_ornek()) == []
+
+
+def test_v2_gecerli():
+    assert dogrula(gecerli_v2_ornek()) == []
+
+
+def test_v2_bilinmeyen_vurgu_turu_hata():
+    analiz = gecerli_v2_ornek()
+    analiz["vurgular"][1]["tur"] = "vokal"
+    hatalar = dogrula(analiz)
+    assert any("vurgular" in h and "tur" in h for h in hatalar), hatalar
+
+
+def test_v2_kume_eksik_hata():
+    analiz = gecerli_v2_ornek()
+    del analiz["bolumler"][0]["kume"]
+    hatalar = dogrula(analiz)
+    assert any("kume" in h for h in hatalar), hatalar
 
 
 def test_olcu_basi_vurus_degilse_hata():

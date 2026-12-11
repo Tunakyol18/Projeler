@@ -111,3 +111,40 @@ def test_sentetik_120_bpm(tmp_path):
     assert vurus_isabet >= 0.95, f"vuruş isabeti {vurus_isabet:.3f}"
     assert olcu_isabet >= 0.90, f"ölçü başı isabeti {olcu_isabet:.3f}"
     assert olcu_kesinlik >= 0.90, f"ölçü başı kesinliği {olcu_kesinlik:.3f}"
+
+
+def _ceyrek_izgara(vuruslar) -> np.ndarray:
+    """Ardışık vuruşların ¼ alt bölümleri (vurguların oturması gereken ızgara)."""
+    v = np.asarray(vuruslar, dtype=float)
+    noktalar = []
+    for a, b in zip(v[:-1], v[1:]):
+        noktalar.extend(a + (b - a) * np.arange(4) / 4.0)
+    if len(v):
+        noktalar.append(float(v[-1]))
+    return np.asarray(noktalar, dtype=float)
+
+
+@pytest.mark.yavas
+def test_sentetik_vurgular(tmp_path):
+    """Vurgular gerçek davul vuruşlarına oturmalı ve hepsi ¼ ızgarada olmalı."""
+    yol = str(tmp_path / "sentetik_vurgu.wav")
+    sentetik_uret(yol)
+
+    sonuc = analiz.analiz_et(yol, "beat_this")
+
+    assert sonuc["surum"] == 2
+    assert sema.dogrula(sonuc) == [], sema.dogrula(sonuc)
+
+    vurgular = sonuc["vurgular"]
+    assert vurgular, "sentetik davulda vurgu bulunmalı"
+    assert [v["t"] for v in vurgular] == sorted(v["t"] for v in vurgular), "vurgular artan olmalı"
+
+    beklenen = [ILK_VURUS + k * VURUS for k in range(int((SURE - ILK_VURUS) / VURUS) + 1)]
+    perkusif = [v["t"] for v in vurgular if v["tur"] == "perkusif"]
+    isabet = _isabet_orani(beklenen, perkusif)
+    assert isabet >= 0.90, f"perkusif vurguların %90'ı davulda olmalı (isabet {isabet:.3f})"
+
+    izgara = _ceyrek_izgara(sonuc["vuruslar"])
+    zamanlar = np.asarray([v["t"] for v in vurgular], dtype=float)
+    en_yakin = np.min(np.abs(izgara[:, None] - zamanlar[None, :]), axis=0)
+    assert float(en_yakin.max()) <= 0.0015, f"ızgara dışı vurgu var (en uzak {en_yakin.max():.4f} sn)"

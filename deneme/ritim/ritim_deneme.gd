@@ -1,8 +1,9 @@
 extends Node
 
-# Ritim modu DENEMESİ: seçilen şarkıdan otomatik ok haritası çıkarır ve oyun sahnesini o haritayla
-# oynatır. Asıl oyuna dokunmaz: sahne menüden açılmaz, yalnızca şarkı yolu verilerek çalışır.
-#   godot --path . res://deneme/ritim/ritim_deneme.tscn -- --sarki <yol> [--zorluk kolay|orta|zor]
+# Ritim modu DENEMESİ: şarkının `analiz.json`undan koreografi haritası kurar ve oyun
+# sahnesini o haritayla oynatır. Asıl oyuna dokunmaz: sahne menüden açılmaz.
+#   godot --path . res://deneme/ritim/ritim_deneme.tscn -- --sarki <yol> [--analiz <json>] [--zorluk kolay|orta|zor]
+#   --eski: analiz yerine ilk denemedeki VurusBulucu + RitimHaritasi yolunu kullanır.
 # Yol verilmezse dosya seçici açılır. Bu dosyadaki geliştirici yazıları geçicidir (oyuncuya gitmez).
 
 const ON_BOSLUK := 2.5          # Şarkı başlamadan önceki öndeki boşluk (sn); saat eksi değerden sayar.
@@ -11,6 +12,8 @@ const GECIKME_SINIRI := 0.5     # Gecikme ayarı sınırı (sn).
 const SAYAC_ARALIGI := 0.1      # Sayaç yazısının güncellenme aralığı (sn).
 const YAZI_BOYU_ORANI := 0.026  # Geliştirici yazısı boyu (kısa kenar oranı).
 const TIK_SOGUMA := 0.2         # Tık sesi: bu kadar eski vuruşa tık çalınmaz (sn).
+const ANALIZ_KLASORU := "res://build/ritim"
+const ANALIZ_EKI := "_beat_this_analiz.json"
 
 var oyun: Node
 var akis: RitimAkisi
@@ -32,10 +35,16 @@ var _gonderilen := 0
 var _isiklanan := 0
 var _zorluk := RitimHaritasi.ORTA
 var _dosya_adi := ""
+var _analiz_yolu := ""
+var _eski := false
+var _bolum_no := 0
+var _bolum_sayisi := 0
+var _saldiri_adi := ""
 
 
 func _ready() -> void:
 	_etiket = Label.new()
+	_etiket.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var katman := CanvasLayer.new()
 	katman.layer = 100
 	add_child(katman)
@@ -52,10 +61,16 @@ func _ready() -> void:
 				if i + 1 < argumanlar.size():
 					yol = argumanlar[i + 1]
 					i += 1
+			"--analiz":
+				if i + 1 < argumanlar.size():
+					_analiz_yolu = argumanlar[i + 1]
+					i += 1
 			"--zorluk":
 				if i + 1 < argumanlar.size():
 					_zorluk = _zorluk_coz(argumanlar[i + 1])
 					i += 1
+			"--eski":
+				_eski = true
 		i += 1
 	if yol != "":
 		_baslat(yol)
@@ -98,8 +113,59 @@ func _hata(mesaj: String) -> void:
 	print("[ritim] HATA: ", mesaj)
 
 
-# Şarkıyı işler (çöz → vuruş → tempo → harita) ve oyunu kurar. Her aşamanın süresi yazdırılır.
+# Şarkı adından analiz dosyasını bulur (--analiz verilmişse o).
+func _bul_analiz(yol: String) -> String:
+	if _analiz_yolu != "":
+		return _analiz_yolu if FileAccess.file_exists(_analiz_yolu) else ""
+	var aday := "%s/%s%s" % [ANALIZ_KLASORU, yol.get_file().get_basename(), ANALIZ_EKI]
+	return aday if FileAccess.file_exists(aday) else ""
+
+
+# Şarkıyı işler: analiz varsa koreografi haritası, yoksa tek satır uyarı.
 func _baslat(yol: String) -> void:
+	_dosya_adi = yol.get_file()
+	_etiket.text = "Çözümleniyor… " + _dosya_adi
+	await get_tree().process_frame
+	if _eski:
+		_baslat_eski(yol)
+		return
+	var analiz_dosyasi := _bul_analiz(yol)
+	if analiz_dosyasi == "":
+		_hata("Analiz yok: önce `ritim_dene.bat` ile aç (Python analizi otomatik çalışır)")
+		return
+	_baslat_analiz(yol, analiz_dosyasi)
+
+
+func _baslat_analiz(yol: String, analiz_dosyasi: String) -> void:
+	var t0 := Time.get_ticks_msec()
+	var ses := VurusBulucu.dosya_yukle(yol)
+	if ses == null:
+		_hata("Dosya açılamadı: " + _dosya_adi)
+		return
+	var analiz := RitimAnalizi.yukle(analiz_dosyasi)
+	if analiz == null:
+		_hata("Analiz okunamadı: " + RitimAnalizi.son_hata)
+		return
+	bpm = analiz.bpm
+	harita = RitimKoreografi.olustur(analiz, _zorluk)
+	var t1 := Time.get_ticks_msec()
+	if harita.is_empty():
+		_hata("Harita boş: " + _dosya_adi)
+		return
+	_bolum_sayisi = analiz.bolumler.size()
+	var ok_sayisi := 0
+	for olay in harita:
+		if str(olay["tur"]) == "ok":
+			ok_sayisi += 1
+	print("[ritim] %s | ses %.1f sn | %.0f ms | bölüm %d | vurgu %d | harita %d ok (zorluk %d)" % [
+		_dosya_adi, ses.get_length(), t1 - t0, analiz.bolumler.size(), analiz.vurgular.size(),
+		ok_sayisi, _zorluk])
+	_ses = ses
+	_sarki_kur()
+
+
+# İlk denemedeki yol: VurusBulucu → RitimHaritasi (yalnız --eski).
+func _baslat_eski(yol: String) -> void:
 	_dosya_adi = yol.get_file()
 	_etiket.text = "Çözümleniyor… " + _dosya_adi
 	await get_tree().process_frame
@@ -128,6 +194,7 @@ func _baslat(yol: String) -> void:
 	if harita.is_empty():
 		_hata("Harita boş: " + _dosya_adi)
 		return
+	_bolum_sayisi = 0
 	print("[ritim] %s | ses %.1f sn | çözme %d ms (%d örnek) | vuruş %d ms (%d vuruş) | tempo+harita %d ms (%d ok, BPM %.1f)" % [
 		_dosya_adi, ses.get_length(), t1 - t0, ornekler.size(), t2 - t1, vuruslar.size(),
 		t3 - t2, harita.size(), bpm])
@@ -143,6 +210,8 @@ func _sarki_kur() -> void:
 	oyun.deneme_iskalandi.connect(func(): _isiklanan += 1)
 	oyun.bolumu_baslat("YAGMUR", 0)
 	akis = RitimAkisi.new(harita, _simdiki_saat, func() -> float: return oyun.uretici.varis_suresi)
+	akis.ayna_hakki_geldi.connect(_ayna_hakki)
+	akis.bolum_basladi.connect(_bolum_basladi)
 	oyun.uretici.baslat(akis)
 	oyun.uretici.ok_dogdu.connect(func(_ok): _gonderilen += 1)
 	Ses.pad_sustur(0.1)  # Oyun müziği şarkıyla çakışmasın.
@@ -156,7 +225,21 @@ func _sarki_kur() -> void:
 	_gonderilen = 0
 	_isiklanan = 0
 	_tik_sira = 0
+	_bolum_no = 0
+	_saldiri_adi = ""
 	_yaz()
+
+
+func _ayna_hakki() -> void:
+	if oyun != null:
+		oyun.cifte.hak_ver()
+		print("[ritim] ayna hakkı verildi")
+
+
+func _bolum_basladi(no: int, saldiri: String) -> void:
+	_bolum_no = no
+	_saldiri_adi = saldiri
+	print("[ritim] bölüm %d/%d: %s" % [no + 1, _bolum_sayisi, saldiri])
 
 
 func _simdiki_saat() -> float:
@@ -195,12 +278,18 @@ func _process(delta: float) -> void:
 		_yaz()
 
 
-# Hata ayıklama: şarkı saatiyle harita vuruşlarına tık sesi.
+# Hata ayıklama: şarkı saatiyle ok varışlarına tık sesi.
 func _tik_ilerle() -> void:
 	if not _tikler:
 		return
-	while _tik_sira < harita.size() and float(harita[_tik_sira]["zaman"]) <= _saat:
-		if _saat - float(harita[_tik_sira]["zaman"]) <= TIK_SOGUMA:
+	while _tik_sira < harita.size():
+		var olay: Dictionary = harita[_tik_sira]
+		if str(olay["tur"]) != "ok":
+			_tik_sira += 1
+			continue
+		if float(olay["zaman"]) > _saat:
+			break
+		if _saat - float(olay["zaman"]) <= TIK_SOGUMA:
 			Ses.cal("tik")
 		_tik_sira += 1
 
@@ -210,8 +299,9 @@ func _yaz() -> void:
 		return
 	var toplam := maxi(_gonderilen, 1)
 	var isabet := maxi(_gonderilen - _isiklanan, 0)
-	_etiket.text = "ritim · %s\nok %d · ıska %d · isabet %%%.0f · BPM %.1f · gecikme %+.0f ms · tık %s" % [
-		_dosya_adi, _gonderilen, _isiklanan, 100.0 * float(isabet) / float(toplam), bpm, _gecikme * 1000.0,
+	var bolum := ("bölüm %d/%d · %s" % [_bolum_no + 1, _bolum_sayisi, _saldiri_adi]) if _bolum_sayisi > 0 else "eski harita"
+	_etiket.text = "ritim · %s\n%s · ok %d · ıska %d · isabet %%%.0f · BPM %.1f · gecikme %+.0f ms · tık %s" % [
+		_dosya_adi, bolum, _gonderilen, _isiklanan, 100.0 * float(isabet) / float(toplam), bpm, _gecikme * 1000.0,
 		"açık" if _tikler else "kapalı"]
 
 

@@ -1,4 +1,4 @@
-"""Şarkı dosyası → `analiz.json` (sürüm 1) üretir.
+"""Şarkı dosyası → `analiz.json` (sürüm 2) üretir.
 
 Kullanım:
     python analiz.py <şarkı> --yontem beat_this|allin1 [--cikti <yol>]
@@ -6,6 +6,10 @@ Kullanım:
 Vuruş/ölçü başı Beat This! veya All-In-One'dan; enerji her iki yöntemde de
 librosa RMS ile; `beat_this` yönteminde bölümler öz-benzerlik + agglomerative
 kümeleme ile bulunur (All-In-One kurulamadığında yedek yol).
+
+Sürüm 2 (1b): bölümlere `kume`, şarkıya `vurgular` eklenir. Vurgular HPSS ile
+ayrılan perkusif/harmonik sinyallerden onset strength + peak picking ile
+bulunur ve vuruş ızgarasının ¼ alt bölümlerine oturtulur (§7.2.1).
 """
 
 from __future__ import annotations
@@ -31,6 +35,13 @@ BOLUM_SANIYE = 35.0  # kümeleme için kabaca her 35 sn'de bir bölüm
 ASGARI_BOLUM_VURUS = 8  # bir bölüm en az bu kadar vuruş sürsün (~4 sn)
 KAYMA_TOLERANSI = 0.02  # sn; bundan büyük başlangıç farkı düzeltilir
 ASGARI_VURUS = 4  # bundan az vuruşta bölümleme denenmez
+
+# Vurgular (sürüm 2): HPSS + onset strength + peak picking, sonra ¼ ızgaraya oturtma.
+VURGU_HOP = 512                 # onset strength çerçeve adımı (örnek)
+VURGU_KOMSULUK = 0.05           # sn; bir tepenin komşuluğu (peak_pick penceresi)
+VURGU_OTURTMA = 0.04            # sn; ızgara noktasına bu kadar yakınsa oturtulur
+VURGU_ESIK_ORANI = 0.3          # uyarlamalı eşik: onset zarfının medyanının bu katı
+VURGU_YUZDELIK = 95.0           # tür içinde güç ölçekleme yüzdelik dilimi
 
 
 # --------------------------------------------------------------------------- #
@@ -140,6 +151,87 @@ def bpm_hesapla(vuruslar: np.ndarray) -> float:
     medyan = float(np.median(araliklar))
     duzgun = araliklar[np.abs(araliklar - medyan) <= 0.25 * medyan]
     return float(round(60.0 / float(np.mean(duzgun)), 2))
+
+
+def _ceyrek_izgara(vuruslar: np.ndarray) -> np.ndarray:
+    """Ardışık iki vuruşun arasını 4'e bölen ızgara noktaları (vurgular buraya oturur)."""
+    v = np.asarray(vuruslar, dtype=float)
+    if not len(v):
+        return np.asarray([], dtype=float)
+    parcalar = [v[:-1, None] + (v[1:] - v[:-1])[:, None] * np.arange(4) / 4.0]
+    return np.unique(np.concatenate([parcalar[0].ravel(), v[-1:]]))
+
+
+def _izgaraya_oturt(zamanlar: np.ndarray, izgara: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Her zamanı en yakın ızgara noktasına çeker; 40 ms'den uzak olanları atar.
+
+    Döner: (oturan zamanlar, hangi girişlerin kaldığı maskesi).
+    """
+    if not len(zamanlar) or not len(izgara):
+        return np.asarray([], dtype=float), np.zeros(len(zamanlar), dtype=bool)
+    sag = np.clip(np.searchsorted(izgara, zamanlar), 0, len(izgara) - 1)
+    sol = np.clip(sag - 1, 0, len(izgara) - 1)
+    mesafe_sag = np.abs(izgara[sag] - zamanlar)
+    mesafe_sol = np.abs(izgara[sol] - zamanlar)
+    en_yakin = np.where(mesafe_sol < mesafe_sag, sol, sag)
+    mesafe = np.minimum(mesafe_sol, mesafe_sag)
+    kalsin = mesafe <= VURGU_OTURTMA + 1e-9
+    return izgara[en_yakin[kalsin]], kalsin
+
+
+def vurgulari_bul(y: np.ndarray, sr: int, vuruslar: np.ndarray) -> list[dict]:
+    """Perkusif ve melodik vurguları bulur, ¼ ızgaraya oturtur (`tur`, `t`, `guc`).
+
+    Aynı noktada aynı türden birden çok tepe varsa güçlüsü kalır; `guc` her tür
+    içinde 95. yüzdelikle 0..1'e ölçeklenir.
+    """
+    import librosa
+
+    izgara = _ceyrek_izgara(vuruslar)
+    if not len(izgara):
+        return []
+    harmonik, perkusif = librosa.effects.hpss(np.asarray(y, dtype=np.float32))
+    sonuc: dict[tuple[float, str], float] = {}
+    komsuluk = max(1, int(round(VURGU_KOMSULUK * sr / VURGU_HOP)))
+    for tur, sinyal in (("perkusif", perkusif), ("melodik", harmonik)):
+        zarf = librosa.onset.onset_strength(y=sinyal, sr=sr, hop_length=VURGU_HOP)
+        if not len(zarf):
+            continue
+        esik = VURGU_ESIK_ORANI * float(np.percentile(zarf, 50))
+        tepeler = librosa.util.peak_pick(
+            zarf,
+            pre_max=komsuluk,
+            post_max=komsuluk,
+            pre_avg=komsuluk,
+            post_avg=komsuluk,
+            delta=esik,
+            wait=komsuluk,
+        )
+        if not len(tepeler):
+            continue
+        zamanlar = librosa.frames_to_time(tepeler, sr=sr, hop_length=VURGU_HOP)
+        oturan, kalsin = _izgaraya_oturt(np.asarray(zamanlar, dtype=float), izgara)
+        gucler = np.asarray(zarf, dtype=float)[tepeler][kalsin]
+        for t, g in zip(oturan, gucler):
+            anahtar = (round(float(t), 6), tur)
+            sonuc[anahtar] = max(sonuc.get(anahtar, 0.0), float(g))
+    if not sonuc:
+        return []
+    vurgular = [
+        {"t": t, "guc": g, "tur": tur}
+        for (t, tur), g in sonuc.items()
+    ]
+    # her türün gücünü kendi 95. yüzdelik dilimine göre 0..1'e ölçekle
+    for tur in ("perkusif", "melodik"):
+        gucler = np.asarray([v["guc"] for v in vurgular if v["tur"] == tur], dtype=float)
+        if not len(gucler):
+            continue
+        ust = float(np.percentile(gucler, VURGU_YUZDELIK))
+        for vurgu in vurgular:
+            if vurgu["tur"] == tur:
+                vurgu["guc"] = 0.0 if ust <= 0.0 else min(1.0, vurgu["guc"] / ust)
+    vurgular.sort(key=lambda v: (v["t"], v["tur"]))
+    return vurgular
 
 
 # --------------------------------------------------------------------------- #
@@ -272,9 +364,13 @@ def bolumleri_bul_ozbenzerlik(
 
     # --- etiketler ---
     for bolum in bolumler:
-        indeks = int(np.searchsorted(vuruslar, bolum["bas"] - 1e-6))
-        indeks = max(0, min(indeks, len(vuruslar) - 1))
-        bolum["_kume"] = int(kumeler[indeks])
+        # Birleştirilmiş bölüm birden çok ham kümeyi kapsayabilir: çoğunluk kümesini al.
+        bas_i = int(np.searchsorted(vuruslar, bolum["bas"] - 1e-6))
+        bit_i = int(np.searchsorted(vuruslar, bolum["bit"] - 1e-6))
+        bas_i = max(0, min(bas_i, len(vuruslar) - 1))
+        dilim = kumeler[bas_i:max(bit_i, bas_i + 1)]
+        degerler, sayilar = np.unique(dilim, return_counts=True)
+        bolum["_kume"] = int(degerler[int(np.argmax(sayilar))])
         bolum["_enerji"] = _bolum_enerjisi(bolum, enerji, sure)
 
     bolumler[0]["etiket"] = "intro"
@@ -298,6 +394,14 @@ def bolumleri_bul_ozbenzerlik(
         if bolum["_kume"] == nakarat_kume:
             bolum["etiket"] = "chorus"
 
+    # kümeleri ilk görünme sırasına göre 0'dan ardışık numarala
+    esleme: dict[int, int] = {}
+    for bolum in bolumler:
+        eski = bolum["_kume"]
+        if eski not in esleme:
+            esleme[eski] = len(esleme)
+        bolum["kume"] = esleme[eski]
+
     for bolum in bolumler:
         bolum.pop("_kume", None)
         bolum.pop("_enerji", None)
@@ -313,13 +417,18 @@ def allin1_bolumleri(bolumler: list[dict], sure: float) -> list[dict]:
             etiket = "inst"
         temiz.append({"bas": float(bolum["bas"]), "bit": float(bolum["bit"]), "etiket": etiket})
     if not temiz:
-        return [{"bas": 0.0, "bit": float(sure), "etiket": "verse"}]
+        return [{"bas": 0.0, "bit": float(sure), "etiket": "verse", "kume": 0}]
     temiz[0]["bas"] = 0.0
     temiz[-1]["bit"] = float(sure)
     for onceki, sonraki in zip(temiz, temiz[1:]):
         orta = (onceki["bit"] + sonraki["bas"]) / 2.0
         onceki["bit"] = orta
         sonraki["bas"] = orta
+    # aynı etiket = aynı küme (ilk görünme sırasına göre 0'dan numaralanır)
+    etiket_kume: dict[str, int] = {}
+    for bolum in temiz:
+        etiket_kume.setdefault(bolum["etiket"], len(etiket_kume))
+        bolum["kume"] = etiket_kume[bolum["etiket"]]
     return temiz
 
 
@@ -377,18 +486,35 @@ def analiz_et(sarki: str, yontem: str) -> dict:
         kaynak_bolum = f"allin1 {surum}"
     t_bolum = time.time() - t2
 
+    t3 = time.time()
+    vurgular = vurgulari_bul(y_lib, sr_lib, vuruslar)
+    t_vurgu = time.time() - t3
+
     analiz = {
-        "surum": 1,
+        "surum": 2,
         "sure": round(sure, 3),
         "bpm": bpm_hesapla(vuruslar) or round(float(ek.get("allin1_bpm", 0.0)), 2),
         "vuruslar": [round(float(t), 3) for t in vuruslar],
         "olcu_baslari": [round(float(t), 3) for t in olcu_baslari],
+        "vurgular": [
+            {"t": round(float(v["t"]), 3), "guc": round(float(v["guc"]), 4), "tur": v["tur"]}
+            for v in vurgular
+        ],
         "bolumler": [
-            {"bas": round(float(b["bas"]), 3), "bit": round(float(b["bit"]), 3), "etiket": b["etiket"]}
+            {
+                "bas": round(float(b["bas"]), 3),
+                "bit": round(float(b["bit"]), 3),
+                "etiket": b["etiket"],
+                "kume": int(b["kume"]),
+            }
             for b in bolumler
         ],
         "enerji": enerji,
-        "kaynak": {"vurus": kaynak_vurus, "bolum": kaynak_bolum},
+        "kaynak": {
+            "vurus": kaynak_vurus,
+            "bolum": kaynak_bolum,
+            "vurgu": f"librosa hpss + onset_strength + peak_pick ({len(vurgular)} vurgu)",
+        },
     }
     # yuvarlamadan sonra alt küme/bitişiklik bozulmasın diye ölçü başlarını yeniden yasla
     analiz["olcu_baslari"] = [
@@ -403,6 +529,7 @@ def analiz_et(sarki: str, yontem: str) -> dict:
         "enerji_sn": round(t_enerji, 2),
         "vurus_sn": round(t_vurus, 2),
         "bolum_sn": round(t_bolum, 2),
+        "vurgu_sn": round(t_vurgu, 2),
         "kayma_sn": round(kayma, 4),
         "yontem": yontem,
         "bolum_kaynagi": bolum_kaynagi,
@@ -411,7 +538,7 @@ def analiz_et(sarki: str, yontem: str) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ayristirici = argparse.ArgumentParser(description="Şarkı → analiz.json (sürüm 1)")
+    ayristirici = argparse.ArgumentParser(description="Şarkı → analiz.json (sürüm 2)")
     ayristirici.add_argument("sarki", help="şarkı dosyası (mp3/ogg/wav)")
     ayristirici.add_argument("--yontem", choices=["beat_this", "allin1"], default="beat_this")
     ayristirici.add_argument("--cikti", help="çıktı yolu (varsayılan: build/ritim/<ad>_<yöntem>_analiz.json)")
@@ -443,9 +570,10 @@ def main(argv: list[str] | None = None) -> int:
     print(f"BPM       : {analiz['bpm']:.1f}")
     print(f"Vuruş     : {len(analiz['vuruslar'])}")
     print(f"Ölçü başı : {len(analiz['olcu_baslari'])}")
+    print(f"Vurgu     : {len(analiz['vurgular'])}")
     print(f"Bölüm     : {len(analiz['bolumler'])}")
     print(
-        "Süreler   : enerji {enerji_sn} sn, vuruş {vurus_sn} sn, bölüm {bolum_sn} sn".format(**olcum)
+        "Süreler   : enerji {enerji_sn} sn, vuruş {vurus_sn} sn, bölüm {bolum_sn} sn, vurgu {vurgu_sn} sn".format(**olcum)
     )
     if olcum["kayma_sn"]:
         print(f"Zaman kayması düzeltildi: {olcum['kayma_sn']:+.3f} sn")

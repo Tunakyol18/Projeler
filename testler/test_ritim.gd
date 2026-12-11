@@ -378,7 +378,15 @@ func test_harita_sik_bas_dusmez() -> void:
 	dogrula(oran >= 0.9, "sık bas vuruşlarının %%90'ı haritada olmalı (%.2f)" % oran)
 
 
-# --- Görev 3: ritim akışı (ses saatine bağlı ok olayları) ---
+# --- Görev 3: ritim akışı (koreografi olaylarını ses saatine bağlar) ---
+
+func _ok_olayi(zaman: float, yon: int, varis: float = 1.0) -> Dictionary:
+	return {
+		"tur": "ok", "zaman": zaman, "varis": varis, "yon": yon, "yol": OkYolu.DUZ,
+		"sapma": 0.0, "isirik": false, "cift": -1, "yalanci": false, "aldatmaca": false,
+		"pingpong_ses": "", "bolum": 0, "saldiri": "YAGMUR",
+	}
+
 
 # Akışı varış anına kadar çalıştırır; döner: [gönderim saati, sure].
 func _olayi_bekle(akis: Object, saat: SahteSaat, bitis: float, adim: float) -> Array:
@@ -390,14 +398,14 @@ func _olayi_bekle(akis: Object, saat: SahteSaat, bitis: float, adim: float) -> A
 	return [-1.0, 0.0]
 
 
-func test_akis_varis_vurusa_denk() -> void:
+func test_akis_ok_varis_vurusa_denk() -> void:
 	var ra := _ra()
 	if ra == null:
 		return
 	var saat := SahteSaat.new()
 	var varis := 1.0
-	var harita: Array[Dictionary] = [{"zaman": 3.0, "yon": Yon.SAG}]
-	var akis = ra.new(harita, saat.oku, func() -> float: return varis)
+	var olaylar: Array[Dictionary] = [_ok_olayi(3.0, Yon.SAG, varis)]
+	var akis = ra.new(olaylar, saat.oku, func() -> float: return varis)
 	var o := _olayi_bekle(akis, saat, 3.0, 1.0 / 60.0)
 	dogrula(o[0] >= 0.0, "olay gelmeli")
 	if o[0] < 0.0:
@@ -411,16 +419,16 @@ func test_akis_gec_kare_varis_kaymaz() -> void:
 	if ra == null:
 		return
 	var saat := SahteSaat.new()
-	var harita: Array[Dictionary] = [{"zaman": 3.0, "yon": Yon.SAG}]
-	var akis = ra.new(harita, saat.oku, func() -> float: return 1.0)
+	var olaylar: Array[Dictionary] = [_ok_olayi(3.0, Yon.SAG, 1.0)]
+	var akis = ra.new(olaylar, saat.oku, func() -> float: return 1.0)
 	saat.an = 1.65
 	dogrula(akis.ilerle(0.1, saat.an).is_empty(), "1,65'te henüz olay olmamalı")
 	saat.an = 1.75  # Geç kare: tek adımda sıçradı.
-	var olaylar: Array = akis.ilerle(0.1, saat.an)
-	dogrula(olaylar.size() == 1, "geç karede de olay gelmeli (%d)" % olaylar.size())
-	if olaylar.is_empty():
+	var gelen: Array = akis.ilerle(0.1, saat.an)
+	dogrula(gelen.size() == 1, "geç karede de olay gelmeli (%d)" % gelen.size())
+	if gelen.is_empty():
 		return
-	var varis_ani: float = saat.an + 0.3 + 1.0 * float(olaylar[0]["sure"])
+	var varis_ani: float = saat.an + 0.3 + 1.0 * float(gelen[0]["sure"])
 	dogrula(absf(varis_ani - 3.0) <= 0.001, "geç karede varış kaymamalı (%.4f)" % varis_ani)
 
 
@@ -429,17 +437,17 @@ func test_akis_ayni_karede_iki_ok() -> void:
 	if ra == null:
 		return
 	var saat := SahteSaat.new()
-	var harita: Array[Dictionary] = [
-		{"zaman": 3.0, "yon": Yon.SAG},
-		{"zaman": 3.05, "yon": Yon.YUKARI},
+	var olaylar: Array[Dictionary] = [
+		_ok_olayi(3.0, Yon.SAG),
+		_ok_olayi(3.05, Yon.YUKARI),
 	]
-	var akis = ra.new(harita, saat.oku, func() -> float: return 1.0)
+	var akis = ra.new(olaylar, saat.oku, func() -> float: return 1.0)
 	saat.an = 1.80
-	var olaylar: Array = akis.ilerle(1.0 / 60.0, saat.an)
-	dogrula(olaylar.size() == 2, "aynı karede iki olay gelmeli (%d)" % olaylar.size())
-	if olaylar.size() != 2:
+	var gelen: Array = akis.ilerle(1.0 / 60.0, saat.an)
+	dogrula(gelen.size() == 2, "aynı karede iki olay gelmeli (%d)" % gelen.size())
+	if gelen.size() != 2:
 		return
-	for o in olaylar:
+	for o in gelen:
 		var varis_ani: float = saat.an + 0.3 + 1.0 * float(o["sure"])
 		var beklenen := 3.0 if int(o["yon"]) == Yon.SAG else 3.05
 		dogrula(absf(varis_ani - beklenen) <= 0.001, "her ok kendi vuruşunda varmalı (%.4f ~ %.2f)" % [varis_ani, beklenen])
@@ -450,14 +458,75 @@ func test_akis_bitti() -> void:
 	if ra == null:
 		return
 	var saat := SahteSaat.new()
-	var harita: Array[Dictionary] = [{"zaman": 1.0, "yon": Yon.SOL}]
-	var akis = ra.new(harita, saat.oku, func() -> float: return 1.0)
+	var olaylar: Array[Dictionary] = [_ok_olayi(1.0, Yon.SOL)]
+	var akis = ra.new(olaylar, saat.oku, func() -> float: return 1.0)
 	dogrula(not akis.bitti(), "başta bitmiş olmamalı")
 	saat.an = 0.5
-	var olaylar: Array = akis.ilerle(1.0 / 60.0, saat.an)
-	dogrula(olaylar.size() == 1, "olay gelmeli (%d)" % olaylar.size())
+	var gelen: Array = akis.ilerle(1.0 / 60.0, saat.an)
+	dogrula(gelen.size() == 1, "olay gelmeli (%d)" % gelen.size())
 	dogrula(akis.bitti(), "son olaydan sonra bitti() true olmalı")
 	saat.an = 2.0
 	dogrula(akis.ilerle(1.0 / 60.0, saat.an).is_empty(), "bittikten sonra olay gelmemeli")
+
+
+func test_akis_duyuru_zamaninda() -> void:
+	var ra := _ra()
+	if ra == null:
+		return
+	var saat := SahteSaat.new()
+	var olaylar: Array[Dictionary] = [
+		{"tur": "duyuru", "zaman": 2.0, "yon": Yon.SOL, "a": true, "bolum": 0},
+	]
+	var akis = ra.new(olaylar, saat.oku, func() -> float: return 1.0)
+	saat.an = 1.9
+	dogrula(akis.ilerle(1.0 / 60.0, saat.an).is_empty(), "2,0'den önce ışık yanmamalı")
+	saat.an = 2.0
+	var gelen: Array = akis.ilerle(1.0 / 60.0, saat.an)
+	dogrula(gelen.size() == 1, "duyuru olayı gelmeli (%d)" % gelen.size())
+	if gelen.is_empty():
+		return
+	dogrula(str(gelen[0]["tur"]) == "duyuru", "olay türü duyuru olmalı")
+	dogrula(int(gelen[0]["yon"]) == Yon.SOL, "ışık yönü aynı olmalı")
+	dogrula(bool(gelen[0]["a"]), "A tarafı bilgisi korunmalı")
+
+
+func test_akis_ayna_sinyali() -> void:
+	var ra := _ra()
+	if ra == null:
+		return
+	var saat := SahteSaat.new()
+	var olaylar: Array[Dictionary] = [{"tur": "ayna_hakki", "zaman": 1.5, "bolum": 0}]
+	var akis = ra.new(olaylar, saat.oku, func() -> float: return 1.0)
+	var kutu := [0]
+	akis.ayna_hakki_geldi.connect(func() -> void: kutu[0] += 1)
+	saat.an = 1.4
+	akis.ilerle(1.0 / 60.0, saat.an)
+	dogrula(kutu[0] == 0, "1,5'ten önce ayna hakkı gelmemeli")
+	saat.an = 1.5
+	akis.ilerle(1.0 / 60.0, saat.an)
+	dogrula(kutu[0] == 1, "ayna hakkı sinyali gelmeli (%d)" % kutu[0])
+
+
+func test_akis_bolum_sinyali() -> void:
+	var ra := _ra()
+	if ra == null:
+		return
+	var saat := SahteSaat.new()
+	var olaylar: Array[Dictionary] = [
+		{"tur": "bolum", "zaman": 0.5, "bolum": 2, "saldiri": "KISKAC"},
+	]
+	var akis = ra.new(olaylar, saat.oku, func() -> float: return 1.0)
+	var kutu := []
+	akis.bolum_basladi.connect(func(no: int, saldiri: String) -> void: kutu.append([no, saldiri]))
+	saat.an = 0.4
+	akis.ilerle(1.0 / 60.0, saat.an)
+	dogrula(kutu.is_empty(), "0,5'ten önce bölüm sinyali gelmemeli")
+	saat.an = 0.5
+	akis.ilerle(1.0 / 60.0, saat.an)
+	dogrula(kutu.size() == 1, "bölüm sinyali gelmeli (%d)" % kutu.size())
+	if kutu.is_empty():
+		return
+	dogrula(int(kutu[0][0]) == 2, "bölüm numarası aynı olmalı")
+	dogrula(str(kutu[0][1]) == "KISKAC", "saldırı adı aynı olmalı")
 
 

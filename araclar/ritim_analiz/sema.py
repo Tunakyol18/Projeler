@@ -1,6 +1,10 @@
-"""`analiz.json` (sürüm 1) şeması: doğrulama ve yazma.
+"""`analiz.json` (sürüm 1 ve 2) şeması: doğrulama ve yazma.
 
-Tasarım: docs/superpowers/specs/2026-12-11-ritim-modu-design.md §7.1.
+Sürüm 2 (1b): bölümlerde `kume` (müzikal olarak aynı bölümler aynı numara) ve
+şarkıda `vurgular` (ızgaraya oturtulmuş perkusif/melodik tepeler). Sürüm 1 hâlâ
+geçerlidir (eski dosyalar okunabilsin).
+
+Tasarım: docs/superpowers/specs/2026-12-11-ritim-modu-design.md §7.1, §7.2.1.
 """
 
 import json
@@ -16,6 +20,8 @@ TOLERANS = 0.001
 SON_TOLERANS = 0.5
 # Enerji uzunluğu `sure / adim`dan bu kadar sapabilir (örnek sayısı).
 ENERJI_TOLERANS = 2
+# Vurgu türleri (sürüm 2).
+VURGU_TURLERI = {"perkusif", "melodik"}
 
 
 def _sayi(deger) -> bool:
@@ -29,8 +35,9 @@ def dogrula(analiz: dict) -> list[str]:
     if not isinstance(analiz, dict):
         return ["analiz bir sözlük değil"]
 
-    if analiz.get("surum") != 1:
-        hatalar.append(f"surum 1 olmalı, {analiz.get('surum')!r} bulundu")
+    surum = analiz.get("surum")
+    if surum not in (1, 2):
+        hatalar.append(f"surum 1 veya 2 olmalı, {analiz.get('surum')!r} bulundu")
 
     sure = analiz.get("sure")
     if not _sayi(sure) or sure <= 0:
@@ -92,6 +99,12 @@ def dogrula(analiz: dict) -> list[str]:
                 hatalar.append(f"bolumler[{i}] bit ({bit}) > bas ({bas}) olmalı")
             if etiket not in ETIKETLER:
                 hatalar.append(f"bolumler[{i}] etiket {etiket!r} bilinmiyor (ETIKETLER içinde değil)")
+            if surum == 2:
+                kume = bolum.get("kume")
+                if not isinstance(kume, int) or isinstance(kume, bool) or kume < 0:
+                    hatalar.append(
+                        f"bolumler[{i}] kume 0 veya daha büyük tamsayı olmalı, {kume!r} bulundu"
+                    )
             if i == 0:
                 if vuruslar and _sayi(vuruslar[0]) and bas > vuruslar[0] + TOLERANS:
                     hatalar.append(f"ilk bölüm ilk vuruştan sonra başlıyor ({bas} > {vuruslar[0]})")
@@ -126,6 +139,33 @@ def dogrula(analiz: dict) -> list[str]:
                     hatalar.append(
                         f"enerji.degerler uzunluğu {len(degerler)}, beklenen ≈ {beklenen:.0f} "
                         f"(sure/adim, ±{ENERJI_TOLERANS})"
+                    )
+
+    # --- vurgular (sürüm 2) ---
+    if surum == 2:
+        vurgular = analiz.get("vurgular")
+        if not isinstance(vurgular, list):
+            hatalar.append("vurgular bir liste olmalı (sürüm 2)")
+        else:
+            onceki_t = None
+            for i, vurgu in enumerate(vurgular):
+                if not isinstance(vurgu, dict):
+                    hatalar.append(f"vurgular[{i}] sözlük değil")
+                    continue
+                t, guc, tur = vurgu.get("t"), vurgu.get("guc"), vurgu.get("tur")
+                if not _sayi(t):
+                    hatalar.append(f"vurgular[{i}] t sayı olmalı, {t!r} bulundu")
+                else:
+                    if t < 0 or t > sure + TOLERANS:
+                        hatalar.append(f"vurgular[{i}] t = {t} aralık dışında (0..{sure})")
+                    if onceki_t is not None and t < onceki_t:
+                        hatalar.append(f"vurgular zamana göre artan değil: vurgular[{i}] = {t} < {onceki_t}")
+                    onceki_t = t
+                if not _sayi(guc) or not 0.0 <= guc <= 1.0:
+                    hatalar.append(f"vurgular[{i}] guc 0..1 aralığında olmalı, {guc!r} bulundu")
+                if tur not in VURGU_TURLERI:
+                    hatalar.append(
+                        f"vurgular[{i}] tur {tur!r} bilinmiyor (perkusif|melodik olmalı)"
                     )
 
     return hatalar
