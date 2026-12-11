@@ -89,6 +89,8 @@ basit ölçümler (ör. enerji eğrisi = ses yüksekliği) klasik yöntemle yap�
   "enerji": { "adim": 0.1, "degerler": [0.12, 0.15, ...] },
   "kaynak": { "vurus": "<model adı + sürüm>", "bolum": "<model adı + sürüm>" }
 }
+// sürüm 2 (1b): "surum": 2, bölümlere "kume": int, ve
+// "vurgular": [ { "t": 12.345, "guc": 0.8, "tur": "perkusif" }, ... ]  (bkz. §7.2.1)
 ```
 - Zamanlar saniye, şarkının başından. `olcu_baslari` ⊂ `vuruslar`.
 - `etiket` kümesi: `intro, verse, chorus, bridge, inst, solo, break, outro, start, end`
@@ -107,6 +109,21 @@ basit ölçümler (ör. enerji eğrisi = ses yüksekliği) klasik yöntemle yap�
 - **Ok zamanları** vuruş ızgarasına (vuruş, yarım vuruş; zorda çeyrek) oturur; yoğunluk = enerji × zorluk.
 - **Adillik:** mevcut kurallar geçerli (`Zorluk.ASGARI_BOSLUK` 0,25 sn; ters yön için daha uzun boşluk).
 - Ses saati ve kare gecikmesi telafisi ilk denemedeki `RitimAkisi` gibi (oklar müziğin gerçek konumuna bağlı).
+
+### 7.2.1 Ritim desenleri — kullanıcı kararı (2026-12-11, 1a sonrası)
+Saldırılar ritim modunda **rastgele oklarla kullanılmaz** (kullanıcı: "şu an olduğu gibi tamamen rastgele oklarla
+kullanamayız"). Saldırı adı ve karakteri kalır (Kıskaç = zıt yönden çift ok, Ping-Pong = ışıklar sırayı gösterir…),
+ama okların zamanı ve yönü müzikten gelir. Üçü birlikte:
+1. **Tekrar eden yerler aynı desen:** müzikal olarak aynı bölümler (aynı küme) birebir aynı ok dizisini alır;
+   ikinci nakaratta oyuncu deseni tanır. Aynı şarkı her zaman aynı haritayı verir (rastgelelik yok / sabit tohum).
+2. **Oklar müzikteki gerçek seslere denk gelir:** yalnızca düz vuruş ızgarasına değil, davulun/vokalin vurduğu
+   anlara (analize "vurgular" eklenir, §7.1 sürüm 2). Vurgular ızgaranın alt bölümlerine (½, ¼ vuruş) oturtulur.
+3. **Yönler müziğin cümlesine uyar:** müzik 2 ölçülük (4/4'te 8 vuruş) cümlelere bölünür; bir cümle boyunca yön
+   mantıklı bir desen izler, yeni cümlede desen değişir. Güçlü anlar (ölçü başı + güçlü vurgu) büyük hareketle
+   karşılanır (ters yön, Kıskaç çifti).
+
+**Analiz sürüm 2 eki:** `vurgular: [{ "t": float, "guc": 0..1, "tur": "perkusif"|"melodik" }]` (ızgaraya oturtulmuş)
+ve her bölümde `kume: int` (müzikal olarak aynı bölümler aynı küme numarasını taşır).
 
 ### 7.3 Oyunlaşma — kararlar
 - **Can:** ıskalama canı azaltır, sıfırda şarkı biter. Her isabet biraz can verir; art arda isabetlerde (kombo)
