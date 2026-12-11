@@ -12,7 +12,7 @@ const OK_SKINLERI: Array[String] = [
 	"kalp", "su", "sonik", "glitch", "karadelik", "gunes", "diken",
 	"alev", "kristal", "reaktor", "nova", "hilal",
 ]
-const EN_YUKSEK_KADEME := 4  # BolumAkisi.KADEMELER sayısı.
+const EN_YUKSEK_KADEME := 4  # Eski hız kademesi kaydı (yalnızca bölüm kilidi için okunur).
 # Eski kayıttaki tema adı (başka bir oyuna ait karakter adı taşıdığı için yeniden adlandırıldı).
 # Kaynakta düz yazılmaz; yalnızca eski dosyaları yeni ada taşımak için kullanılır.
 const ESKI_TEMA_ADI: String = "und" + "yne"
@@ -35,6 +35,8 @@ var parlama := true      # Işıma efekti açık/kapalı (PLAN.md §17.4).
 var tema: String = "neon"  # Seçili renk teması; geçerli adlar Tema.SIRA'da.
 # Saldırı adı → ana oyunda ya da bölümde görülen en yüksek hız kademesi (1–4) (PLAN.md §20).
 var gorulen := {}
+# Saldırı adı → { "seviye": int (0–8; 9 = boss'a ulaştı), "boss": bool } (PLAN.md §40).
+var bolum_ilerleme := {}
 # Öğreticisi tamamlanan saldırı adları (ve "AYNA"); Bölümler kilitlerinden ayrıdır (PLAN.md §23).
 var ogretilen: Array[String] = []
 
@@ -194,6 +196,7 @@ func yukle() -> void:
 	parlama = true
 	tema = "neon"
 	gorulen = {}
+	bolum_ilerleme = {}
 	ogretilen = []
 	var dosya := ConfigFile.new()
 	if dosya.load(dosya_yolu) != OK:
@@ -248,6 +251,20 @@ func yukle() -> void:
 			var kademe = okunan_gorulen[ad]
 			if typeof(ad) == TYPE_STRING and typeof(kademe) == TYPE_INT and kademe >= 1:
 				gorulen[ad] = mini(kademe, EN_YUKSEK_KADEME)
+	var okunan_ilerleme = dosya.get_value("bolumler", "ilerleme", {})
+	if typeof(okunan_ilerleme) == TYPE_DICTIONARY:
+		for ad in okunan_ilerleme:
+			var kayit = okunan_ilerleme[ad]
+			if typeof(ad) != TYPE_STRING or typeof(kayit) != TYPE_DICTIONARY:
+				continue
+			var seviye = kayit.get("seviye", 0)
+			if typeof(seviye) != TYPE_INT or int(seviye) < 0:
+				continue
+			var boss = kayit.get("boss", false)
+			bolum_ilerleme[ad] = {
+				"seviye": int(seviye),
+				"boss": typeof(boss) == TYPE_BOOL and boss,
+			}
 	var okunan_ogretilen = dosya.get_value("ogretici", "gorulen", [])
 	if typeof(okunan_ogretilen) == TYPE_ARRAY:
 		for oge in okunan_ogretilen:
@@ -273,6 +290,7 @@ func kaydet() -> void:
 	dosya.set_value("ayarlar", "parlama", parlama)
 	dosya.set_value("ayarlar", "tema", tema)
 	dosya.set_value("bolumler", "gorulen", gorulen)
+	dosya.set_value("bolumler", "ilerleme", bolum_ilerleme)
 	dosya.set_value("ogretici", "gorulen", ogretilen)
 	dosya.save(dosya_yolu)
 
@@ -300,9 +318,45 @@ func saldiri_acik(ad: String) -> bool:
 	return gorulen.get(ad, 0) >= 1
 
 
-# kademe 1–4.
-func kademe_acik(ad: String, kademe: int) -> bool:
-	return kademe >= 1 and gorulen.get(ad, 0) >= kademe
+# Bölümde ulaşılan en yüksek seviye (0 tabanlı; boss'a ulaştıysa seviye sayısı). Kayıt yoksa 0.
+func bolum_seviyesi(ad: String) -> int:
+	var kayit = bolum_ilerleme.get(ad, {})
+	if typeof(kayit) != TYPE_DICTIONARY:
+		return 0
+	return int(kayit.get("seviye", 0))
+
+
+# Seviye yükseldiyse yazar ve kaydeder; düşük/eşit seviyede false döner.
+func bolum_seviye_ulasti(ad: String, seviye: int) -> bool:
+	if seviye <= bolum_seviyesi(ad):
+		return false
+	var kayit: Dictionary = bolum_ilerleme.get(ad, {})
+	kayit["seviye"] = seviye
+	if not kayit.has("boss"):
+		kayit["boss"] = false
+	bolum_ilerleme[ad] = kayit
+	kaydet()
+	return true
+
+
+func boss_yenildi_mi(ad: String) -> bool:
+	var kayit = bolum_ilerleme.get(ad, {})
+	if typeof(kayit) != TYPE_DICTIONARY:
+		return false
+	return bool(kayit.get("boss", false))
+
+
+# Boss ilk kez yenildiyse kaydeder ve true döner (ödül yalnızca bir kez verilir).
+func boss_yenildi_kaydet(ad: String) -> bool:
+	if boss_yenildi_mi(ad):
+		return false
+	var kayit: Dictionary = bolum_ilerleme.get(ad, {})
+	kayit["boss"] = true
+	if not kayit.has("seviye"):
+		kayit["seviye"] = 0
+	bolum_ilerleme[ad] = kayit
+	kaydet()
+	return true
 
 
 # Saldırı öğreticisi tamamlandı ya da ayna öğreticisi gösterildi (PLAN.md §23).

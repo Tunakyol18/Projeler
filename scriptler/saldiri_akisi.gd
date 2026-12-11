@@ -32,6 +32,10 @@ var aktif_ad := ""
 var ogretici_bekle: Callable  # func(ad: String) -> bool; true ise alan boşalana dek kartı tutar.
 var mavi_ok_acik: bool = false  # Yalnızca ana sonsuz modda true; demo/bölüm/testlerde kapalı.
 var mavi_ogretici_bekle: Callable  # func() -> bool; true ise ilk mavi oktan önce hologram öğretici açılır.
+# Bölüm kancaları: boş değilse serbest bölüm sonunda Saldiri.sec yerine bu tanım kurulur.
+var zorunlu_tanim: Dictionary = {}
+# >= 0 ise saldırı bitince serbest süre serbest_suresi(t) yerine buna eşitlenir.
+var serbest_sabit: float = -1.0
 
 var _rng: RandomNumberGenerator
 var _bekleyen_tanim := {}     # Serbest bölüm sonunda bir kez seçilen, alanı bekleyen saldırı.
@@ -42,6 +46,9 @@ var _adimlar: Array = []
 var _adim_no := 0
 var _a_tarafi := 0
 var _duyurulu := false
+var _duyuru_araligi := DUYURU_ARALIGI  # Saldırı tanımından; yoksa bugünkü 0,4 sn.
+var _duyuru_serbest := false          # Duyuru sürerken normal tekli oklar da gelsin mi.
+var _duyuru_tekli_sayac := 0.0        # Duyuru sürerken tekli okların kendi sayacı.
 var _duyuru_no := 0
 var _saat := 0.0           # Akışın kendi saati (yalnızca ilerle() ile akar)
 var _varislar: Array = []  # Yoldaki okların kalbe varışları: { "an": float, "yon": int }
@@ -115,6 +122,14 @@ func bekle(delta: float) -> void:
 	_saat += delta
 
 
+# Serbest bölümü verilen süreyle baştan başlatır (bölüm motoru seviye başında çağırır).
+func serbest_baslat(sure: float) -> void:
+	asama = Asama.SERBEST
+	_serbest_kalan = sure
+	_tekli_sayac = ILK_TEKLI_GECIKME
+	_bekleyen_tanim = {}
+
+
 func kalan_adim() -> int:
 	return _adimlar.size() - _adim_no if asama == Asama.SALDIRI else 0
 
@@ -131,12 +146,16 @@ func ilerle(delta: float, t: float) -> Array:
 			if _sayac <= 0.0:
 				if _duyurulu:
 					asama = Asama.DUYURU
+					if _duyuru_serbest:
+						_duyuru_tekli_sayac = Zorluk.aralik(t) * 0.5
 					_duyuru_ilerle(0.0, t, olaylar)  # İlk ışık kart biter bitmez.
 				else:
 					asama = Asama.SALDIRI
 					_saldiri_ilerle(0.0, t, olaylar)  # İlk adım kart biter bitmez.
 		Asama.DUYURU:
 			_duyuru_ilerle(delta, t, olaylar)
+			if _duyuru_serbest and asama == Asama.DUYURU:
+				_duyuru_tekli_ilerle(delta, t, olaylar)
 		Asama.SALDIRI:
 			_saldiri_ilerle(delta, t, olaylar)
 	_saat += delta
@@ -248,8 +267,11 @@ func _serbest_ilerle(delta: float, t: float, olaylar: Array) -> void:
 		_tekli_sayac += Zorluk.aralik(t)
 	if _serbest_kalan <= 0.0 and _saat >= _mavi_varis and not _mavi_ogretici_bekliyor and not _mavi_ogretici_oynuyor and not _zorunlu_mavi and not _bekleyen_tekli_mavi:
 		if _bekleyen_tanim.is_empty():
-			var ayna_var := _ayna != null and _ayna.hak_var
-			_bekleyen_tanim = Saldiri.sec(t, aktif_ad, _rng, ayna_var)
+			if not zorunlu_tanim.is_empty():
+				_bekleyen_tanim = zorunlu_tanim
+			else:
+				var ayna_var := _ayna != null and _ayna.hak_var
+				_bekleyen_tanim = Saldiri.sec(t, aktif_ad, _rng, ayna_var)
 		if ogretici_bekle.is_valid() and ogretici_bekle.call(_bekleyen_tanim["ad"]) and kalan_varis() > 0.0:
 			return
 		var tanim := _bekleyen_tanim
@@ -271,6 +293,9 @@ func saldiri_kur(tanim: Dictionary, t: float) -> Array:
 	_saldiri_son_varis = 0.0
 	_ayna_kullanildi = false
 	_duyurulu = tanim.get("duyuru", false)
+	_duyuru_araligi = float(tanim.get("duyuru_araligi", DUYURU_ARALIGI))
+	_duyuru_serbest = bool(tanim.get("duyuru_serbest", false))
+	_duyuru_tekli_sayac = 0.0
 	_duyuru_no = 0
 	_bekleyen_tekli_yon = Yon.YOK
 	_bekleyen_tekli_mavi = false
@@ -287,10 +312,23 @@ func _duyuru_ilerle(delta: float, t: float, olaylar: Array) -> void:
 			var yon: int = _adimlar[_duyuru_no]["yon"]
 			olaylar.append({ "tur": "duyuru", "yon": yon, "a": yon == _a_tarafi })
 			_duyuru_no += 1
-			_sayac += DUYURU_ARALIGI if _duyuru_no < _adimlar.size() else DUYURU_SONRASI
+			_sayac += _duyuru_araligi if _duyuru_no < _adimlar.size() else DUYURU_SONRASI
 		else:
 			asama = Asama.SALDIRI
 			_saldiri_ilerle(0.0, t, olaylar)
+
+
+# Duyuru sürerken normal tekli okları doğurur (bölüm tablosunda duyuru_serbest). Mavi ok yok;
+# adillik _uyari_dene ile aynen korunur.
+func _duyuru_tekli_ilerle(delta: float, t: float, olaylar: Array) -> void:
+	_duyuru_tekli_sayac -= delta
+	while _duyuru_tekli_sayac <= 0.0:
+		var yol := Saldiri.hafif_acili(_rng)
+		var gecikme := _uyari_dene(_rng.randi_range(0, 3), 1.0, t, olaylar, yol[0], yol[1])
+		if gecikme > 0.0:
+			_duyuru_tekli_sayac = gecikme
+			break
+		_duyuru_tekli_sayac += Zorluk.aralik(t)
 
 
 func _saldiri_ilerle(delta: float, t: float, olaylar: Array) -> void:
@@ -322,5 +360,5 @@ func _saldiri_ilerle(delta: float, t: float, olaylar: Array) -> void:
 				_sayac += Saldiri.bekleme(adim["carpan"], Zorluk.aralik(t), adim["yon"], sonraki["yon"])
 	if _adim_no >= _adimlar.size():
 		asama = Asama.SERBEST
-		_serbest_kalan = serbest_suresi(t)
+		_serbest_kalan = serbest_sabit if serbest_sabit >= 0.0 else serbest_suresi(t)
 		_tekli_sayac = Zorluk.aralik(t)

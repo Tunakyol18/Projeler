@@ -7,9 +7,11 @@ extends Node2D
 signal ok_dogdu(ok: Ok)
 signal saldiri_basladi(ad: String)
 signal mavi_ogretici_istendi
-signal kademe_basladi(kademe: int, hak: bool)  # Yalnızca bölümde (BolumAkisi).
+signal seviye_basladi(seviye: int, boss: bool, hak: bool)  # Yalnızca bölümde (BolumAkisi).
+signal boss_asamasi(asama: int)
+signal boss_darbesi(dalga: int, toplam: int)
+signal zafer
 signal hak_verildi  # Bölümde ayna şartlı saldırı (Kıskaç) tekrarı öncesi.
-signal bolum_tamamlandi
 signal duyuru_yandi(a: bool)  # Ping-Pong duyuru ışığı: A tarafı mı (ses için).
 
 const UYARI_SURESI := SaldiriAkisi.UYARI_SURESI
@@ -83,12 +85,16 @@ func ilerle(delta: float, t: float) -> void:
 				cizim_gerekli = true
 			"kart":
 				saldiri_basladi.emit(olay["ad"])
-			"kademe":
-				kademe_basladi.emit(olay["kademe"], olay["hak"])
+			"seviye":
+				seviye_basladi.emit(olay["seviye"], olay["boss"], olay["hak"])
+			"boss_asama":
+				boss_asamasi.emit(olay["asama"])
+			"boss_darbe":
+				boss_darbesi.emit(olay["dalga"], olay["toplam"])
+			"zafer":
+				zafer.emit()
 			"hak":
 				hak_verildi.emit()
-			"tamamlandi":
-				bolum_tamamlandi.emit()
 	if cizim_gerekli:
 		queue_redraw()
 

@@ -248,43 +248,52 @@ def _diken(k, midi, kademe):
         k.ekle(celik, 0.0, 0.34, 0.9)
 
 
+def _degisen_bant(x, merkez, q):
+    """Merkez frekansı örnek örnek değişen bant geçiren (whoosh süpürmesi)."""
+    y = np.zeros_like(x)
+    x1 = x2 = y1 = y2 = 0.0
+    for i in range(len(x)):
+        b, a = su._biquad("bandpass", merkez[i], q)
+        v = b[0] * x[i] + b[1] * x1 + b[2] * x2 - a[1] * y1 - a[2] * y2
+        x2, x1, y2, y1 = x1, x[i], y1, v
+        y[i] = v
+    return y
+
+
 def _alev(k, midi, kademe):
-    """Belirgin Büyücü Fireball patlaması ('WHOOMPH-FWOOSH' + çıtırtı) + içinde parlayan sıcak nota."""
+    """Ejderha alev üflemesi, "Kükreyen" (kullanıcı seçti, 2026-12-12; seçenekler: Alev topu sesi
+    seçenekleri sayfası). Yumuşak, yavaş dalgalanan bir alev whoosh'u + alçak gürleme + yuvarlak
+    gümp; nota bilerek geri planda (kullanıcı: "tın tın notaları azalt")."""
     f = su.midi_hz(midi)
-    # 1) Öne çıkan Fireball 'WHOOMPH/POOF' patlaması.
-    n_poof = int(0.14 * SR)
-    poof = _egik_sinus(230.0 + 30.0 * kademe, 48.0, 0.080, 0.14)
-    poof = np.tanh(poof * 2.0) * su.Zarf().set(0, 0).lin(0.004, 1.0).exp(0.125, 0.001).ornekle(n_poof)
-    k.ekle(poof, 0.0, 0.46 + 0.04 * kademe, 0.75)
+    rng = np.random.default_rng(midi * 10 + kademe)
+    sure = 0.80
+    n = int(sure * SR)
 
-    # 2) Gürleyen Fireball 'FWOOSH' alev harlaması (ön planda ateş rüzgârı).
-    n_fwoosh = int(0.30 * SR)
-    kesim_f = su.Zarf().set(0, 420.0).lin(0.025, 3200.0 + 500.0 * kademe).exp(0.27, 420.0).ornekle(n_fwoosh)
-    alev_r = su.degisen_alcak_geciren(su.suzgec("highpass", su.gurultu(0.30), 200.0, 0.0), kesim_f, 3.6)
-    z_fw = su.Zarf().set(0, 0).lin(0.012, 1.0).exp(0.27, 0.002).ornekle(n_fwoosh)
-    k.ekle(alev_r * z_fw, 0.0, 0.56 + 0.06 * kademe, 1.2)
+    # 1) Alev whoosh'u: merkezi 190 Hz'den yükselip sönen bant geçiren, tizleri kısık.
+    merkez = su.Zarf().set(0, 190.0).exp(0.09, 1050.0 + 150.0 * kademe).exp(sure, 180.0).ornekle(n)
+    w = _degisen_bant(su.gurultu(sure), merkez, 0.85)
+    w = su.suzgec("lowpass", w, 2400.0, 0.0)
+    w = w / max(float(np.std(w)), 1e-9) * 0.33
+    # 2) Gürleme: alçak geçirilmiş gürültü katmanı.
+    g = su.suzgec("lowpass", su.gurultu(sure), 420.0, 3.0)
+    w = w + g / max(float(np.std(g)), 1e-9) * 0.33 * 0.8
+    # Yavaş dalgalanma (9 Hz titreme): alev kükremesi.
+    titre = su.suzgec("lowpass", rng.standard_normal(n), 9.0, 0.0)
+    w *= 0.45 + 0.55 * (0.5 + 0.5 * np.tanh(titre / max(float(np.std(titre)), 1e-9)))
+    z = su.Zarf().set(0, 0).lin(0.05, 1.0).lin(sure * 0.35, 0.8).exp(sure, 0.001).ornekle(n)
+    k.ekle(w * z, 0.0, 0.85, 1.2)
 
-    # 3) Belirgin ateş kıvılcımı çıtırtıları.
-    for j in range(3 + kademe):
-        n_c = int(0.016 * SR)
-        c = su.suzgec("highpass", su.gurultu(0.016), 3400 + j * 420, 1.0)
-        c *= su.Zarf().set(0, 0).lin(0.002, 0.34 + 0.05 * kademe).exp(0.014, 0.001).ornekle(n_c)
-        k.ekle(c, 0.008 + j * 0.018, 0.30, 0.9)
+    # 3) Yuvarlak gümp: 75 Hz'den 38 Hz'e inen, doyurulmamış sinüs.
+    n_g = int(0.30 * SR)
+    gump = _egik_sinus(75.0, 38.0, 0.21, 0.30) * su.Zarf().set(0, 0).lin(0.012, 1.0).exp(0.27, 0.001).ornekle(n_g)
+    k.ekle(gump, 0.0, 0.32, 0.4)
 
-    # 4) Alevin içinden çınlayan saf ve sıcak melodik nota (synth yerine temiz ateş-org tınısı).
-    n = int(0.58 * SR)
-    nota_g = su.osilator("sine", f, n) * 0.55 + su.osilator("triangle", f, n) * 0.45 + su.osilator("sine", f * 2.0, n) * (0.22 + 0.05 * kademe)
-    nota_g = np.tanh(nota_g * (1.25 + 0.15 * kademe))
-    z = su.Zarf().set(0, 0).lin(0.005, 1.0).exp(0.52, 0.0005).ornekle(n)
-    k.ekle(nota_g * z, 0.0, 0.62, 1.25)
-    if kademe >= 3:
-        n3 = int(0.34 * SR)
-        kor = su.osilator("triangle", f * 0.5, n3) * su.Zarf().set(0, 0).lin(0.006, 0.36).exp(0.30, 0.0005).ornekle(n3)
-        k.ekle(kor, 0.0, 0.32, 0.9)
-    if kademe >= 4:
-        n4 = int(0.24 * SR)
-        har = su.osilator("sine", f * 2.0, n4) * su.Zarf().set(0, 0).lin(0.003, 0.36).exp(0.20, 0.0005).ornekle(n4)
-        k.ekle(har, 0.014, 0.30, 1.35)
+    # 4) Geri planda sıcak nota: iki testere, filtresi açılıp kapanır, altta sinüs.
+    n_n = int(0.40 * SR)
+    tes = (su.osilator("sawtooth", f, n_n) + su.osilator("sawtooth", f, n_n, detune=9.0)) / 2.0
+    kesim = su.Zarf().set(0, 400.0).lin(0.01, f * 3.0).exp(0.36, f * 1.4).ornekle(n_n)
+    nota = np.tanh((su.degisen_alcak_geciren(tes, kesim, 2.0) * 0.8 + su.osilator("sine", f, n_n)) * 1.2)
+    k.ekle(nota * su.Zarf().set(0, 0).lin(0.006, 1.0).exp(0.36, 0.0005).ornekle(n_n), 0.0, 0.08, 1.2)
 
 
 def _kristal(k, midi, kademe):

@@ -32,6 +32,8 @@ const YETENEK_ORAN := 26.0 / 60.0
 const AD_ARALIGI := 0.065    # Saldırı adının satırı: kutunun altından (yatayda).
 const AD_UST_ASGARI := 0.12  # Dikeyde üst boşluk bu orandan darsa sol moda düşer.
 const DURAKLAT_BOY := 0.122
+# Bölüm seviye çizgisi: üstte soldan duraklat düğmesine kadar uzanan ince şerit (kısa kenarın oranı).
+const SEVIYE_CIZGI_KALINLIK := 0.011
 
 # Panelsiz bitiş ekranı (PLAN.md §22): kırık kalbin üstünde başlık/skor, altında butonlar.
 const BITIS_UST_YATAY := 0.16
@@ -132,6 +134,8 @@ static func hud(ekran: Vector2) -> Dictionary:
 	return {
 		"kutu": kutu,
 		"duraklat": Rect2(ekran.x - kenar - d, ust, d, d),
+		"seviye_cizgisi": Rect2(kenar, ust + d * 0.5 - SEVIYE_CIZGI_KALINLIK * s * 0.5,
+			maxf(ekran.x - 3.0 * kenar - d, 0.0), SEVIYE_CIZGI_KALINLIK * s),
 		"yetenek": Rect2(Vector2(kenar, ekran.y - alt - yetenek_boyu.y), yetenek_boyu),
 		"ad_y": kutu.end.y + AD_ARALIGI * s,
 		"ad_ustte": ad_ustte,

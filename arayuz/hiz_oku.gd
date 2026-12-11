@@ -30,6 +30,8 @@ const ATLAMA_BUYUME := 0.25            # Atlamanın ilk anında ok bu oranda bü
 const ISIMA_KATMANI := 2.6
 const EN_AZ := 1
 const EN_COK := 4
+# Ana oyunun hız kademesi sınırları (bölüm seviyelerinin hızlarıyla aynı).
+const KADEME_SINIRLARI := [0.0, 40.0, 100.0, 160.0]
 
 var kademe := EN_AZ
 var _zaman := 0.0
@@ -43,10 +45,10 @@ func _init() -> void:
 	set_process(true)
 
 
-# Ana oyunda geçen süreye göre kademe: bölüm kademelerinin hızlarıyla aynı sınırlar.
+# Ana oyunda geçen süreye göre kademe: bölüm seviyelerinin hızlarıyla aynı sınırlar.
 static func kademe_bul(t: float) -> int:
 	var sonuc := 0
-	for sinir in BolumAkisi.KADEMELER:
+	for sinir in KADEME_SINIRLARI:
 		if t >= sinir:
 			sonuc += 1
 	return clampi(sonuc, EN_AZ, EN_COK)

@@ -204,15 +204,17 @@ func goster(skor: int, en_yuksek: int, yeni_mi: bool, secenekler: Dictionary = {
 	_ac()
 
 
-# kademe: 0 tabanlı, ulaşılan kademe; tamam: (açık) son kademe de geçildi; kilit_notu: kilitli
-# kademe kaldı, nasıl açılacağı yazılsın.
-func bolum_goster(saldiri_metni: String, kademe: int, tamam: bool, kilit_notu := false) -> void:
+# Bölüm sonu: seviye 0 tabanlı; seviye == seviye_sayisi() boss demek. zafer true ise bölüm
+# tamamlandı; devam_maliyet yalnızca kaybedişte mavi devam düğmesini açar.
+func bolum_goster(saldiri_metni: String, seviye: int, seviye_sayisi: int, zafer: bool,
+		devam_maliyet: int, mavi_ok_stok: int) -> void:
 	_animasyonlari_durdur()
 	_bolum_modu = true
-	_tur = "tamam" if tamam else "normal"
+	_tur = "tamam" if zafer else "normal"
 	_ucretsiz_devam = false
-	_mavi_devam_maliyet = 0
-	_mavi_ok_stok = 0
+	_mavi_ok_stok = maxi(mavi_ok_stok, 0)
+	# Yetersiz stokta düğme gizlenir (ana oyundaki davranışla aynı); tıklama yine de harcamaz.
+	_mavi_devam_maliyet = 0 if zafer else (maxi(devam_maliyet, 0) if _mavi_ok_stok >= devam_maliyet else 0)
 	_aglayan_rekor = false
 	_eski_rekor = 0
 	_bam_aktif = false
@@ -221,16 +223,16 @@ func bolum_goster(saldiri_metni: String, kademe: int, tamam: bool, kilit_notu :=
 	_bam_parcaciklar.clear()
 
 	baslik.text = saldiri_metni
-	skor_basligi.text = tr("ULASILAN_HIZ")
+	skor_basligi.text = tr("ULASILAN_SEVIYE")
 	skor_basligi.visible = true
-	skor_degeri.text = "%d/%d" % [kademe + 1, BolumAkisi.KADEMELER.size()]
-	rekor.text = tr("KILIT_NOTU")
-	rekor.visible = kilit_notu
-	yeni_rekor.text = tr("TAMAMLANDI")
-	yeni_rekor.visible = tamam
+	skor_degeri.text = tr("BOSS") if seviye >= seviye_sayisi else "%d/%d" % [seviye + 1, seviye_sayisi]
+	rekor.text = ""
+	rekor.visible = false
+	yeni_rekor.text = tr("ZAFER")
+	yeni_rekor.visible = zafer
 	soz.text = ""
 	soz.visible = false
-	tekrar_butonu.text = tr("YENIDEN") if tamam else tr("BU_HIZDAN")
+	tekrar_butonu.text = tr("YENIDEN") if zafer else tr("BASTAN_BASLA")
 	menu_butonu.text = tr("BOLUMLER")
 	var ekran: Vector2 = get_viewport_rect().size if is_inside_tree() else _ekran
 	yerlesimi_uygula(ekran)
@@ -294,7 +296,7 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 
 	var dugme_yazi: int = maxi(int(float(yazi["kucuk"]) * 1.05), 16)
 	_dugme_yazi_boyu = dugme_yazi
-	var mavi_acik: bool = _mavi_devam_maliyet > 0 and not _ucretsiz_devam and not _bolum_modu
+	var mavi_acik: bool = _mavi_devam_maliyet > 0 and not _ucretsiz_devam
 	var etkin_alt: Rect2 = alt
 	butonlar.vertical = not yatay
 	butonlar.add_theme_constant_override("separation", int(aralik))
@@ -398,7 +400,7 @@ func _draw() -> void:
 		_bam_ciz(s, renk, isima)
 	if _aglayan_rekor and _eski_rekor > 0:
 		_aglayan_ciz(s)
-	if _mavi_devam_maliyet > 0 and not _ucretsiz_devam and not _bolum_modu:
+	if _mavi_devam_maliyet > 0 and not _ucretsiz_devam:
 		_mavi_stok_ciz(s)
 
 

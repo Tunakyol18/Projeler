@@ -8,7 +8,15 @@ const IZGARA_ARALIK := 0.03   # Çizgi aralığı / kısa kenar.
 const CIZGI_KALINLIK := 1.0
 const ISIMA_YARICAP := 0.75   # Işıma yarıçapı / ekranın uzun kenarı.
 
+var nabiz := 0.0:  # 0–1; bölüm boss'unda ızgara nabız gibi atar (tasarım §7).
+	set(deger):
+		var k := clampf(deger, 0.0, 1.0)
+		if not is_equal_approx(k, nabiz):
+			nabiz = k
+			queue_redraw()
+
 var _isima_dokusu: GradientTexture2D
+var _zaman := 0.0
 
 
 func _ready() -> void:
@@ -16,6 +24,15 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Tema.degisti.connect(queue_redraw)
 	resized.connect(queue_redraw)
+	set_process(true)
+
+
+func _process(delta: float) -> void:
+	if nabiz <= 0.0:
+		return
+	_zaman += delta
+	if is_visible_in_tree():
+		queue_redraw()
 
 
 func _draw() -> void:
@@ -39,6 +56,9 @@ func _draw() -> void:
 		draw_texture_rect(_isima_dokusu, alan, false)
 	var aralik := maxf(minf(size.x, size.y) * IZGARA_ARALIK, 4.0)
 	var cizgi := Tema.renk("izgara")
+	if nabiz > 0.0:
+		var carpan := 1.0 + 0.8 * nabiz * (0.5 + 0.5 * sin(_zaman * 6.0))
+		cizgi.a = clampf(cizgi.a * carpan, 0.0, 1.0)
 	var x := 0.0
 	while x <= size.x:
 		draw_line(Vector2(x, 0.0), Vector2(x, size.y), cizgi, CIZGI_KALINLIK)

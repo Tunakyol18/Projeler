@@ -56,6 +56,8 @@ const MAVI_TOPLAM: float = MAVI_BELIRME + MAVI_DURUS + MAVI_SOLMA
 @onready var tanitim_aciklama: Label = $Tanitim/TanitimAciklama
 @onready var sira_sende: Label = $SiraSende
 
+var seviye_cizgisi: SeviyeCizgisi  # Bölümde skor kutusunun yerine; ana oyunda gizli.
+var kenar_uyarisi_cizimi: KenarUyarisi  # Boss'un son aşamasında ekran kenarı çerçevesi.
 var saldiri_adi: Label:
 	get:
 		return saldiri_duyurusu.etiket if saldiri_duyurusu != null else null
@@ -86,6 +88,14 @@ func _ready() -> void:
 	tanitim_aciklama.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tanitim_baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sira_sende.visible = false
+	seviye_cizgisi = SeviyeCizgisi.new()
+	seviye_cizgisi.name = "SeviyeCizgisi"
+	seviye_cizgisi.visible = false
+	add_child(seviye_cizgisi)
+	kenar_uyarisi_cizimi = KenarUyarisi.new()
+	kenar_uyarisi_cizimi.name = "KenarUyarisi"
+	kenar_uyarisi_cizimi.visible = false
+	add_child(kenar_uyarisi_cizimi)
 	tanitim_zeminini_kur()
 	mavi_bildirim = Control.new()
 	mavi_bildirim.name = "MaviOkBildirim"
@@ -149,6 +159,10 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	var kutu: Rect2 = h["kutu"]
 	skor_kutusu.position = kutu.position
 	skor_kutusu.size = kutu.size
+	_seviye_cizgisi_yerlestir()
+	if kenar_uyarisi_cizimi != null:
+		kenar_uyarisi_cizimi.position = Vector2.ZERO
+		kenar_uyarisi_cizimi.size = ekran
 	var duraklat: Rect2 = h["duraklat"]
 	duraklat_butonu.position = duraklat.position
 	duraklat_butonu.size = duraklat.size
@@ -250,6 +264,12 @@ func _kart_zemini_stili(s: float) -> StyleBoxFlat:
 
 func skor_goster(skor: int) -> void:
 	skor_kutusu.skor_goster(skor, Kayit.rekor)
+	if seviye_cizgisi != null:
+		seviye_cizgisi.visible = false
+	if kenar_uyarisi_cizimi != null:
+		kenar_uyarisi_cizimi.guc = 0.0
+	if not tanitim.visible:
+		skor_kutusu.visible = true
 
 
 # Hız oku kademesi (1–4); sesli ise yükselişte kademe sesi ve parlama.
@@ -257,9 +277,62 @@ func hiz_kademesi(kademe: int, sesli: bool) -> void:
 	skor_kutusu.hiz_oku.kademe_ayarla(kademe, sesli)
 
 
-# Bölümde kutuda rekor ve skor yerine "–" (PLAN.md §20).
-func bolumde_goster() -> void:
+# Bölümde skor kutusu gizlenir, yerine seviye çizgisi gelir (tasarım §8).
+func bolumde_goster(seviye_sayisi: int, boss: bool) -> void:
 	skor_kutusu.bolumde_goster()
+	skor_kutusu.visible = false
+	if seviye_cizgisi == null:
+		return
+	seviye_cizgisi.seviye_sayisi = seviye_sayisi
+	seviye_cizgisi.boss = boss
+	seviye_cizgisi.seviye = 0
+	seviye_cizgisi.ilerleme = 0.0
+	seviye_cizgisi.boss_hasar = 0.0
+	seviye_cizgisi.kirilma = 0.0
+	seviye_cizgisi.visible = true
+	if kenar_uyarisi_cizimi != null:
+		kenar_uyarisi_cizimi.guc = 0.0
+	_seviye_cizgisi_yerlestir()
+
+
+func seviye_goster(seviye: int) -> void:
+	if seviye_cizgisi != null:
+		seviye_cizgisi.seviye = seviye
+		seviye_cizgisi.ilerleme = 0.0
+
+
+# Şu anki seviyenin geçilen payı (0–1); parça soldan sağa dolar.
+func seviye_ilerleme(oran: float) -> void:
+	if seviye_cizgisi != null:
+		seviye_cizgisi.ilerleme = clampf(oran, 0.0, 1.0)
+
+
+func boss_hasari(oran: float) -> void:
+	if seviye_cizgisi != null:
+		seviye_cizgisi.boss_hasar = clampf(oran, 0.0, 1.0)
+
+
+# Boss'un son aşamasında ekran kenarlarında titreyen çerçeve (0 = kapalı).
+func kenar_uyarisi(guc: float) -> void:
+	if kenar_uyarisi_cizimi != null:
+		kenar_uyarisi_cizimi.guc = clampf(guc, 0.0, 1.0)
+
+
+# Boss parçasını 0,6 sn'de parçalar; ağır çekimde de gerçek hızda aksın.
+func boss_kir() -> void:
+	if seviye_cizgisi == null:
+		return
+	var tween := create_tween()
+	tween.set_ignore_time_scale(true)
+	tween.tween_property(seviye_cizgisi, "kirilma", 1.0, 0.6)
+
+
+func _seviye_cizgisi_yerlestir() -> void:
+	if seviye_cizgisi == null or _son_hud.is_empty():
+		return
+	var alan: Rect2 = _son_hud["seviye_cizgisi"]
+	seviye_cizgisi.position = alan.position
+	seviye_cizgisi.size = alan.size
 
 
 func duraklat_butonu_goster(goster: bool) -> void:
@@ -292,6 +365,11 @@ func geri_sayim_gizle() -> void:
 func temizle() -> void:
 	geri_sayim_gizle()
 	skor_kutusu.sifirla()
+	if seviye_cizgisi != null:
+		seviye_cizgisi.visible = false
+	if kenar_uyarisi_cizimi != null:
+		kenar_uyarisi_cizimi.guc = 0.0
+	skor_kutusu.visible = true
 	saldiri_duyurusu.gizle()
 	tanitim_gizle()
 	sira_sende_gizle()

@@ -1801,3 +1801,92 @@ Ritim modu denemesi (eski §37–38: analiz, koreografi, yay modu, uzun/kıvrık
 bir proje oldu… ana oyun için de ritim özelliğinden vazgeçiyorum." TheShield'de kalan iz yok: `deneme/ritim`,
 ritim testleri, `araclar/ritim_*`, export ön ayarları ve `oyun.gd`'deki deneme kancası (`deneme_olumsuz`) silindi.
 Ritim geçmişi BeatShield'in `docs/PLAN.md`'sinde.
+
+## 38. Tam kalkan kalkan skiniyle aynı stilde (2026-12-11)
+Kullanıcı: çekirdeğin etrafındaki tam kalkan (halka) seçili kalkan skiniyle aynı temada olsun. Seçenek B seçildi:
+her kalkan skininin kendi halka çizimi var (`HalkaCizim.ciz(..., stil)`); belirme, nefes ve kırılma ortak, kırılma
+parçaları stilin ana rengini alır (`HalkaCizim.ana_renk`). Kalkan yayından daha sakin/ince tutuldu ki okları örtmesin.
+- Kalp: eski nabızlı halka + dönen ışık · Alev: hafif dalgalanan turuncu bant, altın kenar, dönen kıvılcım ·
+  Kristal: yavaş dönen 12 kenarlı yüzeyli çerçeve + yıldız · Reaktör: iki ray, plazma, dönen 3 mor düğüm ·
+  Nova: altın bant, krem kenarlar, izli dönen yıldız · Hilal: bir yanı kalın, yavaşça dönen ay bandı + yıldız.
+- `arena_cizim.halka_stil` = `Kayit.kalkan_skin` (`oyun._skinleri_uygula`). Hayalet öğretici varsayılan kalkanla
+  oynadığı için halkası da varsayılan (Kalp) kalır.
+
+### 38.1 İlerleme
+- [x] Stiller çizildi, önizleme görseli kullanıcıya gönderildi (2026-12-11). Kullanıcı onayı / ince ayar bekleniyor.
+- [x] Kullanıcı geri bildirimi (2026-12-11): standart (Kalp) kalkan yayının uçları sivrildi (çokgen, uçlara
+  doğru incelen kalınlık); Alev kalkan ve Alev halkaya içte altın katman, dışa kırmızı kenar eklendi; Alev oku
+  alev topu oldu (`OkCizim._alev_topu`: önde yuvarlak baş, titreyen kuyruk, 3 katman — dış kademe rengi, orta açık
+  ton, iç beyaz; beyaz okta katmanlar saydamlıkla ayrılır; gövde şeridi ışıması yerine başta yuvarlak parıltı).
+  Uç (0,0) başın ön kenarı, çarpışma değişmedi.
+- [x] Alev oku sesi (2026-12-12): eski ses "hüsran"dı. 5 tur seçenek (patlama, puf, whoosh, derin whoosh
+  ailesi, ejderha nefesi) bir dinleme sayfasında sunuldu; kullanıcı "Ejderha 5 — Kükreyen"i seçti
+  (`araclar/ok_sesleri.py::_alev`: süpüren bant geçiren alev whoosh'u + alçak gürleme + 9 Hz dalgalanma +
+  yuvarlak gümp, nota 0,08 düzeyde geri planda). 28 dosya `sesler/oklar/alev/` yeniden üretildi, tablete yüklendi.
+- [ ] Tablette oyun içinde deneme; tam test koşusu.
+
+## 39. Görevler — fikir listesi (taslak, 2026-12-11)
+Kullanıcının onayladığı görevler (sayılar kullanıcıdan). Nerede gösterileceği ve ödülü henüz kararlaştırılmadı
+(Claude'un önerisi: ana menüde Görevler ekranı + oyun bitti ekranında en yakın görev + oyun içi kısa bildirim;
+ödül mavi ok). Yeni bölüm yapısı (§40) bitince oradan da görev eklenecek.
+- **Skor (tek oyunda):** 250 / 500 / 1000 / 2000 puan.
+- **Tam kalkan kırılması (toplam):** 20 / 100 / 200 / 500 kez.
+- **Mavi ok topla (toplam):** kademeli, sayılar sonra.
+- **Saldırıda öl:** Kıskaç'ta 5 / 20 / 50 / 100 kez öl; Kuşatma'da 5 / 20 / 50 / 100 kez öl.
+- **Gizli:** ilk okta öl.
+- Claude'un önerdiği diğer fikirlerin bir kısmını kullanıcı "mantıksız" buldu; onaylananlar yalnızca yukarıdakiler.
+
+## 40. Bölümler 2.0 — seviyeli bölümler ve boss (tasarım, 2026-12-11)
+§14'ün yerine geçer. Tam tasarım: [docs/superpowers/specs/2026-12-11-bolum-seviyeleri-design.md](superpowers/specs/2026-12-11-bolum-seviyeleri-design.md).
+Özet: her saldırıya 8 seviye + boss (5–10 dk), üstte skor yerine kesikli seviye çizgisi, araya normal oklar,
+kaybedince baştan ya da seviyeyle orantılı mavi okla devam; yaklaşım A (ortak motor + saldırı başına tablo).
+İlk uygulama yalnızca Ping Pong.
+
+### 40.1 İlerleme
+- [x] Tasarım yazıldı; kullanıcı "iyice planlayıp kodu DeepSeek'e ver" dedi (2026-12-11).
+- [x] Uygulama planı: [docs/superpowers/plans/2026-12-11-bolum-seviyeleri.md](superpowers/plans/2026-12-11-bolum-seviyeleri.md)
+  (9 görev). Claude'un ek kararı: tablosu olmayan saldırılar eski bölümü taklit eden varsayılan tabloyla
+  (4 seviye, boss yok) oynar, böylece hepsi oynanabilir/test edilebilir kalır.
+- [x] Görev 1–8 uygulandı (DeepSeek, 2026-12-11): `SaldiriAkisi` bölüm kancaları; `BolumTablolari`
+  (Ping Pong 8 seviye + 3 aşamalı boss, diğerleri varsayılan 4 seviye); `BolumAkisi` (seviye/boss
+  olayları, devam bedeli); `Kayit.bolum_ilerleme` (seviye + boss yenilgisi); `SeviyeCizgisi` ve HUD;
+  oyuna bağlama (kaybet/devam/zafer, boss'ta tam kalkan); boss gerilimi (ızgara nabzı, kenar uyarısı,
+  ağır çekim + kırılma + ışık patlaması); Bölümler ekranında tek **Oyna**, ilerleme çizgisi ve debug
+  **Test: tümü açık** seviye seçicisi.
+- [x] Tam test koşusu `TUMU GECTI (435 test)`; `duman_oyun` ve `duman_durum` geçti; `--quit` temiz.
+- [ ] Tablette deneme (aşağıdaki adımlar). **Not:** Bu oturumda `adb devices` boş döndü; tablet bağlı
+  değilse/kilitliyse yükleme yapılmadı, zorlanmadı.
+
+**Tablette nasıl denenir**
+1. Tablet USB ile bağlı ve hata ayıklama açıkken:
+   - `adb install -r build/theshield-debug.apk`
+   - `adb shell monkey -p com.example.theshield -c android.intent.category.LAUNCHER 1`
+   (`adb devices` boşsa tablet bağlantısını kontrol et; zorlama.)
+2. Ana menü → **Bölümler** → **Ping-Pong** → **Oyna**. Oyun hemen 1. seviyeden başlar; üstte skor
+   kutusu yerine **8 kısa + 1 uzun** kesikli çizgi görünür.
+3. Her seviyede önce normal tekli oklar, sonra 3 Ping-Pong saldırısı gelir; seviye bitince çizgide bir
+   parça dolar. Seviye başında kısa "Seviye N", boss'ta "Boss" yazısı çıkar.
+4. Bilerek öl: bölüm sonu ekranında **Baştan başla** 1. seviyeye döner; **Devam et (N mavi ok)** aynı
+   seviyeden başlatır ve N mavi ok harcar. Yeterli mavi ok yoksa devam düğmesi görünmez.
+5. Boss'a ulaş: boss başında tam kalkan verilir; 2. aşamada arka plan ızgarası nabız gibi atar;
+   3. aşamada ekran kenarları titrer; son dalgada ağır çekim, boss parçasının kırılması ve ışık
+   patlamasından sonra **Zafer** ekranı gelir. Boss ilk kez yenilince +5 mavi ok verilir.
+6. Duraklat → **Menü** Bölümler sayfasına döner; Android geri tuşu pause/bölüm sonu/Bölümler zincirinde
+   beklendiği gibi çalışır.
+7. Debug sürümde sayfada **Test: tümü açık** düğmesi vardır: açınca 1–8 + Boss seçicisi görünür.
+   Test modunda oynanan bölüm ilerlemeye yazılmaz, boss ödülü vermez.
+
+- [x] Claude kontrolü (2026-12-11): `--quit` hatasız, `TUMU GECTI (435 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`;
+  ana oyun kancaları varsayılanda etkisiz, `Engine.time_scale` tüm çıkışlarda 1'e dönüyor.
+- [x] Web sürümü yayınlandı (theshield-web, d28b241). Tablete kablosuz hata ayıklamayla yüklendi (2026-12-11).
+- [x] Geri bildirim (2026-12-11): "sadece Ping Pong 8 seviye olmuş; 3'ten sonra belirgin, 5'ten sonra illallah;
+  çizgiler üstte soldan sağa ince ve uzun olsun".
+  - Yedi saldırının hepsi 8 seviye + 3 aşamalı boss (`BolumTablolari`, ortak `ISKELET`; saldırı başına üreticiler).
+  - Hız: 0 / 30 / 60 / 110 / 160 sn, 6–8 ana oyunun tavanını aşar (`Zorluk.asiri` 0,35 / 0,65 / 1;
+    `VARIS_ASIRI` 0,56, `ARALIK_ASIRI` 0,3). Boss aşamaları 0,5 / 0,8 / 1. Ana oyunda asiri hep 0.
+  - Saldırı sayısı 3→6, serbest 6→3 sn; her saldırının kendi zorlaşması (ok sayısı, aralık, yön deseni).
+  - Süre: Kıskaç ~4, Yağmur/Girdap/Ping-Pong/Kuşatma ~6–7, Fırtına/Aldatmaca ~9 dk (oyuncusuz benzetim).
+  - Kuşatma boss'unda her dalga öncesi ayna hakkı; tablo varken ana oyunun hıza bağlı "haller"i silinir.
+  - Seviye çizgisi: üstte soldan duraklat düğmesine kadar ince şerit (`Yerlesim.SEVIYE_CIZGI_KALINLIK`),
+    şu anki parça kart kart soldan sağa dolar (`BolumAkisi.seviye_ilerleme`).
+  - `TUMU GECTI (439 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`. Tablete ve web'e henüz yüklenmedi.

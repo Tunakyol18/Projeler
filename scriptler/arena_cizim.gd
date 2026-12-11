@@ -15,6 +15,12 @@ var skin: String = CekirdekCizim.VARSAYILAN:
 		if gecerli != skin:
 			skin = gecerli
 			queue_redraw()
+var halka_stil: String = KalkanCizim.VARSAYILAN:  # Tam kalkan seçili kalkan skininin stilinde çizilir.
+	set(deger):
+		var gecerli: String = deger if KalkanCizim.gecerli_mi(deger) else KalkanCizim.VARSAYILAN
+		if gecerli != halka_stil:
+			halka_stil = gecerli
+			queue_redraw()
 var hiz_kademesi: int = 1:
 	set(deger):
 		var sinirli: int = clampi(deger, 1, 4)
@@ -37,6 +43,12 @@ var kalp_gorunur := true:  # Kaybetme canlandırması kalbi devralırken gizleni
 		if deger != kalp_gorunur:
 			kalp_gorunur = deger
 			queue_redraw()
+var zafer_parilti := 0.0:  # 0→1: boss zaferinde merkezden büyüyüp sönen ışık.
+	set(deger):
+		var k := clampf(deger, 0.0, 1.0)
+		if not is_equal_approx(k, zafer_parilti):
+			zafer_parilti = k
+			queue_redraw()
 var _halka_belirme := 1.0   # 0→1: halka yeni kazanılınca büyüyerek belirir
 var _kirilma := 1.0         # 0→1: halka kırılınca parçalara ayrılıp kaybolur (1 = efekt yok)
 var _zaman := 0.0           # Nabız ve dönen ışık için geçen süre (yalnızca halka varken/kırılırken akar)
@@ -44,7 +56,7 @@ var _halka_tween: Tween
 
 
 func _process(delta: float) -> void:
-	if kalp_gorunur or halka_var or _kirilma < 1.0:
+	if kalp_gorunur or halka_var or _kirilma < 1.0 or zafer_parilti > 0.0:
 		_zaman += delta
 		queue_redraw()
 
@@ -79,7 +91,22 @@ func halka_sifirla() -> void:
 	halka_var = false
 	_halka_belirme = 1.0
 	_kirilma = 1.0
+	zafer_parilti = 0.0
 	queue_redraw()
+
+
+# Boss zaferinde merkezden büyüyüp sönen ışık; ağır çekimde de gerçek hızda akar.
+func zafer_patlamasi() -> void:
+	if _halka_tween:
+		_halka_tween.kill()
+	zafer_parilti = 0.0
+	_halka_tween = create_tween()
+	_halka_tween.set_ignore_time_scale(true)
+	_halka_tween.tween_method(_zafer_parilti_ayarla, 0.0, 1.0, 0.6)
+
+
+func _zafer_parilti_ayarla(deger: float) -> void:
+	zafer_parilti = deger
 
 
 func _belirme_ayarla(deger: float) -> void:
@@ -102,9 +129,14 @@ func _draw() -> void:
 		_unlem_ciz(isima)
 	if not halka_gizli:
 		if halka_var:
-			HalkaCizim.ciz(self, arena.merkez, arena.halka_yaricapi, _zaman, _halka_belirme, 0.0)
+			HalkaCizim.ciz(self, arena.merkez, arena.halka_yaricapi, _zaman, _halka_belirme, 0.0, halka_stil)
 		elif _kirilma < 1.0:
-			HalkaCizim.ciz(self, arena.merkez, arena.halka_yaricapi, _zaman, 1.0, _kirilma)
+			HalkaCizim.ciz(self, arena.merkez, arena.halka_yaricapi, _zaman, 1.0, _kirilma, halka_stil)
+	if zafer_parilti > 0.0:
+		var yaricap := arena.kisa_kenar * lerpf(0.15, 0.9, zafer_parilti)
+		var renk := Tema.renk("vurgu")
+		renk.a = 1.0 - zafer_parilti
+		Isima.parilti(self, arena.merkez, yaricap, renk)
 
 
 # Kıskaç uyarısı ünlemi: kalkanın hemen üstünde, yuvarlak uçlu gövde + altta nokta.

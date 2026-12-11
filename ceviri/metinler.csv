@@ -20,6 +20,12 @@ GERI,Back,Geri
 BU_HIZDAN,This speed,Bu hızdan
 TAMAMLANDI,Complete!,Tamamlandı!
 ULASILAN_HIZ,Reached speed,Ulaşılan hız
+SEVIYE,Level %d,Seviye %d
+BOSS,Boss,Boss
+ZAFER,Victory,Zafer
+BASTAN_BASLA,Start over,Baştan başla
+ULASILAN_SEVIYE,Level reached,Ulaşılan seviye
+TEST_TUMU,Test: unlock all,Test: tümü açık
 AYARLAR,Settings,Ayarlar
 SES_EFEKTLERI,Sound,Ses
 SES_DUZEYI,Volume,Ses düzeyi

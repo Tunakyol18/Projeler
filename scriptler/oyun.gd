@@ -32,8 +32,8 @@ var _ogretici_saldiri := ""  # Öğretici açıldığında kartın taşıdığı
 var _ogretici_kuyrugu: Array[String] = []  # Açık öğreticiden sonra art arda oynayacaklar (halka + saldırı).
 var _ogretici_asama: int = Ogretici.Asama.YOK  # Ekrana en son uygulanan öğretici adımı.
 var _ogretici_sayfa := 0
-var bolum_adi := ""        # Boşsa ana oyun; doluysa o saldırının bölümü oynanıyor (PLAN.md §14).
-var bolum_kademe := 0      # Bölümde o an oynanan kademe (0 tabanlı).
+var bolum_adi := ""        # Boşsa ana oyun; doluysa o saldırının bölümü oynanıyor (PLAN.md §40).
+var bolum_seviye := 0      # Bölümde o an oynanan seviye (0 tabanlı; seviye sayısı = boss).
 var bolum_akisi: BolumAkisi
 var _bolum_rng := RandomNumberGenerator.new()
 var _bitis_sozleri: BitisSozleri = BitisSozleri.new()
@@ -66,6 +66,7 @@ var efektler: Node2D  # Blok kıvılcımları ve ok parçaları (kalkanın üst�
 var hayalet: Node2D  # Hayalet gösterim katmanı (PLAN.md §25; efektlerin hemen üstünde).
 var isaretler: Node2D  # Temel öğreticinin yön işaretleri (tasarım §5.2).
 var kaybetme: Kaybetme  # Kaybetme canlandırması (en üstte çizilir).
+var izgara: IzgaraArkaPlan  # Boss'ta nabız gibi atan arka plan ızgarası.
 
 
 func _ready() -> void:
@@ -73,7 +74,8 @@ func _ready() -> void:
 	var arka_katman := CanvasLayer.new()  # Dünyanın ve arayüzün arkasında ızgara + ışıma.
 	arka_katman.name = "ArkaPlanKatmani"
 	arka_katman.layer = -10
-	arka_katman.add_child(IzgaraArkaPlan.new())
+	izgara = IzgaraArkaPlan.new()
+	arka_katman.add_child(izgara)
 	add_child(arka_katman)
 	_yon_kilidini_uygula()
 	efektler = preload("res://scriptler/efektler.gd").new()
@@ -126,9 +128,11 @@ func _ready() -> void:
 			Ses.saldiri_degisti()  # Yeni saldırı, yeni akor (PLAN.md §18).
 			Ses.an_cal("kart")
 	)
-	uretici.kademe_basladi.connect(_kademe_basladi)
+	uretici.seviye_basladi.connect(_seviye_basladi)
+	uretici.boss_asamasi.connect(_boss_asamasi)
+	uretici.boss_darbesi.connect(_boss_darbesi)
+	uretici.zafer.connect(_zafer)
 	uretici.hak_verildi.connect(_hak_ver)
-	uretici.bolum_tamamlandi.connect(func(): _bolum_bitir(true))
 	uretici.duyuru_yandi.connect(func(a: bool): Ses.an_cal("ping" if a else "pong"))
 	hud.duraklat_istendi.connect(duraklat)
 	hud.ogretici_gec_istendi.connect(_ogretici_gec)
@@ -163,6 +167,9 @@ func durum_degistir(yeni: int) -> void:
 # Her ekran geçişinin ortak hazırlığı: yarıda kalan koşu kaydedilir, bekleyen geri sayım ve
 # bitiş ekranı iptal olur, sahne ve tüm ekranlar temizlenir.
 func _ekranlari_kapat() -> void:
+	Engine.time_scale = 1.0
+	Zorluk.asiri = 0.0
+	_boss_efektlerini_sifirla()
 	_geciste = false
 	_gecis_suresi = 0.0
 	_gosterimi_temizle()
@@ -251,6 +258,7 @@ func _skin_degisti(_ad: String) -> void:
 func _skinleri_uygula() -> void:
 	arena_cizim.skin = Kayit.skin
 	kalkan.skin = Kayit.kalkan_skin
+	arena_cizim.halka_stil = Kayit.kalkan_skin  # Tam kalkan da kalkanla aynı stilde.
 	Ses.cekirdek_sec(Kayit.skin)  # Arka plan müziği seçili çekirdeğe bağlı.
 	Ses.ok_skin_sec(Kayit.ok_skin)  # Blok sesi seçili oka bağlı.
 	for ok: Ok in oklar.get_children():
@@ -318,41 +326,33 @@ func _ana_oyun_akisini_kur(ilk_serbest: float = SaldiriAkisi.ILK_SERBEST) -> voi
 		return bolum_adi == "" and not Kayit.ogretici_gorulmus("MAVI_OK")
 
 
-# Bir saldırının bölümünü verilen kademeden (0 tabanlı) başlatır (PLAN.md §14.4).
-func bolumu_baslat(ad: String, kademe: int) -> void:
+# Bir saldırının bölümünü verilen seviyeden (0 tabanlı; seviye sayısı = boss) başlatır (PLAN.md §40).
+func bolumu_baslat(ad: String, seviye: int) -> void:
 	_ekranlari_kapat()
 	bolum_adi = ad
-	bolum_kademe = kademe
+	bolum_seviye = seviye
 	_ucretsiz_devam_kullanildi = false
 	skor = 0
 	gecen_sure = 0.0
 	cifte = CifteKalkan.new()
-	bolum_akisi = BolumAkisi.new(_bolum_rng, Saldirilar.bul(ad), kademe, _son_acik_kademe(ad, kademe))
-	hud.bolumde_goster()
+	bolum_akisi = BolumAkisi.new(_bolum_rng, ad, seviye)
+	hud.bolumde_goster(bolum_akisi.seviye_sayisi(), bolum_akisi.boss_var())
 	_skinleri_uygula()
-	arena_cizim.hiz_kademesi = kademe + 1
-	hud.hiz_kademesi(kademe + 1, false)
+	var hiz := HizOku.kademe_bul(bolum_akisi.hiz_saniyesi())
+	arena_cizim.hiz_kademesi = hiz
+	hud.hiz_kademesi(hiz, false)
 	uretici.baslat(bolum_akisi)
 	bolum_akisi.ayna_bagla(cifte)
 	durum_degistir(Durum.OYUN)
-	Ses.kosu_basladi(kademe + 1)
+	Ses.kosu_basladi(hiz)
 
 
-# Bölüm açık olan son kademede biter (0 tabanlı; seçilen kademeden aşağı değil).
-func _son_acik_kademe(ad: String, baslangic: int) -> int:
-	var son := baslangic
-	for k in range(baslangic + 1, BolumAkisi.KADEMELER.size()):
-		if Kayit.kademe_acik(ad, k + 1):
-			son = k
-	return son
-
-
-# Bitiş/pause ekranındaki Tekrar: bölümde o an bulunulan kademeden (tamamlandıysa baştan).
+# Bitiş/pause ekranındaki Tekrar: bölüm her zaman baştan başlar.
 func _tekrar() -> void:
 	if bolum_adi == "":
 		oyunu_baslat()
 	else:
-		bolumu_baslat(bolum_adi, 0 if bolum_akisi.tamamlandi else bolum_kademe)
+		bolumu_baslat(bolum_adi, 0)
 
 
 # Bitiş/pause ekranındaki Menü: bölümden o saldırının Bölümler sayfasına, ana oyundan ana menüye.
@@ -363,16 +363,80 @@ func _menuye_don() -> void:
 		bolumler_ekranini_ac(bolum_adi)
 
 
-func _kademe_basladi(kademe: int, hak: bool) -> void:
-	bolum_kademe = kademe
-	Kayit.saldiri_gordu(bolum_adi, kademe + 1)  # Bölümde ulaşılan kademe de açılır.
-	hud.bolumde_goster()
-	arena_cizim.hiz_kademesi = kademe + 1
-	hud.hiz_kademesi(kademe + 1, false)  # Ses aşağıda (bölümde kademe sesi buradan).
+# Bölümde yeni seviye/boss başladı. Test modunda ilerleme kayda yazılmaz.
+func _seviye_basladi(seviye: int, boss: bool, hak: bool) -> void:
+	bolum_seviye = seviye
+	if not _bolum_test_modu():
+		Kayit.bolum_seviye_ulasti(bolum_adi, seviye)
+	hud.seviye_goster(seviye)
+	hud.saldiri_adi_goster(tr("BOSS") if boss else tr("SEVIYE") % (seviye + 1))
+	var hiz := HizOku.kademe_bul(bolum_akisi.hiz_saniyesi())
+	arena_cizim.hiz_kademesi = hiz
+	hud.hiz_kademesi(hiz, false)  # Ses aşağıda (bölümde seviye sesi buradan).
 	Ses.an_cal("kademe")
-	Ses.hiz_kademesi(kademe + 1)
+	Ses.hiz_kademesi(hiz)
 	if hak:
 		_hak_ver()
+	if boss:
+		# Boss'a girerken oyuncuya bir tam kalkan verilir (tasarım §5.3).
+		cifte.halka_var = true
+		_halkayi_goster()
+		_yetenekleri_guncelle()
+
+
+# Boss aşaması: 1'de ızgara nabzı + en sert pad, 2'de ayrıca kenar uyarısı.
+func _boss_asamasi(asama: int) -> void:
+	if asama <= 0:
+		return
+	if izgara != null:
+		izgara.nabiz = 1.0
+	Ses.hiz_kademesi(4)
+	if asama >= 2:
+		hud.kenar_uyarisi(1.0)
+
+
+func _boss_efektlerini_sifirla() -> void:
+	if izgara != null:
+		izgara.nabiz = 0.0
+	if hud != null:
+		hud.kenar_uyarisi(0.0)
+
+
+func _boss_darbesi(dalga: int, toplam: int) -> void:
+	hud.boss_hasari(float(dalga) / maxf(float(toplam), 1.0))
+
+
+# Bölüm zaferi: boss ilk kez yenildiyse ödülü ver, sonra bitiş ekranı.
+func _zafer() -> void:
+	if not _bolum_test_modu() and BolumTablolari.boss_var(bolum_adi):
+		if Kayit.boss_yenildi_kaydet(bolum_adi):
+			Kayit.mavi_ok_ekle(int(BolumTablolari.tablo(bolum_adi).get("zafer_odulu", 0)))
+	_zafer_ani()
+
+
+# Zafer anı: ağır çekim + boss kırılması + ışık patlaması, sonra kısa sessizlik ve bitiş ekranı.
+# Bekleyen adımlar _geri_sayim_no ile iptal edilir (duraklat/menü/tekrar zaman ölçeğini 1 yapar).
+func _zafer_ani() -> void:
+	Engine.time_scale = 0.3
+	_geri_sayim_no += 1
+	var no := _geri_sayim_no
+	hud.boss_kir()
+	arena_cizim.zafer_patlamasi()
+	await get_tree().create_timer(0.5, true, false, true).timeout
+	if no != _geri_sayim_no:
+		return
+	Engine.time_scale = 1.0
+	_oklari_temizle(true)
+	Ses.pad_sustur(0.2)
+	await get_tree().create_timer(0.6, true, false, true).timeout
+	if no != _geri_sayim_no:
+		return
+	_bolum_bitir(true)
+
+
+# Bölümler ekranındaki "Test: tümü açık" açıkken ilerleme/ödül kayda yazılmaz.
+func _bolum_test_modu() -> bool:
+	return bolumler_ekrani != null and bool(bolumler_ekrani.get("test_modu"))
 
 
 # Bölümün verdiği hak: ayna hakkı ve halka. Açık aynaya dokunulmaz; yalnızca hak tazelenir.
@@ -391,6 +455,7 @@ func _halkayi_goster() -> void:
 func duraklat() -> void:
 	if durum != Durum.OYUN and durum != Durum.DURAKLADI:
 		return
+	Engine.time_scale = 1.0  # Zafer ağır çekimi duraklatmada sürmez.
 	_geri_sayim_no += 1
 	if kaybetme.tamir_calisiyor:
 		kaybetme.durdur()
@@ -436,9 +501,16 @@ func _ucretsiz_devam_et() -> void:
 	_kalp_tamiriyle_devam_et()
 
 
-# Harcanabilir mavi oklarla devam: maliyet 1 -> 2 -> 4 -> ... katlanır; ücretsiz devam tepkisini tetiklemez.
+# Harcanabilir mavi oklarla devam: ana oyunda maliyet 1 -> 2 -> 4 -> ... katlanır; bölümde
+# seviyeye göre sabit bedeldir ve o seviyenin başından başlatır. Yetersizse hiçbir şey harcanmaz.
 func _mavi_okla_devam_et() -> void:
-	if durum != Durum.BITTI or bolum_adi != "":
+	if durum != Durum.BITTI:
+		return
+	if bolum_adi != "":
+		var bedel := BolumTablolari.devam_bedeli(bolum_adi, bolum_seviye)
+		if not Kayit.mavi_ok_harca(bedel):
+			return
+		bolumu_baslat(bolum_adi, bolum_seviye)
 		return
 	var maliyet: int = mavi_devam_maliyeti(_mavi_devam_sayisi)
 	if not Kayit.mavi_ok_harca(maliyet):
@@ -533,6 +605,9 @@ func oyunu_bitir() -> void:
 
 # Bölüm sonu: vurulunca (tamam = false) ya da son kademe geçilince (tamam = true).
 func _bolum_bitir(tamam: bool) -> void:
+	Engine.time_scale = 1.0
+	_boss_efektlerini_sifirla()
+	_geri_sayim_no += 1
 	durum_degistir(Durum.BITTI)
 	_gosterimi_temizle()
 	_kiskac_uyarisi_sifirla()
@@ -552,8 +627,9 @@ func _bolum_bitir(tamam: bool) -> void:
 	await get_tree().create_timer(BITIS_GECIKMESI if tamam else Kaybetme.TOPLAM + KAYBETME_SONRASI).timeout
 	if no == _geri_sayim_no and durum == Durum.BITTI:
 		_donusum_uygula(Transform2D.IDENTITY)
-		bitis_ekrani.bolum_goster(tr("SALDIRI_" + bolum_adi), bolum_kademe, tamam,
-				tamam and not bolum_akisi.tum_kademeler())
+		bitis_ekrani.bolum_goster(tr("SALDIRI_" + bolum_adi), bolum_seviye,
+				bolum_akisi.seviye_sayisi(), tamam,
+				BolumTablolari.devam_bedeli(bolum_adi, bolum_seviye), Kayit.mavi_ok)
 		if tamam:
 			_menu_muzigi()
 		else:
@@ -822,10 +898,15 @@ func _sahneyi_temizle() -> void:
 	hud.temizle()
 
 
-func _oklari_temizle() -> void:
+# parcala: zaferde oklar mevcut parçalanma efektiyle dağılsın (efektler sonra söner).
+func _oklari_temizle(parcala := false) -> void:
 	for ok in oklar.get_children():
+		if parcala and ok is Ok:
+			efektler.blok(ok.konum(arena), ok.aci(), 8, arena.kisa_kenar,
+				ok.renk_anahtari(), ok.skin, Kayit.kalkan_skin)
 		ok.queue_free()
-	efektler.temizle()
+	if not parcala:
+		efektler.temizle()
 
 
 # Blokta kıvılcım, parçalanan ok ve kalkan parlaması (yalnızca görüntü).
@@ -1009,12 +1090,15 @@ func _process(delta: float) -> void:
 	gecen_sure += od
 	var t := gecen_sure  # Zorluk saniyesi: ana oyunda geçen süre, bölümde kademenin saniyesi.
 	if bolum_adi == "":
+		Zorluk.asiri = 0.0
 		var hiz_kademesi := HizOku.kademe_bul(gecen_sure)
 		arena_cizim.hiz_kademesi = hiz_kademesi
 		hud.hiz_kademesi(hiz_kademesi, true)  # Yükselişte kademe sesi (PLAN.md §19).
 		Ses.hiz_kademesi(hiz_kademesi)  # Pad sertleşir (PLAN.md §21); aynı kademede iş yapmaz.
 	else:
 		t = bolum_akisi.hiz_saniyesi()
+		Zorluk.asiri = bolum_akisi.asiri()
+		hud.seviye_ilerleme(bolum_akisi.seviye_ilerleme())
 	cifte.ilerle(od)
 	_karsi_kalkani_guncelle()
 	for ok: Ok in oklar.get_children():
@@ -1055,7 +1139,7 @@ func _process(delta: float) -> void:
 				ok.guncelle(arena)
 	uretici.varis_suresi = Zorluk.varis_suresi(t)
 	uretici.ilerle(od, t)
-	var aktif_kademe: int = HizOku.kademe_bul(gecen_sure) if bolum_adi == "" else bolum_kademe + 1
+	var aktif_kademe: int = HizOku.kademe_bul(gecen_sure) if bolum_adi == "" else HizOku.kademe_bul(bolum_akisi.hiz_saniyesi())
 	_siradaki_oku_isaretle(aktif_kademe)
 	if ogretici.aktif():
 		if ogretici.asama == Ogretici.Asama.GOSTERIM:
@@ -1092,6 +1176,7 @@ func _demo_ilerle(delta: float) -> void:
 					Ses.blok()
 			_:
 				ok.guncelle(arena)
+	Zorluk.asiri = 0.0
 	uretici.varis_suresi = Zorluk.varis_suresi(Demo.HIZ_SANIYESI)
 	uretici.ilerle(delta, Demo.HIZ_SANIYESI)
 	_siradaki_oku_isaretle(HizOku.kademe_bul(Demo.HIZ_SANIYESI))

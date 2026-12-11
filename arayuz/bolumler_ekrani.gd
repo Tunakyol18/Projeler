@@ -13,7 +13,6 @@ signal ana_menu_istendi
 
 const YAKINDA := "YAKINDA"
 const YAKINDA_SAYISI := 3
-const KADEME_SAYISI := 4
 # Dizi
 const BUYUK := 0.44            # Odaktaki kartın kenarı.
 const KUCUK := 0.2             # Komşu kartın kenarı.
@@ -34,10 +33,12 @@ const GORSEL_PAY := 0.86       # Resmin çerçeve içindeki payı.
 # Sayfa
 const SAYFA_GORSEL := 0.34
 const SAYFA_Y := 0.38          # Resmin merkezi, ekran boyunun oranı (uzun dikey ekranlar).
-const SAYFA_Y_KISA := 0.32     # Yatay ve kareye yakın ekranlarda sağ alt butonlarla çakışmaması için.
-const DUGME := Vector2(0.13, 0.11)
-const DUGME_ARASI := 0.03
-const KILIT := 0.035           # Kademe butonundaki kilidin boyu.
+const SAYFA_Y_KISA := 0.27     # Yatay ve kareye yakın ekranlarda sağ alt butonlarla çakışmaması için.
+const OYNA_BOY := Vector2(0.36, 0.085)
+const SECICI_BOY := 0.06       # Test seviye seçici düğmesinin kenarı (S oranı).
+const SECICI_ARA := 0.012
+const CIZGI_YUKSEKLIK := 0.04  # Seviye çizgisinin yüksekliği (S oranı).
+const TEST_BOY := Vector2(0.22, 0.055)
 # Ortak
 const KENAR := 0.045
 const UST_DUGME_YAZI := 0.04
@@ -47,7 +48,6 @@ const KOSE_DUGME_BOY := 0.072
 const KOSE_ARA := 0.02
 const BASLIK_YAZI := 0.055
 const KOSE := 0.04
-const KILITLI_DUGME_ALFA := 0.4
 
 @onready var sutun: PanelContainer = $Sutun
 
@@ -56,6 +56,7 @@ var geri_butonu := Button.new()
 var odak := 0
 var sayfa_acik := false
 var sayfa_adi := ""
+var test_modu := false  # Debug'da "Test: tümü açık": kayda yazmaz, seviye seçici gösterir.
 
 var _baslik := Label.new()
 var _cerceve := Control.new()      # Çerçeveler bu katmanda çizilir (resimlerin altında).
@@ -63,8 +64,11 @@ var _kartlar: Array = []           # SaldiriGorseli, kart_adlari() sırasıyla.
 var _ad := Label.new()
 var _ipucu := Label.new()
 var _sayfa_gorseli := SaldiriGorseli.new()
-var _kademeler: Array = []         # Button × KADEME_SAYISI
-var _kilitler: Array = []          # KilitSimgesi × KADEME_SAYISI
+var oyna_dugmesi := Button.new()
+var test_dugmesi: Button
+var _seviye_cizgisi := SeviyeCizgisi.new()
+var _seciciler: Array = []         # Test modu seviye düğmeleri (en çok 9).
+var _secici_sayisi := 0
 var _kayma := 0.0                  # Görünen odak (kayarken ondalık).
 var _kayma_tween: Tween
 var _ekran := Vector2(1280, 800)
@@ -130,16 +134,26 @@ func _ready() -> void:
 		etiket.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		etiket.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		add_child(etiket)
-	for k in KADEME_SAYISI:
-		var dugme := Button.new()
-		dugme.focus_mode = Control.FOCUS_NONE
-		dugme.text = str(k + 1)
-		dugme.pressed.connect(func(): bolum_secildi.emit(sayfa_adi, k))
-		var kilit := KilitSimgesi.new()
-		dugme.add_child(kilit)
-		add_child(dugme)
-		_kademeler.append(dugme)
-		_kilitler.append(kilit)
+	_seviye_cizgisi.yanip_sonme = false
+	_seviye_cizgisi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_seviye_cizgisi)
+	oyna_dugmesi.focus_mode = Control.FOCUS_NONE
+	oyna_dugmesi.text = tr("OYNA")
+	oyna_dugmesi.pressed.connect(func(): bolum_secildi.emit(sayfa_adi, 0))
+	add_child(oyna_dugmesi)
+	for i in 9:
+		var secici := Button.new()
+		secici.focus_mode = Control.FOCUS_NONE
+		secici.text = str(i + 1)
+		secici.pressed.connect(func(): bolum_secildi.emit(sayfa_adi, i))
+		add_child(secici)
+		_seciciler.append(secici)
+	if OS.is_debug_build():
+		test_dugmesi = Button.new()
+		test_dugmesi.focus_mode = Control.FOCUS_NONE
+		test_dugmesi.text = tr("TEST_TUMU")
+		test_dugmesi.pressed.connect(_test_modunu_degistir)
+		add_child(test_dugmesi)
 	for dugme in [ana_menu_butonu, geri_butonu]:
 		dugme.focus_mode = Control.FOCUS_NONE
 		add_child(dugme)
@@ -232,8 +246,19 @@ func geri() -> bool:
 	return true
 
 
-func kademe_butonu(kademe: int) -> Button:
-	return _kademeler[kademe] if kademe >= 0 and kademe < _kademeler.size() else null
+func oyna_butonu() -> Button:
+	return oyna_dugmesi
+
+
+# Test modunda seviye seçici düğmesi (0–7 seviyeler, boss varsa sonuncusu boss).
+func seviye_secici_butonu(i: int) -> Button:
+	return _seciciler[i] if i >= 0 and i < _seciciler.size() else null
+
+
+func _test_modunu_degistir() -> void:
+	test_modu = not test_modu
+	_gorunumu_guncelle()
+	yerlesimi_uygula(_ekran)
 
 
 # Görünen merkezi (kayarken yerinde olmayabilir).
@@ -294,24 +319,45 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	ArayuzStil.yazi(_ad, int(AD_YAZI * b), true)
 	ArayuzStil.yazi(_ipucu, maxi(int(IPUCU_YAZI * b), 10))
 	_ipucu.modulate.a = 0.7
-	var dugme_boy := DUGME * b
-	var satir_en := KADEME_SAYISI * dugme_boy.x + (KADEME_SAYISI - 1) * DUGME_ARASI * b
-	var satir_sinir: float = ekran.x * Yerlesim.EN_SINIRI
-	if satir_en > satir_sinir:  # Dört kademe butonu dar ekrana sığsın.
-		var olcek: float = satir_sinir / satir_en
-		dugme_boy *= olcek
-		satir_en = satir_sinir
+	var oyna_boy := Vector2(OYNA_BOY.x * b, OYNA_BOY.y * b)
+	oyna_dugmesi.custom_minimum_size = oyna_boy
+	oyna_dugmesi.size = oyna_boy
+	oyna_dugmesi.text = tr("OYNA")
+	ArayuzStil.vurgulu_buton(oyna_dugmesi, int(clampf(b * 0.05, 18.0, 38.0)))
 	var sayfa_merkez := Vector2(ekran.x / 2.0, ekran.y * _sayfa_y(ekran, b))
-	var dugme_y := sayfa_merkez.y + SAYFA_GORSEL * b / 2.0 + AD_ARASI * b * 2.0 + AD_YAZI * b * 1.4
-	for k in KADEME_SAYISI:
-		var dugme: Button = _kademeler[k]
-		ArayuzStil.buton(dugme, int(clampf(b * 0.05, 18.0, 38.0)))
-		dugme.custom_minimum_size = dugme_boy
-		dugme.size = dugme_boy
-		dugme.position = Vector2(ekran.x / 2.0 - satir_en / 2.0 + k * (dugme_boy.x + DUGME_ARASI * b), dugme_y)
-		var kilit: Control = _kilitler[k]
-		kilit.size = Vector2.ONE * KILIT * b
-		kilit.position = Vector2(dugme_boy.x - kilit.size.x * 1.3, kilit.size.x * 0.3)
+	var cizgi_y := sayfa_merkez.y + SAYFA_GORSEL * b / 2.0 + AD_ARASI * b + AD_YAZI * b * 1.5
+	var cizgi_en := minf(ekran.x * 0.72, b * 1.2)
+	_seviye_cizgisi.position = Vector2((ekran.x - cizgi_en) / 2.0, cizgi_y)
+	_seviye_cizgisi.size = Vector2(cizgi_en, CIZGI_YUKSEKLIK * b)
+	var icerik_y := cizgi_y + CIZGI_YUKSEKLIK * b + AD_ARASI * b * 1.2
+	var secici_boy := SECICI_BOY * b
+	var secici_ara := SECICI_ARA * b
+	var secici_en := float(_secici_sayisi) * secici_boy + float(maxi(_secici_sayisi - 1, 0)) * secici_ara
+	var sinir: float = ekran.x * Yerlesim.EN_SINIRI
+	if secici_en > sinir and secici_en > 0.0:
+		var olcek: float = sinir / secici_en
+		secici_boy *= olcek
+		secici_ara *= olcek
+		secici_en = sinir
+	for i in _seciciler.size():
+		var secici: Button = _seciciler[i]
+		secici.custom_minimum_size = Vector2.ONE * secici_boy
+		secici.size = Vector2.ONE * secici_boy
+		secici.position = Vector2((ekran.x - secici_en) / 2.0 + i * (secici_boy + secici_ara), icerik_y)
+		secici.text = tr("BOSS") if i == _secici_sayisi - 1 and BolumTablolari.boss_var(sayfa_adi) else str(i + 1)
+		ArayuzStil.buton(secici, int(clampf(secici_boy * 0.42, 12.0, 24.0)))
+	var oyna_y := icerik_y + (secici_boy + AD_ARASI * b if test_modu else 0.0)
+	oyna_y = minf(oyna_y, geri_butonu.position.y - AD_ARASI * b - oyna_boy.y)
+	oyna_dugmesi.position = Vector2((ekran.x - oyna_boy.x) / 2.0, oyna_y)
+	if test_dugmesi != null:
+		var test_boy := Vector2(TEST_BOY.x * b, TEST_BOY.y * b)
+		test_dugmesi.size = test_boy
+		test_dugmesi.position = Vector2(kenar, ust_pay + kose_boyut.y + AD_ARASI * b)
+		test_dugmesi.text = tr("TEST_TUMU")
+		if test_modu:
+			ArayuzStil.vurgulu_buton(test_dugmesi, int(clampf(b * 0.028, 12.0, 22.0)))
+		else:
+			ArayuzStil.buton(test_dugmesi, int(clampf(b * 0.028, 12.0, 22.0)))
 	_sayfa_gorseli.size = Vector2.ONE * SAYFA_GORSEL * b * GORSEL_PAY
 	_sayfa_gorseli.position = sayfa_merkez - _sayfa_gorseli.size / 2.0
 	_gorunumu_guncelle()
@@ -338,8 +384,12 @@ func _gorunumu_guncelle() -> void:
 	geri_butonu.visible = sayfa_acik
 	_baslik.visible = not sayfa_acik
 	_sayfa_gorseli.visible = sayfa_acik
-	for dugme in _kademeler:
-		dugme.visible = sayfa_acik
+	oyna_dugmesi.visible = sayfa_acik
+	_seviye_cizgisi.visible = sayfa_acik
+	if test_dugmesi != null:
+		test_dugmesi.visible = sayfa_acik
+	for i in _seciciler.size():
+		_seciciler[i].visible = sayfa_acik and test_modu and i < _secici_sayisi
 	_diziyi_yerlestir()  # Sayfa açıkken kartları gizler.
 	if sayfa_acik:
 		_sayfayi_yerlestir()
@@ -393,26 +443,28 @@ func _sayfayi_yerlestir() -> void:
 	_ad.text = tr("SALDIRI_" + sayfa_adi)
 	var ad_y := _ekran.y * _sayfa_y(_ekran, s) + SAYFA_GORSEL * s / 2.0 + AD_ARASI * s
 	_yaziyi_yerlestir(_ad, ad_y, 1.0)
-	var kilitli_var := false
-	for k in KADEME_SAYISI:
-		var acik := Kayit.kademe_acik(sayfa_adi, k + 1)
-		var dugme: Button = _kademeler[k]
-		dugme.disabled = not acik
-		dugme.modulate.a = 1.0 if acik else KILITLI_DUGME_ALFA
-		_kilitler[k].visible = not acik
-		kilitli_var = kilitli_var or not acik
-	_ipucu.text = tr("KADEME_IPUCU") if kilitli_var else ""
-	var dugme_alti: float = _kademeler[0].position.y + _kademeler[0].size.y + AD_ARASI * s
-	_yaziyi_yerlestir(_ipucu, dugme_alti, 0.7)
-	# İpucu sağ alt butonların dikey bandına giriyorsa buton sütununun solunda tut.
-	if _ipucu.visible and dugme_alti + _ipucu.size.y > geri_butonu.position.y - KENAR * s * 0.4:
-		var kenar: float = KENAR * s
-		var sol_sinir: float = kenar + _guvenli_sol
-		var sag_sinir: float = geri_butonu.position.x - kenar * 0.6
-		var kalan_en: float = sag_sinir - sol_sinir
-		if kalan_en > 0.0:
-			_ipucu.size = Vector2(minf(_ipucu.size.x, kalan_en), 0.0)
-			_ipucu.position = Vector2(sol_sinir + (kalan_en - _ipucu.size.x) * 0.5, dugme_alti)
+	var seviye_sayisi := BolumTablolari.seviye_sayisi(sayfa_adi)
+	var boss := BolumTablolari.boss_var(sayfa_adi)
+	var yenildi := Kayit.boss_yenildi_mi(sayfa_adi)
+	_seviye_cizgisi.seviye_sayisi = seviye_sayisi
+	_seviye_cizgisi.boss = boss
+	_seviye_cizgisi.seviye = seviye_sayisi + 1 if yenildi else Kayit.bolum_seviyesi(sayfa_adi)
+	_seviye_cizgisi.yanip_sonme = false
+	_seviye_cizgisi.boss_hasar = 0.0
+	_seviye_cizgisi.kirilma = 0.0
+	_secici_sayisi = seviye_sayisi + (1 if boss else 0)
+	for i in _seciciler.size():
+		if i < _secici_sayisi:
+			_seciciler[i].text = tr("BOSS") if boss and i == _secici_sayisi - 1 else str(i + 1)
+			_seciciler[i].visible = test_modu
+		else:
+			_seciciler[i].visible = false
+	var acik := Kayit.saldiri_acik(sayfa_adi) or test_modu
+	oyna_dugmesi.disabled = not acik
+	oyna_dugmesi.modulate.a = 1.0 if acik else 0.4
+	_ipucu.text = "" if acik else tr("KILITLI_IPUCU")
+	var ip_y := oyna_dugmesi.position.y + oyna_dugmesi.size.y + AD_ARASI * s
+	_yaziyi_yerlestir(_ipucu, ip_y, 0.7)
 
 
 # Ekran eninde ortalı, en fazla kısa kenar kadar geniş yazı.

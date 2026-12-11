@@ -54,7 +54,18 @@ static func _klasik_ciz(tuval: CanvasItem, merkez: Vector2, r: float, aci: float
 		hale.a = (0.35 + 0.5 * parlama) * isima * guc
 		var tasma: float = YAY_GENISLIGI * 0.2
 		Isima.yay(tuval, merkez, r, aci - half - tasma, aci + half + tasma, NOKTA_SAYISI, hale, kalinlik * (3.2 + 1.6 * parlama))
-	tuval.draw_arc(merkez, r, aci - half, aci + half, NOKTA_SAYISI, renk, kalinlik, true)
+	# Uçlara doğru incelip sivrilen yay.
+	var dis := PackedVector2Array()
+	var ic := PackedVector2Array()
+	for i in NOKTA_SAYISI + 1:
+		var u: float = float(i) / float(NOKTA_SAYISI)
+		var a: float = aci - half + u * YAY_GENISLIGI
+		var env: float = pow(minf(sin(u * PI) * 2.4, 1.0), 0.85)
+		dis.append(merkez + Vector2.from_angle(a) * (r + kalinlik * 0.5 * env))
+		ic.append(merkez + Vector2.from_angle(a) * (r - kalinlik * 0.5 * env))
+	ic.reverse()
+	dis.append_array(ic)
+	tuval.draw_colored_polygon(dis, renk)
 
 
 static func _alev_ciz(tuval: CanvasItem, merkez: Vector2, r: float, aci: float,
@@ -85,7 +96,20 @@ static func _alev_ciz(tuval: CanvasItem, merkez: Vector2, r: float, aci: float,
 	ic.reverse()
 	dis.append_array(ic)
 	tuval.draw_colored_polygon(dis, turuncu)
-	_kapali_kenar(tuval, dis, altin, maxf(kalinlik * 0.16, 1.3))
+	_kapali_kenar(tuval, dis, kirmizi, maxf(kalinlik * 0.16, 1.3))
+	# İç katman: daha açık (altın) alev çekirdeği, dış kenarla aynı titreşimde ama daha dar.
+	var ic_dis := PackedVector2Array()
+	var ic_ic := PackedVector2Array()
+	for i in adim + 1:
+		var u: float = 0.1 + 0.8 * float(i) / float(adim)
+		var a: float = aci - half + u * YAY_GENISLIGI
+		var env: float = sin((u - 0.1) / 0.8 * PI)
+		var tit: float = sin(zaman * 14.0 + u * 16.0 + 0.8) * kalinlik * 0.16 * env
+		ic_dis.append(merkez + Vector2.from_angle(a) * (r + kalinlik * (0.4 * env + 0.04) + tit))
+		ic_ic.append(merkez + Vector2.from_angle(a) * (r - kalinlik * (0.24 * env + 0.03)))
+	ic_ic.reverse()
+	ic_dis.append_array(ic_ic)
+	tuval.draw_colored_polygon(ic_dis, altin)
 	# İki uçta noktalar yerine yaydan kıvrılarak incelen sivri alev dilleri.
 	for sgn: float in [-1.0, 1.0]:
 		var a_bas: float = aci + sgn * (half - 0.04)

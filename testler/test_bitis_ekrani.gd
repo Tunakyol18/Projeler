@@ -134,10 +134,10 @@ func test_bolum_modunda_ozel_olaylar_kapali() -> void:
 		e.free()
 		return
 	e.goster(150, 150, true, { "tur": "rekor", "eski_rekor": 100, "aglayan_rekor": true, "ucretsiz_devam": true })
-	e.bolum_goster("Yağmur", 2, true, false)
+	e.bolum_goster("Yağmur", 2, 8, false, 1, 3)
 	dogrula(not e.bam_aktif_mi(), "bölüm modunda BAM kapalı olmalı")
 	dogrula(not e.soz.visible, "bölüm modunda söz etiketi gizli olmalı")
-	dogrula(e.yeni_rekor.visible, "bölüm tamamlanınca yeni_rekor (TAMAMLANDI) görünmeli")
+	dogrula(not e.yeni_rekor.visible, "bölüm kaybedilince ZAFER yazısı görünmemeli")
 	e.free()
 
 
@@ -165,7 +165,7 @@ func test_ust_kutu_kompakt_ekranda_kalbe_tasmaz() -> void:
 	# Yatay ekranda bölüm tamamlandı + kilit notu da üst alana sığmalı.
 	var yatay := Vector2(1280, 800)
 	var ust_yatay: Rect2 = Yerlesim.bitis(yatay)["ust"]
-	e.bolum_goster("Aldatmaca", 2, true, true)
+	e.bolum_goster("Aldatmaca", 2, 8, true, 0, 0)
 	e.yerlesimi_uygula(yatay)
 	var bolum_y: float = e.ust_kutu.get_combined_minimum_size().y
 	dogrula(bolum_y <= ust_yatay.size.y + 4.0,
@@ -226,9 +226,11 @@ func test_mavi_devam_butonu_sinyali_ve_oncelik() -> void:
 		"mavi_ok_stok": 3,
 	})
 	dogrula(not e.mavi_devam_butonu.visible, "ücretsiz devam varken mavi devam butonu gizli olmalı")
-	# Bölüm modunda gizli olmalı.
-	e.bolum_goster("Yağmur", 1, false, false)
-	dogrula(not e.mavi_devam_butonu.visible, "bölüm modunda mavi devam butonu gizli olmalı")
+	# Bölümde kaybedişte mavi devam, zaferde gizli olmalı.
+	e.bolum_goster("Yağmur", 1, 8, false, 2, 3)
+	dogrula(e.mavi_devam_butonu.visible, "bölümde yeterli mavi okta devam butonu görünmeli")
+	e.bolum_goster("Yağmur", 7, 8, true, 0, 3)
+	dogrula(not e.mavi_devam_butonu.visible, "bölüm zaferinde mavi devam butonu gizli olmalı")
 	# Yetersiz stok / maliyet 0 iken gizli olmalı.
 	e.goster(40, 100, false, { "tur": "normal", "eski_rekor": 100, "mavi_devam_maliyet": 0, "mavi_ok_stok": 0 })
 	dogrula(not e.mavi_devam_butonu.visible, "maliyet 0 iken mavi devam butonu gizli olmalı")
@@ -277,4 +279,39 @@ func test_mavi_devam_butonu_kapsul_stilinde() -> void:
 		dogrula(kutu.border_width_left == tekrar.border_width_left,
 			"kenar kalınlığı 'Yeniden' tuşuyla aynı olmalı: %d vs %d" % [kutu.border_width_left, tekrar.border_width_left])
 		dogrula(is_equal_approx(kutu.bg_color.a, 1.0), "dolgu opak olmalı, alfa %s" % kutu.bg_color.a)
+	e.free()
+
+
+# Bölüm kaybedişi: "Baştan başla", ulaşılan seviye 4/8, mavi devam bedeli görünür.
+func test_bolum_kaybediste_bastan_basla_ve_skor() -> void:
+	var e := _kur()
+	e.bolum_goster("Ping-Pong", 3, 8, false, 2, 3)
+	dogrula(e.tekrar_butonu.text == TranslationServer.translate("BASTAN_BASLA"),
+		"bölüm kaybedişinde ana buton BASTAN_BASLA olmalı, '%s'" % e.tekrar_butonu.text)
+	dogrula(e.skor_basligi.text == TranslationServer.translate("ULASILAN_SEVIYE"),
+		"bölümde skor başlığı ULASILAN_SEVIYE olmalı")
+	dogrula(e.skor_degeri.text == "4/8", "seviye 3 / 8 '4/8' yazmalı, '%s'" % e.skor_degeri.text)
+	dogrula(e.menu_butonu.text == TranslationServer.translate("BOLUMLER"),
+		"bölümde menü butonu BOLUMLER olmalı")
+	dogrula(e.mavi_devam_butonu.visible, "bölüm kaybedişinde mavi devam görünmeli")
+	e.free()
+
+
+func test_bolum_boss_skoru() -> void:
+	var e := _kur()
+	e.bolum_goster("Ping-Pong", 8, 8, false, 4, 10)
+	dogrula(e.skor_degeri.text == TranslationServer.translate("BOSS"),
+		"boss'ta skor değeri BOSS olmalı, '%s'" % e.skor_degeri.text)
+	dogrula(e.mavi_devam_butonu.visible, "boss'ta mavi devam görünmeli")
+	e.free()
+
+
+func test_bolum_zafer_yeni_rekor_ve_mavi_gizli() -> void:
+	var e := _kur()
+	e.bolum_goster("Ping-Pong", 8, 8, true, 0, 10)
+	dogrula(e.yeni_rekor.visible and e.yeni_rekor.text == TranslationServer.translate("ZAFER"),
+		"zaferde ZAFER yazısı görünmeli")
+	dogrula(not e.mavi_devam_butonu.visible, "zaferde mavi devam gizli olmalı")
+	dogrula(e.tekrar_butonu.text == TranslationServer.translate("YENIDEN"),
+		"zaferde ana buton YENIDEN olmalı")
 	e.free()

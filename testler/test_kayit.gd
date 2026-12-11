@@ -311,9 +311,6 @@ func test_saldiri_gordu_yukseltir() -> void:
 	dogrula(kayit.saldiri_gordu("YAGMUR", 3), "daha yüksek kademe yeni açılış")
 	dogrula(not kayit.saldiri_gordu("YAGMUR", 2), "düşük kademe geri almamalı")
 	dogrula(kayit.gorulen.get("YAGMUR") == 3, "görülen 3 kalmalı, %s" % kayit.gorulen.get("YAGMUR"))
-	for k in [1, 2, 3]:
-		dogrula(kayit.kademe_acik("YAGMUR", k), "%d. kademe açık olmalı" % k)
-	dogrula(not kayit.kademe_acik("YAGMUR", 4), "4. kademe kapalı olmalı")
 	dogrula(kayit.saldiri_acik("YAGMUR") and not kayit.saldiri_acik("FIRTINA"), "yalnızca Yağmur açık")
 	kayit.free()
 	_dosyayi_sil()
@@ -328,7 +325,7 @@ func test_gorulen_kaydet_yukle() -> void:
 	kayit.free()
 	var yeni = _yeni_kayit()
 	yeni.yukle()
-	dogrula(yeni.kademe_acik("GIRDAP", 2) and not yeni.kademe_acik("GIRDAP", 3), "görülen kademe kalıcı olmalı")
+	dogrula(yeni.gorulen.get("GIRDAP", 0) == 2, "görülen kademe kalıcı olmalı")
 	yeni.free()
 	_dosyayi_sil()
 
@@ -429,7 +426,7 @@ func test_sifirlama_kilitlere_dokunmaz() -> void:
 	kayit.ogretici_gordu("GIRDAP")
 	kayit.ogreticileri_sifirla()
 	dogrula(kayit.ogretilen.is_empty(), "sıfırlama öğretilenleri boşaltmalı")
-	dogrula(kayit.kademe_acik("GIRDAP", 2), "sıfırlama Bölümler kilitlerine dokunmamalı")
+	dogrula(kayit.saldiri_acik("GIRDAP"), "sıfırlama Bölümler kilitlerine dokunmamalı")
 	kayit.free()
 	_dosyayi_sil()
 
@@ -469,4 +466,60 @@ func test_mavi_ok_ekle_harca_ve_kaydet() -> void:
 	bozuk.yukle()
 	dogrula(bozuk.mavi_ok == 0, "negatif bozuk mavi_ok 0'a dönmeli")
 	bozuk.free()
+	_dosyayi_sil()
+
+
+# Bölüm 2.0 ilerlemesi (PLAN.md §40): seviye yükselir, düşmez; boss ödülü yalnızca ilk kez.
+func test_bolum_seviyesi_yukselir_dusmez() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	if not kayit.has_method("bolum_seviye_ulasti"):
+		dogrula(false, "Kayit.bolum_seviye_ulasti() yok")
+		kayit.free()
+		return
+	dogrula(kayit.bolum_seviyesi("PINGPONG") == 0, "kayıt yokken seviye 0 olmalı")
+	dogrula(kayit.bolum_seviye_ulasti("PINGPONG", 3), "3. seviyeye ulaşmak true dönmeli")
+	dogrula(not kayit.bolum_seviye_ulasti("PINGPONG", 1), "daha düşük seviye false dönmeli")
+	dogrula(kayit.bolum_seviyesi("PINGPONG") == 3, "seviye 3'te kalmalı, %d" % kayit.bolum_seviyesi("PINGPONG"))
+	kayit.free()
+	_dosyayi_sil()
+
+
+func test_boss_ilk_kez_true() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	if not kayit.has_method("boss_yenildi_kaydet"):
+		dogrula(false, "Kayit.boss_yenildi_kaydet() yok")
+		kayit.free()
+		return
+	dogrula(not kayit.boss_yenildi_mi("PINGPONG"), "başta boss yenilmemiş olmalı")
+	dogrula(kayit.boss_yenildi_kaydet("PINGPONG"), "ilk boss yenilgisi true dönmeli")
+	dogrula(not kayit.boss_yenildi_kaydet("PINGPONG"), "ikinci kez false dönmeli")
+	dogrula(kayit.boss_yenildi_mi("PINGPONG"), "boss yenildi olarak kalmalı")
+	kayit.free()
+	_dosyayi_sil()
+
+
+func test_bolum_ilerleme_kaydedilip_yuklenir() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	if not kayit.has_method("bolum_seviye_ulasti") or not kayit.has_method("boss_yenildi_kaydet"):
+		dogrula(false, "bölüm ilerleme metotları yok")
+		kayit.free()
+		return
+	kayit.bolum_seviye_ulasti("PINGPONG", 5)
+	kayit.boss_yenildi_kaydet("PINGPONG")
+	kayit.free()
+	var yeni = _yeni_kayit()
+	yeni.yukle()
+	dogrula(yeni.bolum_seviyesi("PINGPONG") == 5, "seviye kalıcı olmalı, %d" % yeni.bolum_seviyesi("PINGPONG"))
+	dogrula(yeni.boss_yenildi_mi("PINGPONG"), "boss yenilgisi kalıcı olmalı")
+	dogrula(not yeni.boss_yenildi_mi("GIRDAP"), "başka saldırının boss'u yenilmemiş olmalı")
+	yeni.free()
 	_dosyayi_sil()

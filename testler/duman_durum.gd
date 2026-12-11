@@ -50,8 +50,14 @@ func _calistir() -> void:
 		await _bolumler_kayarken_sayfa()
 		_saldiri_sayfasi_kademeler()
 		await _bolum_vurulunca_biter_ve_bu_hizdan_tekrar()
+		await _bolum_mavi_yetmezse_devam_yok()
 		await _bolumde_pause_menu_bolumlere_doner()
 		await _kademede_hak_verilir()
+		await _boss_basinda_tam_kalkan()
+		await _test_modunda_kayit_yazilmaz()
+		await _zafer_aninda_pause_zaman_olcegi_duzelir()
+		await _zafer_sonrasi_bitis_ekrani()
+		await _boss_asamasi_efekt_sifirlanir()
 		_bolumden_sonra_ana_oyun_temiz()
 		_ana_oyunda_gorulen_saldiri_acilir()
 		await _bolum_bitince_geri_tusu()
@@ -544,22 +550,34 @@ func _bolumler_kayarken_sayfa() -> void:
 	b.odak_ayarla(0)
 
 
-# Saldırı sayfası: görülmemiş kademe basılmaz; açık kademe bölümü o kademeden başlatır.
+# Saldırı sayfası: tek Oyna düğmesi bölümü 1. seviyeden başlatır; test modunda seviye seçici var.
 func _saldiri_sayfasi_kademeler() -> void:
 	kayit.gorulen = {"GIRDAP": 3}
 	sahne.bolumler_ekranini_ac("GIRDAP")
 	var b = sahne.bolumler_ekrani
 	_dogrula(b.sayfa_acik and b.sayfa_adi == "GIRDAP", "saldırı adıyla açılınca sayfası açık olmalı")
 	_dogrula(b.geri_butonu.visible and b.ana_menu_butonu.visible, "sayfada Geri ve Ana menü tuşları olmalı")
-	_dogrula(not b.kademe_butonu(2).disabled and b.kademe_butonu(3).disabled, "3. kademe açık, 4. kilitli olmalı")
+	_dogrula(b.oyna_butonu().visible and not b.oyna_butonu().disabled, "açık saldırıda Oyna basılabilir olmalı")
+	_dogrula(b._seviye_cizgisi.visible and not b._seviye_cizgisi.yanip_sonme, "sayfada sönük seviye çizgisi olmalı")
 	b.geri_butonu.pressed.emit()
 	_dogrula(not b.sayfa_acik and b.kart_adlari()[b.odak] == "GIRDAP", "Geri diziye, Girdap'ta dönmeli")
 	sahne.bolumler_ekranini_ac("GIRDAP")
-	b.kademe_butonu(2).pressed.emit()
-	_dogrula(sahne.durum == Durum.OYUN, "kademe butonu bölümü başlatmalı, durum %d" % sahne.durum)
-	_dogrula(sahne.bolum_adi == "GIRDAP" and sahne.bolum_kademe == 2, "Girdap 3. kademeden başlamalı")
+	b.oyna_butonu().pressed.emit()
+	_dogrula(sahne.durum == Durum.OYUN, "Oyna bölümü başlatmalı, durum %d" % sahne.durum)
+	_dogrula(sahne.bolum_adi == "GIRDAP" and sahne.bolum_seviye == 0, "Oyna 1. seviyeden başlamalı")
 	_dogrula(not b.visible, "bölüm başlayınca Bölümler ekranı gizlenmeli")
 	_dogrula(sahne.uretici.akis is BolumAkisi, "bölümde ok üretici bölüm akışını kullanmalı")
+	# Test modu seviye seçici: 5. düğme 5. seviyeden başlatır.
+	kayit.gorulen["PINGPONG"] = 1
+	sahne.bolumler_ekranini_ac("PINGPONG")
+	b.test_modu = true
+	b.yerlesimi_uygula(sahne.get_viewport_rect().size)
+	_dogrula(b.seviye_secici_butonu(8).visible, "test modunda boss seçici görünmeli")
+	b.seviye_secici_butonu(4).pressed.emit()
+	_dogrula(sahne.durum == Durum.OYUN and sahne.bolum_seviye == 4,
+		"seçici 5. seviyeden başlatmalı, seviye %d" % sahne.bolum_seviye)
+	b.test_modu = false
+	sahne.ana_menuye_don()
 
 
 # Ana oyunda başlayan saldırı Bölümler'de o hıza kadar açılır (PLAN.md §20).
@@ -567,8 +585,8 @@ func _ana_oyunda_gorulen_saldiri_acilir() -> void:
 	kayit.gorulen = {}
 	sahne.oyunu_baslat(130.0)
 	sahne.uretici.saldiri_basladi.emit("ALDATMACA")
-	_dogrula(kayit.kademe_acik("ALDATMACA", 3) and not kayit.kademe_acik("ALDATMACA", 4),
-		"130. sn'de görülen saldırı 3. kademeye kadar açılmalı, %s" % [kayit.gorulen])
+	_dogrula(kayit.gorulen.get("ALDATMACA", 0) == 3,
+		"130. sn'de görülen saldırı 3. kademe olarak kaydedilmeli, %s" % [kayit.gorulen])
 	sahne.ana_menuye_don()
 
 
@@ -581,10 +599,32 @@ func _bolum_vurulunca_biter_ve_bu_hizdan_tekrar() -> void:
 	_dogrula(sahne.durum == Durum.BITTI, "kalkan hiç dönmezse bölüm bitmeli, durum %d" % sahne.durum)
 	await create_timer(sahne.kaybetme.TOPLAM + sahne.KAYBETME_SONRASI + 0.2).timeout  # Kaybetme canlandırması bitip bölüm sonu ekranı gelsin.
 	_dogrula(sahne.bitis_ekrani.visible, "bölüm sonu ekranı görünmeli")
-	_dogrula(sahne.bitis_ekrani.tekrar_butonu.text == tr("BU_HIZDAN"), "bölüm sonunda Tekrar butonu 'Bu hızdan' olmalı")
+	_dogrula(sahne.bitis_ekrani.tekrar_butonu.text == tr("BASTAN_BASLA"),
+		"bölüm sonunda Tekrar butonu 'Baştan başla' olmalı")
 	_dogrula(sahne.bitis_ekrani.menu_butonu.text == tr("BOLUMLER"), "bölüm sonunda Menü butonu 'Bölümler' olmalı")
 	sahne.bitis_ekrani.tekrar_istendi.emit()
-	_dogrula(sahne.durum == Durum.OYUN and sahne.bolum_adi == "FIRTINA" and sahne.bolum_kademe == 1, "Bu hızdan tekrar aynı kademeden başlamalı")
+	_dogrula(sahne.durum == Durum.OYUN and sahne.bolum_adi == "FIRTINA" and sahne.bolum_seviye == 0,
+		"Baştan başla 1. seviyeden açmalı")
+	# Mavi okla devam: aynı seviyeden açar, stok bedel kadar azalır.
+	sahne.bolumu_baslat("FIRTINA", 1)
+	sahne._bolum_bitir(false)
+	await create_timer(sahne.kaybetme.TOPLAM + sahne.KAYBETME_SONRASI + 0.2).timeout
+	kayit.mavi_ok = 5
+	sahne.bitis_ekrani.mavi_devam_istendi.emit()
+	_dogrula(sahne.durum == Durum.OYUN and sahne.bolum_seviye == 1,
+		"mavi devam aynı seviyeden başlatmalı, seviye %d" % sahne.bolum_seviye)
+	_dogrula(kayit.mavi_ok == 4, "1. seviye devamı 1 mavi ok harcamalı, stok %d" % kayit.mavi_ok)
+
+
+# İnceleme odağı 2: mavi ok yetmezse devam isteği hiçbir şey harcamaz ve bölüm başlamaz.
+func _bolum_mavi_yetmezse_devam_yok() -> void:
+	sahne.bolumu_baslat("PINGPONG", 4)
+	sahne._bolum_bitir(false)
+	await create_timer(sahne.kaybetme.TOPLAM + sahne.KAYBETME_SONRASI + 0.2).timeout
+	kayit.mavi_ok = 1  # 5. seviyenin bedeli 2.
+	sahne.bitis_ekrani.mavi_devam_istendi.emit()
+	_dogrula(sahne.durum == Durum.BITTI, "mavi ok yetmezse bölüm başlamamalı, durum %d" % sahne.durum)
+	_dogrula(kayit.mavi_ok == 1, "mavi ok yetmezse stok değişmemeli, %d" % kayit.mavi_ok)
 
 
 func _bolumde_pause_menu_bolumlere_doner() -> void:
@@ -593,7 +633,7 @@ func _bolumde_pause_menu_bolumlere_doner() -> void:
 	sahne.duraklat()
 	var sayac: float = sahne.bolum_akisi._sayac
 	await create_timer(2.0).timeout
-	_dogrula(sahne.bolum_kademe == 0 and sahne.bolum_akisi.kademe == 0, "duraklamada kademe değişmemeli")
+	_dogrula(sahne.bolum_seviye == 0 and sahne.bolum_akisi.seviye == 0, "duraklamada seviye değişmemeli")
 	_dogrula(is_equal_approx(sahne.bolum_akisi._sayac, sayac), "duraklamada bölüm akışı ilerlememeli")
 	sahne.pause_ekrani.menu_istendi.emit()
 	_dogrula(sahne.durum == Durum.BOLUMLER and sahne.bolumler_ekrani.visible, "bölümde pause → Menü Bölümler ekranına dönmeli")
@@ -606,15 +646,76 @@ func _kademede_hak_verilir() -> void:
 	_dogrula(sahne.cifte.hak_var and sahne.hud.yetenekler.ayna == "hazir", "Kuşatma bölümünde kademe başında hak verilmeli")
 	sahne.cifte_kalkan_ac()
 	_dogrula(sahne.cifte.acik, "verilen hakla çifte kalkan açılmalı")
-	sahne._kademe_basladi(1, true)
-	_dogrula(sahne.cifte.acik and sahne.cifte.hak_var, "yeni kademe açık karşı kalkanı kapatmamalı, hakkı tazelemeli")
-	_dogrula(sahne.bolum_kademe == 1, "kademe olayı bolum_kademe'yi güncellemeli")
+	sahne._seviye_basladi(1, false, true)
+	_dogrula(sahne.cifte.acik and sahne.cifte.hak_var, "yeni seviye açık karşı kalkanı kapatmamalı, hakkı tazelemeli")
+	_dogrula(sahne.bolum_seviye == 1, "seviye olayı bolum_seviye'yi güncellemeli")
 	sahne.bolumu_baslat("GIRDAP", 0)
 	await create_timer(0.1).timeout
 	_dogrula(not sahne.cifte.hak_var, "Girdap bölümünde hak verilmemeli")
 	for i in 60:
 		sahne._blok_say()
 	_dogrula(not sahne.cifte.hak_var, "bölümde bloklarla hak kazanılmamalı")
+
+
+# Boss'a girerken oyuncuya bir tam kalkan verilir (tasarım §5.3).
+func _boss_basinda_tam_kalkan() -> void:
+	sahne.bolumu_baslat("PINGPONG", 8)
+	await create_timer(0.2).timeout
+	_dogrula(sahne.bolum_seviye == 8, "boss 9. seviye olarak başlamalı, %d" % sahne.bolum_seviye)
+	_dogrula(sahne.cifte.halka_var, "boss başında tam kalkan verilmeli")
+	_dogrula(sahne.hud.seviye_cizgisi.boss, "HUD çizgisinde boss parçası olmalı")
+	sahne.ana_menuye_don()
+
+
+# İnceleme odağı 3: "Test: tümü açık" açıkken bölüm kayda ilerleme yazmaz, boss ödülü vermez.
+func _test_modunda_kayit_yazilmaz() -> void:
+	var once: int = int(kayit.bolum_seviyesi("PINGPONG"))
+	var mavi: int = int(kayit.mavi_ok)
+	sahne.bolumler_ekrani.test_modu = true
+	sahne.bolumu_baslat("PINGPONG", 2)
+	await create_timer(0.2).timeout
+	_dogrula(kayit.bolum_seviyesi("PINGPONG") == once,
+		"test modunda seviye kayda yazılmamalı, %d" % kayit.bolum_seviyesi("PINGPONG"))
+	sahne._zafer()
+	await process_frame
+	_dogrula(kayit.mavi_ok == mavi, "test modunda boss ödülü verilmemeli")
+	sahne.ana_menuye_don()
+	sahne.bolumler_ekrani.test_modu = false
+
+
+# İnceleme odağı 1: zafer ağır çekimindeyken duraklatınca zaman ölçeği 1'e dönmeli.
+func _zafer_aninda_pause_zaman_olcegi_duzelir() -> void:
+	sahne.bolumu_baslat("PINGPONG", 8)
+	await create_timer(0.2).timeout
+	sahne.uretici.zafer.emit()
+	_dogrula(is_equal_approx(Engine.time_scale, 0.3), "zafer anında ağır çekim başlamalı, %s" % Engine.time_scale)
+	sahne.duraklat()
+	_dogrula(is_equal_approx(Engine.time_scale, 1.0), "duraklatınca zaman ölçeği 1 olmalı, %s" % Engine.time_scale)
+	sahne.ana_menuye_don()
+
+
+# Zaferden ~2 sn sonra bitiş ekranı açılmalı ve zaman ölçeği 1'de kalmalı.
+func _zafer_sonrasi_bitis_ekrani() -> void:
+	sahne.bolumu_baslat("PINGPONG", 8)
+	await create_timer(0.2).timeout
+	sahne.uretici.zafer.emit()
+	await create_timer(2.5, true, false, true).timeout
+	_dogrula(sahne.bitis_ekrani.visible, "zaferden sonra bitiş ekranı açılmalı")
+	_dogrula(is_equal_approx(Engine.time_scale, 1.0), "zafer sonrası zaman ölçeği 1 olmalı, %s" % Engine.time_scale)
+	sahne.ana_menuye_don()
+
+
+# Boss aşaması efektleri menüye dönünce sıfırlanmalı.
+func _boss_asamasi_efekt_sifirlanir() -> void:
+	sahne.bolumu_baslat("PINGPONG", 8)
+	await create_timer(0.2).timeout
+	sahne.uretici.boss_asamasi.emit(2)
+	_dogrula(is_equal_approx(sahne.izgara.nabiz, 1.0), "2. aşamada ızgara nabzı 1 olmalı")
+	var kenar = sahne.hud.kenar_uyarisi_cizimi
+	_dogrula(kenar != null and is_equal_approx(kenar.guc, 1.0), "2. aşamada kenar uyarısı 1 olmalı")
+	sahne._menuye_don()
+	_dogrula(is_equal_approx(sahne.izgara.nabiz, 0.0), "menüye dönünce ızgara nabzı 0 olmalı")
+	_dogrula(is_equal_approx(sahne.hud.kenar_uyarisi_cizimi.guc, 0.0), "menüye dönünce kenar uyarısı 0 olmalı")
 
 
 func _bolumden_sonra_ana_oyun_temiz() -> void:
@@ -937,7 +1038,7 @@ func _diger_ekranlar_tasmaz() -> void:
 		_tuslari_denetle("Oyun Bitti", sahne.bitis_ekrani, alan, alan, ekran)
 		sahne.bitis_ekrani.gizle()
 		await process_frame
-		sahne.bitis_ekrani.bolum_goster(tr("SALDIRI_" + Saldirilar.SIRA[0]), 2, false, true)
+		sahne.bitis_ekrani.bolum_goster(tr("SALDIRI_" + Saldirilar.SIRA[0]), 2, 8, false, 1, 0)
 		await process_frame
 		sahne.bitis_ekrani.yerlesimi_uygula(ekran)
 		await process_frame
@@ -1192,7 +1293,7 @@ func _bitisten_tekrarda_temiz() -> void:
 # Bölüm tamamlanınca: kalp sağlam kalır, Ant çalmaz, kısık pad döner.
 func _bolum_tamamlaninca_kalp_saglam() -> void:
 	var ses = root.get_node("Ses")
-	sahne.bolumu_baslat("YAGMUR", 3)
+	sahne.bolumu_baslat("GIRDAP", 0)
 	sahne._bolum_bitir(true)
 	await create_timer(sahne.BITIS_GECIKMESI + 0.2).timeout
 	_dogrula(sahne.bitis_ekrani.visible, "bölüm tamamlanınca bitiş ekranı açılmalı")
@@ -1363,8 +1464,9 @@ func _test_oku(yol: int) -> Node:
 # Kalan anlar (PLAN.md §18.7 adım 3): kademe, bölüm sonu, Ping-Pong ışıkları, buton, geçiş.
 func _kalan_anlar_calar() -> void:
 	sahne.bolumu_baslat("KUSATMA", 0)
+	sahne.bolum_akisi.seviye = 2  # 3. seviye 60. sn hızında: 2. kademeye ilk geçiş.
 	sesler.clear()
-	sahne._kademe_basladi(1, false)
+	sahne._seviye_basladi(2, false, false)
 	_dogrula(sesler == ["kademe_am", root.get_node("Ses").cekirdek + "_arka_2"], "kademe atlayınca kademe sesi çalmalı, çekirdek 2. kademeye geçmeli (PLAN.md §21); %s geldi" % [sesler])
 	sesler.clear()
 	sahne.uretici.duyuru_yandi.emit(true)
@@ -1427,28 +1529,18 @@ func _tema_degisince_kutu_yeniden_cizilir() -> void:
 	_dogrula(renk.is_equal_approx(tema.renk("rekor")), "rekor rengi temadan gelmeli, %s" % renk)
 
 
-# Bölümde kutuda bölüm adı yok: rekor ve skor yerinde "–" (kullanıcı, PLAN.md §20).
+# Bölümde skor kutusu gizli, seviye çizgisi görünür; ana oyuna dönünce tersi.
 func _bolumde_kutu_tire() -> void:
-	sahne.bolumu_baslat("GIRDAP", 1)
-	_dogrula(root.get_node("Ses").kademe == 2, "bölüm 2. kademeden başlayınca pad 2. kademede olmalı")
-	# Kullanıcı (2026-12-07): bölüm açık olan son kademede biter; bitişte kilit notu.
-	var gorulen_yedek: Dictionary = kayit.gorulen.duplicate()
-	kayit.gorulen = { "YAGMUR": 3 }
-	sahne.bolumu_baslat("YAGMUR", 2)
-	_dogrula(sahne.bolum_akisi.son_kademe == 2, "4. kademe kilitliyken bölüm 3. kademede bitmeli, son %d" % sahne.bolum_akisi.son_kademe)
-	var bitis = sahne.bitis_ekrani
-	bitis.bolum_goster("YAGMUR", 2, true, true)
-	_dogrula(bitis.rekor.visible and bitis.rekor.text == tr("KILIT_NOTU"), "kilitli kademe kaldıysa bitişte not görünmeli")
-	bitis.bolum_goster("YAGMUR", 3, true, false)
-	_dogrula(not bitis.rekor.visible, "tüm kademeler bittiyse not görünmemeli")
-	bitis.gizle()
-	kayit.gorulen = gorulen_yedek
-	sahne.bolumu_baslat("GIRDAP", 1)
+	sahne.bolumu_baslat("GIRDAP", 2)  # 3. seviye: 60. sn hızı → 2. kademe.
+	_dogrula(root.get_node("Ses").kademe == 2, "bölüm 3. seviyeden başlayınca pad 2. kademede olmalı")
 	var kutu = sahne.hud.skor_kutusu
-	_dogrula(kutu.bolumde and kutu.skor_etiketi.text == "–" and kutu.rekor_etiketi.text == "–"
-		and kutu.skor_etiketi.visible and kutu.rekor_etiketi.visible, "bölümde kutuda iki \"–\" olmalı")
+	_dogrula(not kutu.visible, "bölümde skor kutusu gizli olmalı")
+	_dogrula(sahne.hud.seviye_cizgisi.visible, "bölümde seviye çizgisi görünmeli")
+	_dogrula(sahne.hud.seviye_cizgisi.seviye_sayisi == 8 and sahne.hud.seviye_cizgisi.boss,
+		"her saldırıda 8 seviye parçası + boss olmalı")
 	sahne.oyunu_baslat()
-	_dogrula(not kutu.bolumde and kutu.skor_etiketi.visible, "ana oyunda kutu skoru göstermeli")
+	_dogrula(not sahne.hud.seviye_cizgisi.visible, "ana oyunda seviye çizgisi gizli olmalı")
+	_dogrula(kutu.visible, "ana oyunda skor kutusu görünmeli")
 
 
 # Hız oku (PLAN.md §19.5): ana oyunda 40. sn'de 2. kademe ve kademe sesi.
@@ -2115,7 +2207,7 @@ func _siradaki_ok_kademe_renginde() -> void:
 	await process_frame
 	_dogrula(ok_ana.siradaki_mi and ok_ana.hiz_kademesi == 3 and ok_ana.renk_anahtari() == "siradaki_ok_3",
 		"130. sn'de sıradaki ok 3. kademe (turuncu) olmalı: %s / %d" % [ok_ana.renk_anahtari(), ok_ana.hiz_kademesi])
-	sahne.bolumu_baslat("YAGMUR", 3)
+	sahne.bolumu_baslat("YAGMUR", 4)  # 5. seviye: 160. sn hızı → 4. kademe.
 	var ok_bolum = ok_betik.new()
 	ok_bolum.yon = Yon.SOL
 	ok_bolum.oran = 0.3

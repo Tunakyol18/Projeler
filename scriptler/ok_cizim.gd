@@ -42,10 +42,14 @@ static func ciz(tuval: CanvasItem, stil: String, uzunluk: float, kalinlik: float
 	var kuyruk := Vector2(-uzunluk, 0.0)
 	if isima > 0.0:
 		var hale := renk
-		hale.a = 0.45 * isima
-		Isima.cizgi(tuval, kuyruk, Vector2.ZERO, hale, kalinlik * ISIMA_KATMANI * 2.2)
-		hale.a = 0.40 * isima
-		Isima.parilti(tuval, Vector2(-uc * 0.7, 0.0), uc * 2.4, hale)
+		if stil == "alev":  # Alev topu: düz gövde şeridi yerine başta daha geniş yuvarlak parıltı.
+			hale.a = 0.5 * isima
+			Isima.parilti(tuval, Vector2(-uc * 0.9, 0.0), uc * 3.0, hale)
+		else:
+			hale.a = 0.45 * isima
+			Isima.cizgi(tuval, kuyruk, Vector2.ZERO, hale, kalinlik * ISIMA_KATMANI * 2.2)
+			hale.a = 0.40 * isima
+			Isima.parilti(tuval, Vector2(-uc * 0.7, 0.0), uc * 2.4, hale)
 
 	match stil:
 		"su":
@@ -61,7 +65,7 @@ static func ciz(tuval: CanvasItem, stil: String, uzunluk: float, kalinlik: float
 		"diken":
 			_diken_ciz(tuval, uzunluk, kalinlik, uc, renk)
 		"alev":
-			_alev_ciz(tuval, uzunluk, kalinlik, uc, renk)
+			_alev_ciz(tuval, uzunluk, kalinlik, uc, renk, zaman)
 		"kristal":
 			_kristal_ciz(tuval, uzunluk, kalinlik, uc, renk)
 		"reaktor":
@@ -208,17 +212,46 @@ static func _diken_ciz(tuval: CanvasItem, uzunluk: float, kalinlik: float, uc: f
 
 # --- 5 Tematik Ok ---
 
-static func _alev_ciz(tuval: CanvasItem, uzunluk: float, kalinlik: float, uc: float, renk: Color) -> void:
-	var govde := PackedVector2Array([
-		Vector2.ZERO, Vector2(-uc * 1.12, -uc * 0.88), Vector2(-uc * 0.78, -uc * 0.26),
-		Vector2(-uzunluk, -kalinlik * 0.38), Vector2(-uzunluk * 0.86, 0.0), Vector2(-uzunluk, kalinlik * 0.38),
-		Vector2(-uc * 0.78, uc * 0.26), Vector2(-uc * 1.12, uc * 0.88),
-	])
-	tuval.draw_colored_polygon(govde, renk)
-	var ic := PackedVector2Array([
-		Vector2(-uc * 0.16, 0.0), Vector2(-uc * 0.85, -uc * 0.28), Vector2(-uzunluk * 0.65, 0.0), Vector2(-uc * 0.85, uc * 0.28),
-	])
-	tuval.draw_colored_polygon(ic, Color(1.0, 1.0, 1.0, 0.82))
+# Alev topu: önde yuvarlak baş, arkaya titreyerek incelen alev kuyruğu; üç katman (dış = kademe rengi,
+# orta = açık ton, iç = beyaz çekirdek). Ok ucu (0, 0) başın ön kenarıdır.
+static func _alev_ciz(tuval: CanvasItem, uzunluk: float, kalinlik: float, uc: float, renk: Color, zaman: float) -> void:
+	var r: float = uc * 0.82
+	var dis: Color = renk
+	var orta: Color = renk.lerp(Color.WHITE, 0.5)
+	if renk.s < 0.15:  # Beyaz ok: açık ton görünmez, katmanlar saydamlıkla ayrılır.
+		dis.a *= 0.42
+		orta.a *= 0.75
+	tuval.draw_colored_polygon(_alev_topu(Vector2(-r, 0.0), r, uzunluk, zaman, 0.0), dis)
+	tuval.draw_colored_polygon(_alev_topu(Vector2(-r * 1.08, 0.0), r * 0.66, uzunluk * 0.66, zaman, 1.7), orta)
+	tuval.draw_colored_polygon(_alev_topu(Vector2(-r * 1.12, 0.0), r * 0.36, uzunluk * 0.34, zaman, 3.1),
+		Color(1.0, 1.0, 1.0, 0.92))
+
+
+# Alev topu silüeti: merkez c'deki r yarıçaplı ön yarım daire + c'den geriye (toplam boy) uzanan kuyruk.
+static func _alev_topu(c: Vector2, r: float, boy: float, zaman: float, faz: float) -> PackedVector2Array:
+	var adim: int = 12
+	var kuyruk_boy: float = maxf(boy - r, r)
+	var ust := PackedVector2Array()
+	var alt := PackedVector2Array()
+	for i in adim + 1:
+		var t: float = float(i) / float(adim)  # 0 = baş, 1 = kuyruk ucu
+		var x: float = c.x - t * kuyruk_boy
+		var eksen: float = sin(zaman * 10.0 + t * 6.0 + faz) * r * 0.28 * t
+		var dil: float = 1.0 + 0.16 * sin(t * PI * 3.0 - zaman * 9.0 + faz)
+		var w: float = r * pow(1.0 - t, 0.75) * dil
+		var tit_u: float = sin(zaman * 16.0 + t * 10.0 + faz) * r * 0.16 * t
+		var tit_a: float = sin(zaman * 14.0 + t * 11.0 + faz + 1.3) * r * 0.16 * t
+		ust.append(Vector2(x, c.y + eksen - maxf(w + tit_u, 0.0)))
+		alt.append(Vector2(x, c.y + eksen + maxf(w + tit_a, 0.0)))
+	var noktalar := PackedVector2Array()
+	for i in range(adim, -1, -1):  # Üst kenar: kuyruk ucundan başa.
+		noktalar.append(ust[i])
+	for j in range(1, 12):  # Ön yarım daire: üstten öne, alta.
+		var a: float = -PI * 0.5 + PI * float(j) / 12.0
+		noktalar.append(c + Vector2.from_angle(a) * r)
+	for i in range(0, adim):  # Alt kenar: baştan kuyruğa (uç tekrarlanmaz).
+		noktalar.append(alt[i])
+	return noktalar
 
 
 static func _kristal_ciz(tuval: CanvasItem, uzunluk: float, kalinlik: float, uc: float, renk: Color) -> void:
