@@ -1,10 +1,11 @@
 class_name RitimAnalizi
 extends RefCounted
 
-# `analiz.json` okuyucu (sürüm 1 ve 2). Dosyayı sözlüğe çevirir, alanları tipli
+# `analiz.json` okuyucu (sürüm 1, 2 ve 3). Dosyayı sözlüğe çevirir, alanları tipli
 # tutar; bozuk dosyada null döner ve sebebi `son_hata`da bırakır.
 # Sürüm 2: bölümlerde `kume`, şarkıda `vurgular`. Sürüm 1'de `kume` etikete göre
 # sıradan türetilir, `vurgular` boştur (eski dosyalar da açılabilsin).
+# Sürüm 3: şarkıda `uzunlar` (harmonik sinyalde süren ses bölgeleri: baş, bitiş, güç).
 
 static var son_hata := ""
 
@@ -14,6 +15,7 @@ var vuruslar := PackedFloat64Array()
 var olcu_baslari := PackedFloat64Array()
 var bolumler: Array[Dictionary] = []
 var vurgular: Array[Dictionary] = []
+var uzunlar: Array[Dictionary] = []
 var enerji_adim := 0.1
 var enerji := PackedFloat32Array()
 
@@ -107,6 +109,23 @@ static func sozlukten(veri: Dictionary) -> RitimAnalizi:
 			"guc": clampf(float(v.get("guc", 0.0)), 0.0, 1.0),
 			"tur": str(v.get("tur", "perkusif")),
 		})
+
+	# Uzun notalar (sürüm 3): sürüm 1/2 dosyalarında alan yoktur, boş kalır.
+	var ham_uzunlar = veri.get("uzunlar", [])
+	if not _dizi_mi(ham_uzunlar):
+		son_hata = "uzunlar bir dizi olmalı"
+		return null
+	for u in ham_uzunlar:
+		if typeof(u) != TYPE_DICTIONARY or not (_sayi(u.get("bas")) and _sayi(u.get("bit"))):
+			son_hata = "uzunlarda bas/bit sayı olmalı"
+			return null
+		a.uzunlar.append({
+			"bas": float(u["bas"]),
+			"bit": float(u["bit"]),
+			"guc": clampf(float(u.get("guc", 0.0)), 0.0, 1.0),
+		})
+	a.uzunlar.sort_custom(func(x: Dictionary, y: Dictionary) -> bool:
+		return float(x["bas"]) < float(y["bas"]))
 
 	var ham_enerji = veri.get("enerji")
 	if typeof(ham_enerji) != TYPE_DICTIONARY:

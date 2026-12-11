@@ -546,3 +546,147 @@ func test_orta_ara_notalar_yalniz_guclu_davulda() -> void:
 				and float(v["guc"]) >= RitimKoreografi.ORTA_ARA_ESIK:
 				guclu_davul = true
 		dogrula(guclu_davul, "ortada ara nota yalnız güçlü davulda olmalı (%.3f sn)" % t)
+
+
+# --- Uzun notalar (A: düz tutma) ---
+
+# Sentetik analize `uzunlar` ekleyen yardımcı (sürüm 3).
+func _uzun_analizi(uzunlar: Array) -> Dictionary:
+	var veri := _analiz_sozlugu()
+	veri["surum"] = 3
+	veri["uzunlar"] = uzunlar
+	return veri
+
+
+func _uzun_harita(uzunlar: Array, zorluk: int) -> Array[Dictionary]:
+	var a := RitimAnalizi.sozlukten(_uzun_analizi(uzunlar))
+	dogrula(a != null, "v3 analiz okunmalı: " + RitimAnalizi.son_hata)
+	if a == null:
+		return []
+	return RitimKoreografi.olustur(a, zorluk)
+
+
+func _uzun_sayisi(harita: Array[Dictionary]) -> int:
+	var sayi := 0
+	for olay in harita:
+		if str(olay.get("tur", "")) == "ok" and float(olay.get("bitis", 0.0)) > 0.0:
+			sayi += 1
+	return sayi
+
+
+# Verilen zaman aralığında başlayan uzun nota sayısı (tekrar kopyası hariç tutulur).
+func _uzun_sayisi_aralik(harita: Array[Dictionary], bas: float, bit: float) -> int:
+	var sayi := 0
+	for olay in harita:
+		if str(olay.get("tur", "")) != "ok" or float(olay.get("bitis", 0.0)) <= 0.0:
+			continue
+		var t := float(olay["zaman"])
+		if t >= bas - 0.001 and t < bit - 0.001:
+			sayi += 1
+	return sayi
+
+
+func _bolum_uzunu(harita: Array[Dictionary], bolum: int) -> Dictionary:
+	for olay in harita:
+		if str(olay.get("tur", "")) == "ok" and int(olay.get("bolum", -1)) == bolum \
+			and float(olay.get("bitis", 0.0)) > 0.0:
+			return olay
+	return {}
+
+
+func test_analiz_v3_uzunlar_okunur() -> void:
+	var a := RitimAnalizi.sozlukten(_uzun_analizi([{"bas": 18.0, "bit": 20.0, "guc": 0.8}]))
+	dogrula(a != null, "v3 analiz okunmalı: " + RitimAnalizi.son_hata)
+	if a == null:
+		return
+	dogrula(a.uzunlar.size() == 1, "bir uzun okunmalı (%d)" % a.uzunlar.size())
+	if a.uzunlar.is_empty():
+		return
+	dogrula(is_equal_approx(float(a.uzunlar[0]["bas"]), 18.0), "uzun bas okunmalı (%.3f)" % float(a.uzunlar[0]["bas"]))
+	dogrula(is_equal_approx(float(a.uzunlar[0]["bit"]), 20.0), "uzun bit okunmalı (%.3f)" % float(a.uzunlar[0]["bit"]))
+	dogrula(is_equal_approx(float(a.uzunlar[0]["guc"]), 0.8), "uzun guc okunmalı (%.3f)" % float(a.uzunlar[0]["guc"]))
+	# Sürüm 1/2 dosyalarında uzunlar boştur (eski analizler de açılabilsin).
+	var v2 := RitimAnalizi.sozlukten(_analiz_sozlugu())
+	dogrula(v2 != null, "v2 analiz okunmalı: " + RitimAnalizi.son_hata)
+	if v2 != null:
+		dogrula(v2.uzunlar.is_empty(), "v2 analizde uzunlar boş olmalı (%d)" % v2.uzunlar.size())
+
+
+func test_uzun_nota_haritada() -> void:
+	var harita := _uzun_harita([{"bas": 18.0, "bit": 20.0, "guc": 0.8}], RitimKoreografi.ORTA)
+	dogrula(not harita.is_empty(), "harita boş olmamalı")
+	# Tüm ok olaylarında `bitis` alanı bulunur (normal hamlede 0,0).
+	var bitis_alani := true
+	for olay in harita:
+		if str(olay.get("tur", "")) == "ok" and not olay.has("bitis"):
+			bitis_alani = false
+	dogrula(bitis_alani, "her ok olayında bitis alanı olmalı")
+	dogrula(_uzun_sayisi_aralik(harita, 18.0, 20.0) == 1,
+		"uzun aralığında tam bir uzun nota olmalı (%d)" % _uzun_sayisi_aralik(harita, 18.0, 20.0))
+	var uzun := _bolum_uzunu(harita, 2)
+	if uzun.is_empty():
+		return
+	dogrula(absf(float(uzun["zaman"]) - 18.0) <= 0.001, "uzun nota 18,0'da başlamalı (%.3f)" % float(uzun["zaman"]))
+	dogrula(absf(float(uzun["bitis"]) - 20.0) <= 0.001, "uzun nota 20,0'da bitmeli (%.3f)" % float(uzun["bitis"]))
+	for olay in harita:
+		if str(olay.get("tur", "")) != "ok":
+			continue
+		var t := float(olay["zaman"])
+		if t > 18.0 + 0.001 and t < 20.22:
+			dogrula(false, "uzun nota sırasında başka hamle olmamalı (%.3f sn)" % t)
+
+
+func test_uzun_nota_kolayda_kisa_atlanir() -> void:
+	# 2 vuruşluk uzun: KOLAY'da en az 3 vuruş istenir, ORTA'da en az 2.
+	var uzunlar := [{"bas": 18.0, "bit": 19.0, "guc": 0.8}]
+	var kolay := _uzun_harita(uzunlar, RitimKoreografi.KOLAY)
+	dogrula(_uzun_sayisi_aralik(kolay, 18.0, 19.0) == 0,
+		"KOLAY'da 2 vuruşluk uzun atlanmalı (%d)" % _uzun_sayisi_aralik(kolay, 18.0, 19.0))
+	var orta := _uzun_harita(uzunlar, RitimKoreografi.ORTA)
+	dogrula(_uzun_sayisi_aralik(orta, 18.0, 19.0) == 1,
+		"ORTA'da 2 vuruşluk uzun olmalı (%d)" % _uzun_sayisi_aralik(orta, 18.0, 19.0))
+
+
+func test_uzun_sonrasi_bosluk() -> void:
+	var harita := _uzun_harita([{"bas": 18.0, "bit": 20.0, "guc": 0.8}], RitimKoreografi.ORTA)
+	var uzun := _bolum_uzunu(harita, 2)
+	dogrula(not uzun.is_empty(), "uzun nota bulunmalı")
+	if uzun.is_empty():
+		return
+	var bitis := float(uzun["bitis"])
+	var sonraki: Dictionary = {}
+	for olay in harita:
+		if str(olay.get("tur", "")) != "ok":
+			continue
+		if float(olay["zaman"]) > bitis + 0.001:
+			sonraki = olay
+			break
+	dogrula(not sonraki.is_empty(), "uzundan sonra hamle olmalı")
+	if sonraki.is_empty():
+		return
+	var dt := float(sonraki["zaman"]) - bitis
+	var gereken := RitimKoreografi.gereken_bosluk(int(sonraki["yon"]), int(uzun["yon"]))
+	dogrula(dt >= gereken - 0.0001,
+		"uzun bitişinden sonraki hamle çok yakın (%.3f < %.2f)" % [dt, gereken])
+	dogrula(int(sonraki["yon"]) != int(uzun["yon"]), "uzundan sonraki hamle farklı yönde olmalı")
+
+
+func test_ayni_kume_uzun_ayni() -> void:
+	# İki nakaratta göreli aynı yerde uzun: 16+2 = 18 ve 40+2 = 42.
+	var harita := _uzun_harita([
+		{"bas": 18.0, "bit": 20.0, "guc": 0.8},
+		{"bas": 42.0, "bit": 44.0, "guc": 0.75},
+	], RitimKoreografi.ORTA)
+	var bir := _bolum_uzunu(harita, 2)
+	var iki := _bolum_uzunu(harita, 4)
+	dogrula(not bir.is_empty() and not iki.is_empty(), "iki nakaratta da uzun nota olmalı")
+	if bir.is_empty() or iki.is_empty():
+		return
+	var bas1 := 16.0
+	var bas2 := 40.0
+	dogrula(absf((float(bir["zaman"]) - bas1) - (float(iki["zaman"]) - bas2)) <= 0.001,
+		"iki nakaratta uzun göreli aynı zamanda başlamalı (%.3f / %.3f)" % [
+			float(bir["zaman"]) - bas1, float(iki["zaman"]) - bas2])
+	dogrula(absf((float(bir["bitis"]) - bas1) - (float(iki["bitis"]) - bas2)) <= 0.001,
+		"iki nakaratta uzun göreli aynı zamanda bitmeli (%.3f / %.3f)" % [
+			float(bir["bitis"]) - bas1, float(iki["bitis"]) - bas2])

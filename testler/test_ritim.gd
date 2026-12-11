@@ -637,3 +637,72 @@ func test_yay_suresi_tempoya_bagli() -> void:
 	var sure := 2.0 * 60.0 / 132.0
 	dogrula(absf(RitimYay.yay_yaricapi(sure, 10.0, 30.0, sure) - 30.0) < 0.001, "2 vuruş önce en dışta")
 	dogrula(absf(RitimYay.yay_yaricapi(sure * 0.5, 10.0, 30.0, sure) - 20.0) < 0.001, "1 vuruş önce yarıda")
+
+
+# --- Uzun notalar: kuyruk ve tutma (A: düz tutma) ---
+
+func test_uzun_tuttu() -> void:
+	var yay := _yay_kur([{"tur": "ok", "zaman": 1.0, "yon": Yon.SAG, "bitis": 3.0}])
+	yay.donus(Yon.SAG, 1.0)
+	dogrula(yay.sayilar[RitimYay.MUKEMMEL] == 1, "baş mükemmel sayılmalı")
+	yay.tut(1.5, Yon.SAG, true)
+	dogrula(yay.sayilar[RitimYay.KOPTU] == 0, "tutma sürerken kopma olmamalı")
+	dogrula(yay.sayilar[RitimYay.TUTTU] == 0, "bitişten önce TUTTU sayılmamalı")
+	yay.tut(3.0 - RitimYay.IYI_PENCERE, Yon.SAG, true)
+	dogrula(yay.sayilar[RitimYay.TUTTU] == 1, "bitişe kadar tutuldu: TUTTU (%d)" % int(yay.sayilar[RitimYay.TUTTU]))
+	yay.free()
+
+
+func test_uzun_koptu_birakinca() -> void:
+	var yay := _yay_kur([{"tur": "ok", "zaman": 1.0, "yon": Yon.SAG, "bitis": 3.0}])
+	yay.donus(Yon.SAG, 1.0)
+	yay.tut(2.0, Yon.SAG, false)
+	dogrula(yay.sayilar[RitimYay.KOPTU] == 1, "bırakınca KOPTU (%d)" % int(yay.sayilar[RitimYay.KOPTU]))
+	dogrula(yay.sayilar[RitimYay.TUTTU] == 0, "kopunca TUTTU olmamalı")
+	yay.tut(2.9, Yon.SAG, true)
+	dogrula(yay.sayilar[RitimYay.TUTTU] == 0 and yay.sayilar[RitimYay.KOPTU] == 1, "kopma bir kez sayılmalı")
+	yay.free()
+
+
+func test_uzun_koptu_yon_degisince() -> void:
+	var yay := _yay_kur([{"tur": "ok", "zaman": 1.0, "yon": Yon.SAG, "bitis": 3.0}])
+	yay.donus(Yon.SAG, 1.0)
+	yay.tut(1.2, Yon.SOL, true)
+	dogrula(yay.sayilar[RitimYay.KOPTU] == 1, "yön değişince KOPTU (%d)" % int(yay.sayilar[RitimYay.KOPTU]))
+	yay.free()
+
+
+func test_uzun_basi_iska_kuyruk_sayilmaz() -> void:
+	var yay := _yay_kur([
+		{"tur": "ok", "zaman": 1.0, "yon": Yon.SAG, "bitis": 3.0},
+		{"tur": "ok", "zaman": 3.5, "yon": Yon.SOL},
+	])
+	yay.ilerle(1.2, Yon.YUKARI)
+	dogrula(yay.sayilar[RitimYay.ISKA] == 1, "baş ıska sayılmalı (%d)" % int(yay.sayilar[RitimYay.ISKA]))
+	yay.tut(1.4, Yon.SAG, true)
+	yay.tut(2.9, Yon.SAG, true)
+	dogrula(yay.sayilar[RitimYay.TUTTU] == 0,
+		"ıskalanan uzun notanın kuyruğu sayılmamalı (%d)" % int(yay.sayilar[RitimYay.TUTTU]))
+	dogrula(yay.sayilar[RitimYay.KOPTU] == 0,
+		"ıskalanan uzun notada kopma olmamalı (%d)" % int(yay.sayilar[RitimYay.KOPTU]))
+	yay.free()
+
+
+func test_uzun_sonrasi_sirada_yay_yargilanir() -> void:
+	var yay := _yay_kur([
+		{"tur": "ok", "zaman": 1.0, "yon": Yon.SAG, "bitis": 2.0},
+		{"tur": "ok", "zaman": 2.5, "yon": Yon.SOL},
+	])
+	yay.donus(Yon.SAG, 1.0)
+	# Tutma sürerken sıradaki yay yargılanamaz (ne ıska ne mükemmel).
+	yay.ilerle(2.1, Yon.SOL)
+	yay.donus(Yon.SOL, 2.1)
+	dogrula(yay.sayilar[RitimYay.ISKA] == 0, "tutma sürerken ıska sayılmamalı (%d)" % int(yay.sayilar[RitimYay.ISKA]))
+	dogrula(yay.sayilar[RitimYay.MUKEMMEL] == 1, "tutma sürerken sıradaki yay yargılanmamalı (%d)"
+		% int(yay.sayilar[RitimYay.MUKEMMEL]))
+	yay.tut(2.0 - RitimYay.IYI_PENCERE, Yon.SAG, true)
+	dogrula(yay.sayilar[RitimYay.TUTTU] == 1, "tutma tamamlanmalı (%d)" % int(yay.sayilar[RitimYay.TUTTU]))
+	yay.donus(Yon.SOL, 2.5)
+	dogrula(yay.sayilar[RitimYay.MUKEMMEL] == 2, "tutma bitince sıradaki yay yargılanmalı (%d)"
+		% int(yay.sayilar[RitimYay.MUKEMMEL]))
+	yay.free()

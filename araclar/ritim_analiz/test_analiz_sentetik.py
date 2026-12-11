@@ -132,7 +132,7 @@ def test_sentetik_vurgular(tmp_path):
 
     sonuc = analiz.analiz_et(yol, "beat_this")
 
-    assert sonuc["surum"] == 2
+    assert sonuc["surum"] == 3
     assert sema.dogrula(sonuc) == [], sema.dogrula(sonuc)
 
     vurgular = sonuc["vurgular"]
@@ -148,3 +148,64 @@ def test_sentetik_vurgular(tmp_path):
     zamanlar = np.asarray([v["t"] for v in vurgular], dtype=float)
     en_yakin = np.min(np.abs(izgara[:, None] - zamanlar[None, :]), axis=0)
     assert float(en_yakin.max()) <= 0.0015, f"ızgara dışı vurgu var (en uzak {en_yakin.max():.4f} sn)"
+
+
+# --- Sürüm 3: uzun notalar ---
+
+UZUN_BAS = 10.0      # sabit tonun başlangıcı (sn)
+UZUN_SURESI = 2.0    # tam 4 vuruş (120 BPM): tek "uzun ses"
+UZUN_FREKANS = 220.0  # A3
+
+
+def uzun_sentetik_uret(yol: str) -> None:
+    """Kısa davul notaları + arada 2 sn süren tek sabit ton (uzun nota).
+
+    Davul ve bas notaları kısa tutulur (ölçü boyu süren bas yok): tek süren ses
+    10,0–12,0 sn arasındaki tondur. Kısa notalardan uzun nota çıkmamalı.
+    """
+    y = np.zeros(int(SURE * SR))
+    olcu_sayisi = int((SURE - ILK_VURUS) / OLCU) + 1
+    for olcu_i in range(olcu_sayisi):
+        olcu_basi = ILK_VURUS + olcu_i * OLCU
+        if olcu_basi >= SURE:
+            break
+        _ekle(y, olcu_basi, _kick(0.95))
+        _ekle(y, olcu_basi + 2 * VURUS, _kick(0.55))
+        _ekle(y, olcu_basi + VURUS, _snare())
+        _ekle(y, olcu_basi + 3 * VURUS, _snare())
+        for sekizlik in range(8):
+            zaman = olcu_basi + sekizlik * VURUS / 2
+            if zaman >= SURE:
+                break
+            _ekle(y, zaman, _hat(0.16 if sekizlik % 2 == 0 else 0.09))
+        # Kısa bas notası (0,18 sn): harmonik ama süreksiz.
+        frekans = [110.0, 138.6, 164.8, 123.5, 146.8][olcu_i % 5]
+        t = np.arange(int(0.18 * SR)) / SR
+        bas = 0.12 * np.sin(2 * np.pi * frekans * t) * np.exp(-t / 0.08)
+        _ekle(y, olcu_basi, bas)
+    # Tek uzun ses: sabit genlikli, 5 ms giriş/çıkış rampalı ton.
+    t = np.arange(int(UZUN_SURESI * SR)) / SR
+    ton = 0.22 * np.sin(2 * np.pi * UZUN_FREKANS * t)
+    ton *= np.minimum(1.0, np.minimum(t / 0.005, (UZUN_SURESI - t) / 0.005))
+    _ekle(y, UZUN_BAS, ton)
+    sf.write(yol, np.clip(y, -1, 1), SR, subtype="PCM_16")
+
+
+@pytest.mark.yavas
+def test_sentetik_uzun_nota(tmp_path):
+    """Tek 2 sn'lik sabit ton tam bir uzun nota olmalı; kısa notalardan uzun çıkmamalı."""
+    yol = str(tmp_path / "sentetik_uzun.wav")
+    uzun_sentetik_uret(yol)
+
+    sonuc = analiz.analiz_et(yol, "beat_this")
+
+    assert sonuc["surum"] == 3
+    assert sema.dogrula(sonuc) == [], sema.dogrula(sonuc)
+
+    uzunlar = sonuc["uzunlar"]
+    assert len(uzunlar) == 1, f"tam bir uzun nota beklenir, {len(uzunlar)} bulundu: {uzunlar}"
+    uzun = uzunlar[0]
+    assert abs(uzun["bas"] - UZUN_BAS) <= VURUS, f"bas {uzun['bas']} ~ {UZUN_BAS} olmalı"
+    assert abs(uzun["bit"] - (UZUN_BAS + UZUN_SURESI)) <= VURUS, \
+        f"bit {uzun['bit']} ~ {UZUN_BAS + UZUN_SURESI} olmalı"
+    assert 0.0 <= uzun["guc"] <= 1.0, uzun["guc"]

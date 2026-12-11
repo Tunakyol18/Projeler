@@ -1,8 +1,11 @@
-"""`analiz.json` (sürüm 1 ve 2) şeması: doğrulama ve yazma.
+"""`analiz.json` (sürüm 1, 2 ve 3) şeması: doğrulama ve yazma.
 
 Sürüm 2 (1b): bölümlerde `kume` (müzikal olarak aynı bölümler aynı numara) ve
 şarkıda `vurgular` (ızgaraya oturtulmuş perkusif/melodik tepeler). Sürüm 1 hâlâ
 geçerlidir (eski dosyalar okunabilsin).
+
+Sürüm 3 (uzun notalar): şarkıda `uzunlar` — harmonik sinyalde süren, ¼ ızgaraya
+oturmuş ses bölgeleri (`bas`, `bit`, `guc`). Sürüm 1 ve 2 hâlâ geçerlidir.
 
 Tasarım: docs/superpowers/specs/2026-12-11-ritim-modu-design.md §7.1, §7.2.1.
 """
@@ -36,8 +39,8 @@ def dogrula(analiz: dict) -> list[str]:
         return ["analiz bir sözlük değil"]
 
     surum = analiz.get("surum")
-    if surum not in (1, 2):
-        hatalar.append(f"surum 1 veya 2 olmalı, {analiz.get('surum')!r} bulundu")
+    if surum not in (1, 2, 3):
+        hatalar.append(f"surum 1, 2 veya 3 olmalı, {analiz.get('surum')!r} bulundu")
 
     sure = analiz.get("sure")
     if not _sayi(sure) or sure <= 0:
@@ -99,7 +102,7 @@ def dogrula(analiz: dict) -> list[str]:
                 hatalar.append(f"bolumler[{i}] bit ({bit}) > bas ({bas}) olmalı")
             if etiket not in ETIKETLER:
                 hatalar.append(f"bolumler[{i}] etiket {etiket!r} bilinmiyor (ETIKETLER içinde değil)")
-            if surum == 2:
+            if surum >= 2:
                 kume = bolum.get("kume")
                 if not isinstance(kume, int) or isinstance(kume, bool) or kume < 0:
                     hatalar.append(
@@ -141,8 +144,8 @@ def dogrula(analiz: dict) -> list[str]:
                         f"(sure/adim, ±{ENERJI_TOLERANS})"
                     )
 
-    # --- vurgular (sürüm 2) ---
-    if surum == 2:
+    # --- vurgular (sürüm 2 ve sonrası) ---
+    if surum >= 2:
         vurgular = analiz.get("vurgular")
         if not isinstance(vurgular, list):
             hatalar.append("vurgular bir liste olmalı (sürüm 2)")
@@ -167,6 +170,31 @@ def dogrula(analiz: dict) -> list[str]:
                     hatalar.append(
                         f"vurgular[{i}] tur {tur!r} bilinmiyor (perkusif|melodik olmalı)"
                     )
+
+    # --- uzun notalar (sürüm 3) ---
+    if surum >= 3:
+        uzunlar = analiz.get("uzunlar")
+        if not isinstance(uzunlar, list):
+            hatalar.append("uzunlar bir liste olmalı (sürüm 3)")
+        else:
+            onceki_bas = None
+            for i, uzun in enumerate(uzunlar):
+                if not isinstance(uzun, dict):
+                    hatalar.append(f"uzunlar[{i}] sözlük değil")
+                    continue
+                bas, bit, guc = uzun.get("bas"), uzun.get("bit"), uzun.get("guc")
+                if not (_sayi(bas) and _sayi(bit)):
+                    hatalar.append(f"uzunlar[{i}] bas/bit sayı olmalı")
+                    continue
+                if bas < 0 or bit > sure + TOLERANS:
+                    hatalar.append(f"uzunlar[{i}] aralık dışında (0 ≤ bas, bit ≤ {sure})")
+                if bit <= bas:
+                    hatalar.append(f"uzunlar[{i}] bit ({bit}) > bas ({bas}) olmalı")
+                if onceki_bas is not None and bas < onceki_bas:
+                    hatalar.append(f"uzunlar bas artan değil: uzunlar[{i}] = {bas} < {onceki_bas}")
+                onceki_bas = bas
+                if not _sayi(guc) or not 0.0 <= guc <= 1.0:
+                    hatalar.append(f"uzunlar[{i}] guc 0..1 aralığında olmalı, {guc!r} bulundu")
 
     return hatalar
 

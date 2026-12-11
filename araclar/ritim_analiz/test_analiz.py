@@ -40,6 +40,17 @@ def gecerli_v2_ornek() -> dict:
     return analiz
 
 
+def gecerli_v3_ornek() -> dict:
+    """Sürüm 3: v2 + şarkıda `uzunlar` (10 sn, 120 BPM, 4/4)."""
+    analiz = gecerli_v2_ornek()
+    analiz["surum"] = 3
+    analiz["uzunlar"] = [
+        {"bas": 1.0, "bit": 3.0, "guc": 0.8},
+        {"bas": 5.0, "bit": 7.5, "guc": 0.4},
+    ]
+    return analiz
+
+
 def test_gecerli_ornek_gecer():
     assert dogrula(gecerli_ornek()) == []
 
@@ -60,6 +71,24 @@ def test_v2_kume_eksik_hata():
     del analiz["bolumler"][0]["kume"]
     hatalar = dogrula(analiz)
     assert any("kume" in h for h in hatalar), hatalar
+
+
+def test_v3_gecerli():
+    assert dogrula(gecerli_v3_ornek()) == []
+
+
+def test_v3_uzun_bit_bastan_once_hata():
+    analiz = gecerli_v3_ornek()
+    analiz["uzunlar"][0]["bit"] = 0.5  # bas 1.0'dan küçük
+    hatalar = dogrula(analiz)
+    assert any("uzunlar" in h for h in hatalar), hatalar
+
+
+def test_v3_uzunlar_eksik_hata():
+    analiz = gecerli_v3_ornek()
+    del analiz["uzunlar"]
+    hatalar = dogrula(analiz)
+    assert any("uzunlar" in h for h in hatalar), hatalar
 
 
 def test_olcu_basi_vurus_degilse_hata():

@@ -1944,3 +1944,9 @@ vurgular; **yay tam 2 vuruşta kapanır**. Kullanıcı: "mükemmel olmaya çok y
 Deneme: `deneme/ritim/ritim_dene_kolay.bat` / `ritim_dene.bat` / `ritim_dene_zor.bat`; web: `…/theshield-web/ritim/`
 (şarkı cihazdan seçilir, pakette ses yok; dışa aktarma `WebRitim` ön ayarı, ana sahne geçici değiştirilerek).
 
+**Uzun notalar (A: düz tutma) — 2026-12-11:** müzikte uzayan sesler (vokal uzatması, synth tutması) uzun nota oldu:
+`analiz.json` sürüm 3'te `uzunlar` (HPSS harmonik RMS + chroma_cqt ile süren bölgeler), ok olayında `bitis` alanı.
+Cümle (2 ölçü) başına en çok bir uzun; kolayda yalnız ≥3 vuruşluk, orta/zorda ≥2 (Gangnam 8/21/21, Despacito 1/5/5).
+Oyunda yayın arkasında dolu bir kuyruk bandı çizilir; oyuncu kalkanı o yönde **basılı tutar**: bitişe kadar tutarsa
+TUTTU, erken bırakır ya da başka yöne dönerse KOPTU. Ayrıntı: `build/ritim/uzun_rapor.md`.
+

@@ -3,9 +3,12 @@ extends RefCounted
 
 # `analiz.json`dan şarkıya özel, rastgele olmayan ok haritası üretir.
 # Zincir: bölüm → saldırı (küme enerjisi) → cümle (2 ölçü) → ok yuvaları (vurgular)
-# → saldırı deseni (RitimDesenleri) → tekrar (aynı küme aynı desen).
+# → saldırı deseni (RitimDesenleri) → tekrar (aynı küme aynı desen) → uzun notalar.
 # Aynı analiz + aynı zorluk = birebir aynı harita: tek sabit tohumlu RNG.
 # Tüm motor sayıları buradaki const bloğunda.
+#
+# Uzun notalar (A: düz tutma): analizin `uzunlar`ından gelen ses bölgeleri oka dönüşür;
+# ok olayına `bitis` (tutmanın bittiği an) yazılır. Normal hamlede `bitis` = 0,0.
 
 const KOLAY := 0
 const ORTA := 1
@@ -36,6 +39,10 @@ const ALDATMACA_VARIS := 3.2                            # Yalancı okun uçuş �
 const KUSATMA_VARIS := 1.5                              # Kuşatma oklarının uçuş çarpanı.
 const GUCLU_AN_GUC := 0.85                              # Ölçü başında bu güçte ters yön.
 const BUYUK_BOSLUK := 2.5                               # Yağmurda bundan büyük boşluk ızgaradan doldurulur (sn).
+# Uzun notalar (A): cümle başına en çok bir tane; en güçlü ve yeterince uzun olan.
+const UZUN_EN_KISA_VURUS: Array[float] = [3.0, 2.0, 2.0]  # Kolay/orta/zor: en kısa uzun nota (vuruş).
+const UZUN_EN_AZ_GUC := 0.3                              # Bundan zayıf uzun nota haritaya girmez.
+const UZUN_YAKINLIK_VURUS := 0.5                         # Uzunun başına bu kadar (vuruş) yakın hamle uzun olur.
 
 
 static func olustur(analiz: RitimAnalizi, zorluk: int) -> Array[Dictionary]:
@@ -87,6 +94,11 @@ static func olustur(analiz: RitimAnalizi, zorluk: int) -> Array[Dictionary]:
 			yon_bas = posmod(yon_bas + 1, 4)
 		_ekle_bolum(sonuc, i, bas, bit, saldiri, desen, analiz, zorluk)
 
+	# Uzun notalar desen kurulduktan sonra yerleştirilir: hangi hamlenin uzun olacağı
+	# komşu hamlelere (yarım vuruş) ve cümleye bağlı. Sıralama sonrası düzeltmeler
+	# (güçlü an, tekrar, adillik) uzun notaları da görür.
+	_uzun_notalari_yerlestir(sonuc, analiz, zorluk, saldirilar, olcu, vurus)
+	sonuc.sort_custom(_olay_sirala)
 	_guclu_anlar(sonuc, analiz)
 	_tekrarlari_esitle(sonuc, analiz)
 	# Adillik tekrar eşitlemesinden SONRA: kopyalanan ilk ok, hedef bölümün önceki okuna
@@ -364,6 +376,15 @@ static func gereken_bosluk(yon: int, onceki_yon: int) -> float:
 	return KOMSU_BOSLUK
 
 
+# Adillik boşluğu için "önceki hamlenin zamanı": uzun notada tutma bitene kadar hamle
+# yoktur, bu yüzden boşluk `bitis`ten ölçülür.
+static func _onceki_zaman(onceki: Dictionary) -> float:
+	var bitis := float(onceki.get("bitis", 0.0))
+	if bitis > 0.0:
+		return bitis
+	return float(onceki["zaman"])
+
+
 # --- Tekrar: aynı kümenin sonraki bölümü ilk bölümün haritasını göreli kopyalar ---
 
 static func _kopyala(
@@ -457,6 +478,7 @@ static func _ekle_bolum(
 		o["bolum"] = no
 		o["saldiri"] = saldiri
 		o["pingpong_ses"] = str(o.get("pingpong_ses", ""))
+		o["bitis"] = 0.0
 		if bool(o.get("isirik", false)) and int(o.get("cift", -1)) >= 0:
 			# Çift numarası tüm haritada tekil olsun (Ok._esini_isaretle eşleşmesi).
 			o["cift"] = no * 1000 + int(o["cift"])
@@ -513,7 +535,7 @@ static func _adillik_duzelt(sonuc: Array[Dictionary]) -> void:
 			# Çiftin iki okunun arası boşluk değil; sonraki ok çiftin ikincisine göre ölçülür.
 			onceki = ok
 			continue
-		var dt := float(ok["zaman"]) - float(onceki["zaman"])
+		var dt := float(ok["zaman"]) - _onceki_zaman(onceki)
 		var gereken := gereken_bosluk(int(ok["yon"]), int(onceki["yon"]))
 		# Her ok bir dönüş (kullanıcı 2026-12-11): ritim hissi kalkanı vuruşta çevirmekten gelir,
 		# aynı yönden ardışık ok hareket yaptırmaz. Aynı yön ya da boşluk yetmiyorsa komşuya, sonra
@@ -632,6 +654,144 @@ static func _bolum_oklari(sonuc: Array[Dictionary], bolum: int) -> Array[Diction
 		if str(olay.get("tur", "")) == "ok" and int(olay.get("bolum", -1)) == bolum:
 			sonuc_oklar.append(olay)
 	return sonuc_oklar
+
+
+# --- Uzun notalar (A: düz tutma) ---
+
+# Analizin `uzunlar`ını haritaya yerleştirir. Her cümlede (2 ölçü) en çok bir uzun nota:
+# o cümlede başlayan, zorluğa göre yeterince uzun ve `UZUN_EN_AZ_GUC`tan güçlü olanların
+# en güçlüsü. Aynı kümenin sonraki bölümleri ilk bölümün uzunlarını göreli kopyalar
+# (tekrar garantisi). Ping-Pong bölümlerinde uzun nota yoktur (ışık–ok eşleşmesi bozulmasın).
+static func _uzun_notalari_yerlestir(
+	sonuc: Array[Dictionary], analiz: RitimAnalizi, zorluk: int, saldirilar: Array[String],
+	olcu: float, vurus: float
+) -> void:
+	if analiz.uzunlar.is_empty() or vurus <= 0.0:
+		return
+	var kume_ilk := {}
+	for i in analiz.bolumler.size():
+		var bolum: Dictionary = analiz.bolumler[i]
+		var bas := float(bolum["bas"])
+		var bit := float(bolum["bit"])
+		if bit - bas < ASGARI_BOLUM:
+			continue
+		if i < saldirilar.size() and saldirilar[i] == "PINGPONG":
+			continue
+		var etiket := str(bolum["etiket"])
+		var ozel := etiket == "intro" or etiket == "outro"
+		var kume := int(bolum["kume"])
+		var uzunlar: Array[Dictionary] = []
+		if not ozel and kume_ilk.has(kume):
+			var kaynak: Array = kume_ilk[kume]["uzunlar"]
+			var kaynak_bas := float(kume_ilk[kume]["bas"])
+			for u in kaynak:
+				var yeni_bas := bas + (float(u["bas"]) - kaynak_bas)
+				var yeni_bit := bas + (float(u["bit"]) - kaynak_bas)
+				if yeni_bas >= bas - 0.001 and yeni_bit <= bit + 0.001:
+					uzunlar.append({"bas": yeni_bas, "bit": yeni_bit})
+		else:
+			uzunlar = _cumle_uzunlari(analiz, bas, bit, zorluk, olcu, vurus)
+			if not ozel:
+				kume_ilk[kume] = {"bas": bas, "uzunlar": uzunlar}
+		for u in uzunlar:
+			_uzun_uygula(sonuc, i, float(u["bas"]), float(u["bit"]), vurus)
+
+
+# Her cümle için en güçlü uygun uzun notayı seçer (cümle başına en çok bir tane).
+static func _cumle_uzunlari(
+	analiz: RitimAnalizi, bas: float, bit: float, zorluk: int, olcu: float, vurus: float
+) -> Array[Dictionary]:
+	var sonuc: Array[Dictionary] = []
+	for cumle in _cumleler(analiz, bas, bit, olcu):
+		var c_bas := float(cumle["bas"])
+		var c_bit := float(cumle["bit"])
+		var en_iyi: Dictionary = {}
+		for u in analiz.uzunlar:
+			var u_bas := float(u["bas"])
+			if u_bas < c_bas - 0.001 or u_bas >= c_bit - 0.001:
+				continue
+			if float(u["guc"]) < UZUN_EN_AZ_GUC:
+				continue
+			if (float(u["bit"]) - u_bas) / vurus < UZUN_EN_KISA_VURUS[zorluk] - 0.0001:
+				continue
+			if en_iyi.is_empty() or float(u["guc"]) > float(en_iyi["guc"]) + 0.0001:
+				en_iyi = {"bas": u_bas, "bit": float(u["bit"]), "guc": float(u["guc"])}
+		if not en_iyi.is_empty():
+			sonuc.append(en_iyi)
+	return sonuc
+
+
+# Uzunun başına en yakın hamleyi (yarım vuruş içinde) uzun nota yapar; yoksa `bas`a yeni
+# hamle ekler. Tutma aralığındaki diğer hamleler silinir; süre boyunca oyuncu basılı tutar.
+# Yalancı (Aldatmaca) oklar uzun olmaz, aralıkta kalırlarsa silinir.
+static func _uzun_uygula(sonuc: Array[Dictionary], bolum: int, bas: float, bit: float, vurus: float) -> void:
+	if bit <= bas + 0.001:
+		return
+	var oklar := _bolum_oklari(sonuc, bolum)
+	if oklar.is_empty():
+		return
+	var yakinlik := UZUN_YAKINLIK_VURUS * vurus
+	var aday_i := -1
+	var en_yakin := yakinlik + 0.001
+	for i in oklar.size():
+		var ok: Dictionary = oklar[i]
+		if bool(ok.get("yalanci", false)):
+			continue
+		var fark := absf(float(ok["zaman"]) - bas)
+		if fark <= en_yakin:
+			en_yakin = fark
+			aday_i = i
+	if aday_i < 0:
+		var ornek: Dictionary = oklar[0]
+		var yon := 0
+		for ok in oklar:
+			if float(ok["zaman"]) < bas - 0.001:
+				yon = posmod(int(ok["yon"]) + 1, 4)
+		var yeni := {
+			"tur": "ok",
+			"zaman": bas,
+			"varis": float(ornek.get("varis", 0.8)),
+			"yon": yon,
+			"yol": OkYolu.DUZ,
+			"sapma": 0.0,
+			"isirik": false,
+			"cift": -1,
+			"yalanci": false,
+			"aldatmaca": false,
+			"pingpong_ses": "",
+			"bolum": bolum,
+			"saldiri": str(ornek.get("saldiri", "YAGMUR")),
+			"bitis": 0.0,
+		}
+		sonuc.append(yeni)
+		oklar.append(yeni)
+		aday_i = oklar.size() - 1
+	var aday: Dictionary = oklar[aday_i]
+	aday["zaman"] = bas
+	aday["bitis"] = bit
+	for i in oklar.size():
+		if i == aday_i:
+			continue
+		var t := float(oklar[i]["zaman"])
+		if t > bas + 0.001 and t < bit - 0.001:
+			# Tutma aralığındaki hamleler silinir.
+			oklar[i]["_sil"] = true
+		elif t <= bas - 0.001 and t > bas - KOMSU_BOSLUK:
+			# Uzun notanın hemen önündeki çok yakın hamle silinir: aksi hâlde adillik
+			# düzeltmesi uzun notayı siler (oynanabilirlik > yoğunluk). Uzun zaten +yarım
+			# vuruş içindeki hamleyi kendine çevirir.
+			oklar[i]["_sil"] = true
+	_silinenleri_temizle(sonuc)
+
+
+static func _silinenleri_temizle(sonuc: Array[Dictionary]) -> void:
+	var temiz: Array[Dictionary] = []
+	for olay in sonuc:
+		if bool(olay.get("_sil", false)):
+			continue
+		temiz.append(olay)
+	sonuc.clear()
+	sonuc.append_array(temiz)
 
 
 static func _olay_sirala(a: Dictionary, b: Dictionary) -> bool:

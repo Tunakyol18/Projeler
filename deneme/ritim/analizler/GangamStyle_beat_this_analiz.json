@@ -1,5 +1,5 @@
 {
-  "surum": 2,
+  "surum": 3,
   "sure": 219.312,
   "bpm": 132.0,
   "vuruslar": [
@@ -13898,6 +13898,118 @@
       "tur": "perkusif"
     }
   ],
+  "uzunlar": [
+    {
+      "bas": 13.94,
+      "bit": 14.86,
+      "guc": 0.5418
+    },
+    {
+      "bas": 16.45,
+      "bit": 17.58,
+      "guc": 0.6983
+    },
+    {
+      "bas": 32.58,
+      "bit": 33.94,
+      "guc": 0.7579
+    },
+    {
+      "bas": 36.45,
+      "bit": 37.58,
+      "guc": 0.7678
+    },
+    {
+      "bas": 38.27,
+      "bit": 39.4,
+      "guc": 0.7051
+    },
+    {
+      "bas": 40.09,
+      "bit": 41.22,
+      "guc": 0.7358
+    },
+    {
+      "bas": 53.74,
+      "bit": 56.24,
+      "guc": 0.7001
+    },
+    {
+      "bas": 57.37,
+      "bit": 58.5,
+      "guc": 0.5869
+    },
+    {
+      "bas": 59.745,
+      "bit": 63.94,
+      "guc": 0.9447
+    },
+    {
+      "bas": 82.485,
+      "bit": 83.5,
+      "guc": 0.9925
+    },
+    {
+      "bas": 89.18,
+      "bit": 90.78,
+      "guc": 0.9261
+    },
+    {
+      "bas": 95.205,
+      "bit": 96.22,
+      "guc": 0.9726
+    },
+    {
+      "bas": 110.32,
+      "bit": 111.24,
+      "guc": 0.7603
+    },
+    {
+      "bas": 114.17,
+      "bit": 115.78,
+      "guc": 0.7437
+    },
+    {
+      "bas": 135.55,
+      "bit": 138.04,
+      "guc": 0.706
+    },
+    {
+      "bas": 141.565,
+      "bit": 143.96,
+      "guc": 0.9704
+    },
+    {
+      "bas": 143.96,
+      "bit": 146.2,
+      "guc": 0.8369
+    },
+    {
+      "bas": 164.29,
+      "bit": 165.76,
+      "guc": 1.0
+    },
+    {
+      "bas": 177.025,
+      "bit": 178.94,
+      "guc": 0.9199
+    },
+    {
+      "bas": 196.45,
+      "bit": 198.96,
+      "guc": 1.0
+    },
+    {
+      "bas": 203.73,
+      "bit": 204.86,
+      "guc": 0.9206
+    },
+    {
+      "bas": 209.745,
+      "bit": 210.76,
+      "guc": 0.9851
+    }
+  ],
   "bolumler": [
     {
       "bas": 0.0,
@@ -16173,6 +16285,7 @@
   "kaynak": {
     "vurus": "beat_this 1.1.0 (final0)",
     "bolum": "librosa ozbenzerlik + agglomerative (12 bolum)",
-    "vurgu": "librosa hpss + onset_strength + peak_pick (2660 vurgu)"
+    "vurgu": "librosa hpss + onset_strength + peak_pick (2660 vurgu)",
+    "uzun": "librosa hpss + rms + chroma_cqt (22 uzun)"
   }
 }

@@ -73,6 +73,8 @@ var _eski := false
 var _bolum_no := 0
 var _bolum_sayisi := 0
 var _saldiri_adi := ""
+var _dokunma := 0            # Ekrandaki parmak sayısı (uzun nota tutma bilgisi).
+var _fare_basili := false    # Fare sol tuşu basılı mı (uzun nota tutma bilgisi).
 
 
 func _ready() -> void:
@@ -249,12 +251,15 @@ func _baslat_analiz(yol: String, analiz_dosyasi: String) -> void:
 		return
 	_bolum_sayisi = analiz.bolumler.size()
 	var ok_sayisi := 0
+	var uzun_sayisi := 0
 	for olay in harita:
 		if str(olay["tur"]) == "ok":
 			ok_sayisi += 1
-	print("[ritim] %s | ses %.1f sn | %.0f ms | bölüm %d | vurgu %d | harita %d ok (zorluk %d)" % [
+			if float(olay.get("bitis", 0.0)) > 0.0:
+				uzun_sayisi += 1
+	print("[ritim] %s | ses %.1f sn | %.0f ms | bölüm %d | vurgu %d | uzun %d/%d | harita %d ok (zorluk %d)" % [
 		_dosya_adi, ses.get_length(), t1 - t0, analiz.bolumler.size(), analiz.vurgular.size(),
-		ok_sayisi, _zorluk])
+		uzun_sayisi, analiz.uzunlar.size(), ok_sayisi, _zorluk])
 	_ses = ses
 	_sarki_kur()
 
@@ -313,7 +318,7 @@ func _sarki_kur() -> void:
 	oyun.uretici.baslat(akis)
 	_yay = RitimYay.new()
 	add_child(_yay)
-	_yay.kur(oyun, harita, _simdiki_saat, bpm)
+	_yay.kur(oyun, harita, _simdiki_saat, bpm, _basili_getir)
 	oyun.uretici.ok_dogdu.connect(func(_ok): _gonderilen += 1)
 	Ses.pad_sustur(0.1)  # Oyun müziği şarkıyla çakışmasın.
 	_calar = AudioStreamPlayer.new()
@@ -404,13 +409,13 @@ func _yaz() -> void:
 	var zamanlama := ""
 	if _yay != null:
 		var s: Dictionary = _yay.sayilar
-		var yay_toplam := 0
-		for k in s:
-			yay_toplam += int(s[k])
+		var zamanlama_sayisi := int(s[RitimYay.MUKEMMEL]) + int(s[RitimYay.IYI]) + int(s[RitimYay.ERKEN]) \
+			+ int(s[RitimYay.GEC]) + int(s[RitimYay.ISKA])
 		var vurulan := int(s[RitimYay.MUKEMMEL]) + int(s[RitimYay.IYI]) + int(s[RitimYay.ERKEN])
-		zamanlama = "\nmükemmel %d · iyi %d · erken %d · geç %d · ıska %d · isabet %%%.0f" % [
+		zamanlama = "\nmükemmel %d · iyi %d · erken %d · geç %d · ıska %d · tuttu %d · koptu %d · isabet %%%.0f" % [
 			s[RitimYay.MUKEMMEL], s[RitimYay.IYI], s[RitimYay.ERKEN], s[RitimYay.GEC], s[RitimYay.ISKA],
-			100.0 * float(vurulan) / float(maxi(yay_toplam, 1))]
+			s[RitimYay.TUTTU], s[RitimYay.KOPTU],
+			100.0 * float(vurulan) / float(maxi(zamanlama_sayisi, 1))]
 	var ok_bilgisi := "" if OKSUZ else " · ok %d · ıska %d · isabet %%%.0f" % [
 		_gonderilen, _isiklanan, 100.0 * float(isabet) / float(toplam)]
 	_etiket.text = "ritim · %s\n%s%s · BPM %.1f · gecikme %+.0f ms · tık %s%s" % [
@@ -428,7 +433,39 @@ func _sarki_bitti() -> void:
 		_dosya_adi, _gonderilen, _isiklanan, oran, bpm]
 
 
+# Uzun nota tutma bilgisi: o yönde girdi basılı mı?
+# Klavyede `oyun.gd`deki TUS_YONLERI eşlemesinin o yöndeki tuşlarından biri, ekranda en az bir
+# parmak ya da fare sol tuşu "basılı" sayılır (plan: A aşaması düz tutma).
+func _basili_getir(yon: int) -> bool:
+	if _dokunma > 0 or _fare_basili:
+		return true
+	if oyun == null:
+		return false
+	var betik: Script = oyun.get_script()
+	if betik == null:
+		return false
+	var tuslar: Dictionary = betik.get_script_constant_map().get("TUS_YONLERI", {})
+	for tus in tuslar:
+		if int(tuslar[tus]) == yon \
+				and (Input.is_physical_key_pressed(int(tus)) or Input.is_key_pressed(int(tus))):
+			return true
+	return false
+
+
+# Dokunma/fare basılılığını say (uzun nota tutma). Fare olayları dokunuştan da gelebilir;
+# ikisi ayrı sayılır, biri yeterlidir.
+func _girdi_say(olay: InputEvent) -> void:
+	if olay is InputEventScreenTouch:
+		if olay.pressed:
+			_dokunma += 1
+		else:
+			_dokunma = maxi(_dokunma - 1, 0)
+	elif olay is InputEventMouseButton and olay.button_index == MOUSE_BUTTON_LEFT:
+		_fare_basili = olay.pressed
+
+
 func _input(olay: InputEvent) -> void:
+	_girdi_say(olay)
 	if _web_bekliyor and (olay is InputEventScreenTouch or olay is InputEventMouseButton) and olay.pressed:
 		_web_bekliyor = false  # Dokunuş tarayıcının ses kilidini de açar.
 		JavaScriptBridge.eval(WEB_GIZLE)
