@@ -71,3 +71,13 @@ def test_etiket_kumesi_spec_ile_ayni():
     assert ETIKETLER == {
         "intro", "verse", "chorus", "bridge", "inst", "solo", "break", "outro", "start", "end",
     }
+
+
+def test_bpm_kare_basamagina_kilitlenmez():
+    """Model vuruşları 20 ms'lik karelere oturur; 132 BPM medyanla 130,4'e düşüyordu."""
+    import numpy as np
+    from analiz import bpm_hesapla
+    gercek = np.arange(200) * (60.0 / 132.0) + 0.5
+    kareli = np.round(gercek / 0.02) * 0.02
+    kareli = np.delete(kareli, [50, 51, 120])  # model boşlukları ortalamayı bozmamalı
+    assert abs(bpm_hesapla(kareli) - 132.0) <= 0.2

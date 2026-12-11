@@ -134,7 +134,12 @@ def bpm_hesapla(vuruslar: np.ndarray) -> float:
     araliklar = araliklar[araliklar > 0]
     if not len(araliklar):
         return 0.0
-    return float(round(60.0 / float(np.median(araliklar)), 2))
+    # Model vuruşları 20 ms'lik karelere oturur: medyan tek bir kare uzunluğuna kilitlenir
+    # (132 BPM → 130,4). Medyanın ±%25'i içindeki aralıkların ORTALAMASI kareleri dengeler;
+    # süzgeç, modelin bıraktığı boşlukları (atlanan vuruşlar) dışarıda tutar.
+    medyan = float(np.median(araliklar))
+    duzgun = araliklar[np.abs(araliklar - medyan) <= 0.25 * medyan]
+    return float(round(60.0 / float(np.mean(duzgun)), 2))
 
 
 # --------------------------------------------------------------------------- #
