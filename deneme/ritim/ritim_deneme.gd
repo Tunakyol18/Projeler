@@ -65,6 +65,7 @@ func _ready() -> void:
 		_secici.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 		_secici.filters = PackedStringArray(["*.mp3, *.ogg, *.wav"])
 		_secici.use_native_dialog = true
+		_secici.current_dir = ProjectSettings.globalize_path("res://build/ritim/sarkilar")
 		_secici.file_selected.connect(_baslat)
 		_secici.canceled.connect(func(): _hata("Şarkı seçilmedi."))
 		add_child(_secici)
@@ -120,7 +121,8 @@ func _baslat(yol: String) -> void:
 		return
 	var tempo := VurusBulucu.tempo_bul(vuruslar)
 	bpm = float(tempo["bpm"])
-	var izgara := VurusBulucu.izgaraya_oturt(vuruslar, bpm, float(tempo["faz"]))
+	var izgara := VurusBulucu.izgara_uygula(vuruslar, tempo)
+	print("[ritim] tempo güveni %.2f (ızgara %s)" % [float(tempo["guven"]), "açık" if float(tempo["guven"]) >= VurusBulucu.IZGARA_GUVEN else "kapalı"])
 	harita = RitimHaritasi.olustur(izgara, _zorluk)
 	var t3 := Time.get_ticks_msec()
 	if harita.is_empty():
@@ -227,11 +229,16 @@ func _sarki_bitti() -> void:
 func _input(olay: InputEvent) -> void:
 	if not (olay is InputEventKey) or not olay.pressed or olay.echo:
 		return
+	# Türkçe klavyede "+" ayrı tuş değil (Shift+4): karakterine de bakılır.
+	if olay.unicode == "+".unicode_at(0):
+		_gecikme = minf(_gecikme + GECIKME_ADIMI, GECIKME_SINIRI)
+		_yaz()
+		return
 	match olay.keycode:
 		KEY_T:
 			_tikler = not _tikler
 			_yaz()
-		KEY_EQUAL, KEY_KP_ADD:
+		KEY_EQUAL, KEY_KP_ADD, KEY_PLUS:
 			_gecikme = minf(_gecikme + GECIKME_ADIMI, GECIKME_SINIRI)
 			_yaz()
 		KEY_MINUS, KEY_KP_SUBTRACT:

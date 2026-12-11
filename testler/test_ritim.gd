@@ -183,6 +183,28 @@ func test_tempo_95() -> void:
 	dogrula(bpm >= 93.0 and bpm <= 97.0, "tempo ~95 olmalı (%.1f)" % bpm)
 
 
+# Tempo 10 ms'lik zarf adımına kilitlenmemeli: 132 BPM 133,3'e, 89 BPM 89,6'ya düşmemeli
+# (uzun şarkıda ızgara kayar, oklar yanlış yere "düzeltilir").
+func test_tempo_hassas_132_ve_89() -> void:
+	var vb := _vb()
+	if vb == null:
+		return
+	for hedef in [132.0, 89.0]:
+		var vuruslar: Array = vb.vuruslari_bul(_davul(hedef, 30.0), HIZ)
+		var bpm := float(vb.tempo_bul(vuruslar)["bpm"])
+		dogrula(absf(bpm - hedef) <= 0.2, "tempo %.1f olmalı (%.2f)" % [hedef, bpm])
+		dogrula(float(vb.tempo_bul(vuruslar)["guven"]) >= VurusBulucu.IZGARA_GUVEN, "net davulda tempo güvenilir olmalı")
+
+
+# Güvensiz tempoda (ör. reggaeton) ızgara uygulanmaz; güvenlide uygulanır.
+func test_izgara_guvensiz_tempoda_dokunmaz() -> void:
+	var vuruslar: Array[Dictionary] = [{ "zaman": 1.03, "bant": 0, "guc": 1.0 }]
+	var dusuk := VurusBulucu.izgara_uygula(vuruslar, { "bpm": 120.0, "faz": 0.5, "guven": 0.1 })
+	dogrula(is_equal_approx(float(dusuk[0]["zaman"]), 1.03), "güvensiz tempoda vuruş yerinde kalmalı")
+	var yuksek := VurusBulucu.izgara_uygula(vuruslar, { "bpm": 120.0, "faz": 0.5, "guven": 0.9 })
+	dogrula(is_equal_approx(float(yuksek[0]["zaman"]), 1.0), "güvenli tempoda ızgaraya oturmalı")
+
+
 func test_izgara_kaymis_vurusu_duzeltir() -> void:
 	var vb := _vb()
 	if vb == null:

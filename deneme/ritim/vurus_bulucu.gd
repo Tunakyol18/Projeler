@@ -24,6 +24,9 @@ const TEMPO_AGIRLIKLI_ALT := 90.0 # Bu aralıktaki tempolar 1,2 kat ağırlıkl�
 const TEMPO_AGIRLIKLI_UST := 140.0
 const TEMPO_AGIRLIK := 1.2
 const FAZ_ADIMI := 0.005          # Faz arama adımı (sn).
+const INCELTME_ORANI := 0.02      # Kaba tempo, ±bu oranda inceltilir (zarf adımı tempoyu basamaklandırır).
+const INCELTME_ADIMI := 0.02      # İnceltme adımı (BPM).
+const IZGARA_GUVEN := 0.3         # Tempo güveni bunun altındaysa ızgaraya oturtulmaz (yanlış ızgara vuruşları bozar).
 const FAZ_TOLERANS := 0.025       # Onset ızgara noktasına bu kadar yakınsa sayılır (sn).
 const IZGARA_TOLERANS := 0.05     # Izgaraya oturtma eşiği (sn).
 const COZME_PARCA := 4096         # pcm_coz'da tek seferde istenen kare.
@@ -287,9 +290,49 @@ static func tempo_bul(vuruslar: Array[Dictionary]) -> Dictionary:
 			en_iyi_gecikme = g
 	if en_iyi_gecikme <= 0:
 		return sonuc
-	var periyot := en_iyi_gecikme * ZARF_ADIMI
+	var ince := _tempo_incelt(vuruslar, 60.0 / (en_iyi_gecikme * ZARF_ADIMI))
+	var periyot := 60.0 / float(ince["bpm"])
 	var faz := _faz_bul(vuruslar, periyot)
-	return {"bpm": 60.0 / periyot, "faz": faz}
+	return {"bpm": 60.0 / periyot, "faz": faz, "guven": float(ince["guven"])}
+
+
+# Zarf adımı (10 ms) tempoyu basamaklandırır (132 → 133,3). Kaba tempo çevresinde, vuruşların
+# periyoda göre açılarının güç ağırlıklı vektör toplamını en büyük yapan tempo seçilir: yanlış
+# periyotta açılar şarkı boyunca kayıp birbirini götürür, doğru periyotta üst üste biner.
+# "guven" = vektör büyüklüğü / toplam güç (0..1): net tempoda yüksek (davul ~0,9), reggaeton gibi
+# vuruşu desene bölünmüş şarkılarda düşük.
+static func _tempo_incelt(vuruslar: Array[Dictionary], kaba_bpm: float) -> Dictionary:
+	var en_iyi_bpm := kaba_bpm
+	var en_iyi := -1.0
+	var toplam := 0.0
+	for v in vuruslar:
+		if int(v["bant"]) != 2:
+			toplam += float(v["guc"])
+	var adim_sayisi := int(round(kaba_bpm * INCELTME_ORANI / INCELTME_ADIMI))
+	for k in range(-adim_sayisi, adim_sayisi + 1):
+		var bpm := kaba_bpm + k * INCELTME_ADIMI
+		var w := TAU * bpm / 60.0
+		var x := 0.0
+		var y := 0.0
+		for v in vuruslar:
+			if int(v["bant"]) == 2:
+				continue
+			var a := w * float(v["zaman"])
+			x += float(v["guc"]) * cos(a)
+			y += float(v["guc"]) * sin(a)
+		var buyukluk := x * x + y * y
+		if buyukluk > en_iyi:
+			en_iyi = buyukluk
+			en_iyi_bpm = bpm
+	var guven := sqrt(maxf(en_iyi, 0.0)) / toplam if toplam > 0.0 else 0.0
+	return {"bpm": en_iyi_bpm, "guven": guven}
+
+
+# Tempo güvenilirse ızgaraya oturtur; değilse vuruşlar bulundukları yerde kalır.
+static func izgara_uygula(vuruslar: Array[Dictionary], tempo: Dictionary) -> Array[Dictionary]:
+	if float(tempo.get("guven", 0.0)) < IZGARA_GUVEN:
+		return vuruslar
+	return izgaraya_oturt(vuruslar, float(tempo.get("bpm", 0.0)), float(tempo.get("faz", 0.0)))
 
 
 # Izgara noktalarındaki onset gücü toplamını en çok yapan kayma (0..periyot).

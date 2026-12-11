@@ -51,7 +51,8 @@ func _calistir(yol: String, zorluk: int) -> void:
 		return
 	var tempo := VurusBulucu.tempo_bul(vuruslar)
 	var bpm := float(tempo["bpm"])
-	var izgara := VurusBulucu.izgaraya_oturt(vuruslar, bpm, float(tempo["faz"]))
+	var izgara := VurusBulucu.izgara_uygula(vuruslar, tempo)
+	print("tempo güveni %.2f (ızgara %s)" % [float(tempo["guven"]), "açık" if float(tempo["guven"]) >= VurusBulucu.IZGARA_GUVEN else "kapalı"])
 	var harita := RitimHaritasi.olustur(izgara, zorluk)
 	var t3 := Time.get_ticks_msec()
 	# Tıkları karışıma bindir.
