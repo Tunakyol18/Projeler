@@ -537,6 +537,7 @@ func _saati_guncelle() -> void:
 
 
 func _process(delta: float) -> void:
+	_olcum(delta)
 	if oyun == null or not oyun.is_node_ready() or _bitti or _calar == null:
 		return
 	if oyun.durum != Durum.OYUN:
@@ -559,6 +560,40 @@ func _process(delta: float) -> void:
 	if _sayac >= SAYAC_ARALIGI:
 		_sayac = 0.0
 		_yaz()
+
+
+# Hata ayıklama (donma araştırması): uzun kareleri ve her 5 sn'de nesne/çizim sayılarını logcat'e yazar.
+const OLCUM_UZUN_KARE := 0.05
+const OLCUM_ARALIGI := 5.0
+var _olcum_sure := 0.0
+var _olcum_kare := 0
+var _olcum_en_uzun := 0.0
+
+
+func _olcum(delta: float) -> void:
+	_olcum_sure += delta
+	_olcum_kare += 1
+	_olcum_en_uzun = maxf(_olcum_en_uzun, delta)
+	if delta >= OLCUM_UZUN_KARE:
+		print("[olcum] UZUN KARE %d ms saat=%.2f surec=%.1f ms fizik=%.1f ms cizim=%d" % [
+			int(delta * 1000.0), _saat, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+			Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+			int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))])
+	if _olcum_sure >= OLCUM_ARALIGI:
+		var kivilcim := -1
+		var halka := -1
+		if oyun != null and oyun.efektler != null:
+			kivilcim = oyun.efektler.kivilcimlar.size()
+			halka = oyun.efektler.halkalar.size()
+		print("[olcum] fps=%.0f en_uzun=%d ms nesne=%d dugum=%d cizim=%d kivilcim=%d halka=%d bellek=%.0f MB saat=%.1f" % [
+			_olcum_kare / _olcum_sure, int(_olcum_en_uzun * 1000.0),
+			int(Performance.get_monitor(Performance.OBJECT_COUNT)),
+			int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
+			int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+			kivilcim, halka, Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, _saat])
+		_olcum_sure = 0.0
+		_olcum_kare = 0
+		_olcum_en_uzun = 0.0
 
 
 # Hata ayıklama: şarkı saatiyle ok varışlarına tık sesi.

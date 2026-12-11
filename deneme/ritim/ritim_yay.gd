@@ -156,6 +156,8 @@ func ilerle(simdi: float, bakilan_yon: int) -> void:
 			var son := float(_son_dokunus.get(int(ok["yon"]), -100.0))
 			erken = erken and son >= float(ok["zaman"]) - IYI_PENCERE - DOKUNUS_ERKEN_PAYI
 		_yargila(ERKEN if erken else ISKA, simdi, int(ok["yon"]))
+		if _tutulan >= 0:
+			return  # ERKEN uzun nota tutmayı başlattı; sıra tutma bitince ilerler (yoksa sonsuz döngü).
 
 
 # Uzun notanın tutulması: her karede çağrılır. `simdi < bitis - IYI_PENCERE` iken yön

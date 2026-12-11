@@ -855,3 +855,13 @@ func test_dokunma_modu_ayni_yone_dokunus_sayilir() -> void:
 	yay.ilerle(11.5, Yon.SAG)  # İkinci yaya dokunulmadı: bakmak yetmez.
 	dogrula(yay.sayilar[RitimYay.ISKA] == 1, "dokunuşsuz yay ıska sayılmalı (%s)" % str(yay.sayilar))
 	yay.free()
+
+
+# Hata (2026-12-11, tablette donma): penceresi kapanan uzun nota ERKEN yargılanınca tutma başlar ama
+# sıra ilerlemez; `ilerle` döngüsü aynı notayı sonsuza dek yargılıyor, bellek patlıyordu.
+func test_gec_kalan_uzun_nota_erken_tek_sefer() -> void:
+	var yay := _yay_kur([{"tur": "ok", "zaman": 10.0, "yon": Yon.SAG, "bitis": 12.0}])
+	yay.ilerle(10.5, Yon.SAG)
+	dogrula(yay.sayilar[RitimYay.ERKEN] == 1, "uzun nota bir kez ERKEN sayılmalı (%s)" % str(yay.sayilar))
+	dogrula(yay.tutulan_yon() == Yon.SAG, "tutma başlamalı")
+	yay.free()
