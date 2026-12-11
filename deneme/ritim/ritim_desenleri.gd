@@ -20,6 +20,8 @@ const ZINCIR_ADIM := 4            # Zincirde kaç okta bir komşu yöne (90°) k
 
 static func desen(saldiri: String, slotlar: Array[Dictionary], baglam: Dictionary) -> Dictionary:
 	match saldiri:
+		"RITIM":
+			return _ritim(slotlar, baglam)
 		"YAGMUR":
 			return _yagmur(slotlar, baglam)
 		"FIRTINA":
@@ -50,6 +52,36 @@ static func _ok(t: float, yon: int) -> Dictionary:
 		"pingpong_ses": "",
 		"varis_carpani": 1.0,
 	}
+
+
+# Ritim (ritim modunun tek deseni): yön müziğin yapısını izler. Yeni ölçüde komşu yöne geçilir,
+# ölçü içinde güçlü perkusif vurguda (SALVO_ESIK) bir adım daha dönülür; her yeni cümlede dönüş
+# yönü tersine çevrilir (ileri-geri, dans gibi). Aynı ölçüdeki vuruşlar aynı yönde kalır.
+static func _ritim(slotlar: Array[Dictionary], baglam: Dictionary) -> Dictionary:
+	var oklar: Array[Dictionary] = []
+	var olculer: Array[float] = []
+	for d in baglam.get("olcu_baslari", []):
+		olculer.append(float(d))
+	var yon := int(baglam["yon_bas"])
+	var donus := 1
+	var son_olcu := -999
+	var son_cumle := -999
+	var ilk := true
+	for s in slotlar:
+		var t := float(s["t"])
+		var cumle := int(s["cumle"])
+		var olcu := olculer.bsearch(t + 0.02) - 1
+		var guclu := str(s.get("tur", "")) == "perkusif" and float(s.get("guc", 0.0)) >= SALVO_ESIK
+		if cumle != son_cumle:
+			if not ilk:
+				donus = -donus
+			son_cumle = cumle
+		if not ilk and (olcu != son_olcu or guclu):
+			yon = posmod(yon + donus, YON_SAYISI)
+		son_olcu = olcu
+		ilk = false
+		oklar.append(_ok(t, yon))
+	return {"oklar": oklar, "duyurular": [], "ayna": []}
 
 
 # Yağmur: cümle boyunca tek yön, her cümlede saat yönünde bir sonraki; sapma sabit.

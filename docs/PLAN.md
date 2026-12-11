@@ -1970,3 +1970,9 @@ göre açısını izler; ayna (çift dokunuş) bu modda kapalı. Zorluk: eski OR
 → **UZMAN**; yeni **ORTA** kolayın bir tık üstü (vuruşlar + ≥0,85 güçlü davul ara notaları, vuruş yoğunluğu ×1,15)
 ve kıvrık tutmalı. Kıvrım eşiği 3 → 2,5 vuruş (Hips'te de kıvrık çıksın). Ritim denemesi tablete ayrı uygulama
 olarak kurulur: `bash araclar/ritim_apk.sh "not"` ("TheShield Ritim"; şarkılar adb ile uygulama klasörüne).
+
+**Saldırısız ritim — 2026-12-11:** kullanıcı: ana oyunun saldırıları (Ping-Pong, Fırtına, Girdap, Aldatmaca, Kuşatma)
+ritme uymuyor → ritim modunda tek bölüm deseni `RITIM` (`RitimDesenleri._ritim`): yeni ölçüde komşu yöne geçilir,
+ölçü içinde güçlü perkusif vurguda (≥0,7) bir adım daha dönülür, her yeni cümlede dönüş yönü ters çevrilir;
+aynı kümenin tekrarı aynı deseni alır. Dokunma kontrolünde aynı yöne art arda yay serbest
+(`olustur(..., ayni_yon_serbest)`); kaydırmada "her yay bir dönüş" kuralı sürer.

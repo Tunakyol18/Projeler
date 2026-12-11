@@ -34,11 +34,7 @@ const AYNI_YON_BOSLUK := 0.15                           # Aynı yöne ardışık
 const KOMSU_BOSLUK := 0.22                              # Komşu (90°) yönler arası en az (sn).
 const TERS_BOSLUK := 0.35                               # Ters yön (180°) için en az (sn).
 const ASGARI_BOLUM := 1.0                               # Bundan kısa bölüm haritaya girmez.
-const SALDIRI_ESIK_YUKSEK := 0.9                        # Küme enerjisi / en yüksek küme.
-const SALDIRI_ESIK_ORTA := 0.5
-# Kıskaç şimdilik yok (kullanıcı 2026-12-11: ritimde aynayı kullanmaya fırsat olmuyor).
-const SALDIRI_YUKSEK: Array[String] = ["FIRTINA", "GIRDAP", "FIRTINA"]
-const SALDIRI_ORTA: Array[String] = ["FIRTINA", "PINGPONG"]
+const RITIM := "RITIM"                                  # Tek bölüm deseni (saldırı yok).
 const ALDATMACA_VARIS := 3.2                            # Yalancı okun uçuş çarpanı.
 const KUSATMA_VARIS := 1.5                              # Kuşatma oklarının uçuş çarpanı.
 const GUCLU_AN_GUC := 0.85                              # Ölçü başında bu güçte ters yön.
@@ -52,7 +48,9 @@ const KIVRIM_EN_KISA_VURUS := 2.5   # Bundan kısa uzun nota düz tutulur (vuru�
 const KIVRIM_180_VURUS := 4.0       # UZMAN'da bundan uzun olan uzun nota 180° döner (vuruş).
 
 
-static func olustur(analiz: RitimAnalizi, zorluk: int) -> Array[Dictionary]:
+# `ayni_yon_serbest`: dokunma kontrolünde aynı yöne art arda yay olabilir (aynı tarafa yeniden dokunulur);
+# kaydırmada her yay bir dönüş olmalı (aynı yöne kaydırılamaz).
+static func olustur(analiz: RitimAnalizi, zorluk: int, ayni_yon_serbest := false) -> Array[Dictionary]:
 	var sonuc: Array[Dictionary] = []
 	if analiz == null or analiz.bolumler.is_empty() or analiz.vuruslar.is_empty():
 		return sonuc
@@ -110,7 +108,7 @@ static func olustur(analiz: RitimAnalizi, zorluk: int) -> Array[Dictionary]:
 	_tekrarlari_esitle(sonuc, analiz)
 	# Adillik tekrar eşitlemesinden SONRA: kopyalanan ilk ok, hedef bölümün önceki okuna
 	# göre sıkışıyorsa yönü düzeltilir (oynanabilirlik > birebir ilk ok).
-	_adillik_duzelt(sonuc)
+	_adillik_duzelt(sonuc, ayni_yon_serbest)
 	_pingpong_isiklarini_esitle(sonuc)
 	# Kıvrım/bitiş yönü alanları tüm düzeltmelerden sonra yazılır (yön değişmiş olabilir).
 	_bitis_yonlerini_yaz(sonuc)
@@ -120,68 +118,12 @@ static func olustur(analiz: RitimAnalizi, zorluk: int) -> Array[Dictionary]:
 
 # --- Bölüm → saldırı ---
 
-static func _saldiri_ata(analiz: RitimAnalizi, zorluk: int) -> Array[String]:
-	var n := analiz.bolumler.size()
+# Kullanıcı (2026-12-11): ana oyunun saldırıları (Ping-Pong, Fırtına, Girdap…) ritme uymuyor →
+# ritim modunda tek desen: RITIM (yönler ölçü, cümle ve güçlü davuldan; bkz. RitimDesenleri._ritim).
+static func _saldiri_ata(analiz: RitimAnalizi, _zorluk: int) -> Array[String]:
 	var sonuc: Array[String] = []
-	sonuc.resize(n)
-	var kume_enerji := {}
-	var kume_agirlik := {}
-	for i in n:
-		var bolum: Dictionary = analiz.bolumler[i]
-		var etiket := str(bolum["etiket"])
-		if etiket == "intro" or etiket == "outro":
-			continue
-		var kume := int(bolum["kume"])
-		var bas := float(bolum["bas"])
-		var bit := float(bolum["bit"])
-		var agirlik := maxf(bit - bas, 0.001)
-		kume_enerji[kume] = float(kume_enerji.get(kume, 0.0)) + analiz.enerji_ort(bas, bit) * agirlik
-		kume_agirlik[kume] = float(kume_agirlik.get(kume, 0.0)) + agirlik
-
-	var liste: Array[Dictionary] = []
-	for k in kume_enerji:
-		liste.append({
-			"kume": int(k),
-			"e": float(kume_enerji[k]) / maxf(float(kume_agirlik[k]), 0.001),
-		})
-	liste.sort_custom(_enerji_sirala)
-
-	var en_yuksek := 0.0
-	if not liste.is_empty():
-		en_yuksek = float(liste[0]["e"])
-	var yuksek: Array[int] = []
-	var orta: Array[int] = []
-	var dusuk: Array[int] = []
-	for x in liste:
-		var oran := 0.0 if en_yuksek <= 0.0 else float(x["e"]) / en_yuksek
-		if oran >= SALDIRI_ESIK_YUKSEK:
-			yuksek.append(int(x["kume"]))
-		elif oran >= SALDIRI_ESIK_ORTA:
-			orta.append(int(x["kume"]))
-		else:
-			dusuk.append(int(x["kume"]))
-
-	var atak := {}
-	for j in yuksek.size():
-		var ad: String = SALDIRI_YUKSEK[j] if j < SALDIRI_YUKSEK.size() else SALDIRI_ORTA[j % SALDIRI_ORTA.size()]
-		# Aldatmaca az kullanılsın: yalnız üçüncü yüksek küme ve yalnız UZMAN'da.
-		if j == 2 and zorluk == UZMAN:
-			ad = "ALDATMACA"
-		atak[yuksek[j]] = ad
-	for j in orta.size():
-		atak[orta[j]] = SALDIRI_ORTA[j % SALDIRI_ORTA.size()]
-	for k in dusuk:
-		atak[k] = "YAGMUR"
-
-	for i in n:
-		var bolum: Dictionary = analiz.bolumler[i]
-		var etiket := str(bolum["etiket"])
-		var ad := "YAGMUR"
-		if etiket == "outro":
-			ad = "KUSATMA"
-		elif etiket != "intro":
-			ad = str(atak.get(int(bolum["kume"]), "YAGMUR"))
-		sonuc[i] = ad
+	sonuc.resize(analiz.bolumler.size())
+	sonuc.fill(RITIM)
 	return sonuc
 
 
@@ -239,10 +181,7 @@ static func _yuvalari_sec(
 		elif zorluk == ORTA:
 			adet = int(round(float(_vurus_sayisi(analiz, c_bas, c_bit)) * minf(etki * ORTA_VURUS_ARTISI, 1.0)))
 		# Yağmur sakin ama ölü değil: cümlede en az iki damla. Diğer saldırılarda taban 1.
-		adet = maxi(adet, 2 if saldiri == "YAGMUR" else 1)
-		if saldiri == "PINGPONG":
-			# Ping-Pong'ta yuvaların yarısı ışık olur; ok yoğunluğu hedefi için iki kat yuva.
-			adet *= 2
+		adet = maxi(adet, 1)
 		var adaylar := _zorluga_gore(_adaylar(analiz, c_bas, c_bit, tam_izgara), analiz, c_bas, c_bit, zorluk)
 		if adaylar.size() < adet:
 			# Vurgular yetmiyorsa ızgara vuruşlarıyla tamamla (düşük güç: yalnız boşluğu doldurur).
@@ -266,7 +205,7 @@ static func _yuvalari_sec(
 			})
 			secilen += 1
 	sonuc.sort_custom(_slot_sirala)
-	if saldiri == "YAGMUR":
+	if saldiri == RITIM:
 		_buyuk_bosluklari_doldur(sonuc, bas, bit, analiz.izgara() if zorluk != UZMAN else tam_izgara)
 	return sonuc
 
@@ -571,7 +510,7 @@ static func _guclu_anlar(sonuc: Array[Dictionary], analiz: RitimAnalizi) -> void
 		onceki = olay
 
 
-static func _adillik_duzelt(sonuc: Array[Dictionary]) -> void:
+static func _adillik_duzelt(sonuc: Array[Dictionary], ayni_yon_serbest := false) -> void:
 	var oklar: Array[Dictionary] = []
 	for olay in sonuc:
 		if str(olay.get("tur", "")) == "ok":
@@ -595,7 +534,7 @@ static func _adillik_duzelt(sonuc: Array[Dictionary]) -> void:
 		# Her ok bir dönüş (kullanıcı 2026-12-11): ritim hissi kalkanı vuruşta çevirmekten gelir,
 		# aynı yönden ardışık ok hareket yaptırmaz. Aynı yön ya da boşluk yetmiyorsa komşuya, sonra
 		# terse çevir; hiçbiri olmuyorsa oku sil.
-		if int(ok["yon"]) == o_yon or dt < gereken - 0.0001:
+		if (int(ok["yon"]) == o_yon and not ayni_yon_serbest) or dt < gereken - 0.0001:
 			if bool(ok["isirik"]):
 				ok["_sil"] = true
 				for diger in oklar:
@@ -967,11 +906,6 @@ static func _medyan(degerler: PackedFloat64Array) -> float:
 static func _aralikta(t: float, bas: float, bit: float) -> bool:
 	return t >= bas - 0.001 and t < bit - 0.001
 
-
-static func _enerji_sirala(a: Dictionary, b: Dictionary) -> bool:
-	if is_equal_approx(float(a["e"]), float(b["e"])):
-		return int(a["kume"]) < int(b["kume"])
-	return float(a["e"]) > float(b["e"])
 
 
 static func _aday_sirala(a: Dictionary, b: Dictionary) -> bool:

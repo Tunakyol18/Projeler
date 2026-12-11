@@ -196,7 +196,7 @@ func _baytlardan_hazirla(ad: String, veri: PackedByteArray, zorluk: int) -> bool
 		return false
 	bpm = analiz.bpm
 	_bolum_sayisi = analiz.bolumler.size()
-	harita = RitimKoreografi.olustur(analiz, _zorluk)
+	harita = RitimKoreografi.olustur(analiz, _zorluk, _dokunma_kontrol)
 	_vuruslar = analiz.izgara()
 	_ses = ses
 	return true
@@ -387,7 +387,7 @@ func _baslat_analiz(yol: String, analiz_dosyasi: String) -> void:
 		_hata("Analiz okunamadı: " + RitimAnalizi.son_hata)
 		return
 	bpm = analiz.bpm
-	harita = RitimKoreografi.olustur(analiz, _zorluk)
+	harita = RitimKoreografi.olustur(analiz, _zorluk, _dokunma_kontrol)
 	_vuruslar = analiz.izgara()
 	var t1 := Time.get_ticks_msec()
 	if harita.is_empty():

@@ -214,7 +214,7 @@ func test_koreografi_deterministik() -> void:
 
 
 func test_ayni_kume_ayni_desen() -> void:
-	var harita := _harita(RitimKoreografi.ZOR)
+	var harita := RitimKoreografi.olustur(_analiz(), RitimKoreografi.ZOR, true)
 	var bir := _bolum_oklari(harita, 2)  # ilk nakarat (küme 2)
 	var iki := _bolum_oklari(harita, 4)  # ikinci nakarat (küme 2)
 	dogrula(bir.size() > 0 and iki.size() > 0, "iki nakaratta da ok olmalı (%d / %d)" % [bir.size(), iki.size()])
@@ -292,27 +292,6 @@ func test_her_ok_bir_donus() -> void:
 			onceki = olay
 
 
-func test_pingpong_isik_sirasi_ok_sirasi() -> void:
-	var harita := _harita(RitimKoreografi.ZOR)
-	var bolum := _saldiri_bul(harita, "PINGPONG")
-	dogrula(bolum >= 0, "PINGPONG bölümü olmalı")
-	if bolum < 0:
-		return
-	var isiklar: Array[int] = []
-	var oklar: Array[int] = []
-	for olay in harita:
-		if int(olay.get("bolum", -1)) != bolum:
-			continue
-		if str(olay.get("tur", "")) == "duyuru":
-			isiklar.append(int(olay["yon"]))
-		elif str(olay.get("tur", "")) == "ok":
-			oklar.append(int(olay["yon"]))
-	dogrula(not oklar.is_empty(), "PINGPONG bölümünde ok olmalı")
-	dogrula(isiklar.size() == oklar.size(), "ışık ve ok sayısı eşit olmalı (%d / %d)" % [isiklar.size(), oklar.size()])
-	for i in mini(isiklar.size(), oklar.size()):
-		dogrula(isiklar[i] == oklar[i], "%d. ışık yönü okla aynı olmalı" % i)
-
-
 func test_enerji_hizi() -> void:
 	var harita := _harita(RitimKoreografi.ZOR)
 	var nakarat := _bolum_oklari(harita, 2)
@@ -372,29 +351,6 @@ func test_karisim_salvo_ve_zincir() -> void:
 		dogrula(yonler[k] == yonler[3], "%d. zincir oku ilk dörtle aynı yönde olmalı (%d / %d)" % [k, yonler[k], yonler[3]])
 
 
-# Sentetik haritada Fırtına bölümünde 0,6 sn içinde üç ayrı yönden ok gelmeli.
-func test_firtina_salvo_var() -> void:
-	var harita := _harita(RitimKoreografi.UZMAN)
-	var bolum := _saldiri_bul(harita, "FIRTINA")
-	dogrula(bolum >= 0, "FIRTINA bölümü olmalı")
-	if bolum < 0:
-		return
-	var oklar := _bolum_oklari(harita, bolum)
-	dogrula(oklar.size() >= 3, "FIRTINA'da yeterli ok olmalı (%d)" % oklar.size())
-	var bulundu := false
-	for i in oklar.size():
-		var yonler := {}
-		for j in range(i, oklar.size()):
-			if float(oklar[j]["zaman"]) - float(oklar[i]["zaman"]) > 0.6 + 0.0001:
-				break
-			yonler[int(oklar[j]["yon"])] = true
-		if yonler.size() >= 3:
-			bulundu = true
-			break
-	dogrula(bulundu, "FIRTINA'da 0,6 sn içinde 3 farklı yönden ok olmalı")
-
-
-# Üç yüksek enerjili küme: Aldatmaca en çok ZOR'da, yalnız üçüncü kümede.
 func _uc_yuksek_kume_sozlugu() -> Dictionary:
 	var veri := _analiz_sozlugu()
 	veri["bolumler"] = [
@@ -409,29 +365,6 @@ func _uc_yuksek_kume_sozlugu() -> Dictionary:
 		d.append(0.15 if float(i) * 0.1 < 8.0 else 0.9)
 	veri["enerji"] = {"adim": 0.1, "degerler": d}
 	return veri
-
-
-func test_aldatmaca_yalniz_zorda() -> void:
-	var a := RitimAnalizi.sozlukten(_uc_yuksek_kume_sozlugu())
-	dogrula(a != null, "üç kümeli analiz kurulmalı: " + RitimAnalizi.son_hata)
-	if a == null:
-		return
-	for zorluk in [RitimKoreografi.KOLAY, RitimKoreografi.ZOR]:
-		var harita := RitimKoreografi.olustur(a, zorluk)
-		for olay in harita:
-			if str(olay.get("tur", "")) == "bolum":
-				dogrula(str(olay.get("saldiri", "")) != "ALDATMACA",
-					"%d zorlukta Aldatmaca bölümü olmamalı" % zorluk)
-		# Üçüncü yüksek küme ZOR dışında Fırtına'ya düşer.
-		var ucuncu := _saldiri_bul_bolum(harita, 3)
-		dogrula(ucuncu == "FIRTINA", "%d zorlukta 3. küme FIRTINA olmalı (%s)" % [zorluk, ucuncu])
-	var zor := RitimKoreografi.olustur(a, RitimKoreografi.UZMAN)
-	var kumeler := {}
-	for olay in zor:
-		if str(olay.get("tur", "")) == "bolum" and str(olay.get("saldiri", "")) == "ALDATMACA":
-			kumeler[int(a.bolumler[int(olay["bolum"])]["kume"])] = true
-	dogrula(kumeler.size() == 1, "ZOR'da tam bir Aldatmaca kümesi olmalı (%d)" % kumeler.size())
-	dogrula(kumeler.has(3), "Aldatmaca üçüncü yüksek kümede olmalı")
 
 
 func _saldiri_bul_bolum(harita: Array[Dictionary], bolum: int) -> String:
@@ -812,3 +745,42 @@ func test_ayni_kume_kivrim_ayni() -> void:
 	dogrula(absf(float(bir["kivrim"]) - float(iki["kivrim"])) <= 0.001,
 		"aynı kümede kıvrım aynı olmalı (%.3f / %.3f)" % [float(bir["kivrim"]), float(iki["kivrim"])])
 	dogrula(float(bir["kivrim"]) > 0.0, "ilk bölümün eğimi saat yönünde olmalı (%.3f)" % float(bir["kivrim"]))
+
+
+# Kullanıcı (2026-12-11): saldırılar ritim modundan kalktı; her bölüm RITIM deseni.
+func test_saldiri_yok() -> void:
+	for z in [RitimKoreografi.KOLAY, RitimKoreografi.ORTA, RitimKoreografi.ZOR, RitimKoreografi.UZMAN]:
+		for olay in RitimKoreografi.olustur(_analiz(), z, true):
+			if str(olay.get("tur", "")) == "bolum" or str(olay.get("tur", "")) == "ok":
+				dogrula(str(olay["saldiri"]) == RitimKoreografi.RITIM, "%d: saldırı RITIM olmalı (%s)" % [z, olay["saldiri"]])
+			dogrula(str(olay.get("tur", "")) != "isik" and str(olay.get("tur", "")) != "duyuru",
+				"ışık/duyuru olmamalı (%s)" % olay.get("tur", ""))
+			if str(olay.get("tur", "")) == "ok":
+				dogrula(not bool(olay.get("yalanci", false)) and not bool(olay.get("isirik", false)), "yalancı/ısırık ok olmamalı")
+
+
+func test_ritim_deseni_olcu_icinde_ayni_yon() -> void:
+	var slotlar: Array[Dictionary] = [
+		{"t": 0.0, "guc": 0.3, "cumle": 0, "tur": "izgara"},
+		{"t": 0.5, "guc": 0.3, "cumle": 0, "tur": "izgara"},
+		{"t": 1.0, "guc": 0.9, "cumle": 0, "tur": "perkusif"},  # güçlü davul: döner
+		{"t": 2.0, "guc": 0.3, "cumle": 0, "tur": "izgara"},     # yeni ölçü: döner
+		{"t": 4.0, "guc": 0.3, "cumle": 1, "tur": "izgara"},     # yeni cümle: ters yöne döner
+	]
+	var baglam := {"yon_bas": Yon.YUKARI, "olcu_baslari": [0.0, 2.0, 4.0]}
+	var oklar: Array = RitimDesenleri.desen(RitimKoreografi.RITIM, slotlar, baglam)["oklar"]
+	var yonler: Array = oklar.map(func(o): return int(o["yon"]))
+	dogrula(yonler == [Yon.YUKARI, Yon.YUKARI, Yon.SAG, Yon.ASAGI, Yon.SAG], "yönler: %s" % str(yonler))
+
+
+func test_dokunmada_ayni_yon_serbest() -> void:
+	var harita := RitimKoreografi.olustur(_analiz(), RitimKoreografi.ORTA, true)
+	var ayni := 0
+	var onceki := -1
+	for olay in harita:
+		if str(olay.get("tur", "")) != "ok":
+			continue
+		if int(olay["yon"]) == onceki:
+			ayni += 1
+		onceki = int(olay["bitis_yon"])
+	dogrula(ayni > 0, "dokunma haritasında aynı yöne art arda yay olmalı")
