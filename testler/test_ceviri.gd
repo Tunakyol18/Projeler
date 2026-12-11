@@ -13,13 +13,48 @@ const GEREKLI := [
 	"YAKINDA", "KILITLI_IPUCU", "KADEME_IPUCU", "KILIT_NOTU",
 	"OGRETICI_SIRA_SENDE", "HALKA_ADI", "ACIKLAMA_HALKA", "MAVI_OK_ADI", "ACIKLAMA_MAVI_OK",
 	"OGRETICILER", "SIFIRLA", "SIFIRLANDI",
-	"KIL_PAYI", "DIL", "DIL_ADI", "EMIN_MISIN", "KADEME_ATLA",
+	"KIL_PAYI", "DIL", "DIL_ADI", "EMIN_MISIN",
 	"SKINLER", "MAGAZA", "SKIN_KALP", "SKIN_ALEV", "SKIN_KRISTAL", "SKIN_REAKTOR", "SKIN_NOVA", "SKIN_HILAL", "SECILI",
 	"SEKME_CEKIRDEK", "SEKME_KALKAN", "SEKME_OK", "BASILI_TUT_AL", "ZIT_ETIKET",
 	"KALKAN_KALP", "KALKAN_ALEV", "KALKAN_KRISTAL", "KALKAN_REAKTOR", "KALKAN_NOVA", "KALKAN_HILAL",
 	"OK_KALP", "OK_SU", "OK_SONIK", "OK_GLITCH", "OK_KARADELIK", "OK_GUNES", "OK_DIKEN",
 	"OK_ALEV", "OK_KRISTAL", "OK_REAKTOR", "OK_NOVA", "OK_HILAL",
 ]
+
+
+# Temel öğreticinin (tasarım §4.1) yeni anahtarları: ikisi de dolu olmalı.
+const TEMEL_ANAHTARLARI := [
+	"TEMEL_1_BASLIK", "TEMEL_1_METIN", "TEMEL_2_BASLIK", "TEMEL_2_METIN",
+	"TEMEL_2_GOREV", "TEMEL_3_BASLIK", "TEMEL_3_METIN", "OGRETICI_GEC",
+]
+
+# Tasarım §4.1 tablosunun birebir karşılığı (TR / EN).
+const TEMEL_METINLERI := {
+	"TEMEL_1_BASLIK": ["Kalbi Koru", "Protect the Heart"],
+	"TEMEL_1_METIN": ["Oklar dört yönden kalbe gelir. Bir ok kalbe değerse oyun biter.",
+		"Arrows come at the heart from four sides. If one hits it, the game ends."],
+	"TEMEL_2_BASLIK": ["Kalkanı Çevir", "Turn the Shield"],
+	"TEMEL_2_METIN": ["Parmağını bir yöne kaydır. Kalkan o yöne döner.",
+		"Swipe in any direction. The shield turns that way."],
+	"TEMEL_2_GOREV": ["Dört yöne de kaydır.", "Swipe in all four directions."],
+	"TEMEL_3_BASLIK": ["Önce Parlayanı Karşıla", "Block the Glowing One First"],
+	"TEMEL_3_METIN": ["Kalbe ilk varacak ok renkli parlar. Kalkanı önce ona çevir.",
+		"The arrow that arrives first glows. Turn the shield to it first."],
+	"OGRETICI_GEC": ["Geç", "Skip"],
+}
+
+# Öğretici açıklamalarının Türkçesi tasarım §4.2 tablosuyla birebir aynı olmalı.
+const ACIKLAMA_TR := {
+	"ACIKLAMA_YAGMUR": "Oklar art arda aynı yönden gelir.",
+	"ACIKLAMA_FIRTINA": "Oklar kısa gruplar hâlinde gelir. Her grup başka bir yönden gelir.",
+	"ACIKLAMA_PINGPONG": "Işıklar sırayı gösterir. Oklar aynı sırayla gelir.",
+	"ACIKLAMA_GIRDAP": "Oklar dönerek yaklaşır. Kalbe vardıkları yöne odaklan.",
+	"ACIKLAMA_ALDATMACA": "Renkli ok seni yanıltır. Önce hızlı beyaz oklar çarpar.",
+	"ACIKLAMA_KISKAC": "İki ok, zıt yönlerden aynı anda gelir. Ekrana çift dokun; ayna kalkanı arkanı korur.",
+	"ACIKLAMA_KUSATMA": "Oklar yavaş ama her yönden gelir. Hepsini sırayla karşıla.",
+	"ACIKLAMA_HALKA": "Kalbe değen bir oku senin yerine durdurur. Sonra kırılır.",
+	"ACIKLAMA_MAVI_OK": "Mavi oku karşılama, kalbe ulaşsın. Mavi oklarla devam edebilir ve skin alabilirsin.",
+}
 
 
 # { anahtar: { "en": ..., "tr": ... } }
@@ -123,3 +158,70 @@ func test_tum_bitis_sozleri_cevrilmis() -> void:
 			dogrula(TranslationServer.translate(anahtar) == tablo[anahtar]["en"],
 				"EN çevirisi projeye içe aktarılmış olmalı: %s" % anahtar)
 	TranslationServer.set_locale(onceki)
+
+
+# Tasarım §4.1: temel öğreticinin yeni anahtarları iki dilde de dolu olmalı.
+func test_temel_ogretici_anahtarlari_dolu() -> void:
+	var tablo := _tabloyu_oku()
+	for anahtar: String in TEMEL_ANAHTARLARI:
+		dogrula(tablo.has(anahtar), "çeviri tablosunda %s yok" % anahtar)
+		if tablo.has(anahtar):
+			dogrula(not tablo[anahtar]["tr"].strip_edges().is_empty(), "%s TR boş" % anahtar)
+			dogrula(not tablo[anahtar]["en"].strip_edges().is_empty(), "%s EN boş" % anahtar)
+
+
+# Tasarım §4.1 metinleri birebir kullanılmalı (virgüllü hücre yanlış tırnaklanırsa burada yakalanır).
+func test_temel_metinleri_tabloyla_ayni() -> void:
+	var tablo := _tabloyu_oku()
+	for anahtar: String in TEMEL_METINLERI:
+		dogrula(tablo.has(anahtar), "çeviri tablosunda %s yok" % anahtar)
+		if not tablo.has(anahtar):
+			continue
+		var beklenen: Array = TEMEL_METINLERI[anahtar]
+		dogrula(tablo[anahtar]["tr"] == beklenen[0], "%s TR birebir olmalı: '%s'" % [anahtar, tablo[anahtar]["tr"]])
+		dogrula(tablo[anahtar]["en"] == beklenen[1], "%s EN birebir olmalı: '%s'" % [anahtar, tablo[anahtar]["en"]])
+
+
+# Virgül içeren hücre çift tırnaklanmazsa satır 3'ten fazla sütuna bölünür ve metin bozulur.
+func test_her_satir_uc_sutun() -> void:
+	var dosya := FileAccess.open(CSV, FileAccess.READ)
+	if dosya == null:
+		dogrula(false, "Çeviri tablosu açılamadı: " + CSV)
+		return
+	dosya.get_csv_line()  # Başlık
+	var satir_no := 1
+	while not dosya.eof_reached():
+		var satir := dosya.get_csv_line()
+		satir_no += 1
+		if satir.size() == 1 and satir[0].is_empty():
+			continue
+		dogrula(satir.size() == 3, "%d. satır 3 sütun olmalı, %d geldi (virgüllü hücre tırnaklanmalı)" % [satir_no, satir.size()])
+
+
+# Tasarım §4.2: açıklamalar tablodaki yeni metinlerle birebir aynı olmalı.
+func test_ogretici_aciklamalari_tabloyla_ayni() -> void:
+	var tablo := _tabloyu_oku()
+	for anahtar: String in ACIKLAMA_TR:
+		dogrula(tablo.has(anahtar), "çeviri tablosunda %s yok" % anahtar)
+		if tablo.has(anahtar):
+			dogrula(tablo[anahtar]["tr"] == ACIKLAMA_TR[anahtar],
+				"%s TR metni tasarımdakiyle aynı olmalı: '%s'" % [anahtar, tablo[anahtar]["tr"]])
+
+
+# "Kademe Atla" kalktı: anahtarı da kalmamalı.
+func test_kademe_atla_anahtari_kalkti() -> void:
+	var tablo := _tabloyu_oku()
+	dogrula(not tablo.has("KADEME_ATLA"), "KADEME_ATLA çeviri tablosundan kalkmalı")
+
+
+# Metin kuralı: açıklama en çok iki cümle, ok işareti (→) yok.
+func test_ogretici_metinleri_kisa_ve_okisiz() -> void:
+	var tablo := _tabloyu_oku()
+	for anahtar: String in tablo:
+		var aciklama: bool = anahtar.begins_with("ACIKLAMA_")
+		var temel_metin: bool = anahtar.begins_with("TEMEL_") and anahtar.ends_with("_METIN")
+		if not (aciklama or temel_metin):
+			continue
+		var metin: String = tablo[anahtar]["tr"]
+		dogrula(not metin.contains("→"), "%s TR metninde → olmamalı: '%s'" % [anahtar, metin])
+		dogrula(metin.split(". ", false).size() <= 2, "%s TR metni en çok iki cümle olmalı: '%s'" % [anahtar, metin])

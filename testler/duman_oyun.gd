@@ -9,6 +9,7 @@ const ZAMAN_OLCEGI := 4.0
 const ZAMAN_ASIMI := 180.0  # oyun saniyesi
 
 var sahne: Node
+var kayit: Node
 var baslatildi := false
 var otomatik := true
 var asama := "blok"
@@ -20,7 +21,7 @@ var _bitti := false
 
 func _initialize() -> void:
 	Engine.time_scale = ZAMAN_OLCEGI
-	var kayit := root.get_node_or_null("Kayit")
+	kayit = root.get_node_or_null("Kayit")
 	if kayit != null:  # Gerçek rekor dosyasına dokunma.
 		kayit.dosya_yolu = "user://duman_ayarlar.cfg"
 		kayit.rekor = 0
@@ -37,9 +38,16 @@ func _process(delta: float) -> bool:
 	if sahne.durum == Durum.MENU and asama == "blok":
 		if not baslatildi:
 			baslatildi = true
+			if kayit != null:
+				kayit.ogretilen.assign([])  # Uçtan uca: temel ve saldırı öğreticileri de geçilsin.
 			sahne.uretici.saldiri_basladi.connect(_saldiri_basladi)
 			sahne.gecisi_baslat()
 		return false
+	# Öğretici kartları ve gösterimi "Geç" ile ilerler; bot takılıp kalmasın.
+	if sahne.durum == Durum.OYUN and sahne.hud != null and sahne.hud.get("gec_butonu") != null:
+		var gec: Button = sahne.hud.gec_butonu
+		if gec.visible and not gec.disabled:
+			gec.pressed.emit()
 	if otomatik:
 		var en_yakin = null
 		for ok in sahne.oklar.get_children():
@@ -90,7 +98,11 @@ func _saldiri_basladi(ad: String) -> void:
 	saldiri_sayisi += 1
 	if sahne.ogretici.aktif():
 		_dogrula(sahne.hud.tanitim.visible, "%s öğreticisinde tanıtım kartı görünmeli" % ad)
-		var beklenen := sahne.tr("HALKA_ADI") if sahne.ogretici.ad == "HALKA" else sahne.tr("SALDIRI_" + ad)
+		var beklenen := sahne.tr("SALDIRI_" + ad)
+		if sahne.ogretici.ad == "HALKA":
+			beklenen = sahne.tr("HALKA_ADI")
+		elif sahne.ogretici.ad == "TEMEL":
+			beklenen = sahne.tr("TEMEL_%d_BASLIK" % maxi(sahne.ogretici.sayfa, 1))
 		_dogrula(sahne.hud.tanitim_baslik.text == beklenen,
 			"tanıtım başlığı '%s' olmalı, '%s' geldi" % [beklenen, sahne.hud.tanitim_baslik.text])
 	else:
