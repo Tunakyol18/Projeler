@@ -22,9 +22,13 @@ const WEB_ANALIZLER: Array[String] = [
 	"res://deneme/ritim/analizler/GangamStyle_beat_this_analiz.json",
 	"res://deneme/ritim/analizler/Despacito_beat_this_analiz.json",
 	"res://deneme/ritim/analizler/feelgoodinc-beatit_beat_this_analiz.json",
+	"res://deneme/ritim/analizler/HipsDontLie_beat_this_analiz.json",
 ]
-const WEB_SURE_PAYI := 3.0      # Seçilen şarkının süresi analizdekinden bu kadar sapabilir (sn).
+const WEB_SURE_PAYI := 1.0      # Seçilen şarkının süresi analizdekinden bu kadar sapabilir (sn); en yakını seçilir.
 const WEB_GECIKME_ADIMI := 0.01 # Ekrandaki −/+ tuşlarının adımı (sn).
+const MOBIL_SARKILAR := "user://sarkilar"  # Android: şarkılar buraya adb ile konur (pakette ses yok).
+const SURUM_DOSYASI := "res://deneme/ritim/surum.txt"  # Yayın betiği dışa aktarırken yazar ("Son güncelleme").
+const MOBIL_DUGME_ORANI := 0.07   # Android menü düğmesi yüksekliği (kısa kenar oranı).
 const AYAR_DOSYASI := "user://ritim_ayar.cfg"  # Gecikme cihazda saklanır (kullanıcı +70 ms buldu).
 # Kıvrık tutma (B: açılı sürükleme): parmak joystick gibi döner, kalkan serbest açıyı izler.
 const JOYSTICK_ESIK_ORANI := 0.03  # Basma noktasından bu kadar (kısa kenar) uzaklaşınca joystick.
@@ -82,6 +86,8 @@ var _bolum_no := 0
 var _bolum_sayisi := 0
 var _saldiri_adi := ""
 var _dokunma := 0            # Ekrandaki parmak sayısı (uzun nota tutma bilgisi).
+var _mobil_menu: VBoxContainer
+var _mobil_gecikme: HBoxContainer
 var _fare_basili := false    # Fare sol tuşu basılı mı (uzun nota tutma bilgisi).
 var _parmaklar := {}         # { indeks: konum } — kıvrık tutma bitince kaydırma sıfırlanır.
 var _joystick_referans := Vector2.ZERO
@@ -105,6 +111,9 @@ func _ready() -> void:
 	_gecikme_yukle()
 	if OS.has_feature("web"):
 		_web_kur()
+		return
+	if OS.has_feature("android"):
+		_mobil_kur()
 		return
 	var yol := ""
 	var argumanlar := OS.get_cmdline_user_args()
@@ -148,7 +157,7 @@ func _web_kur() -> void:
 	pencere.ritimDosya = _web_cb[0]
 	pencere.ritimGecikme = _web_cb[1]
 	JavaScriptBridge.eval(WEB_HTML, true)
-	_etiket.text = "Üstten şarkıyı seç: Gangnam Style, Despacito ya da Feel Good Inc × Beat It (mp3).\nIska ölüm değil. Ayna kalkanı: çift dokunuş."
+	_etiket.text = "Üstten şarkıyı seç: Gangnam Style, Despacito, Feel Good Inc × Beat It ya da Hips Don't Lie (mp3).\nIska ölüm değil. Ayna kalkanı: çift dokunuş."
 
 
 func _web_dosya(args: Array) -> void:
@@ -157,28 +166,99 @@ func _web_dosya(args: Array) -> void:
 	if oyun != null or _web_bekliyor:
 		_hata("Yeni şarkı için sayfayı yenile.")
 		return
-	_dosya_adi = str(args[0])
-	_zorluk = clampi(int(str(args[2])), RitimKoreografi.KOLAY, RitimKoreografi.ZOR)
-	var ses := _baytlardan_ses(_dosya_adi, JavaScriptBridge.js_buffer_to_packed_byte_array(args[1]))
+	var zorluk := clampi(int(str(args[2])), RitimKoreografi.KOLAY, RitimKoreografi.ZOR)
+	if not _baytlardan_hazirla(str(args[0]), JavaScriptBridge.js_buffer_to_packed_byte_array(args[1]), zorluk):
+		return
+	_web_bekliyor = true
+	_etiket.text = "%s hazır (gecikme %+.0f ms). Başlamak için ekrana dokun." % [_dosya_adi, _gecikme * 1000.0]
+
+
+# Web ve Android ortak: şarkı baytlarından sesi açar, süresiyle hazır analizi bulur, haritayı kurar.
+func _baytlardan_hazirla(ad: String, veri: PackedByteArray, zorluk: int) -> bool:
+	_dosya_adi = ad
+	_zorluk = zorluk
+	var ses := _baytlardan_ses(_dosya_adi, veri)
 	if ses == null or ses.get_length() <= 0.0:
 		_hata("Dosya açılamadı (mp3, ogg ya da wav olmalı): " + _dosya_adi)
-		return
+		return false
 	var analiz: RitimAnalizi = null
+	var en_az := WEB_SURE_PAYI
 	for yol in WEB_ANALIZLER:
 		var aday := RitimAnalizi.yukle(yol)
-		if aday != null and absf(aday.sure - ses.get_length()) <= WEB_SURE_PAYI:
+		if aday != null and absf(aday.sure - ses.get_length()) <= en_az:
 			analiz = aday
-			break
+			en_az = absf(aday.sure - ses.get_length())
 	if analiz == null:
-		_hata("Bu şarkının analizi yok (%.0f sn). Şimdilik yalnız Gangnam Style, Despacito ve Feel Good Inc × Beat It." % ses.get_length())
-		return
+		_hata("Bu şarkının analizi yok (%.0f sn). Şimdilik yalnız Gangnam Style, Despacito, Feel Good Inc × Beat It ve Hips Don't Lie." % ses.get_length())
+		return false
 	bpm = analiz.bpm
 	_bolum_sayisi = analiz.bolumler.size()
 	harita = RitimKoreografi.olustur(analiz, _zorluk)
 	_vuruslar = analiz.izgara()
 	_ses = ses
-	_web_bekliyor = true
-	_etiket.text = "%s hazır (gecikme %+.0f ms). Başlamak için ekrana dokun." % [_dosya_adi, _gecikme * 1000.0]
+	return true
+
+
+# Android: şarkı listesi (user://sarkilar), zorluk ve gecikme düğmeleri; seçince hemen başlar.
+func _mobil_kur() -> void:
+	var ekran := get_viewport().get_visible_rect().size
+	var kisa := minf(ekran.x, ekran.y)
+	var boy := int(kisa * MOBIL_DUGME_ORANI)
+	var yazi := int(boy * 0.45)
+	var katman := CanvasLayer.new()
+	katman.layer = 101
+	add_child(katman)
+	_mobil_menu = VBoxContainer.new()
+	_mobil_menu.position = Vector2(kisa * 0.05, kisa * 0.05)
+	_mobil_menu.size = Vector2(ekran.x - kisa * 0.1, ekran.y * 0.7)
+	_mobil_menu.add_theme_constant_override("separation", int(boy * 0.25))
+	katman.add_child(_mobil_menu)
+	var zorluk := OptionButton.new()
+	for ad in ["Kolay", "Orta", "Zor"]:
+		zorluk.add_item(ad)
+	zorluk.select(RitimKoreografi.ORTA)
+	zorluk.custom_minimum_size.y = boy
+	zorluk.add_theme_font_size_override("font_size", yazi)
+	_mobil_menu.add_child(zorluk)
+	var sarkilar := DirAccess.get_files_at(MOBIL_SARKILAR) if DirAccess.dir_exists_absolute(MOBIL_SARKILAR) \
+		else PackedStringArray()
+	for ad in sarkilar:
+		if not (ad.ends_with(".mp3") or ad.ends_with(".ogg") or ad.ends_with(".wav")):
+			continue
+		var dugme := Button.new()
+		dugme.text = ad.get_basename()
+		dugme.custom_minimum_size.y = boy
+		dugme.add_theme_font_size_override("font_size", yazi)
+		dugme.pressed.connect(func(): _mobil_sec(MOBIL_SARKILAR.path_join(ad), ad, zorluk.selected))
+		_mobil_menu.add_child(dugme)
+	# Gecikme düğmeleri oyun sırasında da kalır (sol üst köşe).
+	var gecikme := HBoxContainer.new()  # Sağ altta: sol üstteki oyun göstergesiyle çakışmasın.
+	gecikme.position = Vector2(ekran.x - boy * 5.2 - kisa * 0.03, ekran.y - boy * 0.8 - kisa * 0.03)
+	gecikme.add_theme_constant_override("separation", int(boy * 0.2))
+	for adim in [-1, 1]:
+		var g := Button.new()
+		g.text = "− gecikme" if adim < 0 else "+ gecikme"
+		g.custom_minimum_size = Vector2(boy * 2.4, boy * 0.8)
+		g.add_theme_font_size_override("font_size", int(yazi * 0.8))
+		g.focus_mode = Control.FOCUS_NONE
+		g.pressed.connect(func(): _gecikme_degistir(adim * WEB_GECIKME_ADIMI))
+		gecikme.add_child(g)
+	gecikme.visible = false
+	katman.add_child(gecikme)
+	_mobil_gecikme = gecikme
+	var surum := FileAccess.get_file_as_string(SURUM_DOSYASI).strip_edges() if FileAccess.file_exists(SURUM_DOSYASI) else ""
+	_etiket.text = ("Şarkı seç. Gecikme: %+.0f ms" % (_gecikme * 1000.0)) + ("\n" + surum if surum != "" else "")
+	if _mobil_menu.get_child_count() <= 1:
+		_hata("Şarkı yok: adb ile %s içine mp3 koy." % ProjectSettings.globalize_path(MOBIL_SARKILAR))
+
+
+func _mobil_sec(yol: String, ad: String, zorluk: int) -> void:
+	var veri := FileAccess.get_file_as_bytes(yol)
+	if not _baytlardan_hazirla(ad, veri, zorluk):
+		return
+	_mobil_menu.visible = false
+	_mobil_gecikme.visible = true
+	_sarki_kur()
 
 
 func _web_gecikme(args: Array) -> void:
