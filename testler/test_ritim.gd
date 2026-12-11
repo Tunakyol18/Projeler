@@ -1,0 +1,441 @@
+extends TestTemel
+
+# Ritim modu denemesi (deneme/ritim/) testleri.
+#   godot --headless --path . --script res://testler/calistir.gd -- test_ritim
+# Sentetik sinyaller testin içinde üretilir; dosya gerekmez.
+
+const VB_YOL := "res://deneme/ritim/vurus_bulucu.gd"
+const RH_YOL := "res://deneme/ritim/ritim_haritasi.gd"
+const RA_YOL := "res://deneme/ritim/ritim_akisi.gd"
+const HIZ := 22050          # vurus_bulucu çıktı hızı
+const TOLERANS := 0.05      # vuruş zamanı eşleşme penceresi (sn)
+
+
+# --- yardımcılar ---
+
+# Test için elle ilerletilen şarkı saati.
+class SahteSaat:
+	var an := 0.0
+
+	func oku() -> float:
+		return an
+
+
+func _betik(yol: String) -> Object:
+	if not ResourceLoader.exists(yol):
+		dogrula(false, "Script bulunamadı: " + yol)
+		return null
+	return load(yol)
+
+
+func _vb() -> Object:
+	return _betik(VB_YOL)
+
+
+func _rh() -> Object:
+	return _betik(RH_YOL)
+
+
+func _ra() -> Object:
+	return _betik(RA_YOL)
+
+
+# Sentetik davul: her vuruşta kick (60 Hz), yarım vuruşun ortasında hi-hat.
+func _davul(bpm: float, sure: float) -> PackedFloat32Array:
+	var n := int(round(sure * HIZ))
+	var x := PackedFloat32Array()
+	x.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 424242
+	var periyot := 60.0 / bpm
+	var t := 0.5
+	while t < sure - 0.3:
+		_kick_ekle(x, t)
+		_hat_ekle(x, t + periyot * 0.5, rng)
+		t += periyot
+	return x
+
+
+func _kick_ekle(x: PackedFloat32Array, t: float) -> void:
+	var i0 := int(round(t * HIZ))
+	var n := int(round(0.12 * HIZ))
+	for i in n:
+		var j := i0 + i
+		if j < 0 or j >= x.size():
+			continue
+		var z := float(i) / HIZ
+		x[j] += 0.8 * sin(TAU * 60.0 * z) * exp(-z / 0.03)
+
+
+func _hat_ekle(x: PackedFloat32Array, t: float, rng: RandomNumberGenerator) -> void:
+	var i0 := int(round(t * HIZ))
+	var n := int(round(0.03 * HIZ))
+	var onceki := 0.0
+	for i in n:
+		var j := i0 + i
+		var g := rng.randf_range(-1.0, 1.0) * 0.3
+		var f := g - onceki
+		onceki = g
+		if j < 0 or j >= x.size():
+			continue
+		var z := float(i) / HIZ
+		x[j] += f * 0.5 * exp(-z / 0.01)
+
+
+func _kick_zamanlari(bpm: float, sure: float) -> Array[float]:
+	var out: Array[float] = []
+	var periyot := 60.0 / bpm
+	var t := 0.5
+	while t < sure - 0.3:
+		out.append(t)
+		t += periyot
+	return out
+
+
+func _hat_zamanlari(bpm: float, sure: float) -> Array[float]:
+	var out: Array[float] = []
+	var periyot := 60.0 / bpm
+	var t := 0.5 + periyot * 0.5
+	while t < sure - 0.3:
+		out.append(t)
+		t += periyot
+	return out
+
+
+# Döner: [geri çağırma, kesinlik].
+func _eslesme(bulunan: Array, beklenen: Array, tolerans: float) -> Array:
+	var eslenen := {}
+	var eslesti := 0
+	for b in bulunan:
+		for k in range(beklenen.size()):
+			if eslenen.has(k):
+				continue
+			if absf(float(b) - float(beklenen[k])) <= tolerans:
+				eslenen[k] = true
+				eslesti += 1
+				break
+	var geri := float(eslesti) / float(maxi(beklenen.size(), 1))
+	var kesin := float(eslesti) / float(maxi(bulunan.size(), 1))
+	return [geri, kesin]
+
+
+func _bir_ogg_bul(dizin: String) -> String:
+	var d := DirAccess.open(dizin)
+	if d == null:
+		return ""
+	for f in d.get_files():
+		if f.ends_with(".ogg"):
+			return dizin.path_join(f)
+	for alt in d.get_directories():
+		var r := _bir_ogg_bul(dizin.path_join(alt))
+		if r != "":
+			return r
+	return ""
+
+
+# --- Görev 1: vuruş bulucu ---
+
+func test_bas_vuruslari_bulunur() -> void:
+	var vb := _vb()
+	if vb == null:
+		return
+	var vuruslar: Array = vb.vuruslari_bul(_davul(120.0, 20.0), HIZ)
+	var bulunan: Array = []
+	for v in vuruslar:
+		if int(v["bant"]) == 0:
+			bulunan.append(float(v["zaman"]))
+	var o := _eslesme(bulunan, _kick_zamanlari(120.0, 20.0), TOLERANS)
+	dogrula(o[0] >= 0.9, "bas vuruşlarının %%90'ı bulunmalı (bulunan %.2f)" % o[0])
+	dogrula(o[1] >= 0.9, "bas vuruşlarının %%90'ı gerçek olmalı (kesinlik %.2f)" % o[1])
+
+
+func test_tiz_vuruslari_offbeatte() -> void:
+	var vb := _vb()
+	if vb == null:
+		return
+	var vuruslar: Array = vb.vuruslari_bul(_davul(120.0, 20.0), HIZ)
+	var bulunan: Array = []
+	for v in vuruslar:
+		if int(v["bant"]) == 2:
+			bulunan.append(float(v["zaman"]))
+	var o := _eslesme(bulunan, _hat_zamanlari(120.0, 20.0), TOLERANS)
+	dogrula(o[0] >= 0.9, "tiz vuruşlarının %%90'ı bulunmalı (bulunan %.2f)" % o[0])
+	dogrula(o[1] >= 0.9, "tiz vuruşlarının %%90'ı gerçek olmalı (kesinlik %.2f)" % o[1])
+
+
+func test_tempo_120() -> void:
+	var vb := _vb()
+	if vb == null:
+		return
+	var vuruslar: Array = vb.vuruslari_bul(_davul(120.0, 20.0), HIZ)
+	var tempo: Dictionary = vb.tempo_bul(vuruslar)
+	var bpm := float(tempo["bpm"])
+	dogrula(bpm >= 118.0 and bpm <= 122.0, "tempo ~120 olmalı (%.1f)" % bpm)
+
+
+func test_tempo_95() -> void:
+	var vb := _vb()
+	if vb == null:
+		return
+	var vuruslar: Array = vb.vuruslari_bul(_davul(95.0, 20.0), HIZ)
+	var tempo: Dictionary = vb.tempo_bul(vuruslar)
+	var bpm := float(tempo["bpm"])
+	dogrula(bpm >= 93.0 and bpm <= 97.0, "tempo ~95 olmalı (%.1f)" % bpm)
+
+
+func test_izgara_kaymis_vurusu_duzeltir() -> void:
+	var vb := _vb()
+	if vb == null:
+		return
+	var giris: Array[Dictionary] = [
+		{"zaman": 1.03, "bant": 0, "guc": 0.5},
+		{"zaman": 1.27, "bant": 0, "guc": 0.5},
+		{"zaman": 1.40, "bant": 0, "guc": 0.5},
+	]
+	var cikti: Array = vb.izgaraya_oturt(giris, 120.0, 0.5)
+	dogrula(cikti.size() == 3, "üç vuruş da dönmeli (%d)" % cikti.size())
+	if cikti.size() != 3:
+		return
+	dogrula(absf(float(cikti[0]["zaman"]) - 1.0) <= 0.001, "1.03 → 1.0 olmalı (%.3f)" % float(cikti[0]["zaman"]))
+	dogrula(absf(float(cikti[1]["zaman"]) - 1.25) <= 0.001, "1.27 → 1.25 olmalı (%.3f)" % float(cikti[1]["zaman"]))
+	dogrula(absf(float(cikti[2]["zaman"]) - 1.40) <= 0.001, "1.40 yerinde kalmalı (%.3f)" % float(cikti[2]["zaman"]))
+
+
+func test_sessizlik_vurus_vermez() -> void:
+	var vb := _vb()
+	if vb == null:
+		return
+	var x := PackedFloat32Array()
+	x.resize(int(5.0 * HIZ))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 99
+	for i in x.size():
+		x[i] = rng.randf_range(-0.001, 0.001)
+	var vuruslar: Array = vb.vuruslari_bul(x, HIZ)
+	dogrula(vuruslar.is_empty(), "sessizlikte vuruş bulunmamalı (%d bulundu)" % vuruslar.size())
+
+
+func test_pcm_coz_ogg() -> void:
+	var vb := _vb()
+	if vb == null:
+		return
+	var yol := _bir_ogg_bul("res://sesler")
+	if yol == "":
+		dogrula(false, "res://sesler altında .ogg bulunamadı")
+		return
+	var ses = vb.dosya_yukle(yol)
+	if ses == null:
+		dogrula(false, "dosya_yukle null döndü: " + yol)
+		return
+	var cozum: Dictionary = vb.pcm_coz(ses)
+	dogrula(int(cozum["hiz"]) == HIZ, "hiz 22050 olmalı (%d)" % int(cozum["hiz"]))
+	var ornekler: PackedFloat32Array = cozum["ornekler"]
+	var beklenen: float = ses.get_length() * HIZ
+	dogrula(ornekler.size() > 0, "çözülen örnek olmalı")
+	dogrula(absf(ornekler.size() - beklenen) <= beklenen * 0.02,
+		"örnek sayısı beklenene yakın olmalı (%d ~ %.0f)" % [ornekler.size(), beklenen])
+
+
+func test_pcm_coz_dongulu_akis_biter() -> void:
+	var vb := _vb()
+	if vb == null:
+		return
+	var yol := _bir_ogg_bul("res://sesler")
+	if yol == "":
+		dogrula(false, "res://sesler altında .ogg bulunamadı")
+		return
+	var ses = vb.dosya_yukle(yol)
+	if ses == null:
+		dogrula(false, "dosya_yukle null döndü: " + yol)
+		return
+	ses.loop = true
+	var uzunluk: float = ses.get_length()
+	var cozum: Dictionary = vb.pcm_coz(ses)
+	var ornekler: PackedFloat32Array = cozum["ornekler"]
+	var beklenen: float = uzunluk * HIZ
+	dogrula(ornekler.size() > 0, "döngülü akış da çözülmeli")
+	dogrula(absf(ornekler.size() - beklenen) <= beklenen * 0.02,
+		"döngülü akışta uzunluk beklenene yakın olmalı (%d ~ %.0f)" % [ornekler.size(), beklenen])
+	dogrula(ses.loop == false, "pcm_coz akışın döngüsünü kapatmalı")
+
+
+# --- Görev 2: harita (vuruşlar → yönlü oklar) ---
+
+func test_harita_asgari_bosluk() -> void:
+	var rh := _rh()
+	if rh == null:
+		return
+	var vuruslar: Array[Dictionary] = []
+	var t := 1.0
+	var i := 0
+	while t < 20.0:
+		vuruslar.append({"zaman": t, "bant": i % 3, "guc": 0.3 + 0.7 * float(i % 7) / 7.0})
+		t += 0.1
+		i += 1
+	var harita: Array = rh.olustur(vuruslar, rh.ORTA)
+	dogrula(harita.size() > 3, "sık vuruşlardan ok çıkmalı (%d)" % harita.size())
+	for k in range(1, harita.size()):
+		var fark := float(harita[k]["zaman"]) - float(harita[k - 1]["zaman"])
+		var ters: bool = int(harita[k]["yon"]) == Yon.ters(int(harita[k - 1]["yon"]))
+		var gereken := 0.35 if ters else 0.25
+		dogrula(fark >= gereken - 0.0001, "ardışık oklar arası en az %.2f olmalı (%.3f)" % [gereken, fark])
+
+
+func test_harita_zorluk_sayisi() -> void:
+	var rh := _rh()
+	if rh == null:
+		return
+	var vuruslar: Array[Dictionary] = []
+	for i in 100:
+		vuruslar.append({"zaman": 1.0 + i * 0.5, "bant": 0, "guc": 0.01 + 0.99 * float(i) / 99.0})
+	var kolay: Array = rh.olustur(vuruslar, rh.KOLAY)
+	var orta: Array = rh.olustur(vuruslar, rh.ORTA)
+	var zor: Array = rh.olustur(vuruslar, rh.ZOR)
+	dogrula(kolay.size() < orta.size(), "KOLAY (%d) < ORTA (%d) olmalı" % [kolay.size(), orta.size()])
+	dogrula(orta.size() < zor.size(), "ORTA (%d) < ZOR (%d) olmalı" % [orta.size(), zor.size()])
+
+
+func test_harita_ayni_yon_en_cok_3() -> void:
+	var rh := _rh()
+	if rh == null:
+		return
+	var vuruslar: Array[Dictionary] = []
+	var t := 1.0
+	while t < 30.0:
+		vuruslar.append({"zaman": t, "bant": 0, "guc": 0.8})
+		t += 0.26
+	var harita: Array = rh.olustur(vuruslar, rh.ZOR)
+	dogrula(harita.size() > 10, "uzun dizi haritaya dönüşmeli (%d)" % harita.size())
+	var ardisik := 1
+	for k in range(1, harita.size()):
+		if int(harita[k]["yon"]) == int(harita[k - 1]["yon"]):
+			ardisik += 1
+		else:
+			ardisik = 1
+		dogrula(ardisik <= 3, "%d. okta 4 ardışık aynı yön var" % k)
+
+
+func test_harita_ayni_tohum_ayni() -> void:
+	var rh := _rh()
+	if rh == null:
+		return
+	var vuruslar: Array[Dictionary] = []
+	var t := 1.0
+	var i := 0
+	while t < 20.0:
+		vuruslar.append({"zaman": t, "bant": i % 3, "guc": 0.2 + 0.8 * float((i * 37) % 11) / 11.0})
+		t += 0.17
+		i += 1
+	var a: Array = rh.olustur(vuruslar, rh.ORTA, 7)
+	var b: Array = rh.olustur(vuruslar, rh.ORTA, 7)
+	dogrula(a.size() == b.size(), "aynı tohum aynı sayıda ok vermeli (%d / %d)" % [a.size(), b.size()])
+	for k in range(mini(a.size(), b.size())):
+		dogrula(absf(float(a[k]["zaman"]) - float(b[k]["zaman"])) <= 0.0001 and int(a[k]["yon"]) == int(b[k]["yon"]),
+			"%d. ok iki çağrıda aynı olmalı" % k)
+
+
+func test_harita_bos_girdi() -> void:
+	var rh := _rh()
+	if rh == null:
+		return
+	var harita: Array = rh.olustur([] as Array[Dictionary], rh.ORTA)
+	dogrula(harita.is_empty(), "boş girdi boş harita vermeli (%d)" % harita.size())
+
+
+func test_harita_sik_bas_dusmez() -> void:
+	var rh := _rh()
+	if rh == null:
+		return
+	var vuruslar: Array[Dictionary] = []
+	var t := 1.0
+	while t < 20.0:
+		vuruslar.append({"zaman": t, "bant": 0, "guc": 0.95})
+		t += 0.26
+	var harita: Array = rh.olustur(vuruslar, rh.ZOR)
+	var oran := float(harita.size()) / float(vuruslar.size())
+	dogrula(oran >= 0.9, "sık bas vuruşlarının %%90'ı haritada olmalı (%.2f)" % oran)
+
+
+# --- Görev 3: ritim akışı (ses saatine bağlı ok olayları) ---
+
+# Akışı varış anına kadar çalıştırır; döner: [gönderim saati, sure].
+func _olayi_bekle(akis: Object, saat: SahteSaat, bitis: float, adim: float) -> Array:
+	while saat.an <= bitis:
+		var olaylar: Array = akis.ilerle(adim, saat.an)
+		if not olaylar.is_empty():
+			return [saat.an, float(olaylar[0]["sure"])]
+		saat.an += adim
+	return [-1.0, 0.0]
+
+
+func test_akis_varis_vurusa_denk() -> void:
+	var ra := _ra()
+	if ra == null:
+		return
+	var saat := SahteSaat.new()
+	var varis := 1.0
+	var harita: Array[Dictionary] = [{"zaman": 3.0, "yon": Yon.SAG}]
+	var akis = ra.new(harita, saat.oku, func() -> float: return varis)
+	var o := _olayi_bekle(akis, saat, 3.0, 1.0 / 60.0)
+	dogrula(o[0] >= 0.0, "olay gelmeli")
+	if o[0] < 0.0:
+		return
+	var varis_ani: float = float(o[0]) + 0.3 + varis * float(o[1])
+	dogrula(absf(varis_ani - 3.0) <= 0.001, "ok vuruş anında varmalı (%.4f, olması gereken 3.0)" % varis_ani)
+
+
+func test_akis_gec_kare_varis_kaymaz() -> void:
+	var ra := _ra()
+	if ra == null:
+		return
+	var saat := SahteSaat.new()
+	var harita: Array[Dictionary] = [{"zaman": 3.0, "yon": Yon.SAG}]
+	var akis = ra.new(harita, saat.oku, func() -> float: return 1.0)
+	saat.an = 1.65
+	dogrula(akis.ilerle(0.1, saat.an).is_empty(), "1,65'te henüz olay olmamalı")
+	saat.an = 1.75  # Geç kare: tek adımda sıçradı.
+	var olaylar: Array = akis.ilerle(0.1, saat.an)
+	dogrula(olaylar.size() == 1, "geç karede de olay gelmeli (%d)" % olaylar.size())
+	if olaylar.is_empty():
+		return
+	var varis_ani: float = saat.an + 0.3 + 1.0 * float(olaylar[0]["sure"])
+	dogrula(absf(varis_ani - 3.0) <= 0.001, "geç karede varış kaymamalı (%.4f)" % varis_ani)
+
+
+func test_akis_ayni_karede_iki_ok() -> void:
+	var ra := _ra()
+	if ra == null:
+		return
+	var saat := SahteSaat.new()
+	var harita: Array[Dictionary] = [
+		{"zaman": 3.0, "yon": Yon.SAG},
+		{"zaman": 3.05, "yon": Yon.YUKARI},
+	]
+	var akis = ra.new(harita, saat.oku, func() -> float: return 1.0)
+	saat.an = 1.80
+	var olaylar: Array = akis.ilerle(1.0 / 60.0, saat.an)
+	dogrula(olaylar.size() == 2, "aynı karede iki olay gelmeli (%d)" % olaylar.size())
+	if olaylar.size() != 2:
+		return
+	for o in olaylar:
+		var varis_ani: float = saat.an + 0.3 + 1.0 * float(o["sure"])
+		var beklenen := 3.0 if int(o["yon"]) == Yon.SAG else 3.05
+		dogrula(absf(varis_ani - beklenen) <= 0.001, "her ok kendi vuruşunda varmalı (%.4f ~ %.2f)" % [varis_ani, beklenen])
+
+
+func test_akis_bitti() -> void:
+	var ra := _ra()
+	if ra == null:
+		return
+	var saat := SahteSaat.new()
+	var harita: Array[Dictionary] = [{"zaman": 1.0, "yon": Yon.SOL}]
+	var akis = ra.new(harita, saat.oku, func() -> float: return 1.0)
+	dogrula(not akis.bitti(), "başta bitmiş olmamalı")
+	saat.an = 0.5
+	var olaylar: Array = akis.ilerle(1.0 / 60.0, saat.an)
+	dogrula(olaylar.size() == 1, "olay gelmeli (%d)" % olaylar.size())
+	dogrula(akis.bitti(), "son olaydan sonra bitti() true olmalı")
+	saat.an = 2.0
+	dogrula(akis.ilerle(1.0 / 60.0, saat.an).is_empty(), "bittikten sonra olay gelmemeli")
+
+

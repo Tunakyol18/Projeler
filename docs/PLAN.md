@@ -1793,3 +1793,61 @@ bütün öğretici metinleri daha resmî ve kısa cümlelerle yeniden yazıldı,
   metinleri ile bir bitiş sözü (`SOZ_NORMAL_3`) çekirdekten söz ediyor (TR + EN). "Cam Kalp" skin adı
   aynı kaldı.
 - Bitiş ekranı mavi devam tuşu kapsül stiline geçti (`_mavi_buton_stili` → `ArayuzStil._kutu`).
+
+## 37. Ritim modu denemesi (2026-12-11)
+
+Plan: `docs/superpowers/plans/2026-12-11-ritim-denemesi.md`. Uygulayıcı: DeepSeek. **Deneme (prototip)**: asıl
+oyuna dokunulmadı; tek istisna `scriptler/oyun.gd` içindeki deneme kancası (`deneme_olumsuz`, varsayılan
+`false` → davranış değişmez). Sahne menüden açılmaz. Tasarım kararı yazılmadı: deneme sonucu bekleniyor.
+
+Amaç: seçilen şarkıdan (MP3/OGG/WAV) otomatik ok haritası çıkarıp okları vuruşun **duyulduğu anda** çekirdeğe
+vardırmak. Soru: "Bu his tutuyor mu?"
+
+### 37.1 Dosyalar
+
+- `deneme/ritim/vurus_bulucu.gd` — PCM çözme (22050 Hz mono), üç bantta onset, tempo ve ızgara.
+- `deneme/ritim/ritim_haritasi.gd` — vuruşlar → yönlü oklar (KOLAY/ORTA/ZOR, adillik kuralları, tohumlu).
+- `deneme/ritim/ritim_akisi.gd` — ses saatine bağlı ok olayları (`OkUretici` akış arayüzü).
+- `deneme/ritim/ritim_deneme.gd` + `ritim_deneme.tscn` — deneme sahnesi (sayaç, gecikme ayarı, tık).
+- `deneme/ritim/tik_kaydi.gd` — kulak kontrolü: harita vuruşlarına tık bindirip WAV yazar (başsız).
+- `testler/test_ritim.gd` — 18 test (vuruş/tempo/ızgara/harita/akış).
+
+### 37.2 Nasıl çalıştırılır
+
+```bash
+# Şarkı yolu vererek (dosya seçici açılmaz):
+<godot> --path . res://deneme/ritim/ritim_deneme.tscn -- --sarki <yol> [--zorluk kolay|orta|zor]
+# Şarkı yolu vermeden: dosya seçici açılır.
+# Kulak kontrolü (oyunu açmadan): build/ritim/<ad>_tik.wav + <ad>_vuruslar.txt üretir.
+<godot> --headless --path . --script res://deneme/ritim/tik_kaydi.gd -- <yol> [kolay|orta|zor]
+# Testler:
+<godot> --headless --path . --script res://testler/calistir.gd -- test_ritim
+```
+
+Tuşlar (PC): `T` tık sesini açar/kapatır, `+`/`-` gecikme ayarını 10 ms değiştirir (ekranda görünür).
+
+### 37.3 Ölçülen süreler ve BPM'ler
+
+`build/ritim/sarkilar/` (repoya girmez) içindeki dosyalarla, PC'de:
+
+| Şarkı | Süre | Çözme | Vuruş bulma | Tempo+harita | BPM | Vuruş | Ok |
+|---|---|---|---|---|---|---|---|
+| davul_120.wav (sentetik) | 20,0 sn | 136 ms | 179 ms | 12 ms | 120,0 | 156 | 58 |
+| Despacito.mp3 | 281,6 sn | 2320 ms | 2326 ms | 175 ms | 89,6 | 2142 | 483 |
+| GangamStyle.mp3 | 219,3 sn | 1923 ms | 1765 ms | 171 ms | 133,3 | 1805 | 355 |
+| HipsDontLie.mp3 | 220,4 sn | 1872 ms | 1667 ms | 137 ms | 100,0 | 1862 | 462 |
+
+4 dakikalık şarkıda toplam işleme ~5 sn (hedef < 15 sn).
+
+### 37.4 Test sonuçları
+
+- `calistir.gd -- test_ritim`: **TUMU GECTI (18 test)**.
+- `duman_oyun.gd`: **DUMAN GECTI** (kanca davranışı bozmadı), `SCRIPT ERROR` yok.
+- Tam test koşusu yapılmadı (plan gereği).
+
+### 37.5 Tablette/PC'de nasıl denenir
+
+1. Şarkı dosyasını `build/ritim/sarkilar/` içine koy (repoya girmez).
+2. `tik_kaydi.gd` ile `<ad>_tik.wav` üret ve dinle: tıklar müziğe oturuyor mu?
+3. Sahneyi `--sarki` ile aç: sayaçta isabet yüzdesi ve BPM görünür; `T` ile tık sesi, `+`/`-` ile gecikme.
+4. Oyun duraklatılınca şarkı da durur, devamda kaldığı yerden sürer.

@@ -18,10 +18,13 @@ const GERI_TUSU_TEKRAR_MS := 250
 const GERCEK_SOLUK := 0.2          # Hayalet gösterimde gerçek ok/uyarı saydamlığı.
 const GERCEK_BELIRME := 0.3        # "Sıra sende!"de gerçek okların tekrar belirme süresi (sn).
 
+signal deneme_iskalandi  # Yalnızca deneme (ritim) sahnesi bağlar; asıl oyunda dinleyen yok.
+
 var arena: Arena
 var kaydirma: KaydirmaAlgilayici
 var durum: int = Durum.MENU
 var skor := 0
+var deneme_olumsuz := false  # Deneme kancası: VURUS'ta ölmek yerine deneme_iskalandi yayılır.
 var gecen_sure := 0.0  # Yalnızca OYUN durumunda artar; zorluk buna bağlı.
 var cifte := CifteKalkan.new()
 var ogretici := Ogretici.new()
@@ -1035,6 +1038,9 @@ func _process(delta: float) -> void:
 				_blok_say(ok.pingpong_ses)
 			Carpisma.Sonuc.VURUS:
 				ok.queue_free()
+				if deneme_olumsuz:  # Deneme (ritim) kancası: ölüm yerine ıskalama bildir.
+					deneme_iskalandi.emit()
+					continue
 				if ok.mavi:
 					Kayit.mavi_ok_ekle(1)
 					efektler.mavi_topla(arena.merkez, arena.kisa_kenar)

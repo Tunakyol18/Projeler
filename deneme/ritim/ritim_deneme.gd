@@ -1,0 +1,239 @@
+extends Node
+
+# Ritim modu DENEMESİ: seçilen şarkıdan otomatik ok haritası çıkarır ve oyun sahnesini o haritayla
+# oynatır. Asıl oyuna dokunmaz: sahne menüden açılmaz, yalnızca şarkı yolu verilerek çalışır.
+#   godot --path . res://deneme/ritim/ritim_deneme.tscn -- --sarki <yol> [--zorluk kolay|orta|zor]
+# Yol verilmezse dosya seçici açılır. Bu dosyadaki geliştirici yazıları geçicidir (oyuncuya gitmez).
+
+const ON_BOSLUK := 2.5          # Şarkı başlamadan önceki öndeki boşluk (sn); saat eksi değerden sayar.
+const GECIKME_ADIMI := 0.01     # Hata ayıklama: gecikme ayarı adımı (sn).
+const GECIKME_SINIRI := 0.5     # Gecikme ayarı sınırı (sn).
+const SAYAC_ARALIGI := 0.1      # Sayaç yazısının güncellenme aralığı (sn).
+const YAZI_BOYU_ORANI := 0.026  # Geliştirici yazısı boyu (kısa kenar oranı).
+const TIK_SOGUMA := 0.2         # Tık sesi: bu kadar eski vuruşa tık çalınmaz (sn).
+
+var oyun: Node
+var akis: RitimAkisi
+var harita: Array[Dictionary] = []
+var bpm := 0.0
+
+var _ses: AudioStream
+var _calar: AudioStreamPlayer
+var _etiket: Label
+var _secici: FileDialog
+var _saat := 0.0        # Şarkının duyulan saniyesi (başta eksi).
+var _caliyor := false
+var _bitti := false
+var _sayac := 0.0
+var _gecikme := 0.0     # Kullanıcı ayarı (sn): + ise oklar geç gelir.
+var _tikler := false
+var _tik_sira := 0
+var _gonderilen := 0
+var _isiklanan := 0
+var _zorluk := RitimHaritasi.ORTA
+var _dosya_adi := ""
+
+
+func _ready() -> void:
+	_etiket = Label.new()
+	var katman := CanvasLayer.new()
+	katman.layer = 100
+	add_child(katman)
+	katman.add_child(_etiket)
+	_etiket.add_theme_color_override("font_color", Tema.renk("yazi"))
+	get_viewport().size_changed.connect(_yerlesim)
+	_yerlesim()
+	var yol := ""
+	var argumanlar := OS.get_cmdline_user_args()
+	var i := 0
+	while i < argumanlar.size():
+		match argumanlar[i]:
+			"--sarki":
+				if i + 1 < argumanlar.size():
+					yol = argumanlar[i + 1]
+					i += 1
+			"--zorluk":
+				if i + 1 < argumanlar.size():
+					_zorluk = _zorluk_coz(argumanlar[i + 1])
+					i += 1
+		i += 1
+	if yol != "":
+		_baslat(yol)
+	else:
+		_secici = FileDialog.new()
+		_secici.access = FileDialog.ACCESS_FILESYSTEM
+		_secici.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+		_secici.filters = PackedStringArray(["*.mp3, *.ogg, *.wav"])
+		_secici.use_native_dialog = true
+		_secici.file_selected.connect(_baslat)
+		_secici.canceled.connect(func(): _hata("Şarkı seçilmedi."))
+		add_child(_secici)
+		_secici.popup_centered()
+		_etiket.text = "Şarkı seç…"
+
+
+func _zorluk_coz(ad: String) -> int:
+	match ad.to_lower():
+		"kolay":
+			return RitimHaritasi.KOLAY
+		"zor":
+			return RitimHaritasi.ZOR
+	return RitimHaritasi.ORTA
+
+
+func _yerlesim() -> void:
+	if _etiket == null:
+		return
+	var ekran := get_viewport().get_visible_rect().size
+	var kisa := minf(ekran.x, ekran.y)
+	var boy := int(maxf(kisa * YAZI_BOYU_ORANI, 10.0))
+	_etiket.add_theme_font_size_override("font_size", boy)
+	_etiket.position = Vector2(kisa * 0.02, ekran.y - boy * 4.4)
+	_etiket.size = Vector2(ekran.x - kisa * 0.04, boy * 4.2)
+
+
+func _hata(mesaj: String) -> void:
+	_etiket.text = "HATA: " + mesaj
+	print("[ritim] HATA: ", mesaj)
+
+
+# Şarkıyı işler (çöz → vuruş → tempo → harita) ve oyunu kurar. Her aşamanın süresi yazdırılır.
+func _baslat(yol: String) -> void:
+	_dosya_adi = yol.get_file()
+	_etiket.text = "Çözümleniyor… " + _dosya_adi
+	await get_tree().process_frame
+	var t0 := Time.get_ticks_msec()
+	var ses := VurusBulucu.dosya_yukle(yol)
+	if ses == null:
+		_hata("Dosya açılamadı: " + _dosya_adi)
+		return
+	var cozum := VurusBulucu.pcm_coz(ses)
+	var ornekler: PackedFloat32Array = cozum["ornekler"]
+	if ornekler.is_empty():
+		_hata("Ses çözülemedi: " + _dosya_adi)
+		return
+	var t1 := Time.get_ticks_msec()
+	var vuruslar := VurusBulucu.vuruslari_bul(ornekler, int(cozum["hiz"]))
+	var t2 := Time.get_ticks_msec()
+	if vuruslar.is_empty():
+		_hata("Vuruş bulunamadı (sessiz dosya?): " + _dosya_adi)
+		return
+	var tempo := VurusBulucu.tempo_bul(vuruslar)
+	bpm = float(tempo["bpm"])
+	var izgara := VurusBulucu.izgaraya_oturt(vuruslar, bpm, float(tempo["faz"]))
+	harita = RitimHaritasi.olustur(izgara, _zorluk)
+	var t3 := Time.get_ticks_msec()
+	if harita.is_empty():
+		_hata("Harita boş: " + _dosya_adi)
+		return
+	print("[ritim] %s | ses %.1f sn | çözme %d ms (%d örnek) | vuruş %d ms (%d vuruş) | tempo+harita %d ms (%d ok, BPM %.1f)" % [
+		_dosya_adi, ses.get_length(), t1 - t0, ornekler.size(), t2 - t1, vuruslar.size(),
+		t3 - t2, harita.size(), bpm])
+	_ses = ses
+	_sarki_kur()
+
+
+func _sarki_kur() -> void:
+	oyun = load("res://sahneler/oyun.tscn").instantiate()
+	add_child(oyun)
+	await get_tree().process_frame
+	oyun.deneme_olumsuz = true
+	oyun.deneme_iskalandi.connect(func(): _isiklanan += 1)
+	oyun.bolumu_baslat("YAGMUR", 0)
+	akis = RitimAkisi.new(harita, _simdiki_saat, func() -> float: return oyun.uretici.varis_suresi)
+	oyun.uretici.baslat(akis)
+	oyun.uretici.ok_dogdu.connect(func(_ok): _gonderilen += 1)
+	Ses.pad_sustur(0.1)  # Oyun müziği şarkıyla çakışmasın.
+	_calar = AudioStreamPlayer.new()
+	_calar.stream = _ses
+	_calar.finished.connect(_sarki_bitti)
+	add_child(_calar)
+	_saat = -ON_BOSLUK
+	_caliyor = false
+	_bitti = false
+	_gonderilen = 0
+	_isiklanan = 0
+	_tik_sira = 0
+	_yaz()
+
+
+func _simdiki_saat() -> float:
+	return _saat
+
+
+# Ses saati: çalan konum + son karıştırmadan beri geçen - çıkış gecikmesi + kullanıcı ayarı.
+# Saat geri gitmez (duraklat/devam sırasında sıçramasın).
+func _saati_guncelle() -> void:
+	var yeni := _calar.get_playback_position() + AudioServer.get_time_since_last_mix() \
+		- AudioServer.get_output_latency() + _gecikme
+	_saat = maxf(_saat, yeni)
+
+
+func _process(delta: float) -> void:
+	if oyun == null or not oyun.is_node_ready() or _bitti or _calar == null:
+		return
+	if oyun.durum != Durum.OYUN:
+		if _calar.playing and not _calar.stream_paused:
+			_calar.stream_paused = true
+		return
+	if _calar.stream_paused:
+		_calar.stream_paused = false
+	if not _caliyor:
+		_saat += delta  # Öndeki boşluk: şarkı başlamadan oklar yola çıkar.
+		if _saat >= 0.0:
+			_caliyor = true
+			_saat = 0.0
+			_calar.play()
+		return
+	_saati_guncelle()
+	_tik_ilerle()
+	_sayac += delta
+	if _sayac >= SAYAC_ARALIGI:
+		_sayac = 0.0
+		_yaz()
+
+
+# Hata ayıklama: şarkı saatiyle harita vuruşlarına tık sesi.
+func _tik_ilerle() -> void:
+	if not _tikler:
+		return
+	while _tik_sira < harita.size() and float(harita[_tik_sira]["zaman"]) <= _saat:
+		if _saat - float(harita[_tik_sira]["zaman"]) <= TIK_SOGUMA:
+			Ses.cal("tik")
+		_tik_sira += 1
+
+
+func _yaz() -> void:
+	if _etiket == null:
+		return
+	var toplam := maxi(_gonderilen, 1)
+	var isabet := maxi(_gonderilen - _isiklanan, 0)
+	_etiket.text = "ritim · %s\nok %d · ıska %d · isabet %%%.0f · BPM %.1f · gecikme %+.0f ms · tık %s" % [
+		_dosya_adi, _gonderilen, _isiklanan, 100.0 * float(isabet) / float(toplam), bpm, _gecikme * 1000.0,
+		"açık" if _tikler else "kapalı"]
+
+
+func _sarki_bitti() -> void:
+	if _bitti:
+		return
+	_bitti = true
+	var isabet := maxi(_gonderilen - _isiklanan, 0)
+	var oran := 100.0 * float(isabet) / float(maxi(_gonderilen, 1))
+	print("[ritim] BİTTİ: %d ok, %d ıskalama, isabet %%%.1f, BPM %.1f" % [_gonderilen, _isiklanan, oran, bpm])
+	_etiket.text = "bitti · %s\nok %d · ıska %d · isabet %%%.1f · BPM %.1f" % [
+		_dosya_adi, _gonderilen, _isiklanan, oran, bpm]
+
+
+func _input(olay: InputEvent) -> void:
+	if not (olay is InputEventKey) or not olay.pressed or olay.echo:
+		return
+	match olay.keycode:
+		KEY_T:
+			_tikler = not _tikler
+			_yaz()
+		KEY_EQUAL, KEY_KP_ADD:
+			_gecikme = minf(_gecikme + GECIKME_ADIMI, GECIKME_SINIRI)
+			_yaz()
+		KEY_MINUS, KEY_KP_SUBTRACT:
+			_gecikme = maxf(_gecikme - GECIKME_ADIMI, -GECIKME_SINIRI)
+			_yaz()
