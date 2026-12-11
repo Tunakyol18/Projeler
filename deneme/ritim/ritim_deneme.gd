@@ -67,7 +67,9 @@ var _gonderilen := 0
 var _isiklanan := 0
 var _zorluk := RitimHaritasi.ORTA
 var _dosya_adi := ""
-var _yay: RitimYay           # Sıradaki hamlenin yaklaşma yayı + dönüş zamanlaması.
+var _yay: RitimYay
+var _geribildirim: Node2D
+var _vuruslar := PackedFloat64Array()  # Nabız ve tutma kıvılcımı için vuruş anları.           # Sıradaki hamlenin yaklaşma yayı + dönüş zamanlaması.
 var _web_cb: Array = []      # JavaScript geri çağrıları (silinmesinler diye tutulur).
 var _web_bekliyor := false   # Şarkı hazır; ses kilidi için ekrana dokunuş bekleniyor.
 var _analiz_yolu := ""
@@ -162,6 +164,7 @@ func _web_dosya(args: Array) -> void:
 	bpm = analiz.bpm
 	_bolum_sayisi = analiz.bolumler.size()
 	harita = RitimKoreografi.olustur(analiz, _zorluk)
+	_vuruslar = analiz.izgara()
 	_ses = ses
 	_web_bekliyor = true
 	_etiket.text = "%s hazır (gecikme %+.0f ms). Başlamak için ekrana dokun." % [_dosya_adi, _gecikme * 1000.0]
@@ -261,6 +264,7 @@ func _baslat_analiz(yol: String, analiz_dosyasi: String) -> void:
 		return
 	bpm = analiz.bpm
 	harita = RitimKoreografi.olustur(analiz, _zorluk)
+	_vuruslar = analiz.izgara()
 	var t1 := Time.get_ticks_msec()
 	if harita.is_empty():
 		_hata("Harita boş: " + _dosya_adi)
@@ -335,6 +339,9 @@ func _sarki_kur() -> void:
 	_yay = RitimYay.new()
 	add_child(_yay)
 	_yay.kur(oyun, harita, _simdiki_saat, bpm, _basili_getir)
+	_geribildirim = preload("res://deneme/ritim/ritim_geribildirim.gd").new()
+	add_child(_geribildirim)
+	_geribildirim.kur(oyun, _yay, _simdiki_saat, _vuruslar)
 	oyun.uretici.ok_dogdu.connect(func(_ok): _gonderilen += 1)
 	Ses.pad_sustur(0.1)  # Oyun müziği şarkıyla çakışmasın.
 	_calar = AudioStreamPlayer.new()

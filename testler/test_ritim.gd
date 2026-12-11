@@ -706,3 +706,37 @@ func test_uzun_sonrasi_sirada_yay_yargilanir() -> void:
 	dogrula(yay.sayilar[RitimYay.MUKEMMEL] == 2, "tutma bitince sıradaki yay yargılanmalı (%d)"
 		% int(yay.sayilar[RitimYay.MUKEMMEL]))
 	yay.free()
+
+
+const _GERIBILDIRIM := preload("res://deneme/ritim/ritim_geribildirim.gd")
+
+
+# Kombo: isabet (erken dahil) ve TUTTU artırır; ıska, geç, KOPTU sıfırlar.
+func test_kombo_kurali() -> void:
+	var k := 0
+	for s in ["MÜKEMMEL", "İYİ", "ERKEN", "TUTTU"]:
+		k = _GERIBILDIRIM.kombo_guncelle(k, s)
+	dogrula(k == 4, "dört isabet = 4 kombo (%d)" % k)
+	for s in ["ISKA", "GEÇ", "KOPTU"]:
+		dogrula(_GERIBILDIRIM.kombo_guncelle(7, s) == 0, "%s komboyu sıfırlar" % s)
+
+
+# Bas vuruş sesi kodla üretilir: dolu, 16 bit, ~0,2 sn.
+func test_bas_sesi_uretilir() -> void:
+	var wav: AudioStreamWAV = _GERIBILDIRIM.bas_sesi()
+	dogrula(wav.format == AudioStreamWAV.FORMAT_16_BITS, "16 bit olmalı")
+	dogrula(absf(wav.get_length() - _GERIBILDIRIM.BAS_SURE) < 0.01, "süre ~0,2 sn (%.3f)" % wav.get_length())
+	var en := 0
+	for i in range(0, wav.data.size(), 2):
+		en = maxi(en, absi(wav.data.decode_s16(i)))
+	dogrula(en > 10000, "ses duyulur genlikte olmalı (%d)" % en)
+
+
+# Yay her yargıda sinyal verir (geri bildirim buna bağlanır).
+func test_yay_yargi_sinyali() -> void:
+	var yay := _yay_kur([{"tur": "ok", "zaman": 10.0, "yon": Yon.SAG}])
+	var gelen: Array = []
+	yay.yargi_verildi.connect(func(s, y): gelen.append([s, y]))
+	yay.donus(Yon.SAG, 10.0)
+	dogrula(gelen.size() == 1 and gelen[0][0] == RitimYay.MUKEMMEL, "mükemmel sinyali gelmeli (%s)" % str(gelen))
+	yay.free()

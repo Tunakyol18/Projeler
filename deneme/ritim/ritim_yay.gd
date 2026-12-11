@@ -33,6 +33,11 @@ const KUYRUK_DILIMI := 20        # Kuyruk bandının yay üzerindeki nokta sayı
 const TUTMA_PARILTI_KALINLIK_ORANI := 0.03  # Tutulurken kalkan çizgisindeki sürekli parlama.
 const TUTMA_PARILTI_ALFA := 0.85
 
+const YAZI_POP_SURESI := 0.12   # Mükemmel/Tuttu yazısının büyüyüp oturma süresi (sn).
+const YAZI_POP_OLCEK := 1.5
+
+signal yargi_verildi(sonuc: String, yon: int)  # Geri bildirim (efekt, ses, kombo) için.
+
 const MUKEMMEL := "MÜKEMMEL"
 const IYI := "İYİ"
 const ERKEN := "ERKEN"
@@ -127,12 +132,11 @@ func tut(simdi: float, bakilan_yon: int, basili: bool) -> void:
 		_parilti_yon = int(ok["yon"])
 		_parilti_zamani = simdi
 		sayilar[TUTTU] += 1
-		if is_inside_tree():
-			Ses.blok()
 	else:
 		_yazi = KOPTU
 		_yazi_zamani = simdi
 		sayilar[KOPTU] += 1
+	yargi_verildi.emit(_yazi, int(ok["yon"]))
 	_tutulan = -1
 	_yargi_sira += 1
 
@@ -144,13 +148,17 @@ func _yargila(sonuc: String, simdi: float, yon: int) -> void:
 	if sonuc == MUKEMMEL or sonuc == IYI or sonuc == ERKEN:
 		_parilti_yon = yon
 		_parilti_zamani = simdi
-		if is_inside_tree():
-			Ses.blok()
+	yargi_verildi.emit(sonuc, yon)
 	# Uzun nota: baş MÜKEMMEL/İYİ/ERKEN ise tutma durumuna geçilir, yargı henüz bitmez.
 	if sonuc != ISKA and float(_oklar[_yargi_sira].get("bitis", 0.0)) > 0.0:
 		_tutulan = _yargi_sira
 		return
 	_yargi_sira += 1
+
+
+# Tutulan uzun notanın yönü (-1: tutma yok).
+func tutulan_yon() -> int:
+	return int(_oklar[_tutulan]["yon"]) if _tutulan >= 0 and _tutulan < _oklar.size() else -1
 
 
 func _process(_delta: float) -> void:
@@ -228,7 +236,10 @@ func _draw() -> void:
 		if _yazi == ERKEN or _yazi == GEC or _yazi == ISKA or _yazi == KOPTU:
 			yazi_rengi = Tema.renk("kalp")
 		yazi_rengi.a = 1.0 - gecen / YAZI_SURESI
-		var boy := int(arena.kisa_kenar * YAZI_BOYU_ORANI)
+		var pop := 1.0
+		if (_yazi == MUKEMMEL or _yazi == TUTTU) and gecen < YAZI_POP_SURESI:
+			pop = lerpf(YAZI_POP_OLCEK, 1.0, gecen / YAZI_POP_SURESI)
+		var boy := int(arena.kisa_kenar * YAZI_BOYU_ORANI * pop)
 		var font := ThemeDB.fallback_font
 		var genislik := font.get_string_size(_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, boy).x
 		var konum := arena.merkez + Vector2(-genislik * 0.5, -arena.kisa_kenar * YAZI_YUKSEKLIK_ORANI)

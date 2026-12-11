@@ -1949,4 +1949,8 @@ Deneme: `deneme/ritim/ritim_dene_kolay.bat` / `ritim_dene.bat` / `ritim_dene_zor
 Cümle (2 ölçü) başına en çok bir uzun; kolayda yalnız ≥3 vuruşluk, orta/zorda ≥2 (Gangnam 8/21/21, Despacito 1/5/5).
 Oyunda yayın arkasında dolu bir kuyruk bandı çizilir; oyuncu kalkanı o yönde **basılı tutar**: bitişe kadar tutarsa
 TUTTU, erken bırakır ya da başka yöne dönerse KOPTU. Ayrıntı: `build/ritim/uzun_rapor.md`.
+- **Geri bildirim (2026-12-11, `deneme/ritim/ritim_geribildirim.gd`):** isabette kıvılcım + kalkan skin darbesi + parlama,
+  ıska/koptuda kırmızımsı titreme, tutarken vuruş başı kıvılcım, TUTTU'da halka, kombo (25/50/100 kutlama), vuruş nabzı,
+  kodla üretilen yumuşak bas vuruş sesi (kullanıcı osu!'nun tiz seslerini sevmiyor; ileride türe göre ses düşünülebilir).
+  Gecikme cihazda saklanır (`user://ritim_ayar.cfg`), adım 10 ms; kullanıcının tabletinde ~+70 ms.
 
