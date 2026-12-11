@@ -1933,3 +1933,14 @@ geri bildirimine göre artırıldı (nakaratta ~1 ok/vuruş).
 - Salvo/zincir: güçlü perkusifte 0,6 sn içinde 90° dönen 2–3 ok, aralar 4 okta bir 90° kayan zincir
   (Fırtına; Kıskaç'ın ısırık olmayan okları). Adillik yön çiftine göre 0,15 / 0,22 / 0,35 sn.
 - Aldatmaca: yalnız ZOR'da 3. yüksek küme; yalnız 2 ölçüde bir yalancı ok.
+
+### 38.6 Oyun hissi: yay modu (2026-12-11, kullanıcıyla oynayarak)
+Kullanıcı geri bildirimiyle sırayla: oklar seyrek/yavaş → yoğunluk ×2 (1b-2); "aynı yönden gelince anlamı yok" →
+**her ok bir dönüş** (ardışık aynı yön yok); Kıskaç kaldırıldı (ayna kullanılamıyor); "ne zaman çevirdiğim önemli" →
+**yaklaşma yayı** (osu! halkası gibi, `deneme/ritim/ritim_yay.gd`) + dönüş zamanlaması (Mükemmel ±70 ms, İyi ±140 ms,
+Erken, Iska); "oklar refleksi yanlış ana çekiyor" → **ritim modunda ok yok, oyunu yaylar oynatır** (`ritim_deneme.gd`
+`OKSUZ`); "kolayda bile erken birikiyor" → **kolay yalnız vuruşlarda**, orta vuruş + güçlü davul ara notaları, zor tüm
+vurgular; **yay tam 2 vuruşta kapanır**. Kullanıcı: "mükemmel olmaya çok yakın".
+Deneme: `deneme/ritim/ritim_dene_kolay.bat` / `ritim_dene.bat` / `ritim_dene_zor.bat`; web: `…/theshield-web/ritim/`
+(şarkı cihazdan seçilir, pakette ses yok; dışa aktarma `WebRitim` ön ayarı, ana sahne geçici değiştirilerek).
+

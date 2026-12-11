@@ -125,6 +125,15 @@ ama okların zamanı ve yönü müzikten gelir. Üçü birlikte:
 **Analiz sürüm 2 eki:** `vurgular: [{ "t": float, "guc": 0..1, "tur": "perkusif"|"melodik" }]` (ızgaraya oturtulmuş)
 ve her bölümde `kume: int` (müzikal olarak aynı bölümler aynı küme numarasını taşır).
 
+### 7.2.2 Yay modu — oynayarak çıkan kararlar (2026-12-11, 1b sonrası)
+- Ritim hissi okun kalkana değmesinden değil, **oyuncunun kalkanı vuruşta çevirmesinden** gelir: her hamle bir dönüş
+  (ardışık aynı yön yok). Kıskaç şimdilik yok.
+- Ritim modunda **ok yok**: sıradaki hamlenin tarafında kalkana doğru küçülen bir **yay**; değdiği an çevirme anı.
+  Yay **2 vuruşta** kapanır; aynı anda sıradaki 3 hamle (soluklaşarak) görünür.
+- **Zamanlama derecesi var** (önceki "zamanlama derecesi yok" kararı geri alındı): Mükemmel ±70 ms, İyi ±140 ms,
+  Erken (erken dönüp bekleyen), Iska (varışta o yöne bakmayan). Yumuşak: Erken de vuruş sayılır.
+- Zorluk = hamle sıklığı: kolay yalnız vuruşlar (sakinde iki vuruşta bir), orta + güçlü davul ara notaları, zor tüm vurgular.
+
 ### 7.3 Oyunlaşma — kararlar
 - **Can:** ıskalama canı azaltır, sıfırda şarkı biter. Her isabet biraz can verir; art arda isabetlerde (kombo)
   iyileşme hızlanır. Can **çekirdekte** gösterilir: ıskaladıkça çatlar, iyileştikçe kapanır (yeni bar yok). *(Claude önerisi, kullanıcı onayladı.)*
