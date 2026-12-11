@@ -47,20 +47,61 @@ const BITIS_YAZI_BASLIK := 0.075
 const BITIS_YAZI_SKOR := 0.15
 const BITIS_YAZI_KUCUK := 0.04
 
+# Uzun ekran (telefon) ölçeklemesi (PLAN.md §35): yalnız kısa kenar yetmiyor; en-boy oranı büyüdükçe
+# arayüz ölçü tabanı artar. 1.6 ve altı (tablet, yatay) değişmez; 2.1 ve üstünde en büyük değerde kalır.
+const TELEFON_ORAN_BASLANGIC := 1.6
+const TELEFON_ORAN_BITIS := 2.1
+const TELEFON_OLCEK_EN_COK := 1.3
+const MENU_UST_BLOK := 0.36   # Uzun telefonda menünün üst bloğu (Rekor + rozet) / ölçü tabanı.
+const MENU_ALT_BLOK := 0.30   # Alt blok (Oyna + Bölümler/Mağaza) / ölçü tabanı.
+const MENU_ALT_PAY := 0.06    # Alt blok ile ekranın altı arası / ekran yüksekliği.
+const TELEFON_PENCERE_BOY := 0.62  # Uzun telefonda pencere en az ekran yüksekliğinin bu kadarını kullanır.
+const EN_SINIRI := 0.92       # Buton/sütun eni ekran eninin bu oranını aşmaz.
+
+
+# En-boy oranına göre ölçü çarpanı: 1.0 (≤1.6) → TELEFON_OLCEK_EN_COK (≥2.1), arada yumuşak (smoothstep).
+static func ui_olcek(ekran: Vector2) -> float:
+	var kisa := maxf(minf(ekran.x, ekran.y), 1.0)
+	var oran := maxf(ekran.x, ekran.y) / kisa
+	var payda := maxf(TELEFON_ORAN_BITIS - TELEFON_ORAN_BASLANGIC, 0.001)
+	var t := clampf((oran - TELEFON_ORAN_BASLANGIC) / payda, 0.0, 1.0)
+	return lerpf(1.0, TELEFON_OLCEK_EN_COK, t * t * (3.0 - 2.0 * t))
+
+
+# Arayüz ölçü tabanı: kısa kenar × olcek. Buton, yazı ve ikon boyları bunun oranıdır.
+static func ui_taban(ekran: Vector2) -> float:
+	return minf(ekran.x, ekran.y) * ui_olcek(ekran)
+
 
 static func menu(ekran: Vector2) -> Dictionary:
 	var yatay := ekran.x >= ekran.y
+	var kisa := minf(ekran.x, ekran.y)
 	if not yatay:
-		var merkez := ekran / 2.0 - Vector2(0.0, MENU_YUKARI * minf(ekran.x, ekran.y))
+		var f := ui_olcek(ekran)
+		if f > 1.0:
+			# Uzun telefon: arena, üst blok (Rekor + rozet) ile alt blok (Oyna + ikincil butonlar)
+			# arasında kalan alanda ortalanır; ölçek ölçü tabanıyla birlikte büyür, alana sığar.
+			var b := kisa * f
+			var ust_blok := b * MENU_UST_BLOK
+			var alt_blok := b * MENU_ALT_BLOK + ekran.y * MENU_ALT_PAY
+			var orta := maxf(ekran.y - ust_blok - alt_blok, kisa * 0.3)
+			# Ölçek: telefonda büyür; doğma çemberi kalan dikey alana sığar.
+			var sigan_boy := orta / maxf(2.0 * Arena.DOGMA_ORANI * kisa, 1.0)
+			return {
+				"sutun": Rect2(),
+				"arena_merkez": Vector2(ekran.x * 0.5, ust_blok + orta * 0.5),
+				"arena_olcek": minf(f, sigan_boy),
+				"yatay": false,
+			}
+		var merkez := ekran / 2.0 - Vector2(0.0, MENU_YUKARI * kisa)
 		# Kareye yakın dikey ekranda yukarı kayan arena ekran dışına taşmasın diye küçülür.
-		var ustten_sigan := 2.0 * merkez.y / maxf(minf(ekran.x, ekran.y), 1.0)
+		var ustten_sigan := 2.0 * merkez.y / maxf(kisa, 1.0)
 		return {
 			"sutun": Rect2(),
 			"arena_merkez": merkez,
 			"arena_olcek": minf(MENU_OLCEGI, ustten_sigan),
 			"yatay": false,
 		}
-	var kisa := minf(ekran.x, ekran.y)
 	var en := ekran.x * SUTUN_ORANI
 	var sutun := Rect2(ekran.x - en, 0.0, en, ekran.y)
 	var kalan := Rect2(0.0, 0.0, ekran.x - en, ekran.y)
@@ -99,10 +140,16 @@ static func hud(ekran: Vector2) -> Dictionary:
 	}
 
 
-# Ekranın ortasında, kısa kenara göre boyutlanan pencere (oranlar kısa kenarın katı).
-static func pencere(ekran: Vector2, en_orani := PENCERE_EN, boy_orani := PENCERE_BOY) -> Rect2:
-	var kisa := minf(ekran.x, ekran.y)
-	var boyut := Vector2(minf(kisa * en_orani, ekran.x * PENCERE_SINIR), minf(kisa * boy_orani, ekran.y * PENCERE_SINIR))
+# Ekranın ortasında, ölçü tabanına göre boyutlanan pencere. telefon_taban > 0 ise uzun ekranda
+# pencere en az ekran yüksekliğinin o kadarını kullanır (boş bantlar azalır, daha çok satır görünür).
+static func pencere(ekran: Vector2, en_orani := PENCERE_EN, boy_orani := PENCERE_BOY,
+		telefon_taban := 0.0) -> Rect2:
+	var b := ui_taban(ekran)
+	var en := minf(b * en_orani, ekran.x * PENCERE_SINIR)
+	var boy := minf(b * boy_orani, ekran.y * PENCERE_SINIR)
+	if telefon_taban > 0.0 and ui_olcek(ekran) > 1.0:
+		boy = maxf(boy, minf(ekran.y * telefon_taban, ekran.y * PENCERE_SINIR))
+	var boyut := Vector2(en, boy)
 	return Rect2((ekran - boyut) / 2.0, boyut)
 
 
@@ -132,18 +179,25 @@ static func dunya_donusumu(ekran: Vector2, merkez: Vector2, olcek: float) -> Tra
 static func bitis(ekran: Vector2) -> Dictionary:
 	var arena := Arena.new(ekran)
 	var s := arena.kisa_kenar
+	var b := ui_taban(ekran)
+	var telefonda: bool = not (ekran.x >= ekran.y) and ui_olcek(ekran) > 1.0
 	var yatay := ekran.x >= ekran.y
 	var kenar := BITIS_KENAR * s
-	var ust_alt := arena.merkez.y - (BITIS_UST_YATAY if yatay else BITIS_UST_DIKEY) * s
-	var ust_en := minf(ekran.x - kenar * 2.0, s * 1.25)
+	var ust_alt := arena.merkez.y - (BITIS_UST_YATAY if yatay else BITIS_UST_DIKEY) * b
+	var ust_en := minf(ekran.x * EN_SINIRI - kenar * 2.0, b * 1.25)
 	var ust := Rect2((ekran.x - ust_en) * 0.5, kenar, ust_en, maxf(ust_alt - kenar, 0.0))
 
-	var dugme := (BITIS_DUGME_YATAY if yatay else BITIS_DUGME_DIKEY) * s
-	var aralik := (BITIS_ARALIK_YATAY if yatay else BITIS_ARALIK_DIKEY) * s
+	var dugme := (BITIS_DUGME_YATAY if yatay else BITIS_DUGME_DIKEY) * b
+	dugme.x = minf(dugme.x, ekran.x * EN_SINIRI)
+	var aralik := (BITIS_ARALIK_YATAY if yatay else BITIS_ARALIK_DIKEY) * b
 	var b_en := dugme.x * 2.0 + aralik if yatay else dugme.x
 	var b_boy := dugme.y if yatay else dugme.y * 2.0 + aralik
-	var alt_ust := arena.merkez.y + (BITIS_ALT_YATAY if yatay else BITIS_ALT_DIKEY) * s
-	var butonlar := Rect2((ekran.x - b_en) * 0.5, alt_ust, b_en, minf(b_boy, maxf(ekran.y - alt_ust - kenar, 0.0)))
+	var alt_ust := arena.merkez.y + (BITIS_ALT_YATAY if yatay else BITIS_ALT_DIKEY) * b
+	if telefonda:
+		# Uzun telefonda butonlar, menüyle aynı alt payla ekranın altına yerleşir.
+		alt_ust = maxf(ekran.y - kenar - ekran.y * MENU_ALT_PAY - b_boy, arena.merkez.y + arena.kalp_yaricapi)
+	var butonlar := Rect2((ekran.x - b_en) * 0.5, alt_ust, b_en,
+		minf(b_boy, maxf(ekran.y - alt_ust - kenar, 0.0)))
 	return {
 		"ust": ust,
 		"butonlar": butonlar,
@@ -151,9 +205,9 @@ static func bitis(ekran: Vector2) -> Dictionary:
 		"dugme": dugme,
 		"aralik": aralik,
 		"yazi": {
-			"baslik": maxi(int(BITIS_YAZI_BASLIK * s), 20),
-			"skor": maxi(int(BITIS_YAZI_SKOR * s), 32),
-			"kucuk": maxi(int(BITIS_YAZI_KUCUK * s), 14),
+			"baslik": maxi(int(BITIS_YAZI_BASLIK * b), 20),
+			"skor": maxi(int(BITIS_YAZI_SKOR * b), 32),
+			"kucuk": maxi(int(BITIS_YAZI_KUCUK * b), 14),
 		},
 	}
 

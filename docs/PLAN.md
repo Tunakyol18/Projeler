@@ -1753,3 +1753,11 @@ tasarım/plan: `docs/superpowers/specs|plans/2026-12-11-proje2-arayuz*.md`.
   0,042, dört sekme sığmazsa `sekme_yazi_boyu()` ölçüp küçültür (TR + EN, 540 px dahil; Geri taşmaz).
   Testler: `test_dikey_kaydirma` (taşma/hareketli), `test_cekirdek::test_sekme_yazi_boyu_dort_sekme_sigar`,
   duman `_kayan_listeye_dokunus_takmaz` ve `_magaza_dar_ekranda_dort_sekme` (EN + 540 px).
+- [x] Uzun telefon düzeni (2026-12-11): arayüz ölçüsü artık `Yerlesim.ui_taban()` = kısa kenar × f;
+  f, en-boy oranı 1,6'ya kadar **1,0** (tablet ve yatay değişmez), 2,1'de **1,3** (arada yumuşak geçiş).
+  Ana menü, bitiş ekranı ve pencereler bu tabanı kullanıyor: menüde arena, üst blok (Rekor + rozet) ile
+  alt blok (Oyna + Bölümler/Mağaza) arasında ortalanıp f ile büyüyor; bitiş ekranında yazılar üstte,
+  butonlar altta (menüyle aynı %6 alt pay); Ayarlar/Mağaza pencereleri telefonda en az ekran
+  yüksekliğinin %62'sini kullanıyor, Bölümler ve Mağaza yazı/kart boyları da tabanla büyüyor.
+  Testler: `test_yerlesim::test_ui_olcek_uzun_ekran`, duman `_uzun_ekranda_menu_ve_bitis`
+  (780×1688 ve 720×1600: tuşlar ekran içinde/çakışmasız, Oyna en az ekran yüksekliğinin %7'si).

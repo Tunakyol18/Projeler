@@ -74,10 +74,13 @@ func test_uc_ekran_oranlarinda_cakisma_yok() -> void:
 		var m: Dictionary = y.menu(ekran)
 		var sutun: Rect2 = m["sutun"]
 		var merkez: Vector2 = m["arena_merkez"]
-		var yaricap: float = m["arena_olcek"] * minf(ekran.x, ekran.y) * 0.5
+		# Arenanın görsel sınırı doğma çemberidir; uzun telefonda ölçek büyüyünce enine taşabilir
+		# (oklar ekran kenarından girer), bu yüzden dikeyde sığması denetlenir.
+		var yaricap: float = m["arena_olcek"] * minf(ekran.x, ekran.y) * Arena.DOGMA_ORANI
 		var arena_kutusu := Rect2(merkez - Vector2.ONE * yaricap, Vector2.ONE * yaricap * 2.0)
 		dogrula(not sutun.intersects(arena_kutusu), "%s ekranda arena ile sütun çakışmamalı" % ekran)
-		dogrula(Rect2(Vector2.ZERO, ekran).encloses(arena_kutusu), "%s ekranda arena ekran içinde kalmalı" % ekran)
+		dogrula(arena_kutusu.position.y >= -0.5 and arena_kutusu.end.y <= ekran.y + 0.5,
+			"%s ekranda arena dikeyde içinde kalmalı: %s" % [ekran, arena_kutusu])
 
 
 # Menü demosu oyun boyutunda (Task 9): dikeyde 1.0, yatayda sığma sınırıyla 1.0'a kadar.
@@ -87,9 +90,10 @@ func test_menu_demosu_oyun_boyutunda() -> void:
 		return
 	dogrula(is_equal_approx(y.MENU_OLCEGI, 1.0), "MENU_OLCEGI 1.0 olmalı, %s" % y.MENU_OLCEGI)
 	var dikey: Dictionary = y.menu(Vector2(540, 1200))
-	dogrula(is_equal_approx(dikey["arena_olcek"], 1.0), "dikey menü ölçeği 1.0 olmalı, %s" % dikey["arena_olcek"])
+	dogrula(dikey["arena_olcek"] >= 1.0, "dikey menü ölçeği oyun boyutundan küçük olmamalı, %s" % dikey["arena_olcek"])
+	dogrula(is_equal_approx(y.menu(Vector2(720, 1080))["arena_olcek"], 1.0), "tablet dikeyde menü ölçeği 1.0 olmalı")
 	var gd0: Dictionary = y.gecis(0.0, Vector2(540, 1200))
-	dogrula(is_equal_approx(gd0["olcek"], 1.0), "dikey geçiş p=0 ölçeği 1.0 olmalı, %s" % gd0["olcek"])
+	dogrula(is_equal_approx(gd0["olcek"], dikey["arena_olcek"]), "dikey geçiş p=0 ölçeği menü ölçeği olmalı, %s" % gd0["olcek"])
 	var tablet: Dictionary = y.menu(Vector2(1280, 800))
 	dogrula(absf(tablet["arena_olcek"] - 0.893) < 0.001, "yatay tablet ölçeği ~0.893 olmalı, %s" % tablet["arena_olcek"])
 
@@ -214,6 +218,27 @@ func test_bitis_kalbin_cevresinde() -> void:
 		dogrula(Rect2(Vector2.ZERO, ekran).encloses(ust), "%s üst kutu ekranın içinde olmalı: %s" % [ekran, ust])
 		dogrula(Rect2(Vector2.ZERO, ekran).encloses(butonlar), "%s butonlar ekranın içinde olmalı: %s" % [ekran, butonlar])
 		dogrula(b["yatay"] == (ekran.x >= ekran.y), "%s yatay bayrağı yanlış" % ekran)
+
+
+# Uzun ekran ölçeklemesi (PLAN.md §35): 1.6 ve altı değişmez, 2.1 ve üstü en büyük, arada artar.
+func test_ui_olcek_uzun_ekran() -> void:
+	var y = _betik()
+	if y == null or not y.has_method("ui_olcek"):
+		dogrula(false, "Yerlesim.ui_olcek() yok")
+		return
+	dogrula(is_equal_approx(y.ui_olcek(Vector2(720, 1080)), 1.0), "1.5 oran (tablet) ölçek 1.0 olmalı")
+	dogrula(is_equal_approx(y.ui_olcek(Vector2(1280, 960)), 1.0), "1.333 yatay ölçek 1.0 olmalı")
+	dogrula(is_equal_approx(y.ui_olcek(Vector2(780, 1688)), y.TELEFON_OLCEK_EN_COK), "2.17 oran en büyük ölçeği almalı")
+	dogrula(is_equal_approx(y.ui_olcek(Vector2(720, 1600)), y.TELEFON_OLCEK_EN_COK), "2.22 oran en büyük ölçeği almalı")
+	var onceki := 1.0
+	for oran in [1.7, 1.8, 1.9, 2.0]:
+		var f: float = y.ui_olcek(Vector2(500.0 * oran, 500.0))
+		dogrula(f >= onceki - 0.0001, "%s oranda ölçek artmalı (%s < %s)" % [oran, f, onceki])
+		dogrula(f <= y.TELEFON_OLCEK_EN_COK + 0.0001, "%s oranda ölçek en büyüğü aşmamalı" % oran)
+		onceki = f
+	dogrula(onceki > 1.0, "2.0 oranda ölçek 1'den büyük olmalı")
+	dogrula(is_equal_approx(y.ui_taban(Vector2(720, 1080)), 720.0), "tablette ölçü tabanı kısa kenar olmalı")
+	dogrula(is_equal_approx(y.ui_taban(Vector2(780, 1688)), 780.0 * y.TELEFON_OLCEK_EN_COK), "telefonda taban büyümeli")
 
 
 func test_tablet_mi_sinirlari() -> void:

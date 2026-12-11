@@ -75,6 +75,7 @@ func _calistir() -> void:
 	await _kaydirma_gecisle_baslar()
 	await _dikeyde_eski_duzen()
 	await _menu_tuslari_ekranda()
+	await _uzun_ekranda_menu_ve_bitis()
 	await _diger_ekranlar_tasmaz()
 	await _tema_degisince_menu_yenilenir()
 	await _magaza_dar_ekranda_dort_sekme()
@@ -834,7 +835,7 @@ func _dikeyde_eski_duzen() -> void:
 # Her ekran boyutunda dört menü tuşu ekran içinde, birbirine değmeden; Ayarlar sağ üst çeyrekte.
 func _menu_tuslari_ekranda() -> void:
 	sahne.ana_menuye_don()
-	for ekran: Vector2 in [Vector2(1280, 800), Vector2(800, 1280), Vector2(720, 1600)]:
+	for ekran: Vector2 in [Vector2(1280, 800), Vector2(800, 1280), Vector2(720, 1600), Vector2(780, 1688)]:
 		sahne.ana_menu.yerlesimi_uygula(ekran)
 		await process_frame
 		await process_frame
@@ -850,6 +851,36 @@ func _menu_tuslari_ekranda() -> void:
 					"%s: %s ile %s çakışmamalı" % [ekran, tuslar[i].name, tuslar[j].name])
 		var ayar: Vector2 = menu.ayarlar_butonu.get_global_rect().get_center()
 		_dogrula(ayar.x > ekran.x * 0.5 and ayar.y < ekran.y * 0.5, "%s: Ayarlar sağ üst çeyrekte olmalı, %s" % [ekran, ayar])
+	sahne.ana_menu.yerlesimi_uygula(sahne.get_viewport_rect().size)
+
+
+# Uzun telefonda (PLAN.md §35) Oyna butonu ekran yüksekliğinin ~%7'sinden büyük olmalı; bitiş ekranı
+# düğmeleri de ekranın içinde, alt pay bırakarak ve çakışmadan durmalı.
+func _uzun_ekranda_menu_ve_bitis() -> void:
+	for ekran: Vector2 in [Vector2(780, 1688), Vector2(720, 1600)]:
+		var alan := Rect2(Vector2.ZERO, ekran)
+		sahne.ana_menu.yerlesimi_uygula(ekran)
+		await process_frame
+		await process_frame
+		var oyna: Button = sahne.ana_menu.oyna_butonu
+		var boy: float = maxf(oyna.size.y, oyna.custom_minimum_size.y)
+		_dogrula(boy >= ekran.y * 0.07, "%s: Oyna butonu yüksekliği ~%%7 olmalı: %f" % [ekran, boy])
+		sahne.bitis_ekrani.goster(12, 30, false)
+		await process_frame
+		sahne.bitis_ekrani.yerlesimi_uygula(ekran)
+		await process_frame
+		await process_frame
+		var bitis = sahne.bitis_ekrani
+		var tuslar: Array[Button] = [bitis.tekrar_butonu, bitis.menu_butonu]
+		for i in tuslar.size():
+			var kutu := tuslar[i].get_global_rect()
+			_dogrula(alan.encloses(kutu), "%s: bitiş '%s' ekran içinde olmalı, %s" % [ekran, tuslar[i].name, kutu])
+			_dogrula(kutu.end.y <= ekran.y - ekran.y * 0.03,
+				"%s: bitiş '%s' alt pay bırakmalı, %s" % [ekran, tuslar[i].name, kutu])
+			for j in range(i + 1, tuslar.size()):
+				_dogrula(not kutu.intersects(tuslar[j].get_global_rect()), "%s: bitiş butonları çakışmamalı" % ekran)
+		sahne.bitis_ekrani.gizle()
+		await process_frame
 	sahne.ana_menu.yerlesimi_uygula(sahne.get_viewport_rect().size)
 
 
@@ -2192,9 +2223,14 @@ func _skinler_yerlesimi() -> void:
 				en_kucuk = minf(en_kucuk, minf(kart.size.x, kart.size.y))
 			_dogrula(en_kucuk >= kisa * skin.DOKUNMA_HEDEFI,
 				"%s %s kartları dokunma hedefinden küçük: %f < %f" % [ekran, kat, en_kucuk, kisa * skin.DOKUNMA_HEDEFI])
+		# Geri butonu pencerenin sağ alt köşesindedir (uzun telefonda pencere daraldığı için ekranın değil).
 		var gr: Rect2 = skin.geri_butonu.get_global_rect()
-		_dogrula(gr.position.x >= ekran.x * 0.5 and gr.position.y >= ekran.y * 0.5 				and gr.end.x <= ekran.x and gr.end.y <= ekran.y,
-			"%s Geri butonu sağ alt çeyrekte olmalı: %s" % [ekran, gr])
+		var pencere: Rect2 = skin.sutun.get_global_rect()
+		var gr_merkez: Vector2 = gr.get_center()
+		_dogrula(gr_merkez.x >= pencere.position.x + pencere.size.x * 0.5
+				and gr_merkez.y >= pencere.position.y + pencere.size.y * 0.5
+				and pencere.encloses(gr),
+			"%s Geri butonu pencerenin sağ altında olmalı: %s (pencere %s)" % [ekran, gr, pencere])
 		skin.gizle()
 
 	sahne.ana_menuye_don()

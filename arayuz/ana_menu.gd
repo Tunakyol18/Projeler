@@ -91,7 +91,7 @@ func goster(en_yuksek: int, mavi_ok_sayisi: int = 0, mavi_rozet_goster: bool = f
 	gecis_uygula(1.0, Vector2.ZERO)
 	_stil_uygula()
 	if not _yatay:
-		_dikey_yerlestir(_ekran, minf(_ekran.x, _ekran.y), minf(_ekran.x, _ekran.y) * 0.03)
+		_dikey_yerlestir(_ekran, Yerlesim.ui_taban(_ekran), Yerlesim.ui_taban(_ekran) * 0.03)
 	visible = true
 	set_process(_mavi_rozet_goster)
 	queue_redraw()
@@ -111,10 +111,10 @@ func guvenli_alan_uygula(_sol: float, ust: float, sag: float, alt: float) -> voi
 	_guvenli_alt = alt
 	_guvenli_sag = sag
 	if _ekran.x > 0.0 and _ekran.y > 0.0:
-		var kisa: float = minf(_ekran.x, _ekran.y)
-		_ayar_yerlestir(_ekran, kisa, kisa * 0.03)
+		var taban: float = Yerlesim.ui_taban(_ekran)
+		_ayar_yerlestir(_ekran, taban, taban * 0.03)
 		if not _yatay:
-			_dikey_yerlestir(_ekran, kisa, kisa * 0.03)
+			_dikey_yerlestir(_ekran, taban, taban * 0.03)
 		queue_redraw()
 
 
@@ -163,25 +163,25 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 		_tasi(bolumler_butonu, _dikey_alt_satir, 0)
 		_tasi(magaza_butonu, _dikey_alt_satir, 1)
 	_tasi(ayarlar_butonu, self, get_child_count())  # Ayarlar sütundan bağımsız, sağ üst köşede.
-	var kisa := minf(ekran.x, ekran.y)
-	var pay := kisa * 0.03
+	var taban := Yerlesim.ui_taban(ekran)
+	var pay := taban * 0.03
 	_stil_uygula()
-	_ayar_yerlestir(ekran, kisa, pay)
+	_ayar_yerlestir(ekran, taban, pay)
 	if not _yatay:
-		_dikey_yerlestir(ekran, kisa, pay)
+		_dikey_yerlestir(ekran, taban, pay)
 	queue_redraw()
 
 
 # Dikey: Rekor ve mavi ok rozeti orta üstte, Bölümler ve Ayarlar orta aşağıda.
-func _dikey_yerlestir(ekran: Vector2, kisa: float, pay: float) -> void:
+func _dikey_yerlestir(ekran: Vector2, taban: float, pay: float) -> void:
 	var menu_arena := Yerlesim.menu(ekran)
-	var arena_yari: float = kisa * float(menu_arena["arena_olcek"]) * 0.5
+	var arena_yari: float = minf(ekran.x, ekran.y) * float(menu_arena["arena_olcek"]) * 0.5
 	var arena_ust: float = float(menu_arena["arena_merkez"].y) - arena_yari
 	var arena_alt: float = float(menu_arena["arena_merkez"].y) + arena_yari
 	var ust_sinir: float = _guvenli_ust + pay
-	var baslik_h: float = maxf(rekor_baslik.get_minimum_size().y, kisa * 0.044) if _en_yuksek > 0 else 0.0
-	var rekor_h: float = maxf(rekor.get_minimum_size().y, kisa * 0.175) if _en_yuksek > 0 else 0.0
-	var rozet_boy := _rozet_boyutu(kisa)
+	var baslik_h: float = maxf(rekor_baslik.get_minimum_size().y, taban * 0.044) if _en_yuksek > 0 else 0.0
+	var rekor_h: float = maxf(rekor.get_minimum_size().y, taban * 0.175) if _en_yuksek > 0 else 0.0
+	var rozet_boy := _rozet_boyutu(taban)
 	var rozet_h: float = rozet_boy.y if _mavi_rozet_goster else 0.0
 	var ara_baslik: float = pay * 0.15 if _en_yuksek > 0 else 0.0
 	var ara_rozet: float = pay * 0.55 if (_en_yuksek > 0 and _mavi_rozet_goster) else 0.0
@@ -208,26 +208,26 @@ func _dikey_yerlestir(ekran: Vector2, kisa: float, pay: float) -> void:
 
 
 # Ayarlar ikon tuşu: ekranın sağ üst köşesi, güvenli alan ve pay içinde.
-func _ayar_yerlestir(ekran: Vector2, kisa: float, pay: float) -> void:
-	var kenar := kisa * AYAR_TUS
+func _ayar_yerlestir(ekran: Vector2, taban: float, pay: float) -> void:
+	var kenar := taban * AYAR_TUS
 	ayarlar_butonu.size = Vector2(kenar, kenar)
 	ayarlar_butonu.position = Vector2(ekran.x - _guvenli_sag - pay - kenar, _guvenli_ust + pay)
 
 
 # Yatay sütunun tahmini yüksekliği ekranın SUTUN_DOLULUK'unu aşarsa tüm ölçüleri orantılı küçültür.
-func _yatay_sutun_olcegi(kisa: float, olcu: float) -> float:
+func _yatay_sutun_olcegi(taban: float, olcu: float) -> float:
 	var tahmin := olcu * (0.135 + 2.0 * 0.105 + 6.0 * 0.020 + 0.018)
 	if _en_yuksek > 0:
-		tahmin += clampf(kisa * 0.028, 16.0, 44.0) * 1.4 + clampf(kisa * 0.11, 48.0, 160.0) * 1.35
+		tahmin += clampf(taban * 0.028, 16.0, 44.0) * 1.4 + clampf(taban * 0.11, 48.0, 160.0) * 1.35
 		if _mavi_rozet_goster:
-			tahmin += clampf(kisa * 0.082, 42.0, 74.0)
+			tahmin += clampf(taban * 0.082, 42.0, 74.0)
 	return clampf(_ekran.y * SUTUN_DOLULUK / maxf(tahmin, 1.0), 0.4, 1.0)
 
 
-func _rozet_boyutu(kisa: float) -> Vector2:
+func _rozet_boyutu(taban: float) -> Vector2:
 	if _yatay:
-		return Vector2(clampf(kisa * 0.26, 130.0, 240.0), clampf(kisa * 0.082, 42.0, 74.0)) * _sutun_olcegi
-	return Vector2(clampf(kisa * 0.36, 170.0, 340.0), clampf(kisa * 0.105, 56.0, 112.0))
+		return Vector2(clampf(taban * 0.26, 130.0, 240.0), clampf(taban * 0.082, 42.0, 74.0)) * _sutun_olcegi
+	return Vector2(clampf(taban * 0.36, 170.0, 340.0), clampf(taban * 0.105, 56.0, 112.0))
 
 
 # Düğümü (gerekirse) yeni ebeveynine taşır ve sırasını ayarlar; bağlantılar korunur.
@@ -257,25 +257,26 @@ func _process(delta: float) -> void:
 
 
 func _stil_uygula() -> void:
-	var kisa := maxf(minf(_ekran.x, _ekran.y), 200.0)
-	# Dikeyde sütun yok; yazı/buton boyları kısa kenardan, sütundakine yakın ölçüyle hesaplanır.
-	var olcu := maxf(minf(_temel_sutun.size.x, _temel_sutun.size.y), 200.0) if _yatay else kisa * DIKEY_OLCU
-	_sutun_olcegi = _yatay_sutun_olcegi(kisa, olcu) if _yatay else 1.0
+	var taban := maxf(Yerlesim.ui_taban(_ekran), 200.0)
+	# Dikeyde sütun yok; yazı/buton boyları ölçü tabanından, sütundakine yakın ölçüyle hesaplanır.
+	var olcu := maxf(minf(_temel_sutun.size.x, _temel_sutun.size.y), 200.0) if _yatay else taban * DIKEY_OLCU
+	_sutun_olcegi = _yatay_sutun_olcegi(taban, olcu) if _yatay else 1.0
 	var f := _sutun_olcegi
 	olcu *= f
-	var rekor_baslik_boy: int = int(clampf(kisa * (0.028 if _yatay else 0.042), 16.0, 44.0) * f)
-	var rekor_boy: int = int(clampf(kisa * (0.11 if _yatay else 0.175), 48.0, 160.0) * f)
-	var oyna_boy := int(clampf(olcu * 0.07, 20.0, 36.0)) if _yatay else int(clampf(kisa * 0.050, 22.0, 52.0))
-	var dugme_boy: int = int(clampf(olcu * 0.055, 16.0, 28.0)) if _yatay else int(clampf(kisa * 0.032, 14.0, 34.0))
+	var rekor_baslik_boy: int = int(clampf(taban * (0.028 if _yatay else 0.042), 16.0, 44.0) * f)
+	var rekor_boy: int = int(clampf(taban * (0.11 if _yatay else 0.175), 48.0, 160.0) * f)
+	var oyna_boy := int(clampf(olcu * 0.07, 20.0, 36.0)) if _yatay else int(clampf(taban * 0.050, 22.0, 52.0))
+	var dugme_boy: int = int(clampf(olcu * 0.055, 16.0, 28.0)) if _yatay else int(clampf(taban * 0.032, 14.0, 34.0))
 	var alt_dugme_boy: int = dugme_boy
 
 	_sutun_paneli_stili()
 	icerik.add_theme_constant_override("separation", int(olcu * 0.020))
 	bosluk.custom_minimum_size = Vector2(0.0, olcu * 0.018)
-	var kose_en := 0.0 if _yatay else clampf(kisa * KOSE_EN, 260.0, 560.0)
-	oyna_butonu.custom_minimum_size = Vector2(kose_en, olcu * 0.135 if _yatay else clampf(kisa * OYNA_BOY_DIKEY, 70.0, 150.0))
-	var kose_boy: float = olcu * 0.105 if _yatay else clampf(kisa * KOSE_BOY, 64.0, 128.0)
-	var satir_ara: int = int(kisa * 0.026)
+	var en_siniri: float = _ekran.x * Yerlesim.EN_SINIRI
+	var kose_en := 0.0 if _yatay else minf(clampf(taban * KOSE_EN, 260.0, 560.0), en_siniri)
+	oyna_butonu.custom_minimum_size = Vector2(kose_en, olcu * 0.135 if _yatay else clampf(taban * OYNA_BOY_DIKEY, 70.0, 150.0))
+	var kose_boy: float = olcu * 0.105 if _yatay else clampf(taban * KOSE_BOY, 64.0, 128.0)
+	var satir_ara: int = int(taban * 0.026)
 	var yarim_en: float = 0.0 if _yatay else maxf((kose_en - float(satir_ara)) * 0.5, 120.0)
 	bolumler_butonu.custom_minimum_size = Vector2(kose_en if _yatay else yarim_en, kose_boy)
 	magaza_butonu.custom_minimum_size = Vector2(kose_en if _yatay else yarim_en, kose_boy)
@@ -283,7 +284,7 @@ func _stil_uygula() -> void:
 	magaza_butonu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_dikey_alt_satir.add_theme_constant_override("separation", satir_ara)
 	_dikey_alt_satir.custom_minimum_size = Vector2(kose_en, kose_boy)
-	kose.add_theme_constant_override("separation", int(olcu * 0.032) if _yatay else int(kisa * 0.030))
+	kose.add_theme_constant_override("separation", int(olcu * 0.032) if _yatay else int(taban * 0.030))
 
 	if rekor_baslik != null:
 		var baslik_ls := LabelSettings.new()
@@ -306,7 +307,7 @@ func _stil_uygula() -> void:
 	rekor.visible = _en_yuksek > 0
 
 	if mavi_rozet != null:
-		var rb := _rozet_boyutu(kisa)
+		var rb := _rozet_boyutu(taban)
 		mavi_rozet.custom_minimum_size = rb
 		mavi_rozet.visible = _mavi_rozet_goster
 		mavi_rozet.queue_redraw()
@@ -321,7 +322,7 @@ func _stil_uygula() -> void:
 	ArayuzStil.ikon_ekle(oyna_butonu, "oyna")
 	ArayuzStil.ikon_ekle(bolumler_butonu, "liste")
 	ArayuzStil.ikon_ekle(magaza_butonu, "elmas")
-	ArayuzStil.ikon_tusu(ayarlar_butonu, "cark", kisa * AYAR_TUS)
+	ArayuzStil.ikon_tusu(ayarlar_butonu, "cark", taban * AYAR_TUS)
 	ayarlar_butonu.tooltip_text = tr("AYARLAR")
 	ipucu.visible = false
 	queue_redraw()

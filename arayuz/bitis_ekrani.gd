@@ -248,7 +248,7 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	var dugme: Vector2 = b["dugme"]
 	var aralik: float = b["aralik"]
 	var yazi: Dictionary = b["yazi"]
-	var s: float = minf(ekran.x, ekran.y)
+	var s: float = Yerlesim.ui_taban(ekran)  # Ölçü tabanı: uzun telefonda yazı/aralıklar büyür.
 
 	_ust_temel_konum = ust.position
 

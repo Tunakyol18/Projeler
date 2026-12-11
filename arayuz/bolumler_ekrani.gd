@@ -261,19 +261,20 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	sutun.size = ekran
 	ArayuzStil.sayfa_stili(sutun, ekran, 1.0)
 	var s := minf(ekran.x, ekran.y)
+	var b := Yerlesim.ui_taban(ekran)
 	var telefon: bool = maxf(ekran.x, ekran.y) / maxf(s, 1.0) > Yerlesim.TELEFON_ORANI
 	var kenar: float = KENAR * s
 	var sag_pay: float = kenar + _guvenli_sag
 	var alt_pay: float = kenar + (Yerlesim.TELEFON_ALT * s if telefon else 0.0) + _guvenli_alt
 	var ust_pay: float = kenar + (Yerlesim.TELEFON_UST * s if telefon else 0.0) + _guvenli_ust
-	var ust_boy := int(clampf(s * UST_DUGME_YAZI, 16.0, 30.0))
+	var ust_boy := int(clampf(b * UST_DUGME_YAZI, 16.0, 34.0))
 	ArayuzStil.buton(ana_menu_butonu, ust_boy)
 	ArayuzStil.buton(geri_butonu, ust_boy)
 	ana_menu_butonu.text = tr("ANA_MENU")
 	geri_butonu.text = tr("GERI")
-	var dugme_en: float = (KOSE_DUGME_EN_YATAY if ekran.x >= ekran.y else KOSE_DUGME_EN_DIKEY) * s
-	var dugme_boy_y: float = KOSE_DUGME_BOY * s
-	var ara: float = KOSE_ARA * s
+	var dugme_en: float = minf((KOSE_DUGME_EN_YATAY if ekran.x >= ekran.y else KOSE_DUGME_EN_DIKEY) * b, ekran.x * Yerlesim.EN_SINIRI)
+	var dugme_boy_y: float = KOSE_DUGME_BOY * b
+	var ara: float = KOSE_ARA * b
 	var min_en: float = dugme_en
 	var min_boy: float = dugme_boy_y
 	for dugme: Button in [ana_menu_butonu, geri_butonu]:
@@ -286,27 +287,32 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 		dugme.size = kose_boyut
 	ana_menu_butonu.position = Vector2(ekran.x - sag_pay - kose_boyut.x, ekran.y - alt_pay - kose_boyut.y)
 	geri_butonu.position = Vector2(ana_menu_butonu.position.x, ana_menu_butonu.position.y - ara - kose_boyut.y)
-	ArayuzStil.yazi(_baslik, int(BASLIK_YAZI * s), true)
+	ArayuzStil.yazi(_baslik, int(BASLIK_YAZI * b), true)
 	_baslik.text = tr("BOLUMLER")
 	_baslik.size = Vector2(ekran.x, kose_boyut.y)
 	_baslik.position = Vector2(0.0, ust_pay)
-	ArayuzStil.yazi(_ad, int(AD_YAZI * s), true)
-	ArayuzStil.yazi(_ipucu, maxi(int(IPUCU_YAZI * s), 10))
+	ArayuzStil.yazi(_ad, int(AD_YAZI * b), true)
+	ArayuzStil.yazi(_ipucu, maxi(int(IPUCU_YAZI * b), 10))
 	_ipucu.modulate.a = 0.7
-	var dugme_boy := DUGME * s
-	var satir_en := KADEME_SAYISI * dugme_boy.x + (KADEME_SAYISI - 1) * DUGME_ARASI * s
-	var sayfa_merkez := Vector2(ekran.x / 2.0, ekran.y * _sayfa_y(ekran, s))
-	var dugme_y := sayfa_merkez.y + SAYFA_GORSEL * s / 2.0 + AD_ARASI * s * 2.0 + AD_YAZI * s * 1.4
+	var dugme_boy := DUGME * b
+	var satir_en := KADEME_SAYISI * dugme_boy.x + (KADEME_SAYISI - 1) * DUGME_ARASI * b
+	var satir_sinir: float = ekran.x * Yerlesim.EN_SINIRI
+	if satir_en > satir_sinir:  # Dört kademe butonu dar ekrana sığsın.
+		var olcek: float = satir_sinir / satir_en
+		dugme_boy *= olcek
+		satir_en = satir_sinir
+	var sayfa_merkez := Vector2(ekran.x / 2.0, ekran.y * _sayfa_y(ekran, b))
+	var dugme_y := sayfa_merkez.y + SAYFA_GORSEL * b / 2.0 + AD_ARASI * b * 2.0 + AD_YAZI * b * 1.4
 	for k in KADEME_SAYISI:
 		var dugme: Button = _kademeler[k]
-		ArayuzStil.buton(dugme, int(clampf(s * 0.05, 18.0, 34.0)))
+		ArayuzStil.buton(dugme, int(clampf(b * 0.05, 18.0, 38.0)))
 		dugme.custom_minimum_size = dugme_boy
 		dugme.size = dugme_boy
-		dugme.position = Vector2(ekran.x / 2.0 - satir_en / 2.0 + k * (dugme_boy.x + DUGME_ARASI * s), dugme_y)
+		dugme.position = Vector2(ekran.x / 2.0 - satir_en / 2.0 + k * (dugme_boy.x + DUGME_ARASI * b), dugme_y)
 		var kilit: Control = _kilitler[k]
-		kilit.size = Vector2.ONE * KILIT * s
+		kilit.size = Vector2.ONE * KILIT * b
 		kilit.position = Vector2(dugme_boy.x - kilit.size.x * 1.3, kilit.size.x * 0.3)
-	_sayfa_gorseli.size = Vector2.ONE * SAYFA_GORSEL * s * GORSEL_PAY
+	_sayfa_gorseli.size = Vector2.ONE * SAYFA_GORSEL * b * GORSEL_PAY
 	_sayfa_gorseli.position = sayfa_merkez - _sayfa_gorseli.size / 2.0
 	_gorunumu_guncelle()
 
@@ -346,7 +352,7 @@ func _diziyi_yerlestir() -> void:
 		for kart in _kartlar:
 			kart.visible = false
 		return
-	var s := minf(_ekran.x, _ekran.y)
+	var s := Yerlesim.ui_taban(_ekran)
 	var merkez := Vector2(_ekran.x / 2.0, _ekran.y * KART_Y)
 	var adlar := kart_adlari()
 	for i in _kartlar.size():
@@ -380,7 +386,7 @@ func _sayfa_y(ekran: Vector2, s: float) -> float:
 
 
 func _sayfayi_yerlestir() -> void:
-	var s := minf(_ekran.x, _ekran.y)
+	var s := Yerlesim.ui_taban(_ekran)
 	_sayfa_gorseli.ad = sayfa_adi
 	_sayfa_gorseli.kilitli = false
 	_sayfa_gorseli.queue_redraw()
@@ -411,7 +417,7 @@ func _sayfayi_yerlestir() -> void:
 
 # Ekran eninde ortalı, en fazla kısa kenar kadar geniş yazı.
 func _yaziyi_yerlestir(etiket: Label, y: float, alfa: float) -> void:
-	var en := minf(_ekran.x, minf(_ekran.x, _ekran.y) * 1.1)
+	var en := minf(_ekran.x * Yerlesim.EN_SINIRI, Yerlesim.ui_taban(_ekran) * 1.1)
 	etiket.size = Vector2(en, 0.0)
 	etiket.position = Vector2((_ekran.x - en) / 2.0, y)
 	etiket.modulate.a = alfa
@@ -420,7 +426,7 @@ func _yaziyi_yerlestir(etiket: Label, y: float, alfa: float) -> void:
 
 # Odaktaki kartın (sayfada resmin) çerçevesi; kayarken kart ortadan uzaklaştıkça söner.
 func _cerceveleri_ciz() -> void:
-	var s := minf(_ekran.x, _ekran.y)
+	var s := Yerlesim.ui_taban(_ekran)
 	if sayfa_acik:
 		_cerceve_ciz(_sayfa_gorseli.position + _sayfa_gorseli.size / 2.0, SAYFA_GORSEL * s, 1.0, s)
 		return

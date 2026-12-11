@@ -590,7 +590,7 @@ func _stil_uygula() -> void:
 		"ok": tr("SEKME_OK"),
 		"tema": tr("SEKME_TEMA"),
 	}
-	var ekran_kisa_sekme: float = minf(_ekran.x, _ekran.y)
+	var ekran_kisa_sekme: float = Yerlesim.ui_taban(_ekran)
 	# Dört sekme tek satıra sığsın: yazı boyu hedeften başlar, sığmazsa küçülür (geri tuşu taşmaz).
 	var sekme_alan: float = boyut.x * (1.0 - 2.0 * PENCERE_YATAY_PAY)
 	var sekme_yazi_boy: int = sekme_yazi_boyu(sekme_adlari.values(), sekme_alan, float(aralik), ekran_kisa_sekme)
@@ -616,7 +616,7 @@ func _stil_uygula() -> void:
 	var ic_en: float = boyut.x * 0.90
 	var sutun_sayisi: int = maxi(izgara.columns, 1)
 	var kart_en: float = maxf((ic_en - float(aralik * (sutun_sayisi - 1))) / float(sutun_sayisi), 110.0)
-	var ekran_kisa: float = minf(_ekran.x, _ekran.y)
+	var ekran_kisa: float = Yerlesim.ui_taban(_ekran)
 	var kart_boy: float = clampf(kart_en * KART_ORANI, 118.0, maxf(220.0, ekran_kisa * 0.5))
 	kart_boy = maxf(kart_boy, ekran_kisa * DOKUNMA_HEDEFI)
 	var geri_en: float = minf((GERI_EN_YATAY if _ekran.x >= _ekran.y else GERI_EN_DIKEY) * ekran_kisa, boyut.x * 0.5)

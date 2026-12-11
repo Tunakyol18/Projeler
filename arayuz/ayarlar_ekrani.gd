@@ -53,7 +53,7 @@ func gizle() -> void:
 
 
 func yerlesimi_uygula(ekran: Vector2) -> void:
-	_temel_sutun = Yerlesim.pencere(ekran)
+	_temel_sutun = Yerlesim.pencere(ekran, Yerlesim.PENCERE_EN, Yerlesim.PENCERE_BOY, Yerlesim.TELEFON_PENCERE_BOY)
 	# Ölçüler önce uygulanır: eski (daha büyük) yazı ve boşluklarla verilen boyut, pencerenin
 	# asgari enine takılıp daralan ekranda olduğundan geniş kalabiliyordu (Görev 6).
 	_stil_uygula()
