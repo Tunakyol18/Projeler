@@ -12,12 +12,84 @@ func test_tum_anahtarlar() -> void:
 	tema.free()
 
 
-func test_tek_tema() -> void:
+const TEST_YOLU := "user://test_tema_secim.cfg"
+
+
+# Kayit autoload'unu test dosyasına yönlendirir; eski yolu döndürür.
+func _kayit_yonlendir() -> Array:
+	var dongu := Engine.get_main_loop()
+	var kayit = dongu.root.get_node_or_null("Kayit") if dongu is SceneTree else null
+	if kayit == null:
+		return [null, "", "neon"]
+	var eski := [kayit, kayit.dosya_yolu, kayit.tema]
+	kayit.dosya_yolu = TEST_YOLU
+	return eski
+
+
+func _kayit_geri(eski: Array) -> void:
+	if eski[0] != null:
+		eski[0].dosya_yolu = eski[1]
+		eski[0].tema = eski[2]
+	if FileAccess.file_exists(TEST_YOLU):
+		DirAccess.remove_absolute(TEST_YOLU)
+
+
+func test_tum_temalarda_tum_anahtarlar() -> void:
 	var tema = ornek_olustur("res://autoload/tema.gd")
 	if tema == null:
 		return
-	dogrula(not "TEMALAR" in tema and not "SIRA" in tema and not tema.has_method("sonraki"), "tema seçimi kalkmış olmalı")
-	dogrula(tema.renk("arka_plan") == Color("#0f1024"), "arka plan neon #0f1024 olmalı")
+	dogrula(tema.SIRA == ["neon", "synthwave", "zumrut", "kehribar"], "tema sırası beklenen gibi olmalı")
+	for ad in tema.SIRA:
+		dogrula(tema.TEMALAR.has(ad), "TEMALAR'da '%s' yok" % ad)
+		for anahtar in tema.TEMALAR["neon"]:
+			dogrula(tema.TEMALAR[ad].has(anahtar), "'%s' temasında '%s' yok" % [ad, anahtar])
+	for anahtar in ["dugme", "oyna", "oyna_koyu", "oyna_yazi", "izgara", "arka_plan_ic"]:
+		dogrula(tema.TEMALAR["neon"].has(anahtar), "neon'da yeni anahtar '%s' yok" % anahtar)
+	tema.free()
+
+
+func test_sec_degisti_yayar() -> void:
+	var tema = ornek_olustur("res://autoload/tema.gd")
+	if tema == null:
+		return
+	var eski := _kayit_yonlendir()
+	var sinyal := [0]
+	tema.degisti.connect(func(): sinyal[0] += 1)
+	tema.sec("zumrut")
+	dogrula(tema.secili == "zumrut", "secili zumrut olmalı")
+	dogrula(tema.renk("kalkan") == Color("#3dffb0"), "zumrut kalkan #3dffb0 olmalı")
+	dogrula(tema.renk_temadan("synthwave", "kalkan") == Color("#c86bff"), "renk_temadan başka temayı okumalı")
+	dogrula(sinyal[0] == 1, "degisti 1 kez yayılmalı, %d" % sinyal[0])
+	if eski[0] != null:
+		dogrula(eski[0].tema == "zumrut", "Kayit.tema zumrut olmalı")
+	_kayit_geri(eski)
+	tema.free()
+
+
+func test_bilinmeyen_tema_yok_sayilir() -> void:
+	var tema = ornek_olustur("res://autoload/tema.gd")
+	if tema == null:
+		return
+	var eski := _kayit_yonlendir()
+	var sinyal := [0]
+	tema.degisti.connect(func(): sinyal[0] += 1)
+	tema.sec("yok")
+	dogrula(tema.secili == "neon", "bilinmeyen tema secili'yi değiştirmemeli")
+	dogrula(tema.renk("arka_plan") == Color("#0f1024"), "arka plan neon #0f1024 kalmalı")
+	dogrula(sinyal[0] == 0, "bilinmeyen temada sinyal yayılmamalı")
+	_kayit_geri(eski)
+	tema.free()
+
+
+func test_okunabilirlik() -> void:
+	var tema = ornek_olustur("res://autoload/tema.gd")
+	if tema == null:
+		return
+	for ad in tema.SIRA:
+		var fark: float = tema.renk_temadan(ad, "yazi").get_luminance() - tema.renk_temadan(ad, "arka_plan").get_luminance()
+		dogrula(fark >= 0.5, "'%s': yazı/arka plan parlaklık farkı %.2f < 0.5" % [ad, fark])
+		var oyna_fark: float = absf(tema.renk_temadan(ad, "oyna_yazi").get_luminance() - tema.renk_temadan(ad, "oyna").get_luminance())
+		dogrula(oyna_fark >= 0.4, "'%s': oyna yazısı/dolgu farkı %.2f < 0.4" % [ad, oyna_fark])
 	tema.free()
 
 

@@ -41,8 +41,28 @@ func test_dikey_yerlesim_arena_tam_ortada() -> void:
 	var panel: Rect2 = m["sutun"]
 	dogrula(not m["yatay"], "800x1280 dikey sayılmalı")
 	dogrula(panel.get_area() == 0.0, "dikeyde sütun/panel olmamalı: %s" % panel)
-	dogrula(m["arena_merkez"].is_equal_approx(ekran / 2.0), "dikeyde arena tam ortada olmalı: %s" % m["arena_merkez"])
+	var beklenen := ekran / 2.0 - Vector2(0.0, y.MENU_YUKARI * minf(ekran.x, ekran.y))
+	dogrula(m["arena_merkez"].is_equal_approx(beklenen), "dikeyde arena MENU_YUKARI kadar yukarıda olmalı: %s" % m["arena_merkez"])
 	dogrula(is_equal_approx(m["arena_olcek"], y.MENU_OLCEGI), "dikeyde arena menü ölçeğinde olmalı")
+
+
+func test_menu_dikey_arena_yukarida() -> void:
+	var y = _betik()
+	if y == null:
+		return
+	dogrula(y.menu(Vector2(720, 1600))["arena_merkez"].y < 800.0, "720x1600 menüde arena ekran ortasından yukarıda olmalı")
+	dogrula(is_equal_approx(y.MENU_YUKARI, 0.08), "MENU_YUKARI 0.08 olmalı")
+	# Yatayda arena yukarı kaymaz (sütunun solundaki alanın merkezinde kalır).
+	var yatay: Dictionary = y.menu(Vector2(1280, 800))
+	dogrula(is_equal_approx(yatay["arena_merkez"].y, 400.0), "yatayda arena dikey ortada kalmalı")
+
+
+func test_gecis_sonunda_merkez() -> void:
+	var y = _betik()
+	if y == null:
+		return
+	dogrula(y.gecis(1.0, Vector2(720, 1600))["merkez"] == Vector2(360, 800), "geçiş sonunda arena ekran merkezinde olmalı")
+	dogrula(y.gecis(0.0, Vector2(720, 1600))["merkez"].y < 800.0, "geçiş başında arena yukarıda olmalı")
 
 
 # Çok dar, çok geniş ve kareye yakın ekranlarda arena ile sütun/panel üst üste binmemeli.

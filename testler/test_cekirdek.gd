@@ -400,3 +400,169 @@ func test_yetersiz_uyari_sadece_kisa_dokunusta() -> void:
 	dogrula(ekran._yetersiz_t > 0.0, "kısa dokunuşta uyarı başlamalı")
 	ekran.free()
 	_skin_durumu_geri_yukle(d)
+
+
+# Tema sekmesi: tek kısa dokunuş temayı seçer, mavi ok harcamaz.
+func test_tema_sekmesi_tek_dokunus() -> void:
+	if not ResourceLoader.exists(SKINLER_EKRANI_YOL):
+		dogrula(false, "SkinlerEkrani yok")
+		return
+	var d := _skin_durumu_kaydet()
+	var onceki_tema: String = Tema.secili
+	_skin_durumu_sifirla(7)
+	var ekran: Control = load(SKINLER_EKRANI_YOL).new()
+	ekran._ready()
+	ekran.yerlesimi_uygula(Vector2(720.0, 1600.0))
+	ekran.sekme_sec("tema")
+	for ad: String in Tema.SIRA:
+		dogrula(ekran.kart_butonu(ad) != null, "'%s' tema kartı bulunmalı" % ad)
+	ekran.dokunus_basladi("zumrut")
+	ekran.dokunus_bitti()
+	dogrula(Tema.secili == "zumrut", "kısa dokunuş temayı seçmeli (%s)" % Tema.secili)
+	dogrula(Kayit.tema == "zumrut", "tema Kayit.tema'ya yazılmalı (%s)" % Kayit.tema)
+	dogrula(Kayit.mavi_ok == 7, "tema seçimi mavi ok harcamamalı (%d)" % Kayit.mavi_ok)
+	ekran.free()
+	Tema.sec(onceki_tema)
+	_skin_durumu_geri_yukle(d)
+
+
+# Temalar ücretsiz: basılı tutma (süre aşılsa bile) asla satın almaz, bırakınca seçer.
+func test_tema_basili_tutma_satin_almaz() -> void:
+	if not ResourceLoader.exists(SKINLER_EKRANI_YOL):
+		dogrula(false, "SkinlerEkrani yok")
+		return
+	var d := _skin_durumu_kaydet()
+	var onceki_tema: String = Tema.secili
+	_skin_durumu_sifirla(7)
+	var ekran: Control = load(SKINLER_EKRANI_YOL).new()
+	ekran._ready()
+	ekran.yerlesimi_uygula(Vector2(720.0, 1600.0))
+	ekran.sekme_sec("tema")
+	ekran.dokunus_basladi("synthwave")
+	_tut(ekran, ekran.SATIN_ALMA_TUTMA + 0.2)
+	ekran.dokunus_bitti()
+	dogrula(Kayit.mavi_ok == 7, "temada basılı tutma mavi ok harcamamalı (%d)" % Kayit.mavi_ok)
+	dogrula(Tema.secili == "synthwave", "uzun tutma bırakılınca tema seçilmeli (%s)" % Tema.secili)
+	dogrula(ekran.tutma_orani("synthwave") == 0.0, "temada satın alma kaplaması dolmamalı (%f)" % ekran.tutma_orani("synthwave"))
+	dogrula(ekran._yetersiz_t == 0.0, "temalarda yetersiz bakiye uyarısı çıkmamalı")
+	ekran.free()
+	Tema.sec(onceki_tema)
+	_skin_durumu_geri_yukle(d)
+
+
+# Tema sekmesi SEKMELER'de ve sekme butonlarında yer alır; seçili kart işaretlenir.
+func test_tema_sekmesi_yazi_ve_secili_kart() -> void:
+	if not ResourceLoader.exists(SKINLER_EKRANI_YOL):
+		dogrula(false, "SkinlerEkrani yok")
+		return
+	var d := _skin_durumu_kaydet()
+	var onceki_tema: String = Tema.secili
+	var ekran: Control = load(SKINLER_EKRANI_YOL).new()
+	ekran._ready()
+	ekran.yerlesimi_uygula(Vector2(720.0, 1600.0))
+	ekran.sekme_sec("tema")
+	ekran.dokunus_basladi("kehribar")
+	ekran.dokunus_bitti()
+	dogrula(Tema.secili == "kehribar", "kehribar seçilmeliydi (%s)" % Tema.secili)
+	dogrula(ekran.SEKMELER.has("tema"), "SEKMELER 'tema' sekmesini içermeli: %s" % [ekran.SEKMELER])
+	dogrula(ekran._sekme_butonlari.has("tema"), "tema sekme butonu oluşmalı")
+	ekran.free()
+	Tema.sec(onceki_tema)
+	_skin_durumu_geri_yukle(d)
+
+
+# Tema dışarıdan değişince mağaza kendini yeniden biçimlendirir ve hata vermez.
+func test_tema_degisince_magaza_yenilenir() -> void:
+	if not ResourceLoader.exists(SKINLER_EKRANI_YOL):
+		dogrula(false, "SkinlerEkrani yok")
+		return
+	var d := _skin_durumu_kaydet()
+	var onceki_tema: String = Tema.secili
+	var ekran: Control = load(SKINLER_EKRANI_YOL).new()
+	ekran._ready()
+	ekran.yerlesimi_uygula(Vector2(720.0, 1600.0))
+	ekran.sekme_sec("tema")
+	Tema.sec("zumrut")
+	dogrula(ekran.baslik != null, "mağaza başlığı bulunmalı")
+	dogrula(ekran.baslik.text == TranslationServer.translate("MAGAZA"),
+		"tema değişince başlık çeviriden gelmeli, '%s'" % ekran.baslik.text)
+	dogrula(ekran.kart_butonu("zumrut") != null, "yenilemeden sonra tema kartları yerinde olmalı")
+	ekran.free()
+	Tema.sec(onceki_tema)
+	_skin_durumu_geri_yukle(d)
+
+
+# Tema kartı önizlemesi ana menünün minyatürüdür: bütün parçalar kartın içinde, adın üstünde ve
+# birbirine değmeden durmalı (saha hatası: önizleme ad yazısının üstüne biniyordu).
+func test_tema_onizlemesi_adin_ustunde_kalir() -> void:
+	if not ResourceLoader.exists(SKINLER_EKRANI_YOL):
+		dogrula(false, "SkinlerEkrani yok")
+		return
+	var betik = load(SKINLER_EKRANI_YOL)
+	if betik == null or not betik.has_method("tema_onizleme_yerlesimi"):
+		dogrula(false, "tema önizleme yerleşimi yardımcısı yok")
+		return
+	for boy: Vector2 in [Vector2(291.0, 262.0), Vector2(180.0, 120.0), Vector2(320.0, 220.0), Vector2(150.0, 210.0)]:
+		var kisa: float = minf(boy.x, boy.y)
+		var ad_boy: int = maxi(int(clampf(kisa * 0.11, 12.0, 22.0)), 11)
+		var ad_ust: float = boy.y - maxf(kisa * 0.09, 10.0) - ArayuzStil.BASLIK_FONTU.get_ascent(ad_boy)
+		var yer: Dictionary = betik.tema_onizleme_yerlesimi(boy, kisa, ad_ust)
+		var kart := Rect2(Vector2.ZERO, boy)
+		var ad_siniri: float = ad_ust - kisa * betik.TEMA_AD_ARALIGI_ORANI
+		var parcalar := {
+			"yay": yer["yay_kutu"],
+			"kalp": yer["kalp_kutu"],
+			"oyna": yer["oyna"],
+			"ikinci0": yer["ikinci"][0],
+			"ikinci1": yer["ikinci"][1],
+		}
+		for ad: String in parcalar:
+			var kutu: Rect2 = parcalar[ad]
+			dogrula(kart.encloses(kutu.grow(0.5)), "%s: '%s' kartın içinde olmalı, %s" % [boy, ad, kutu])
+			dogrula(kutu.end.y <= ad_siniri + 0.5,
+				"%s: '%s' adın üstünde kalmalı (alt %.1f, sınır %.1f)" % [boy, ad, kutu.end.y, ad_siniri])
+		var adlar: Array = parcalar.keys()
+		for i in adlar.size():
+			for j in range(i + 1, adlar.size()):
+				var a: Rect2 = parcalar[adlar[i]]
+				var b: Rect2 = parcalar[adlar[j]]
+				dogrula(not a.intersects(b), "%s: '%s' ile '%s' çakışmamalı" % [boy, adlar[i], adlar[j]])
+		# İki ikincil kapsül yan yana, aynı boyda.
+		var i0: Rect2 = yer["ikinci"][0]
+		var i1: Rect2 = yer["ikinci"][1]
+		dogrula(is_equal_approx(i0.position.y, i1.position.y) and i0.size.is_equal_approx(i1.size),
+			"%s: ikincil kapsüller aynı satırda olmalı" % boy)
+		# Grup, adın üstünde kalan alanda ortalanmış olmalı.
+		var yay_kutu: Rect2 = yer["yay_kutu"]
+		var alan: Rect2 = yer["alan"]
+		var grup_merkez: float = (yay_kutu.position.y + i0.end.y) * 0.5
+		dogrula(absf(grup_merkez - alan.get_center().y) <= 1.0,
+			"%s: önizleme grubu alanda ortalanmalı" % boy)
+
+
+# Sekme yazı boyu: dört sekme (TR ve EN) her ekran boyutunda tek satıra sığmalı, hedefi aşmamalı.
+func test_sekme_yazi_boyu_dort_sekme_sigar() -> void:
+	var betik = load(SKINLER_EKRANI_YOL)
+	if betik == null or not betik.has_method("sekme_yazi_boyu"):
+		dogrula(false, "sekme yazı boyu yardımcısı yok")
+		return
+	var diller := {
+		"tr": ["Çekirdek", "Kalkan", "Ok", "Temalar"],
+		"en": ["Core", "Shield", "Arrow", "Themes"],
+	}
+	for dil: String in diller:
+		var adlar: Array = diller[dil]
+		for boyut: Vector2 in [Vector2(540.0, 1200.0), Vector2(720.0, 1080.0), Vector2(720.0, 1600.0), Vector2(1280.0, 800.0)]:
+			var yatay: bool = boyut.x >= boyut.y
+			var kisa: float = minf(boyut.x, boyut.y)
+			var pencere: Rect2 = Yerlesim.pencere(boyut, 1.24 if yatay else 0.94, 0.94 if yatay else 1.38)
+			var alan: float = pencere.size.x * (1.0 - 2.0 * betik.PENCERE_YATAY_PAY)
+			var aralik: float = float(maxi(int(kisa * 0.02), 8))
+			var boy: int = betik.sekme_yazi_boyu(adlar, alan, aralik, kisa)
+			var toplam: float = aralik * float(adlar.size() - 1)
+			for ad: String in adlar:
+				toplam += betik.sekme_en(ad, boy)
+			dogrula(toplam <= alan + 0.5, "%s/%s: dört sekme sığmalı (%.1f > %.1f)" % [dil, boyut, toplam, alan])
+			dogrula(boy >= betik.SEKME_YAZI_ASGARI and boy <= 30,
+				"%s/%s: yazı boyu aralıkta olmalı (%d)" % [dil, boyut, boy])
+

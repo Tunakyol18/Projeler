@@ -8,7 +8,6 @@ ANA_MENU,Menu,Menü
 BASLA_IPUCU,Swipe to start,Başlamak için kaydır
 DURAKLATILDI,Paused,Duraklatıldı
 DEVAM,Resume,Devam
-KISAYOL,Test: 130 s,Test: 130 sn
 SALDIRI_KISKAC,Pincer,Kıskaç
 SALDIRI_YAGMUR,Rain,Yağmur
 SALDIRI_GIRDAP,Whirlpool,Girdap
@@ -77,6 +76,7 @@ MAVI_OK_ADI,Blue Arrow,Mavi Ok
 ACIKLAMA_MAVI_OK,Don't block it! Let it hit your heart to collect.,"Bloklama! Kalbine gelsin, devam hakkı kazan."
 KADEME_ATLA,Skip Tier,Kademe Atla
 SKINLER,Skins,Skinler
+MAGAZA,Shop,MAĞAZA
 SKIN_KALP,Glass Heart,Cam Kalp
 SKIN_ALEV,Flame Core,Alev Özü
 SKIN_KRISTAL,Soul Crystal,Ruh Kristali
@@ -111,3 +111,8 @@ AYAR_SES,Sound,Ses
 AYAR_DIL,Language,Dil
 AYAR_GORUNTU,Display,Görüntü
 AYAR_OYUN,Game,Oyun
+SEKME_TEMA,Themes,Temalar
+TEMA_NEON,Neon,Neon
+TEMA_SYNTHWAVE,Synthwave,Synthwave
+TEMA_ZUMRUT,Emerald,Zümrüt
+TEMA_KEHRIBAR,Amber Night,Kehribar Gece

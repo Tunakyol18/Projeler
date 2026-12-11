@@ -73,7 +73,7 @@ func test_dosya_yoksa_varsayilan() -> void:
 	kayit.free()
 
 
-func test_eski_tema_anahtari_yok_sayilir() -> void:
+func test_eski_tema_anahtari_neona_doner() -> void:
 	_dosyayi_sil()
 	var d := ConfigFile.new()
 	d.set_value("oyun", "rekor", 7)
@@ -81,12 +81,42 @@ func test_eski_tema_anahtari_yok_sayilir() -> void:
 	d.save(TEST_YOLU)
 	var k = _yeni_kayit()
 	k.yukle()
-	dogrula(k.rekor == 7 and not "tema" in k, "eski tema yok sayılmalı, rekor korunmalı")
-	k.kaydet()
-	var d2 := ConfigFile.new()
-	d2.load(TEST_YOLU)
-	dogrula(not d2.has_section_key("ayarlar", "tema"), "kayıtta tema anahtarı olmamalı")
+	dogrula(k.rekor == 7 and k.tema == "neon", "bilinmeyen tema neon olmalı, rekor korunmalı")
 	k.free()
+	_dosyayi_sil()
+
+
+# Eski kayıttaki tema adı yeni ada taşınır (ad değişti; başka bilinmeyen değerler neon'a döner).
+func test_eski_tema_adi_zumrute_tasinir() -> void:
+	_dosyayi_sil()
+	var k = _yeni_kayit()
+	if k == null:
+		return
+	var dosya := ConfigFile.new()
+	dosya.set_value("oyun", "rekor", 5)
+	dosya.set_value("ayarlar", "tema", k.ESKI_TEMA_ADI)
+	dosya.save(TEST_YOLU)
+	k.free()
+
+	var yeni = _yeni_kayit()
+	yeni.yukle()
+	dogrula(yeni.tema == "zumrut", "eski tema adı 'zumrut' olarak okunmalı, '%s' geldi" % yeni.tema)
+	dogrula(yeni.rekor == 5, "eski kayıttan rekor korunmalı, %d" % yeni.rekor)
+	yeni.free()
+	_dosyayi_sil()
+
+
+func test_tema_kaydedilir() -> void:
+	_dosyayi_sil()
+	var k = _yeni_kayit()
+	dogrula(k.tema == "neon", "varsayılan tema neon")
+	k.tema = "synthwave"
+	k.kaydet()
+	k.free()
+	var yeni = _yeni_kayit()
+	yeni.yukle()
+	dogrula(yeni.tema == "synthwave", "synthwave kaydet/yükle turunda kalmalı")
+	yeni.free()
 	_dosyayi_sil()
 
 

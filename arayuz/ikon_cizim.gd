@@ -1,0 +1,37 @@
+class_name IkonCizim
+
+# Menü tuşlarının kodla çizilen ikonları (PNG yok). Hepsi `boy` kenarlı bir kutuya sığar.
+
+const VARLIKLAR: Array[String] = ["oyna", "liste", "elmas", "cark"]
+const CARK_DIS_SAYISI := 8
+const CIZGI_ORANI := 0.12   # Çizgi kalınlığı / boy.
+
+
+# `hedef` çizim aşamasında (örn. bir `draw` sinyalinde) olmalıdır. Bilinmeyen ad hiçbir şey çizmez.
+static func ciz(hedef: CanvasItem, ad: String, merkez: Vector2, boy: float, renk: Color) -> void:
+	var yari := boy * 0.5
+	var kalin := maxf(1.5, boy * CIZGI_ORANI)
+	match ad:
+		"oyna":
+			hedef.draw_colored_polygon(PackedVector2Array([
+				merkez + Vector2(-yari * 0.7, -yari),
+				merkez + Vector2(yari, 0.0),
+				merkez + Vector2(-yari * 0.7, yari),
+			]), renk)
+		"liste":
+			for i in 3:
+				var y := merkez.y + (i - 1) * boy * 0.34
+				hedef.draw_line(Vector2(merkez.x - yari, y), Vector2(merkez.x + yari, y), renk, kalin, true)
+		"elmas":
+			hedef.draw_colored_polygon(PackedVector2Array([
+				merkez + Vector2(0.0, -yari),
+				merkez + Vector2(yari * 0.8, 0.0),
+				merkez + Vector2(0.0, yari),
+				merkez + Vector2(-yari * 0.8, 0.0),
+			]), renk)
+		"cark":
+			var halka_yaricap := yari * 0.62
+			hedef.draw_arc(merkez, halka_yaricap, 0.0, TAU, 32, renk, kalin, true)
+			for i in CARK_DIS_SAYISI:
+				var yon := Vector2.RIGHT.rotated(TAU * i / CARK_DIS_SAYISI)
+				hedef.draw_line(merkez + yon * halka_yaricap, merkez + yon * yari, renk, kalin * 1.4, true)

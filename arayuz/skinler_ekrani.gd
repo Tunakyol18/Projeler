@@ -22,9 +22,31 @@ const KAPLAMA_IC_PAY := 0.02     # Kaplamanın kart kenarından içeri payı / k
 const KART_KOSE_ORANI := 0.10    # Köşe yarıçapı / kart kısa kenarı (kart stili ve kaplama aynı).
 const AZAMI_KARE_SURESI := 0.05  # sn: tek karede tutma/animasyon ilerlemesi üst sınırı (takılma = kazara satın alma olmasın).
 const IPUCU_BOY := 0.075         # "Basılı tut" ipucu yazı boyu / kart kısa kenarı.
-const SEKMELER: Array[String] = ["cekirdek", "kalkan", "ok"]
+const SEKMELER: Array[String] = ["cekirdek", "kalkan", "ok", "tema"]
 const OK_ONIZLEME_NOTALARI: Array[int] = [64, 62, 60, 67, 69]
-const SEKME_YAZI_ORANI := 0.040   # Sekme yazı boyu = pencere kısa kenarı x bu (daha büyüğü sekme satırını pencereden taşırır).
+const SEKME_YAZI_ORANI := 0.042   # Sekme yazı boyu hedefi = pencere kısa kenarı x bu; dört sekme sığmazsa küçülür.
+const SEKME_YATAY_PAY := 0.4     # Sekme kapsülünün sol/sağ iç boşluğu = sekme yazı boyu x bu.
+const SEKME_YAZI_ASGARI := 12    # Sekme yazı boyunun inebileceği en küçük değer.
+const PENCERE_YATAY_PAY := 0.04  # Pencere içeriğinin yan payı (ArayuzStil.pencere_stili ile aynı).
+const TEMA_IZGARA_ARALIK_ORANI := 0.075    # Tema önizleme ızgara aralığı / kart kısa kenarı (sık ve ince).
+const TEMA_IZGARA_KALINLIK_ORANI := 0.006  # Tema önizleme ızgara çizgisi kalınlığı / kart kısa kenarı.
+const TEMA_KENAR_ORANI := 0.10             # Önizleme içeriğinin kart yanlarından payı / kart kısa kenarı.
+const TEMA_UST_ORANI := 0.05               # Önizleme grubunun kart üstünden payı / kart kısa kenarı.
+const TEMA_AD_ARALIGI_ORANI := 0.04        # Önizleme grubu ile ad yazısı arası / kart kısa kenarı.
+const TEMA_ISIMA_YARICAP_ORANI := 0.5      # Arka plan ışımasının yarıçapı / kart kısa kenarı (kart dışına taşmaz).
+const TEMA_ARC_YARICAP_ORANI := 0.19       # Kalkan yayının yarıçapı / kart kısa kenarı.
+const TEMA_ARC_KALINLIK_ORANI := 0.032     # Kalkan yayının kalınlığı / kart kısa kenarı.
+const TEMA_ARC_KAYMA_ORANI := 0.02         # Yay merkezinin kalp merkezinden yukarı kayması / kart kısa kenarı.
+const TEMA_ARC_ACI := 100.0                # Kalkan yayının açısı (derece); kalbin üstünde.
+const TEMA_KALP_ORANI := 0.095             # Kalbin yarıçapı / kart kısa kenarı (arena birimi).
+const TEMA_KALP_OYNA_ARALIGI := 0.05       # Kalp altı ile Oyna kapsülü arası / kart kısa kenarı.
+const TEMA_OYNA_EN_ORANI := 0.46           # Oyna kapsülü eni / kart kısa kenarı.
+const TEMA_OYNA_BOY_ORANI := 0.135         # Oyna kapsülü boyu / kart kısa kenarı.
+const TEMA_OYNA_UCGEN_ORANI := 0.042       # Oyna kapsülündeki üçgenin boyu / kart kısa kenarı.
+const TEMA_ALT_ARALIGI_ORANI := 0.035      # Oyna ile ikincil kapsül satırı arası / kart kısa kenarı.
+const TEMA_IKINCI_EN_ORANI := 0.215        # İkincil kapsül eni / kart kısa kenarı.
+const TEMA_IKINCI_BOY_ORANI := 0.10        # İkincil kapsül boyu / kart kısa kenarı.
+const TEMA_IKINCI_ARALIK_ORANI := 0.03     # İki ikincil kapsül arası / kart kısa kenarı.
 const DOKUNMA_HEDEFI := 0.12    # Kartın en kısa kenarı >= ekran kısa kenarı x bu.
 const KART_ORANI := 0.9          # Kart boyu / eni (dikeyde daha büyük, rahat dokunulur kartlar).
 const GERI_EN_YATAY := 0.22      # Sağ alt Geri butonu eni / ekran kısa kenarı.
@@ -61,6 +83,7 @@ var _temel_sutun := Rect2()
 var _guvenli := Vector4.ZERO            # sol, üst, sağ, alt güvenli alan payları.
 var _kaydirma := DikeyKaydirma.new()
 var _parmak: int = -1                   # Kaydırmayı yöneten ilk parmağın indeksi.
+var _durduran: bool = false             # Bu dokunuş yalnızca kayan listeyi durdurdu (kısa dokunuş değil).
 var _surukledi: bool = false
 var _basta_kart: String = ""
 var _son_hiz: float = 0.0
@@ -81,7 +104,7 @@ func _ready() -> void:
 	karartma = ColorRect.new()
 	karartma.name = "Karartma"
 	karartma.set_anchors_preset(Control.PRESET_FULL_RECT)
-	karartma.color = Color(0.0, 0.0, 0.0, ArayuzStil.PENCERE_KARARTMA)
+	karartma.color = Color(Tema.renk("arka_plan"), ArayuzStil.PENCERE_KARARTMA)
 	add_child(karartma)
 
 	sutun = PanelContainer.new()
@@ -158,8 +181,15 @@ func _ready() -> void:
 	alt.add_child(geri_butonu)
 
 	_kartlari_kur()
+	if not Tema.degisti.is_connected(_tema_degisti):
+		Tema.degisti.connect(_tema_degisti)
 	set_process(false)
 
+
+func _tema_degisti() -> void:
+	if _kuruldu:
+		_stil_uygula()
+		_kartlari_yenile()
 
 func goster() -> void:
 	_demo_t = -1.0
@@ -252,10 +282,12 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	var guvenli := Rect2(_guvenli.x, _guvenli.y, ekran.x - _guvenli.x - _guvenli.z, ekran.y - _guvenli.y - _guvenli.w)
 	if guvenli.size.x > 0.0 and guvenli.size.y > 0.0:
 		_temel_sutun = _temel_sutun.intersection(guvenli)
+	izgara.columns = 3 if yatay else 2
+	# Ölçüler yeni boyuta göre ÖNCE uygulanır: eski (geniş) yazı/boşluklarla verilen boyut pencerenin
+	# asgari enine takılıp dar ekranda ekranın dışına taşabiliyordu (Ayarlar penceresindeki düzeltmeyle aynı).
+	_stil_uygula()
 	sutun.position = _temel_sutun.position
 	sutun.size = _temel_sutun.size
-	izgara.columns = 3 if yatay else 2
-	_stil_uygula()
 
 
 func _process(delta: float) -> void:
@@ -278,7 +310,11 @@ func _kaydirmayi_isle(delta: float) -> void:
 	var en_cok: float = maxf(izgara.get_combined_minimum_size().y - kaydirma.size.y, 0.0)
 	_kaydirma.en_cok = en_cok
 	_kaydirma.ilerle(delta)
-	kaydirma.scroll_vertical = int(clampf(_kaydirma.konum, 0.0, en_cok))
+	var sinirli: float = clampf(_kaydirma.konum, 0.0, en_cok)
+	kaydirma.scroll_vertical = int(sinirli)
+	# Lastik payı: kaydırma sınırda kalır, taşan kısım ızgarayı görsel olarak kaydırır (her karede
+	# yeniden uygulanır; konteyner yerleşimi sıfırlasa bile bir sonraki karede geri gelir).
+	izgara.position.y = -sinirli - DikeyKaydirma.tasma(_kaydirma.konum, en_cok)  # Parmakla aynı yöne.
 
 
 # Ham dokunuşlar: sürükleme/fiske ile kaydırma, kısa dokunuş/basılı tutma karta gider
@@ -292,24 +328,29 @@ func _input(olay: InputEvent) -> void:
 		if olay.pressed:
 			if _parmak != -1 or not kaydirma.get_global_rect().has_point(yer):
 				return
+			# Kayan (fiske süren ya da lastik dönen) listeye dokunmak yalnızca onu durdurur:
+			# kısa dokunuş sayılmaz, satın alma/takma yanlışlıkla tetiklenmez.
+			_durduran = _kaydirma.hareketli()
 			_parmak = olay.index
 			_surukledi = false
 			_son_hiz = 0.0
-			_basta_kart = _kart_bul(yer)
 			_basla_yer = yer
+			_basta_kart = "" if _durduran else _kart_bul(yer)
 			_kaydirma.basla(yer.y)
-			dokunus_basladi(_basta_kart)
+			if not _durduran:
+				dokunus_basladi(_basta_kart)
 		elif olay.index == _parmak:
 			_parmak = -1
 			var iptal: bool = olay.canceled
 			_kaydirma.birak(0.0 if iptal else _son_hiz, kisa)
-			if iptal or _surukledi:
+			if _durduran or iptal or _surukledi:
 				dokunus_iptal()
 			elif _kart_bul(yer) == _basta_kart:
 				dokunus_bitti()
 			else:
 				dokunus_iptal()
 			_basta_kart = ""
+			_durduran = false
 	elif olay is InputEventScreenDrag and olay.index == _parmak:
 		var yer: Vector2 = make_input_local(olay).position
 		var kaydi: bool = _kaydirma.hareket(yer.y, kisa)
@@ -330,6 +371,8 @@ func _kart_bul(konum: Vector2) -> String:
 
 func _aktif_liste() -> Array[String]:
 	match _sekme:
+		"tema":
+			return Tema.SIRA
 		"kalkan":
 			return KalkanCizim.SIRA
 		"ok":
@@ -340,6 +383,8 @@ func _aktif_liste() -> Array[String]:
 
 func _aktif_secili() -> String:
 	match _sekme:
+		"tema":
+			return Tema.secili
 		"kalkan":
 			return Kayit.kalkan_skin
 		"ok":
@@ -350,6 +395,8 @@ func _aktif_secili() -> String:
 
 func _fiyat(kategori: String, ad: String) -> int:
 	match kategori:
+		"tema":
+			return 0
 		"kalkan":
 			return KalkanCizim.fiyat(ad)
 		"ok":
@@ -360,12 +407,20 @@ func _fiyat(kategori: String, ad: String) -> int:
 
 func _ad_anahtari(kategori: String, ad: String) -> String:
 	match kategori:
+		"tema":
+			return "TEMA_" + ad.to_upper()
 		"kalkan":
 			return KalkanCizim.ceviri_anahtari(ad)
 		"ok":
 			return OkCizim.ceviri_anahtari(ad)
 		_:
 			return CekirdekCizim.ceviri_anahtari(ad)
+
+
+func _acik_mi(kategori: String, ad: String) -> bool:
+	if kategori == "tema":
+		return true
+	return Kayit.skin_acik(kategori, ad)
 
 
 func _kartlari_kur() -> void:
@@ -393,10 +448,12 @@ func dokunus_basladi(ad: String) -> void:
 	if ad == "" or not _kartlar.has(ad):
 		_dokunus_ad = ""
 		return
+	if _sekme == "tema":
+		return
 	if _sekme == "ok":  # Bakiye yetse de yetmese de okun sesi dinletilir.
 		Ses.ok_onizle(ad, OK_ONIZLEME_NOTALARI[_ok_onizleme_indeks])
 		_ok_onizleme_indeks = (_ok_onizleme_indeks + 1) % OK_ONIZLEME_NOTALARI.size()
-	if Kayit.skin_acik(_sekme, ad):
+	if _acik_mi(_sekme, ad):
 		return
 	if Kayit.mavi_ok >= _fiyat(_sekme, ad):
 		_tutulan = ad
@@ -413,7 +470,11 @@ func dokunus_bitti() -> void:
 	_tutulan = ""  # Kaplama KAPLAMA_GERI sürede geri çekilir.
 	if ad == "" or tamam:
 		return
-	var acik: bool = Kayit.skin_acik(_sekme, ad)
+	if _sekme == "tema":
+		Tema.sec(ad)
+		_kartlari_yenile()
+		return
+	var acik: bool = _acik_mi(_sekme, ad)
 	if not acik and Kayit.mavi_ok < _fiyat(_sekme, ad):  # Yetersiz bakiye: yalnız kısa dokunuşta uyarı.
 		_yetersiz_ad = ad
 		_yetersiz_t = YETERSIZ_SURE
@@ -486,36 +547,65 @@ func _kartlari_yenile() -> void:
 			kart.queue_redraw()
 
 
+# Sekme yazı boyu: hedef oran kadar büyük, ama dört sekme tek satıra sığacak kadar küçük.
+# adlar: sekme yazıları (dile göre), en: sekme satırına kalan en, aralik: sekmeler arası boşluk.
+static func sekme_yazi_boyu(adlar: Array, en: float, aralik: float, kisa: float) -> int:
+	var boy: int = int(clampf(kisa * SEKME_YAZI_ORANI, 13.0, 30.0))
+	while boy > SEKME_YAZI_ASGARI:
+		var toplam: float = aralik * float(adlar.size() - 1)
+		for ad: String in adlar:
+			toplam += sekme_en(ad, boy)
+		if toplam <= en:
+			break
+		boy -= 1
+	return boy
+
+
+# Sekme kapsülünün en dar eni: yazı + yan boşluklar + kenar çizgisi (ArayuzStil._kutu ile aynı).
+static func sekme_en(ad: String, boy: int) -> float:
+	var yazi: float = ArayuzStil.BASLIK_FONTU.get_string_size(ad, HORIZONTAL_ALIGNMENT_LEFT, -1, boy).x
+	var kenar: float = maxf(2.0, float(boy) * ArayuzStil.KAPSUL_KENAR)
+	return yazi + 2.0 * float(boy) * SEKME_YATAY_PAY + 2.0 * kenar
+
+
 func _stil_uygula() -> void:
 	var boyut: Vector2 = _temel_sutun.size
 	if boyut.x <= 0.0 or boyut.y <= 0.0:
 		return
 	var olcu: float = minf(boyut.x, boyut.y)
-	ArayuzStil.pencere_stili(sutun, boyut, 0.04, 0.036)
+	ArayuzStil.pencere_stili(sutun, boyut, PENCERE_YATAY_PAY, 0.036)
 	var baslik_boy: int = int(clampf(olcu * 0.064, 20.0, 42.0))
 	var dugme_boy: int = int(clampf(olcu * 0.034, 13.0, 24.0))
 	ArayuzStil.yazi(baslik, baslik_boy, true)
 	ArayuzStil.buton(geri_butonu, dugme_boy)
-	baslik.text = tr("SKINLER")
+	baslik.text = tr("MAGAZA")
 	geri_butonu.text = tr("GERI")
 	var rozet_h: float = clampf(olcu * 0.085, 36.0, 56.0)
 	bakiye_rozet.custom_minimum_size = Vector2(rozet_h * 2.15, rozet_h)
 
+	var aralik: int = maxi(int(olcu * 0.02), 8)
 	var sekme_adlari := {
 		"cekirdek": tr("SEKME_CEKIRDEK"),
 		"kalkan": tr("SEKME_KALKAN"),
 		"ok": tr("SEKME_OK"),
+		"tema": tr("SEKME_TEMA"),
 	}
 	var ekran_kisa_sekme: float = minf(_ekran.x, _ekran.y)
-	var sekme_yazi_boy: int = int(clampf(olcu * SEKME_YAZI_ORANI, 13.0, 30.0))
+	# Dört sekme tek satıra sığsın: yazı boyu hedeften başlar, sığmazsa küçülür (geri tuşu taşmaz).
+	var sekme_alan: float = boyut.x * (1.0 - 2.0 * PENCERE_YATAY_PAY)
+	var sekme_yazi_boy: int = sekme_yazi_boyu(sekme_adlari.values(), sekme_alan, float(aralik), ekran_kisa_sekme)
 	for kat: String in SEKMELER:
 		var sb: Button = _sekme_butonlari[kat]
 		ArayuzStil.secenek(sb, sekme_yazi_boy)
+		for durum in ["normal", "hover", "pressed", "hover_pressed"]:  # Dört sekme dar ekrana sığsın: kapsül yan boşluğu daraltılır.
+			var sekme_kutusu := sb.get_theme_stylebox(durum)
+			if sekme_kutusu is StyleBoxFlat:
+				sekme_kutusu.content_margin_left = sekme_yazi_boy * SEKME_YATAY_PAY
+				sekme_kutusu.content_margin_right = sekme_yazi_boy * SEKME_YATAY_PAY
 		sb.custom_minimum_size.y = ekran_kisa_sekme * DOKUNMA_HEDEFI
 		sb.text = sekme_adlari[kat]
 		sb.set_pressed_no_signal(kat == _sekme)
 
-	var aralik: int = maxi(int(olcu * 0.02), 8)
 	var kutu: VBoxContainer = sutun.get_node("Kutu")
 	kutu.add_theme_constant_override("separation", aralik)
 	sekme_satiri.add_theme_constant_override("separation", aralik)
@@ -549,10 +639,18 @@ func _kart_stilleri() -> void:
 	for ad: String in _kartlar:
 		var kart: Button = _kartlar[ad]
 		ArayuzStil.buton(kart, 18)
-		var acik: bool = Kayit.skin_acik(_sekme, ad)
+		var acik: bool = _acik_mi(_sekme, ad)
 		var secili: bool = acik and ad == secili_ad
 		var normal := StyleBoxFlat.new()
-		if secili:
+		if _sekme == "tema":
+			normal.bg_color = Tema.renk_temadan(ad, "arka_plan")
+			if secili:
+				normal.border_color = Tema.renk_temadan(ad, "dugme")
+				normal.set_border_width_all(4)
+			else:
+				normal.border_color = Tema.renk_temadan(ad, "kilavuz")
+				normal.set_border_width_all(2)
+		elif secili:
 			normal.bg_color = arka.lerp(kalkan_r, 0.13)
 			normal.border_color = kalkan_r
 			normal.set_border_width_all(3)
@@ -561,12 +659,15 @@ func _kart_stilleri() -> void:
 			normal.border_color = kilavuz_r
 			normal.set_border_width_all(2)
 		else:
-			normal.bg_color = arka.lerp(Color.BLACK, 0.25)
+			normal.bg_color = arka.darkened(0.25)
 			normal.border_color = Color(kilavuz_r.r, kilavuz_r.g, kilavuz_r.b, 0.72)
 			normal.set_border_width_all(2)
 		normal.set_corner_radius_all(_kose)
 		var basili: StyleBoxFlat = normal.duplicate()
-		basili.bg_color = normal.bg_color.lerp(kalkan_r, 0.16)
+		if _sekme == "tema":
+			basili.bg_color = normal.bg_color.lerp(Tema.renk_temadan(ad, "dugme"), 0.16)
+		else:
+			basili.bg_color = normal.bg_color.lerp(kalkan_r, 0.16)
 		kart.add_theme_stylebox_override("normal", normal)
 		kart.add_theme_stylebox_override("hover", normal)
 		kart.add_theme_stylebox_override("pressed", basili)
@@ -600,6 +701,169 @@ func _bakiye_ciz() -> void:
 		metin, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy, cekirdek)
 
 
+# Tema önizlemesinin yerleşimi (saf): tema kartı, o temanın renkleriyle ana menünün minyatürüdür.
+# Yerleşim sırası: arka plan ışıması → ızgara → kalkan yayı → kalp → Oyna kapsülü → iki ikincil kapsül.
+# Hepsi adın üstünde kalan alana sığar; alan darsa grup orantılı küçülür (ad yazısına hiç değmez).
+# boy: kart boyutu, kisa: kartın kısa kenarı, ad_ust: ad yazısının üst kenarı (kart koordinatı).
+static func tema_onizleme_yerlesimi(boy: Vector2, kisa: float, ad_ust: float) -> Dictionary:
+	var alan := Rect2(
+		Vector2(kisa * TEMA_KENAR_ORANI, kisa * TEMA_UST_ORANI),
+		Vector2(maxf(boy.x - 2.0 * kisa * TEMA_KENAR_ORANI, kisa * 0.15), 0.0))
+	var alan_alt: float = ad_ust - kisa * TEMA_AD_ARALIGI_ORANI
+	alan.size.y = maxf(alan_alt - alan.position.y, kisa * 0.15)
+
+	# Grubun doğal boyu: yayın üstünden ikincil kapsül satırının altına kadar (kısa kenar oranı).
+	var yay_ust_orani: float = TEMA_ARC_YARICAP_ORANI + TEMA_ARC_KALINLIK_ORANI * 0.5 + TEMA_ARC_KAYMA_ORANI
+	var grup_orani: float = yay_ust_orani + TEMA_KALP_ORANI * 0.94 + TEMA_KALP_OYNA_ARALIGI \
+		+ TEMA_OYNA_BOY_ORANI + TEMA_ALT_ARALIGI_ORANI + TEMA_IKINCI_BOY_ORANI
+	var oran: float = minf(1.0, alan.size.y / maxf(grup_orani * kisa, 0.001))
+	var grup_ust: float = alan.position.y + (alan.size.y - grup_orani * kisa * oran) * 0.5
+	var merkez_x: float = boy.x * 0.5
+
+	var yay_yaricap: float = kisa * TEMA_ARC_YARICAP_ORANI * oran
+	var yay_kalinlik: float = kisa * TEMA_ARC_KALINLIK_ORANI * oran
+	var yay_merkez := Vector2(merkez_x, grup_ust + (yay_ust_orani - TEMA_ARC_KAYMA_ORANI) * kisa * oran)
+	var kalp_yaricap: float = kisa * TEMA_KALP_ORANI * oran
+	var kalp_merkez := yay_merkez + Vector2(0.0, kisa * TEMA_ARC_KAYMA_ORANI * oran)
+
+	var oyna_boy := Vector2(kisa * TEMA_OYNA_EN_ORANI, kisa * TEMA_OYNA_BOY_ORANI) * oran
+	var oyna_ust: float = kalp_merkez.y + kalp_yaricap * 0.94 + kisa * TEMA_KALP_OYNA_ARALIGI * oran
+	var oyna := Rect2(Vector2(merkez_x - oyna_boy.x * 0.5, oyna_ust), oyna_boy)
+
+	var ikinci_boy := Vector2(kisa * TEMA_IKINCI_EN_ORANI, kisa * TEMA_IKINCI_BOY_ORANI) * oran
+	var ikinci_ara: float = kisa * TEMA_IKINCI_ARALIK_ORANI * oran
+	var ikinci_ust: float = oyna.end.y + kisa * TEMA_ALT_ARALIGI_ORANI * oran
+	var ikinci_en: float = ikinci_boy.x * 2.0 + ikinci_ara
+	var ikinci_sol: float = merkez_x - ikinci_en * 0.5
+	var ikinci: Array[Rect2] = [
+		Rect2(Vector2(ikinci_sol, ikinci_ust), ikinci_boy),
+		Rect2(Vector2(ikinci_sol + ikinci_boy.x + ikinci_ara, ikinci_ust), ikinci_boy),
+	]
+
+	# Kalbin ve yayın kapladığı kutular (çizim yardımcılarının gerçek sınırları).
+	var kalp_kutu := Rect2(kalp_merkez + Vector2(-1.10, -1.06) * kalp_yaricap, Vector2(2.20, 2.00) * kalp_yaricap)
+	var yay_kutu := Rect2(Vector2.ZERO, Vector2.ZERO)
+	var yay_ilk := true
+	var yarim_aci: float = deg_to_rad(TEMA_ARC_ACI) * 0.5
+	for i in 9:
+		var aci: float = lerpf(-PI * 0.5 - yarim_aci, -PI * 0.5 + yarim_aci, float(i) / 8.0)
+		for r in [yay_yaricap - yay_kalinlik * 0.5, yay_yaricap + yay_kalinlik * 0.5]:
+			var nokta: Vector2 = yay_merkez + Vector2.from_angle(aci) * r
+			if yay_ilk:
+				yay_kutu = Rect2(nokta, Vector2.ZERO)
+				yay_ilk = false
+			else:
+				yay_kutu = yay_kutu.expand(nokta)
+
+	return {
+		"alan": alan,
+		"yay_merkez": yay_merkez,
+		"yay_yaricap": yay_yaricap,
+		"yay_kalinlik": yay_kalinlik,
+		"yay_kutu": yay_kutu,
+		"kalp_merkez": kalp_merkez,
+		"kalp_yaricap": kalp_yaricap,
+		"kalp_kutu": kalp_kutu,
+		"oyna": oyna,
+		"ikinci": ikinci,
+	}
+
+
+# Tema sekmesi önizlemesi: o temanın renkleriyle ana menünün minyatürü (kartın içinde kalır).
+func _tema_kart_ciz(kart: Button, ad: String, boy: Vector2, kisa: float, ad_ust: float) -> void:
+	var yer: Dictionary = tema_onizleme_yerlesimi(boy, kisa, ad_ust)
+	var alan: Rect2 = yer["alan"]
+	var isima: float = Tema.efekt("isima")
+
+	# 1. Arka plan: merkezde "arka_plan_ic", kenarlara doğru "arka_plan" (kart zemini zaten o renk).
+	_arka_isimasi_ciz(kart, ad, boy, alan.get_center(), kisa)
+
+	# 2. İnce ızgara (tüm kart).
+	var kart_alani := Rect2(Vector2.ZERO, boy)
+	var aralik: float = maxf(kisa * TEMA_IZGARA_ARALIK_ORANI, 3.0)
+	var kalinlik: float = maxf(1.0, kisa * TEMA_IZGARA_KALINLIK_ORANI)
+	var izgara_rengi: Color = Tema.renk_temadan(ad, "izgara")
+	var x: float = kart_alani.position.x + aralik
+	while x < kart_alani.end.x:
+		kart.draw_line(Vector2(x, kart_alani.position.y), Vector2(x, kart_alani.end.y), izgara_rengi, kalinlik, true)
+		x += aralik
+	var y: float = kart_alani.position.y + aralik
+	while y < kart_alani.end.y:
+		kart.draw_line(Vector2(kart_alani.position.x, y), Vector2(kart_alani.end.x, y), izgara_rengi, kalinlik, true)
+		y += aralik
+
+	# 3. Kalkan yayı (kalbin üstünde, yuvarlak uçlu).
+	var yay_merkez: Vector2 = yer["yay_merkez"]
+	var yay_yaricap: float = yer["yay_yaricap"]
+	var yay_kalinlik: float = yer["yay_kalinlik"]
+	var yay_rengi: Color = Tema.renk_temadan(ad, "kalkan")
+	var yarim_aci: float = deg_to_rad(TEMA_ARC_ACI) * 0.5
+	var yay_bas: float = -PI * 0.5 - yarim_aci
+	var yay_son: float = -PI * 0.5 + yarim_aci
+	if isima > 0.0:
+		Isima.yay(kart, yay_merkez, yay_yaricap, yay_bas, yay_son, 12,
+			Color(yay_rengi, 0.35 * isima), yay_kalinlik * 3.0)
+	kart.draw_arc(yay_merkez, yay_yaricap, yay_bas, yay_son, 16, yay_rengi, yay_kalinlik, true)
+	var uc: float = yay_kalinlik * 0.5
+	for aci: float in [yay_bas, yay_son]:
+		kart.draw_circle(yay_merkez + Vector2.from_angle(aci) * yay_yaricap, uc, yay_rengi, true, -1.0, true)
+
+	# 4. Kalp (yumuşak ışımayla).
+	var kalp_merkez: Vector2 = yer["kalp_merkez"]
+	var kalp_yaricap: float = yer["kalp_yaricap"]
+	var kalp_rengi: Color = Tema.renk_temadan(ad, "kalp")
+	if isima > 0.0:
+		Isima.parilti(kart, kalp_merkez, kalp_yaricap * 2.2, Color(kalp_rengi, 0.5 * isima))
+	kart.draw_colored_polygon(CekirdekCizim.kalp_noktalari(kalp_merkez, kalp_yaricap), kalp_rengi)
+
+	# 5. Oyna düğmesi (dolu kapsül + üçgen) ve altında iki ikincil kapsül.
+	_tema_oyna_ciz(kart, ad, yer["oyna"], kisa, isima)
+	for kutu: Rect2 in yer["ikinci"]:
+		_tema_ikincil_ciz(kart, ad, kutu)
+
+
+# Arka plan ışıması: dairesel parıltı kartın içinde kalır (yarıçap en yakın kenara sığar).
+func _arka_isimasi_ciz(kart: Button, ad: String, boy: Vector2, merkez: Vector2, kisa: float) -> void:
+	var yaricap: float = minf(kisa * TEMA_ISIMA_YARICAP_ORANI,
+		minf(minf(merkez.x, boy.x - merkez.x), minf(merkez.y, boy.y - merkez.y)))
+	if yaricap <= 0.5:
+		return
+	Isima.parilti(kart, merkez, yaricap, Tema.renk_temadan(ad, "arka_plan_ic"))
+
+
+# Minyatürdeki Oyna düğmesi: "oyna" dolgulu kapsül, içinde sağa bakan üçgen ("oyna_yazi").
+func _tema_oyna_ciz(kart: Button, ad: String, kutu: Rect2, kisa: float, isima: float) -> void:
+	var rengi: Color = Tema.renk_temadan(ad, "oyna")
+	var kapsul := StyleBoxFlat.new()
+	kapsul.bg_color = rengi
+	kapsul.set_corner_radius_all(int(roundi(kutu.size.y * 0.5)))
+	if isima > 0.0:
+		kapsul.shadow_color = Color(rengi, 0.5 * isima)
+		kapsul.shadow_size = int(roundi(kutu.size.y * 0.4))
+	kart.draw_style_box(kapsul, kutu)
+	var uc: float = kisa * TEMA_OYNA_UCGEN_ORANI
+	if uc <= 0.5:
+		return
+	var merkez := kutu.get_center()
+	var ucgen := PackedVector2Array([
+		merkez + Vector2(-uc * 0.45, -uc * 0.5),
+		merkez + Vector2(-uc * 0.45, uc * 0.5),
+		merkez + Vector2(uc * 0.55, 0.0),  # Sağa bakan oynat üçgeni.
+	])
+	kart.draw_colored_polygon(ucgen, Tema.renk_temadan(ad, "oyna_yazi"))
+
+
+# Minyatürdeki ikincil düğmeler: "dugme" kenarlı, arka planla karıştırılmış opak dolgu.
+func _tema_ikincil_ciz(kart: Button, ad: String, kutu: Rect2) -> void:
+	var kenar: Color = Tema.renk_temadan(ad, "dugme")
+	var kapsul := StyleBoxFlat.new()
+	kapsul.bg_color = Tema.renk_temadan(ad, "arka_plan").lerp(kenar, ArayuzStil.KAPSUL_DOLGU)
+	kapsul.border_color = kenar
+	kapsul.set_border_width_all(maxi(1, int(roundi(kutu.size.y * 0.09))))
+	kapsul.set_corner_radius_all(int(roundi(kutu.size.y * 0.5)))
+	kart.draw_style_box(kapsul, kutu)
+
+
 func _kart_ciz(ad: String) -> void:
 	var kart: Button = _kartlar.get(ad)
 	if kart == null:
@@ -608,12 +872,27 @@ func _kart_ciz(ad: String) -> void:
 	if boy.x <= 8.0 or boy.y <= 8.0:
 		return
 	var kisa: float = minf(boy.x, boy.y)
-	var acik: bool = Kayit.skin_acik(_sekme, ad)
+	var acik: bool = _acik_mi(_sekme, ad)
 	var secili: bool = acik and ad == _aktif_secili()
 	var merkez := Vector2(boy.x * 0.5, boy.y * 0.46)
 
+	# Ad satırı önce ölçülür (yazı gerekirse küçültülür): tema önizlemesi adın üstünde kalan
+	# alana yerleşir, böylece elmas ve kapsül ad yazısının üstüne binmez.
+	var font: Font = ArayuzStil.BASLIK_FONTU
+	var ad_metni: String = tr(_ad_anahtari(_sekme, ad))
+	var yazi_boy: int = maxi(int(clampf(kisa * 0.11, 12.0, 22.0)), 11)
+	var olcu: Vector2 = font.get_string_size(ad_metni, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy)
+	var max_en: float = maxf(boy.x - 16.0, 40.0)
+	if olcu.x > max_en and olcu.x > 0.0:
+		yazi_boy = maxi(int(float(yazi_boy) * max_en / olcu.x), 10)
+		olcu = font.get_string_size(ad_metni, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy)
+	var y_yazi: float = boy.y - maxf(kisa * 0.09, 10.0)
+	var ad_ust: float = y_yazi - font.get_ascent(yazi_boy)
+
 	# 1. Canlı görsel önizleme.
 	match _sekme:
+		"tema":
+			_tema_kart_ciz(kart, ad, boy, kisa, ad_ust)
 		"cekirdek":
 			var r: float = clampf(kisa * 0.21, 14.0, 40.0)
 			if _demo_t >= 0.0 and ad == _demo_ad:
@@ -643,59 +922,55 @@ func _kart_ciz(ad: String) -> void:
 			kart.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 	# 2. Alt satırda skin adı.
-	var font: Font = ArayuzStil.BASLIK_FONTU
-	var ad_metni: String = tr(_ad_anahtari(_sekme, ad))
-	var yazi_boy: int = maxi(int(clampf(kisa * 0.11, 12.0, 22.0)), 11)
-	var olcu: Vector2 = font.get_string_size(ad_metni, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy)
-	var max_en: float = maxf(boy.x - 16.0, 40.0)
-	if olcu.x > max_en and olcu.x > 0.0:
-		yazi_boy = maxi(int(float(yazi_boy) * max_en / olcu.x), 10)
-		olcu = font.get_string_size(ad_metni, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy)
-	var y_yazi: float = boy.y - maxf(kisa * 0.09, 10.0)
-	var ad_renk: Color = Tema.renk("yazi") if acik else Color(0.82, 0.85, 0.95, 0.82)
+	var ad_renk: Color
+	if _sekme == "tema":
+		ad_renk = Tema.renk_temadan(ad, "yazi")
+	else:
+		ad_renk = Tema.renk("yazi") if acik else Color(Tema.renk("yazi"), 0.6)
 	kart.draw_string(font, Vector2((boy.x - olcu.x) * 0.5, y_yazi), ad_metni,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy, ad_renk)
 
-	var pad: float = maxf(kisa * 0.055, 7.0)
-	# 3. Zıt ok etiketi (sol üstte, Ok sekmesinde).
-	if _sekme == "ok" and OkCizim.zit_mi(ad):
-		var zit_metin: String = tr("ZIT_ETIKET")
-		var zit_boy: int = maxi(int(clampf(kisa * 0.075, 10.0, 14.0)), 9)
-		kart.draw_string(font, Vector2(pad, pad + font.get_ascent(zit_boy)),
-			zit_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, zit_boy, Tema.renk("kalp"))
+	if _sekme != "tema":
+		var pad: float = maxf(kisa * 0.055, 7.0)
+		# 3. Zıt ok etiketi (sol üstte, Ok sekmesinde).
+		if _sekme == "ok" and OkCizim.zit_mi(ad):
+			var zit_metin: String = tr("ZIT_ETIKET")
+			var zit_boy: int = maxi(int(clampf(kisa * 0.075, 10.0, 14.0)), 9)
+			kart.draw_string(font, Vector2(pad, pad + font.get_ascent(zit_boy)),
+				zit_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, zit_boy, Tema.renk("kalp"))
 
-	# 4. Sağ üst durum: Seçili / Fiyat (Mavi Ok ×N).
-	if secili:
-		var sec_metin: String = "★ " + tr("SECILI")
-		var sec_boy: int = maxi(int(clampf(kisa * 0.08, 10.0, 15.0)), 10)
-		var sec_olcu: Vector2 = font.get_string_size(sec_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, sec_boy)
-		kart.draw_string(font, Vector2(boy.x - pad - sec_olcu.x, pad + font.get_ascent(sec_boy)),
-			sec_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, sec_boy, Tema.renk("kalkan"))
-	elif not acik:
-		var bedel: int = _fiyat(_sekme, ad)
-		var yetiyor: bool = Kayit.mavi_ok >= bedel
-		var f_boy: int = maxi(int(clampf(kisa * 0.088, 11.0, 16.0)), 10)
-		var f_metin: String = "×%d" % bedel
-		var f_olcu: Vector2 = font.get_string_size(f_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, f_boy)
-		var ikon_b: float = float(f_boy) * 1.25
-		var ara: float = 4.0
-		var sag_x: float = boy.x - pad - f_olcu.x
-		if _yetersiz_t > 0.0 and ad == _yetersiz_ad:  # Bakiye yetmiyor: kısa titreme.
-			sag_x += sin((1.0 - _yetersiz_t / YETERSIZ_SURE) * TAU * YETERSIZ_DEVIR) * boy.x * YETERSIZ_SALLANTI
-		var cy: float = pad + maxf(ikon_b * 0.5, font.get_ascent(f_boy) * 0.55)
-		var alfa: float = 1.0 if yetiyor else 0.45
-		MaviOkCizim.ikon_ciz(kart, Vector2(sag_x - ara - ikon_b * 0.5, cy), ikon_b, _anim_t, alfa)
-		var f_renk: Color = Tema.renk("mavi_ok_cekirdek")
-		f_renk.a = alfa
-		kart.draw_string(font, Vector2(sag_x, cy + font.get_ascent(f_boy) * 0.36),
-			f_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, f_boy, f_renk)
-		var ip_boy: int = maxi(int(kisa * IPUCU_BOY), 9)
-		var ip_metin: String = tr("BASILI_TUT_AL")
-		var ip_olcu: Vector2 = font.get_string_size(ip_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, ip_boy)
-		var ip_renk: Color = Tema.renk("mavi_ok_cekirdek")
-		ip_renk.a = alfa * 0.75
-		kart.draw_string(font, Vector2(boy.x - pad - ip_olcu.x, cy + ikon_b * 0.5 + pad * 0.6 + font.get_ascent(ip_boy)),
-			ip_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, ip_boy, ip_renk)
+		# 4. Sağ üst durum: Seçili / Fiyat (Mavi Ok ×N).
+		if secili:
+			var sec_metin: String = "★ " + tr("SECILI")
+			var sec_boy: int = maxi(int(clampf(kisa * 0.08, 10.0, 15.0)), 10)
+			var sec_olcu: Vector2 = font.get_string_size(sec_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, sec_boy)
+			kart.draw_string(font, Vector2(boy.x - pad - sec_olcu.x, pad + font.get_ascent(sec_boy)),
+				sec_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, sec_boy, Tema.renk("kalkan"))
+		elif not acik:
+			var bedel: int = _fiyat(_sekme, ad)
+			var yetiyor: bool = Kayit.mavi_ok >= bedel
+			var f_boy: int = maxi(int(clampf(kisa * 0.088, 11.0, 16.0)), 10)
+			var f_metin: String = "×%d" % bedel
+			var f_olcu: Vector2 = font.get_string_size(f_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, f_boy)
+			var ikon_b: float = float(f_boy) * 1.25
+			var ara: float = 4.0
+			var sag_x: float = boy.x - pad - f_olcu.x
+			if _yetersiz_t > 0.0 and ad == _yetersiz_ad:  # Bakiye yetmiyor: kısa titreme.
+				sag_x += sin((1.0 - _yetersiz_t / YETERSIZ_SURE) * TAU * YETERSIZ_DEVIR) * boy.x * YETERSIZ_SALLANTI
+			var cy: float = pad + maxf(ikon_b * 0.5, font.get_ascent(f_boy) * 0.55)
+			var alfa: float = 1.0 if yetiyor else 0.45
+			MaviOkCizim.ikon_ciz(kart, Vector2(sag_x - ara - ikon_b * 0.5, cy), ikon_b, _anim_t, alfa)
+			var f_renk: Color = Tema.renk("mavi_ok_cekirdek")
+			f_renk.a = alfa
+			kart.draw_string(font, Vector2(sag_x, cy + font.get_ascent(f_boy) * 0.36),
+				f_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, f_boy, f_renk)
+			var ip_boy: int = maxi(int(kisa * IPUCU_BOY), 9)
+			var ip_metin: String = tr("BASILI_TUT_AL")
+			var ip_olcu: Vector2 = font.get_string_size(ip_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, ip_boy)
+			var ip_renk: Color = Tema.renk("mavi_ok_cekirdek")
+			ip_renk.a = alfa * 0.75
+			kart.draw_string(font, Vector2(boy.x - pad - ip_olcu.x, cy + ikon_b * 0.5 + pad * 0.6 + font.get_ascent(ip_boy)),
+				ip_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, ip_boy, ip_renk)
 
 	_kart_kaplama_ciz(kart, ad, boy, kisa)
 
@@ -772,5 +1047,5 @@ func _kart_demo_ciz(kart: Button, ad: String, merkez: Vector2, r: float) -> void
 	else:
 		var fp: float = clampf((_demo_t - 2.80) / 0.40, 0.0, 1.0)
 		var halka_r: float = r * lerpf(1.0, 2.4, fp)
-		kart.draw_arc(merkez, halka_r, 0.0, TAU, 32, Color(1.0, 1.0, 1.0, (1.0 - fp) * 0.85), 2.5, true)
+		kart.draw_arc(merkez, halka_r, 0.0, TAU, 32, Color(Tema.renk("yazi"), (1.0 - fp) * 0.85), 2.5, true)
 		CekirdekCizim.ciz(kart, ad, merkez, r, _anim_t, 2, (1.0 - fp) * 0.65, 1.0 + 0.15 * (1.0 - fp))

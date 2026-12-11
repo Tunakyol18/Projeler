@@ -119,15 +119,16 @@ commit olan `eda0342`'ye konur; yeniden yazım mevcut `refactor` dalında yapıl
   yönü değişince otomatik pause. (Claude'un kararı) Devam edince kısa bir 3-2-1 geri
   sayımı olur; klavyede Esc pause yapar. Butonlara dokunmak kaydırma sayılmaz.
 - **Game Over:** skor, rekor (yeni rekorsa vurgulu), yeniden başla, ana menü.
-- (Kullanıcı isteği, 2026-12-06) **Test kısayolu:** yalnızca debug sürümünde ana menüde
-  sol alt köşede küçük "Test: 130 sn" butonu; oyunu 130. saniyenin zorluğu ve saldırı havuzuyla başlatır.
-  Mağaza (release) sürümünde görünmez.
+- ~~Test kısayolu ("Test: 130 sn")~~ **Kaldırıldı (2026-12-11, Proje 2 Görev 1).**
 
 ### 5.7 Görsel stil ve temalar
 - Modern, sade, kodla çizilmiş şekiller. Tüm renkler tek bir tema tanımında toplanır.
 - **Neon** (varsayılan): lacivert arka plan, camgöbeği kalkan, pembe kalp, beyaz oklar.
-- **Siyah-beyaz:** siyah arka plan, beyaz kalkan ve oklar, tek renk olarak kırmızı kalp.
-- Tema ana menüden değiştirilir ve kaydedilir. Yeni tema eklemek birkaç satır olmalı.
+- **Çoklu tema (2026-12-11, Proje 2):** `Tema.TEMALAR` + `Tema.SIRA` = neon, synthwave, zumrut,
+  kehribar (hepsi ücretsiz). Seçim `Kayit.tema`'da (`ayarlar/tema`); bilinmeyen/eski değer → neon.
+  `Tema.sec(ad)` kaydeder ve `degisti` yayar. Yeni tema = tüm anahtarları dolduran sözlük
+  (`test_tema` anahtarları ve okunabilirliği denetler). Siyah-beyaz tema kaldırılmıştı (§ eski karar).
+  Tema Mağaza'daki Temalar sekmesinden seçilir (Görev 5).
 - (Claude'un kararı) Yazı tipi: başlık/skor için mevcut `ArchivoBlack`, geri kalan için
   Godot varsayılan fontu. Diğer fontlar kaldırılır.
 
@@ -161,8 +162,8 @@ boşluk tuşu hilesi, tüm PNG arayüz ve rakam görselleri, kullanılmayan font
 - Ek temalar (ör. açık pastel), skorla açılan temalar.
 - Müzik.
 - Play Store hazırlığı (paket adı şu an varsayılan `com.example.theshield`, değişmeli).
-  **Unutma (kullanıcı):** ana menüdeki "Test: 130 sn" kısayolunu ve Bölümler ekranındaki
-  "Test: tümü açık" düğmesini kaldır (release'te zaten gizli, ama kod da temizlensin).
+  **Unutma (kullanıcı):** Bölümler ekranındaki "Test: tümü açık" düğmesini kaldır (release'te
+  zaten gizli, ama kod da temizlensin). ("Test: 130 sn" kısayolu 2026-12-11'de kaldırıldı.)
 - Ayna kalkan yükseltmeleri (daha uzun süre, daha çok ok) — §13.
 - **Açılabilir tınılar ve melodiler** (kullanıcı, 2026-12-07): Fiziksel/Neon'a ek tınılar ve
   başka melodiler/akor dizileri; oyunda ilerledikçe açılan "ses kostümleri" — oyunun nasıl
@@ -1709,5 +1710,46 @@ Tasarım: [spec](superpowers/specs/2026-12-10-ayarlar-skinler-design.md) · Uygu
   Dış ve iç yay artık çemberlerin kesişiminde buluşuyor (uçlar sivri); kare ~16 ms.
   Test: `test_hilal_ve_yildiz_cokgenleri_ucgenlenebilir`; duman: `_skinler_sekme_sonrasi_kaydirma`.
 
-## 35. Sıradaki: Proje 2 — Arayüz yenilemesi
-Devir notu: [docs/superpowers/2026-12-10-proje2-arayuz-devir.md](superpowers/2026-12-10-proje2-arayuz-devir.md)
+## 35. Proje 2: Arayüz ve temalar (2026-12-11, bitti)
+Devir notu: [docs/superpowers/2026-12-10-proje2-arayuz-devir.md](superpowers/2026-12-10-proje2-arayuz-devir.md);
+tasarım/plan: `docs/superpowers/specs|plans/2026-12-11-proje2-arayuz*.md`.
+
+### 35.1 İlerleme
+- [x] Görev 1: Test 130 sn kısayolu kaldırıldı.
+- [x] Görev 2: Çoklu tema (`Tema.TEMALAR/SIRA/sec`, `Kayit.tema`).
+- [x] Görev 3: Kapsül tuş stili + `IkonCizim` (oyna, liste, elmas, çark).
+- [x] Görev 4: Ana menü yeni düzeni (dikeyde arena yukarıda, Oyna/Bölümler/Mağaza, köşe Ayarlar ikonu), ızgara arka plan.
+- [x] Görev 5: Mağaza'da Temalar sekmesi (4 ücretsiz tema, tek dokunuşla seçim; başlık MAĞAZA).
+  Test: `test_cekirdek` (`test_tema_*`), `test_ceviri`, duman `_tema_degisince_menu_yenilenir`, `_magaza_dar_ekranda_dort_sekme`.
+  Dar ekranda (540 px) 4 sekme sığsın diye sekme kapsülünün yan boşluğu `SEKME_YATAY_PAY` ile daraltıldı.
+- [x] Görev 6: Diğer ekranlar yeni stile uydu — Ayarlar ve duraklat penceresi daralan ekranda eski
+  (geniş) ölçülerin asgari enine kilitlenip taşmıyor: ölçüler boyuttan **önce** uygulanıyor.
+  Yeni duman denetimi `_diger_ekranlar_tasmaz` dört boyutta (1280×800, 800×1280, 720×1600, 540×1200)
+  Ayarlar, Duraklat, Oyun Bitti (normal + bölüm sonu) ve Bölümler (dizi + sayfa) tuşlarını ekran/pencere
+  içinde ve çakışmasız denetler; kaydırılan liste kırpılan kısmıyla sayılır. Tam koşu: 395 birim testi,
+  `duman_oyun`, `duman_durum` geçti. (Ayrıca `_yarida_birakilan_kosu_rekora_sayilir` önceki testlerin
+  rekorunu devraldığı için sıra bağımsız hale getirildi.) Tablette elle deneme kullanıcıda.
+- [x] Saha düzeltmeleri (2026-12-11, tablet): **tema kartı önizlemesi** (elmas + kapsül) artık adın
+  üstünde kalan alana sığdırılıp ortalanıyor (`tema_onizleme_yerlesimi`; elmas 0,30 → 0,18, kapsül
+  0,32×0,13 → 0,30×0,12), böylece "Neon" / "Zümrüt" yazıları okunuyor. **Kapsül dolgusu** artık
+  arka planla karıştırılıp **opak** boyanıyor (`ArayuzStil._kutu`); gölge kutunun altına çizildiği için
+  yarı saydam dolgu parlamayı içeriden gösterip tuşları dolu gösteriyordu ve Ayarlar'da seçili/seçili
+  olmayan ayırt edilemiyordu. Testler: `test_cekirdek::test_tema_onizlemesi_adin_ustunde_kalir`,
+  `test_arayuz_stil` (opak dolgu + parlaklık farkı).
+- [x] Tema adı ve kart önizlemesi (2026-12-11): başka bir oyuna ait karakter adı taşıyan tema
+  **zumrut** ("Zümrüt" / "Emerald") olarak yeniden adlandırıldı; eski kayıttaki değer `Kayit`
+  yüklenirken yeni ada taşınır (`Kayit.ESKI_TEMA_ADI`, `test_kayit`). Tema kartı önizlemesi artık
+  **ana menünün minyatürü**: `arka_plan_ic`→`arka_plan` ışıması, ince `izgara`, `kalkan` yayı,
+  `kalp`, `oyna` kapsülü (üçgenli) ve iki `dugme` kenarlı ikincil kapsül; hepsi adın üstünde,
+  oranlar `TEMA_*` sabitlerinde ve alan darsa grup orantılı küçülüyor
+  (`test_cekirdek::test_tema_onizlemesi_adin_ustunde_kalir`).
+- [x] Mağaza saha düzeltmeleri (2026-12-11): (1) **lastik payı görünür** — kaydırma sınırda kalır,
+  taşan kısım `DikeyKaydirma.tasma()` ile ızgaraya görsel kayma olarak uygulanır ve bırakınca yayla
+  tam sıfıra döner (`DONUS_ESIGI`; ızgara kayması `-konum`, yani parmakla aynı yönde — ilk sürümde
+  işaret tersti, tablette görüldü); (2) **kayan listeye dokunmak** `DikeyKaydirma.hareketli()` ile
+  ayrılır: yalnızca listeyi durdurur, kısa dokunuş sayılmaz (yanlışlıkla takma/önizleme olmaz);
+  (3) `skinler_ekrani.gd`'de kalan **sabit renkler** Tema'ya taşındı (karartma `arka_plan`, kilitli ad
+  `yazi`+alfa, demo halkası `yazi`, kart zemini `arka_plan.darkened`); (4) **sekme yazısı** hedefi
+  0,042, dört sekme sığmazsa `sekme_yazi_boyu()` ölçüp küçültür (TR + EN, 540 px dahil; Geri taşmaz).
+  Testler: `test_dikey_kaydirma` (taşma/hareketli), `test_cekirdek::test_sekme_yazi_boyu_dort_sekme_sigar`,
+  duman `_kayan_listeye_dokunus_takmaz` ve `_magaza_dar_ekranda_dort_sekme` (EN + 540 px).

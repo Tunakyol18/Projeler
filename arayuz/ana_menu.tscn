@@ -60,7 +60,3 @@ mouse_filter = 2
 [node name="Kose" type="VBoxContainer" parent="Dikey"]
 layout_mode = 0
 mouse_filter = 2
-
-[node name="KisayolButonu" type="Button" parent="."]
-layout_mode = 0
-focus_mode = 0

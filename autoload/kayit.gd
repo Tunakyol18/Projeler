@@ -13,6 +13,9 @@ const OK_SKINLERI: Array[String] = [
 	"alev", "kristal", "reaktor", "nova", "hilal",
 ]
 const EN_YUKSEK_KADEME := 4  # BolumAkisi.KADEMELER sayısı.
+# Eski kayıttaki tema adı (başka bir oyuna ait karakter adı taşıdığı için yeniden adlandırıldı).
+# Kaynakta düz yazılmaz; yalnızca eski dosyaları yeni ada taşımak için kullanılır.
+const ESKI_TEMA_ADI: String = "und" + "yne"
 
 var dosya_yolu := "user://ayarlar.cfg"
 var rekor: int = 0
@@ -29,6 +32,7 @@ var ses_duzeyi := 1.0  # 0–1
 var arka_tini := true  # Arkadaki pad (PLAN.md §18).
 var fps_goster := false  # FPS sayacı (PLAN.md §17.4).
 var parlama := true      # Işıma efekti açık/kapalı (PLAN.md §17.4).
+var tema: String = "neon"  # Seçili renk teması; geçerli adlar Tema.SIRA'da.
 # Saldırı adı → ana oyunda ya da bölümde görülen en yüksek hız kademesi (1–4) (PLAN.md §20).
 var gorulen := {}
 # Öğreticisi tamamlanan saldırı adları (ve "AYNA"); Bölümler kilitlerinden ayrıdır (PLAN.md §23).
@@ -188,6 +192,7 @@ func yukle() -> void:
 	arka_tini = true
 	fps_goster = false
 	parlama = true
+	tema = "neon"
 	gorulen = {}
 	ogretilen = []
 	var dosya := ConfigFile.new()
@@ -229,6 +234,14 @@ func yukle() -> void:
 	var okunan_parlama = dosya.get_value("ayarlar", "parlama", true)
 	if typeof(okunan_parlama) == TYPE_BOOL:
 		parlama = okunan_parlama
+	var okunan_tema: Variant = dosya.get_value("ayarlar", "tema", "neon")
+	if typeof(okunan_tema) == TYPE_STRING:
+		var tema_adi: String = String(okunan_tema)
+		if tema_adi == ESKI_TEMA_ADI:  # Eski kayıt: tema yeni adıyla okunur.
+			tema_adi = "zumrut"
+		var tema_betik: GDScript = load("res://autoload/tema.gd")  # Geçerli adlar Tema.SIRA'da (tek kaynak).
+		if tema_adi in tema_betik.SIRA:
+			tema = tema_adi
 	var okunan_gorulen = dosya.get_value("bolumler", "gorulen", {})
 	if typeof(okunan_gorulen) == TYPE_DICTIONARY:
 		for ad in okunan_gorulen:
@@ -258,6 +271,7 @@ func kaydet() -> void:
 	dosya.set_value("ayarlar", "arka_tini", arka_tini)
 	dosya.set_value("ayarlar", "fps_goster", fps_goster)
 	dosya.set_value("ayarlar", "parlama", parlama)
+	dosya.set_value("ayarlar", "tema", tema)
 	dosya.set_value("bolumler", "gorulen", gorulen)
 	dosya.set_value("ogretici", "gorulen", ogretilen)
 	dosya.save(dosya_yolu)

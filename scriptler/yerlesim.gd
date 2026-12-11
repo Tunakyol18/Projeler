@@ -2,12 +2,14 @@ class_name Yerlesim
 extends RefCounted
 
 # Menü düzeni (PLAN.md §17.4, §17.9): yatay ekranda sağ sütun, arena kalan alanın merkezinde
-# küçültülür; dikey ekranda eski düzen — panel yok, arena tam ortada (butonlar sağ altta).
+# küçültülür; dikey ekranda panel yok — arena biraz yukarıda (MENU_YUKARI), altında Oyna ve
+# Bölümler/Mağaza, sağ üstte Ayarlar ikon tuşu.
 # Ayarlar ve dikeyde duraklat/bitiş ekranın ortasında açılan bir pencerededir. Oyna/kaydırma
 # geçişinde kübik yavaşlayan eğriyle arena büyüyüp merkeze kayar, sütun dışarı kayıp solar.
 
 const SUTUN_ORANI := 0.38
 const MENU_OLCEGI := 1.0
+const MENU_YUKARI := 0.08  # Dikey menüde arena ekran merkezinden bu kadar (kısa kenar oranı) yukarıda durur.
 const GECIS_SURESI := 0.6
 const ARENA_PAYI := 0.9  # Kalan alanın kenarlarına taşmaması için güvenlik payı.
 const PENCERE_EN := 1.1   # Pencere eni / kısa kenar.
@@ -49,10 +51,13 @@ const BITIS_YAZI_KUCUK := 0.04
 static func menu(ekran: Vector2) -> Dictionary:
 	var yatay := ekran.x >= ekran.y
 	if not yatay:
+		var merkez := ekran / 2.0 - Vector2(0.0, MENU_YUKARI * minf(ekran.x, ekran.y))
+		# Kareye yakın dikey ekranda yukarı kayan arena ekran dışına taşmasın diye küçülür.
+		var ustten_sigan := 2.0 * merkez.y / maxf(minf(ekran.x, ekran.y), 1.0)
 		return {
 			"sutun": Rect2(),
-			"arena_merkez": ekran / 2.0,
-			"arena_olcek": MENU_OLCEGI,
+			"arena_merkez": merkez,
+			"arena_olcek": minf(MENU_OLCEGI, ustten_sigan),
 			"yatay": false,
 		}
 	var kisa := minf(ekran.x, ekran.y)

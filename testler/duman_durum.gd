@@ -4,6 +4,8 @@ extends SceneTree
 # güvenli alan geçişlerini başsız doğrular.
 #   godot --headless --path . --script res://testler/duman_durum.gd
 
+const KAYMA_BEKLEME := 0.3  # Ekran/panel açılırken oynayan kayma animasyonunun süresi (sn).
+
 var sahne: Node
 var kayit: Node
 var hatalar: Array[String] = []
@@ -33,7 +35,6 @@ func _calistir() -> void:
 	_tekrar_yeni_akis_baslatir()
 	await _ad_kayip_cikar()
 	_ust_uste_kartta_ad_tek()
-	_kisayol_130_saniyeden_baslatir()
 	_yarida_birakilan_kosu_rekora_sayilir()
 	_guvenli_alan_boyut_degismeden_guncellenir()
 	if sahne.has_method("bolumu_baslat"):
@@ -73,6 +74,103 @@ func _calistir() -> void:
 	await _oyna_gecisle_baslar()
 	await _kaydirma_gecisle_baslar()
 	await _dikeyde_eski_duzen()
+	await _menu_tuslari_ekranda()
+	await _diger_ekranlar_tasmaz()
+	await _tema_degisince_menu_yenilenir()
+	await _magaza_dar_ekranda_dort_sekme()
+	await _kayan_listeye_dokunus_takmaz()
+
+
+# Tema değişince ana menü kendini yeniden biçimlendirmeli (düğme rengi tazelenir).
+func _tema_degisince_menu_yenilenir() -> void:
+	var tema = root.get_node("Tema")
+	tema.sec("neon")
+	sahne.skinleri_ac()
+	await process_frame
+	tema.sec("synthwave")
+	await process_frame
+	var arka: Color = sahne.ana_menu.oyna_butonu.get_theme_stylebox("normal").bg_color
+	var beklenen := Color("#ff5fa8")
+	_dogrula(absf(arka.r - beklenen.r) < 0.01 and absf(arka.g - beklenen.g) < 0.01 and absf(arka.b - beklenen.b) < 0.01,
+		"tema değişince oyna düğmesi yeniden renklenmeli (%s ~ %s)" % [arka, beklenen])
+	tema.sec("neon")
+	sahne.skinleri_kapat()
+	await process_frame
+
+
+# Dar ve geniş ekranda mağazanın dört sekmesi ile geri düğmesi görünür kalmalı; Türkçe ve İngilizce.
+func _magaza_dar_ekranda_dort_sekme() -> void:
+	var eski_yerel: String = TranslationServer.get_locale()
+	for dil: String in ["tr", "en"]:
+		TranslationServer.set_locale(dil)
+		for boyut: Vector2 in [Vector2(720.0, 1600.0), Vector2(1280.0, 800.0), Vector2(540.0, 1200.0)]:
+			sahne.skinleri_ac()
+			sahne.skinler_ekrani.yerlesimi_uygula(boyut)
+			await process_frame
+			await process_frame
+			var alan := Rect2(Vector2.ZERO, boyut)
+			var pencere: Rect2 = sahne.skinler_ekrani.sutun.get_global_rect()
+			_dogrula(sahne.skinler_ekrani._sekme_butonlari.size() == 4,
+				"%s/%s ekranında 4 sekme butonu olmalı, %d" % [dil, boyut, sahne.skinler_ekrani._sekme_butonlari.size()])
+			var kutular: Array[Rect2] = []
+			for anahtar in sahne.skinler_ekrani._sekme_butonlari:
+				var buton: Control = sahne.skinler_ekrani._sekme_butonlari[anahtar]
+				var kutu: Rect2 = buton.get_global_rect()
+				_dogrula(alan.encloses(kutu),
+					"'%s' sekme butonu %s/%s ekranında tamamen görünmeli" % [anahtar, dil, boyut])
+				_dogrula(pencere.encloses(kutu),
+					"'%s' sekmesi %s/%s penceresinin içinde olmalı" % [anahtar, dil, boyut])
+				kutular.append(kutu)
+			for i in kutular.size():
+				for j in range(i + 1, kutular.size()):
+					_dogrula(not kutular[i].intersects(kutular[j]),
+						"%s/%s: sekmeler çakışmamalı" % [dil, boyut])
+			var satir: HBoxContainer = sahne.skinler_ekrani.sekme_satiri
+			_dogrula(satir.get_combined_minimum_size().x <= satir.size.x + 0.5,
+				"%s/%s: dört sekme tek satıra sığmalı (%.1f > %.1f)" % [dil, boyut,
+					satir.get_combined_minimum_size().x, satir.size.x])
+			_dogrula(alan.encloses(sahne.skinler_ekrani.geri_butonu.get_global_rect()),
+				"geri butonu %s/%s ekranında tamamen görünmeli" % [dil, boyut])
+			sahne.skinleri_kapat()
+			await process_frame
+	TranslationServer.set_locale(eski_yerel)
+
+
+# Kayan (fiske/lastik) listeye dokunmak yalnızca listeyi durdurur; kısa dokunuş skin takmaz.
+func _kayan_listeye_dokunus_takmaz() -> void:
+	var eski_ok: String = kayit.ok_skin
+	var eski_acik: Array[String] = kayit.acik_oklar.duplicate()
+	kayit.acik_oklar.assign(["kalp", "su"])
+	kayit.ok_skin = "kalp"
+	sahne.skinleri_ac()
+	await process_frame
+	sahne.skinler_ekrani.sekme_sec("ok")
+	await process_frame
+	var kart: Control = sahne.skinler_ekrani.kart_butonu("su")
+	if kart == null:
+		_dogrula(false, "ok sekmesinde 'su' kartı bulunamadı")
+		kayit.ok_skin = eski_ok
+		kayit.acik_oklar.assign(eski_acik)
+		sahne.skinleri_kapat()
+		return
+	var nokta: Vector2 = _pencere_konumu(kart, kart.size * 0.5)
+	# Liste kayan haldeyken dokun: yalnızca durdurur, takmaz.
+	sahne.skinler_ekrani._kaydirma.konum = -40.0
+	await process_frame
+	_dogrula(sahne.skinler_ekrani._kaydirma.hareketli(), "liste kayan halde olmalı (test kurulumu)")
+	await _gercek_dokun(nokta)
+	_dogrula(kayit.ok_skin == "kalp", "kayan listeye dokunmak skin takmamalı (%s)" % kayit.ok_skin)
+	_dogrula(sahne.skinler_ekrani._dokunus_ad == "", "kayan listeye dokunuş kısa dokunuş başlatmamalı")
+	# Liste durunca aynı dokunuş skini takar (davranış değişmedi).
+	await create_timer(0.8).timeout
+	await process_frame
+	_dogrula(not sahne.skinler_ekrani._kaydirma.hareketli(), "lastik geri dönüşü bitmeli")
+	await _gercek_dokun(nokta)
+	_dogrula(kayit.ok_skin == "su", "duran listede kısa dokunuş skini takmalı (%s)" % kayit.ok_skin)
+	kayit.ok_skin = eski_ok
+	kayit.acik_oklar.assign(eski_acik)
+	sahne.skinleri_kapat()
+	await process_frame
 	_ayarlar_ortada_pencere()
 	_bolumler_tam_ekran()
 	_dikeyde_pause_ortada_pencere()
@@ -211,22 +309,6 @@ func _cifte_kalkan_duraklamada_durur_tekrarda_sifirlanir() -> void:
 	_dogrula(sahne.hud.yetenekler.ayna == "yok" and not sahne.hud.yetenekler.halka, "Tekrar yetenekleri söndürmeli")
 
 
-# Test sürümünde ana menüdeki kısayol oyunu 130. saniyeden (serbest bölümle) başlatır.
-func _kisayol_130_saniyeden_baslatir() -> void:
-	sahne.ana_menuye_don()
-	var buton = sahne.ana_menu.get_node_or_null("KisayolButonu")
-	_dogrula(buton != null and buton.visible, "test sürümünde ana menüde kısayol butonu görünmeli")
-	if buton == null:
-		return
-	buton.pressed.emit()
-	_dogrula(sahne.durum == Durum.OYUN, "kısayol oyunu başlatmalı, durum %d" % sahne.durum)
-	_dogrula(is_equal_approx(sahne.gecen_sure, 130.0), "kısayol 130. saniyeden başlatmalı, %s geldi" % sahne.gecen_sure)
-	var akis = sahne.uretici.akis
-	_dogrula(akis.asama == akis.Asama.SERBEST, "kısayolla da serbest bölümle başlamalı")
-	sahne.oyunu_baslat()
-	_dogrula(is_equal_approx(sahne.gecen_sure, 0.0), "normal Tekrar 0. saniyeden başlamalı")
-
-
 func _tekrar_yeni_akis_baslatir() -> void:
 	sahne.hud.saldiri_adi_goster("TEST")
 	_dogrula(sahne.hud.saldiri_adi.visible, "saldırı adı hemen görünmeli")
@@ -277,6 +359,8 @@ func _adim_sayisi(ad: String) -> int:
 
 
 func _yarida_birakilan_kosu_rekora_sayilir() -> void:
+	# Önceki testler oyun oynayıp rekoru büyütüyor; bu test kendi tabanını kurar (sıra bağımsız).
+	kayit.rekor = 0
 	sahne.oyunu_baslat()
 	sahne.duraklat()
 	sahne.skor = 120
@@ -725,7 +809,8 @@ func _kaydirma_gecisle_baslar() -> void:
 	sahne.ana_menuye_don()
 
 
-# Dikeyde eski düzen (PLAN.md §17.9): sütun yok, Bölümler ve Ayarlar sağ altta, logo yok.
+# Dikey menü (Proje 2): sütun yok; Oyna arenanın altında, altında Bölümler + Mağaza yan yana,
+# Ayarlar sağ üstte ikon tuşu, logo yok.
 func _dikeyde_eski_duzen() -> void:
 	sahne.ana_menuye_don()
 	_dogrula(not sahne.ana_menu.has_node("Sutun/Icerik/Logo"), "ana menüde logo olmamalı")
@@ -734,16 +819,151 @@ func _dikeyde_eski_duzen() -> void:
 	await process_frame  # Konteyner dizilimi bir kare sonra oturur.
 	_dogrula(not sahne.ana_menu.sutun.visible, "dikeyde menü sütunu görünmemeli")
 	var kose_kutu: Rect2 = sahne.ana_menu.kose.get_global_rect()
-	_dogrula(absf(kose_kutu.get_center().x - dikey.x * 0.5) <= 2.5 and kose_kutu.position.y > dikey.y * 0.72 and kose_kutu.end.y <= dikey.y,
+	_dogrula(absf(kose_kutu.get_center().x - dikey.x * 0.5) <= 2.5 and kose_kutu.position.y > dikey.y * 0.5 and kose_kutu.end.y <= dikey.y,
 		"dikeyde menü butonları orta altta olmalı, %s" % kose_kutu)
-	for buton: Button in [sahne.ana_menu.bolumler_butonu, sahne.ana_menu.skinler_butonu, sahne.ana_menu.ayarlar_butonu]:
+	for buton: Button in [sahne.ana_menu.oyna_butonu, sahne.ana_menu.bolumler_butonu, sahne.ana_menu.magaza_butonu]:
 		var kutu := buton.get_global_rect()
 		_dogrula(buton.is_visible_in_tree(), "dikeyde %s görünmeli" % buton.name)
-		_dogrula(kutu.position.y > dikey.y * 0.72 and kutu.end.y <= dikey.y and kutu.position.x >= 0.0 and kutu.end.x <= dikey.x,
+		_dogrula(kutu.position.y > dikey.y * 0.5 and kutu.end.y <= dikey.y and kutu.position.x >= 0.0 and kutu.end.x <= dikey.x,
 			"dikeyde %s alt alanda ve ekran içinde olmalı, %s" % [buton.name, kutu])
 	_dogrula(not sahne.ana_menu.ipucu.visible, "dikeyde kaydırma ipucu gizli olmalı")
 	sahne.ana_menu.yerlesimi_uygula(sahne.get_viewport_rect().size)
 	_dogrula(sahne.ana_menu.sutun.visible and sahne.ana_menu.oyna_butonu.is_visible_in_tree(), "yataya dönünce sütun geri gelmeli")
+
+
+# Her ekran boyutunda dört menü tuşu ekran içinde, birbirine değmeden; Ayarlar sağ üst çeyrekte.
+func _menu_tuslari_ekranda() -> void:
+	sahne.ana_menuye_don()
+	for ekran: Vector2 in [Vector2(1280, 800), Vector2(800, 1280), Vector2(720, 1600)]:
+		sahne.ana_menu.yerlesimi_uygula(ekran)
+		await process_frame
+		await process_frame
+		var menu = sahne.ana_menu
+		var tuslar: Array[Button] = [menu.oyna_butonu, menu.bolumler_butonu, menu.magaza_butonu, menu.ayarlar_butonu]
+		var alan := Rect2(Vector2.ZERO, ekran)
+		for i in tuslar.size():
+			var kutu := tuslar[i].get_global_rect()
+			_dogrula(tuslar[i].is_visible_in_tree(), "%s: %s görünmeli" % [ekran, tuslar[i].name])
+			_dogrula(alan.encloses(kutu), "%s: %s ekran içinde olmalı, %s" % [ekran, tuslar[i].name, kutu])
+			for j in range(i + 1, tuslar.size()):
+				_dogrula(not kutu.intersects(tuslar[j].get_global_rect()),
+					"%s: %s ile %s çakışmamalı" % [ekran, tuslar[i].name, tuslar[j].name])
+		var ayar: Vector2 = menu.ayarlar_butonu.get_global_rect().get_center()
+		_dogrula(ayar.x > ekran.x * 0.5 and ayar.y < ekran.y * 0.5, "%s: Ayarlar sağ üst çeyrekte olmalı, %s" % [ekran, ayar])
+	sahne.ana_menu.yerlesimi_uygula(sahne.get_viewport_rect().size)
+
+
+# Görev 6 (PLAN.md §35): Ayarlar, Duraklat, Oyun Bitti ve Bölümler yeni kapsül stiline sığmalı.
+# Dört ekran boyutunda hiçbir tuş ekranın ya da pencerenin dışına taşmamalı; aynı satırdaki iki
+# tuş üst üste binmemeli.
+func _diger_ekranlar_tasmaz() -> void:
+	sahne.ana_menuye_don()
+	await process_frame
+	for ekran: Vector2 in [Vector2(1280, 800), Vector2(800, 1280), Vector2(720, 1600), Vector2(540, 1200)]:
+		var alan := Rect2(Vector2.ZERO, ekran)
+
+		# Ayarlar: ekranın ortasında pencere (arka plan kararır, arkadaki menü kıpırdamaz).
+		sahne.ayarlari_ac()
+		await _kayma_bekle()
+		sahne.ayarlar_ekrani.yerlesimi_uygula(ekran)
+		await process_frame
+		await process_frame
+		var ayar_pencere: Rect2 = sahne.ayarlar_ekrani.sutun.get_global_rect()
+		_dogrula(alan.encloses(ayar_pencere), "%s: Ayarlar penceresi ekran içinde olmalı, %s" % [ekran, ayar_pencere])
+		_tuslari_denetle("Ayarlar", sahne.ayarlar_ekrani, alan, ayar_pencere, ekran)
+		sahne.ayarlari_kapat()
+		await process_frame
+
+		# Duraklat: yatayda sağ sütun, dikeyde ortada pencere.
+		sahne.oyunu_baslat()
+		await process_frame
+		sahne.duraklat()
+		await _kayma_bekle()
+		sahne.pause_ekrani.yerlesimi_uygula(ekran)
+		await process_frame
+		await process_frame
+		var duraklat_pencere: Rect2 = sahne.pause_ekrani.sutun.get_global_rect()
+		_dogrula(alan.encloses(duraklat_pencere), "%s: duraklat penceresi ekran içinde olmalı, %s" % [ekran, duraklat_pencere])
+		_tuslari_denetle("Duraklat", sahne.pause_ekrani, alan, duraklat_pencere, ekran)
+		sahne.ana_menuye_don()
+		await process_frame
+
+		# Oyun Bitti: normal bitiş ve bölüm sonu (uzun ad + kilit notu) halleri.
+		sahne.bitis_ekrani.goster(12, 30, false)
+		await process_frame
+		sahne.bitis_ekrani.yerlesimi_uygula(ekran)
+		await process_frame
+		await process_frame
+		_tuslari_denetle("Oyun Bitti", sahne.bitis_ekrani, alan, alan, ekran)
+		sahne.bitis_ekrani.gizle()
+		await process_frame
+		sahne.bitis_ekrani.bolum_goster(tr("SALDIRI_" + Saldirilar.SIRA[0]), 2, false, true)
+		await process_frame
+		sahne.bitis_ekrani.yerlesimi_uygula(ekran)
+		await process_frame
+		await process_frame
+		_tuslari_denetle("Bölüm Sonu", sahne.bitis_ekrani, alan, alan, ekran)
+		sahne.bitis_ekrani.gizle()
+		await process_frame
+
+		# Bölümler: dizi (kart dizisi + köşe tuşları) ve sayfa (4 hız kademesi).
+		sahne.bolumler_ekranini_ac()
+		sahne.bolumler_ekrani.yerlesimi_uygula(ekran)
+		await process_frame
+		await process_frame
+		_tuslari_denetle("Bölümler", sahne.bolumler_ekrani, alan, alan, ekran)
+		sahne.bolumler_ekranini_ac(Saldirilar.SIRA[0])
+		sahne.bolumler_ekrani.yerlesimi_uygula(ekran)
+		await process_frame
+		await process_frame
+		_tuslari_denetle("Bölüm sayfası", sahne.bolumler_ekrani, alan, alan, ekran)
+		sahne.ana_menuye_don()
+		await process_frame
+
+
+func _kayma_bekle() -> void:
+	# Sütun/pencere açılırken kısa bir kayma animasyonu oynar; yerleşim ondan sonra okunmalı.
+	await create_timer(KAYMA_BEKLEME).timeout
+	await process_frame
+
+
+# Tuşların görünen kutusu: kaydırılan kaptaki (ScrollContainer) kısım kırpılır, çünkü orada
+# görünmeyen kısım çizilmez. Tamamen dışarı kaymış tuş atlanır.
+func _tuslari_denetle(ad: String, kok: Node, alan: Rect2, pencere: Rect2, ekran: Vector2) -> void:
+	var tuslar := _gorunur_tuslar(kok)
+	for dugme: Button in tuslar:
+		var kutu := _kirpilmis_kutu(dugme)
+		if kutu.size.x <= 0.0 or kutu.size.y <= 0.0:
+			continue
+		_dogrula(alan.encloses(kutu), "%s %s: '%s' ekran içinde olmalı, %s" % [ad, ekran, dugme.text, kutu])
+		_dogrula(pencere.encloses(kutu), "%s %s: '%s' pencerenin içinde olmalı, %s" % [ad, ekran, dugme.text, kutu])
+	for i in tuslar.size():
+		for j in range(i + 1, tuslar.size()):
+			var a := _kirpilmis_kutu(tuslar[i])
+			var b := _kirpilmis_kutu(tuslar[j])
+			if a.size.x <= 0.0 or a.size.y <= 0.0 or b.size.x <= 0.0 or b.size.y <= 0.0:
+				continue
+			_dogrula(not a.intersects(b), "%s %s: '%s' ile '%s' çakışmamalı" % [ad, ekran, tuslar[i].text, tuslar[j].text])
+
+
+func _gorunur_tuslar(kok: Node) -> Array:
+	var sonuc: Array = []
+	for cocuk in kok.get_children():
+		if cocuk is Button and cocuk.is_visible_in_tree():
+			sonuc.append(cocuk)
+		if cocuk.get_child_count() > 0:
+			sonuc.append_array(_gorunur_tuslar(cocuk))
+	return sonuc
+
+
+func _kirpilmis_kutu(dugum: Control) -> Rect2:
+	var kutu := dugum.get_global_rect()
+	var ust := dugum.get_parent()
+	while ust != null:
+		if ust is ScrollContainer:
+			kutu = kutu.intersection(ust.get_global_rect())
+		ust = ust.get_parent()
+	return kutu
 
 
 # Ayarlar ana menüde yan sütun değil, ortada pencere; arkadaki menü düzeni değişmez.
@@ -1985,11 +2205,9 @@ func _skinler_yerlesimi() -> void:
 	sahne.skinleri_ac()
 	_dogrula(not sahne.ana_menu.sutun.visible and not sahne.ana_menu.dikey.visible,
 		"Skinler açıkken menü düğmeleri gizli olmalı")
-	_dogrula(not sahne.ana_menu.kisayol_butonu.visible and sahne.ana_menu._dugmeler_gizli,
-		"Skinler açıkken kısayol butonu gizli ve neon ışıma atlanmalı")
+	_dogrula(sahne.ana_menu._dugmeler_gizli, "Skinler açıkken menü düğmeleri gizli ve neon ışıma atlanmalı")
 	sahne.skinleri_kapat()
-	_dogrula(sahne.ana_menu.kisayol_butonu.visible == OS.is_debug_build() and not sahne.ana_menu._dugmeler_gizli,
-		"Skinler kapanınca kısayol butonu debug yapıda geri gelmeli")
+	_dogrula(not sahne.ana_menu._dugmeler_gizli, "Skinler kapanınca menü düğmeleri gizli kalmamalı")
 	_dogrula(gorunen.call() and sahne.ana_menu.sutun.visible == yatay_menu, "Skinler kapanınca menü düğmeleri geri gelmeli")
 	sahne.ayarlari_ac()
 	_dogrula(not sahne.ana_menu.sutun.visible and not sahne.ana_menu.dikey.visible,
@@ -2027,7 +2245,7 @@ func _skinler_ekrani_ve_secim() -> void:
 	sahne.ana_menuye_don()
 	_dogrula(sahne.skinler_ekrani != null and not sahne.skinler_ekrani.visible,
 		"ana menüde Skinler ekranı başlangıçta gizli olmalı")
-	sahne.ana_menu.skinler_butonu.pressed.emit()
+	sahne.ana_menu.magaza_butonu.pressed.emit()
 	_dogrula(sahne.skinler_ekrani.visible, "Skinler butonuna basınca Skinler ekranı açılmalı")
 	sahne.gecisi_baslat()
 	_dogrula(not sahne._geciste, "Skinler açıkken kaydırma/geçiş oyunu başlatmamalı")
@@ -2229,7 +2447,7 @@ func _skinler_ses_onizleme_ve_geri_donus() -> void:
 	kayit.ok_skin = "kalp"
 	kayit.mavi_ok = 0
 	sahne.ana_menuye_don()
-	sahne.ana_menu.skinler_butonu.pressed.emit()
+	sahne.ana_menu.magaza_butonu.pressed.emit()
 	sahne.skinler_ekrani.sekme_sec("cekirdek")  # Sekme bir önceki açılıştan kalır; çekirdek sekmesini zorla.
 	_dogrula(is_equal_approx(ses.pad_seviyesi(), db_to_linear(ses.MAGAZA_CEKIRDEK_DB)), "Skinler çekirdek sekmesinde müzik net dinlenmeli")
 	sahne.skinler_ekrani.dokunus_basladi("nova")

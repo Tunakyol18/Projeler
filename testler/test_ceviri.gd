@@ -4,7 +4,6 @@ const CSV := "res://ceviri/metinler.csv"
 const GEREKLI := [
 	"OYUN_BITTI", "SKOR", "REKOR", "YENI_REKOR", "YENIDEN", "ANA_MENU",
 	"BASLA_IPUCU", "DURAKLATILDI", "DEVAM",
-	"KISAYOL",
 	"BOLUMLER", "GERI", "BU_HIZDAN", "TAMAMLANDI", "ULASILAN_HIZ",
 	"AYARLAR", "AYAR_SES", "AYAR_DIL", "AYAR_GORUNTU", "AYAR_OYUN", "SES_EFEKTLERI", "SES_DUZEYI", "ARKA_TINI",
 	"ACIK", "KAPALI",
@@ -15,7 +14,7 @@ const GEREKLI := [
 	"OGRETICI_SIRA_SENDE", "HALKA_ADI", "ACIKLAMA_HALKA", "MAVI_OK_ADI", "ACIKLAMA_MAVI_OK",
 	"OGRETICILER", "SIFIRLA", "SIFIRLANDI",
 	"KIL_PAYI", "DIL", "DIL_ADI", "EMIN_MISIN", "KADEME_ATLA",
-	"SKINLER", "SKIN_KALP", "SKIN_ALEV", "SKIN_KRISTAL", "SKIN_REAKTOR", "SKIN_NOVA", "SKIN_HILAL", "SECILI",
+	"SKINLER", "MAGAZA", "SKIN_KALP", "SKIN_ALEV", "SKIN_KRISTAL", "SKIN_REAKTOR", "SKIN_NOVA", "SKIN_HILAL", "SECILI",
 	"SEKME_CEKIRDEK", "SEKME_KALKAN", "SEKME_OK", "BASILI_TUT_AL", "ZIT_ETIKET",
 	"KALKAN_KALP", "KALKAN_ALEV", "KALKAN_KRISTAL", "KALKAN_REAKTOR", "KALKAN_NOVA", "KALKAN_HILAL",
 	"OK_KALP", "OK_SU", "OK_SONIK", "OK_GLITCH", "OK_KARADELIK", "OK_GUNES", "OK_DIKEN",
@@ -59,11 +58,13 @@ func test_skin_onizle_anahtari_kalkti() -> void:
 	dogrula(not tablo.has("SKIN_ONIZLE"), "SKIN_ONIZLE çeviri tablosundan kalkmalı")
 
 
-# Tema seçimi kalktı; ilgili çeviri anahtarları da kalmamalı.
-func test_tema_anahtarlari_kalkti() -> void:
+# Eski tek-tema anahtarları kalkmış olmalı; çoklu tema (Proje 2) için TEMA_<AD> anahtarları ve SEKME_TEMA vardır.
+func test_tema_anahtarlari() -> void:
 	var tablo := _tabloyu_oku()
-	for anahtar in ["TEMA", "TEMA_NEON", "TEMA_SIYAH_BEYAZ"]:
+	for anahtar in ["TEMA", "TEMA_SIYAH_BEYAZ"]:
 		dogrula(not tablo.has(anahtar), "%s çeviri tablosundan kalkmalı" % anahtar)
+	for anahtar in ["SEKME_TEMA", "TEMA_NEON", "TEMA_SYNTHWAVE", "TEMA_ZUMRUT", "TEMA_KEHRIBAR"]:
+		dogrula(tablo.has(anahtar), "%s çeviri tablosunda olmalı" % anahtar)
 
 
 # Yeni saldırı eklenince adının ve tanıtım açıklamasının çevirisi de eklenmeli: SALDIRI_<AD>, ACIKLAMA_<AD>.

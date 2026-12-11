@@ -1,5 +1,15 @@
 # Proje 2 — Arayüz Yenilemesi: Devir Notu (2026-12-10)
 
+> **2026-12-11 güncellemesi:** Beyin fırtınası bitti; tasarım:
+> `docs/superpowers/specs/2026-12-11-proje2-arayuz-design.md` (kullanıcı onayladı). Plan:
+> `docs/superpowers/plans/2026-12-11-proje2-arayuz.md`. Sıradaki iş: planı uygulamak.
+>
+> **Tamamlandı (2026-12-11):** Proje 2'nin 1–6. görevleri bitti (çoklu tema, kapsül tuşlar ve ikonlar,
+> yeni ana menü + ızgara, Mağaza'da Temalar sekmesi, kalan ekranların uyumu). Kalan ekranlarda tek
+> düzeltme: Ayarlar/duraklat penceresi küçük ekranda eski ölçülerin asgari enine takılıp taşabiliyordu,
+> ölçüler artık boyuttan önce uygulanıyor. Tam koşu: 395 birim testi, `duman_oyun`, `duman_durum`
+> (yeni `_diger_ekranlar_tasmaz` denetimiyle) geçti; tablette elle deneme kullanıcıda.
+
 Yeni oturum bu dosyayla başlar. Önce `CLAUDE.md`, `docs/PLAN.md` (özellikle §27, §30, §32, §34)
 ve bu notu oku. Proje 1 (Ayarlar/Skinler düzeni) bitti: spec
 `docs/superpowers/specs/2026-12-10-ayarlar-skinler-design.md`, plan
@@ -38,13 +48,17 @@ ve bu notu oku. Proje 1 (Ayarlar/Skinler düzeni) bitti: spec
 - Ayarlar: `arayuz/ayarlar_ekrani.gd`; Skinler: `arayuz/skinler_ekrani.gd`;
   Bölümler: `arayuz/bolumler_ekrani.gd`; bitiş ekranı ve duraklatma menüsü de aynı stili kullanıyor.
 
-## Proje 1'den ertelenen küçük işler (Proje 2'de ele alınabilir)
-- Skinler listesi uçlarda esnemiyor (lastik hesaplanıyor ama görünmüyor; `_kaydirmayi_isle` clamp).
-- Kayan listeyi durdurmak için yapılan dokunuş "kısa dokunuş" sayılıyor (satın alamaz;
-  sahip olunan skini takabilir / önizleme açabilir).
-- `skinler_ekrani.gd`: çekirdek demo halkasında `Color(1,1,1,…)` ve gölgede `Color.BLACK` hâlâ
-  temadan gelmiyor.
-- Skinler'de sekme yazısı telefonda küçük kaldı (büyütünce dikeyde Geri tuşu taşıyordu).
+## Proje 1'den ertelenen küçük işler (Proje 2'de ele alınabilir) — hepsi bitti (2026-12-11)
+- [x] Skinler listesi uçlarda esnemiyor (lastik hesaplanıyor ama görünmüyor; `_kaydirmayi_isle` clamp).
+  → Lastik payı artık ızgaraya görsel kayma olarak uygulanıyor (`DikeyKaydirma.tasma`), bırakınca yayla geri dönüyor.
+- [x] Kayan listeyi durdurmak için yapılan dokunuş "kısa dokunuş" sayılıyor (satın alamaz;
+  sahip olunan skini takabilir / önizleme açabilir). → `DikeyKaydirma.hareketli()` ile durdurma dokunuşu
+  ayrılıyor: yalnızca listeyi durdurur, `dokunus_bitti()` çağrılmaz.
+- [x] `skinler_ekrani.gd`: çekirdek demo halkasında `Color(1,1,1,…)` ve gölgede `Color.BLACK` hâlâ
+  temadan gelmiyor. → Tüm renkler `Tema`'dan (karartma `arka_plan`, kilitli ad `yazi` + alfa,
+  halka `yazi`, kart zemini `arka_plan.darkened`).
+- [x] Skinler'de sekme yazısı telefonda küçük kaldı (büyütünce dikeyde Geri tuşu taşıyordu).
+  → Yazı boyu hedefi 0,042; dört sekme sığmazsa `sekme_yazi_boyu()` ölçerek küçültüyor (TR + EN).
 
 ## Test ve yükleme
 - Testler / duman testleri / APK / adb komutları: `CLAUDE.md` → Araçlar.

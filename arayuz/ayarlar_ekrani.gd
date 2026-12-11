@@ -54,9 +54,11 @@ func gizle() -> void:
 
 func yerlesimi_uygula(ekran: Vector2) -> void:
 	_temel_sutun = Yerlesim.pencere(ekran)
+	# Ölçüler önce uygulanır: eski (daha büyük) yazı ve boşluklarla verilen boyut, pencerenin
+	# asgari enine takılıp daralan ekranda olduğundan geniş kalabiliyordu (Görev 6).
+	_stil_uygula()
 	sutun.position = _temel_sutun.position
 	sutun.size = _temel_sutun.size
-	_stil_uygula()
 
 
 func dil_butonu(kod: String) -> Button:

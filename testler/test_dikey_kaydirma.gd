@@ -72,3 +72,41 @@ func test_sinir_disi_geri_doner() -> void:
 	for i in 120:
 		k.ilerle(1.0 / 60.0)
 	dogrula(absf(k.konum) < 0.5, "Sınır dışı konum 0'a dönmeli: %f" % k.konum)
+
+
+# Lastik payı: sınır dışına taşan miktar (ekranda ızgaraya uygulanır).
+func test_tasma_sinir_disi() -> void:
+	dogrula(is_equal_approx(DikeyKaydirma.tasma(-40.0, 500.0), -40.0), "üstte taşma -40 olmalı")
+	dogrula(is_equal_approx(DikeyKaydirma.tasma(520.0, 500.0), 20.0), "altta taşma 20 olmalı")
+	dogrula(is_zero_approx(DikeyKaydirma.tasma(200.0, 500.0)), "sınır içinde taşma 0 olmalı")
+
+
+# Taşma, geri dönüş bittikten sonra tam olarak sıfırlanır (lastik payı da kalmaz).
+func test_tasma_ilerleyince_sifira_doner() -> void:
+	var k := _yeni()
+	k.konum = -100.0
+	dogrula(DikeyKaydirma.tasma(k.konum, k.en_cok) < -1.0, "başta üstte taşma olmalı")
+	for i in 120:
+		k.ilerle(1.0 / 60.0)
+	dogrula(is_zero_approx(DikeyKaydirma.tasma(k.konum, k.en_cok)), "üstte taşma sıfıra dönmeli: %f" % k.konum)
+	k.konum = k.en_cok + 80.0
+	dogrula(DikeyKaydirma.tasma(k.konum, k.en_cok) > 1.0, "başta altta taşma olmalı")
+	for i in 120:
+		k.ilerle(1.0 / 60.0)
+	dogrula(is_zero_approx(DikeyKaydirma.tasma(k.konum, k.en_cok)), "altta taşma sıfıra dönmeli: %f" % k.konum)
+
+
+# Kayan (fiske süren ya da lastik geri dönen) liste "hareketli" sayılır; durunca değil.
+func test_hareketli_fiske_ve_lastik() -> void:
+	var k := _yeni()
+	dogrula(not k.hareketli(), "duran liste hareketli olmamalı")
+	k.konum = -20.0
+	dogrula(k.hareketli(), "lastik geri dönerken hareketli olmalı")
+	k.konum = 0.0
+	k.basla(600.0)
+	k.hareket(600.0 - 0.1 * S, S)
+	k.birak(-2.0 * S, S)
+	dogrula(k.hareketli(), "fiske sürerken hareketli olmalı")
+	for i in 600:
+		k.ilerle(1.0 / 60.0)
+	dogrula(not k.hareketli(), "fiske bitince hareketli olmamalı, konum %f" % k.konum)

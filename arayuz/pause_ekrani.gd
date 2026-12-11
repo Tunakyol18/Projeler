@@ -46,9 +46,11 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	var m := Yerlesim.menu(ekran)
 	_yatay = m["yatay"]
 	_temel_sutun = m["sutun"] if _yatay else Yerlesim.pencere(ekran, Yerlesim.KUCUK_PENCERE_EN, Yerlesim.KUCUK_PENCERE_BOY)
+	# Ölçüler önce uygulanır: eski yazı/boşluklarla verilen boyut, pencerenin asgari enine
+	# takılıp daralan ekranda olduğundan geniş kalabiliyordu (Görev 6).
+	_stil_uygula()
 	sutun.position = _temel_sutun.position
 	sutun.size = _temel_sutun.size
-	_stil_uygula()
 
 
 func _stil_uygula() -> void:

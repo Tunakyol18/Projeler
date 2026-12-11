@@ -14,7 +14,8 @@ Tasarım, kararlar ve ilerleme: **[docs/PLAN.md](docs/PLAN.md)** — işe başla
   hesaplanır (bkz. PLAN.md §5.4).
 - **Renkler sadece tema tanımından** gelir; scriptlerde renk sabiti yazma.
   - İstisna: skin çizimlerinin (cekirdek_cizim, kalkan_cizim, ok_cizim) kendi kimlik renkleri.
-- Tek tema: Neon (2026-12-10); yeni tema ekleme.
+- Temalar `Tema.TEMALAR`'da (2026-12-11); yeni tema = tüm anahtarları dolduran sözlük + `Tema.SIRA`'ya ekleme,
+  `test_tema` denetler. Skin çizimleri temadan bağımsız kalır.
 - Ekranda görünen her metin `tr()` ile çeviri tablosundan gelir (Türkçe + İngilizce).
 - Görseller kodla çizilir (`_draw()`); yeni PNG ekleme.
 - Çarpışma fizikle değil mesafe + yön ile (PLAN.md §7).

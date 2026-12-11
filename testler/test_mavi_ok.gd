@@ -334,7 +334,6 @@ func _ana_menu_kur() -> Control:
 	m.bolumler_butonu = m.get_node("Sutun/Icerik/BolumlerButonu")
 	m.ayarlar_butonu = m.get_node("Sutun/Icerik/AyarlarButonu")
 	m.ipucu = m.get_node("Sutun/Icerik/Ipucu")
-	m.kisayol_butonu = m.get_node("KisayolButonu")
 	m.dikey = m.get_node("Dikey")
 	m.kose = m.get_node("Dikey/Kose")
 	m._ready()
@@ -359,7 +358,7 @@ func test_ana_menu_dikey_yerlesim_ve_rozet() -> void:
 	var kose_merkez_x: float = m.kose.position.x + m.kose.size.x * 0.5
 	dogrula(absf(kose_merkez_x - ekran.x * 0.5) <= 2.5,
 		"dikeyde Bölümler/Ayarlar orta aşağıda yatay ortalanmalı: %.1f vs %.1f" % [kose_merkez_x, ekran.x * 0.5])
-	var arena_alt: float = ekran.y * 0.5 + ekran.x * Yerlesim.MENU_OLCEGI * 0.5
+	var arena_alt: float = ekran.y * 0.5 - ekran.x * Yerlesim.MENU_YUKARI + ekran.x * Yerlesim.MENU_OLCEGI * 0.5
 	dogrula(m.kose.position.y >= arena_alt - 2.0 and m.kose.position.y + m.kose.size.y <= ekran.y + 1.0,
 		"dikeyde butonlar arenanın altında ve ekran içinde olmalı: y=%.1f..%.1f (arena_alt=%.1f)" % [m.kose.position.y, m.kose.position.y + m.kose.size.y, arena_alt])
 	# Rozet kapalıyken gizli olmalı.
@@ -444,16 +443,21 @@ func test_ana_menu_rekor_dikey_ortali() -> void:
 	# Dikey telefon (720x1600): butonlar, rekor ve mavi ok rozeti rahat dokunulacak/okunacak büyüklükte ve arenayla çakışmasın.
 	var tel := Vector2(720.0, 1600.0)
 	m.yerlesimi_uygula(tel)
-	var arena_ust: float = tel.y * 0.5 - tel.x * Yerlesim.MENU_OLCEGI * 0.5
-	var arena_alt: float = tel.y * 0.5 + tel.x * Yerlesim.MENU_OLCEGI * 0.5
-	dogrula(m.bolumler_butonu.custom_minimum_size.x >= tel.x * 0.58 and m.bolumler_butonu.custom_minimum_size.y >= tel.x * 0.11,
+	var arena_ust: float = tel.y * 0.5 - tel.x * Yerlesim.MENU_YUKARI - tel.x * Yerlesim.MENU_OLCEGI * 0.5
+	var arena_alt: float = tel.y * 0.5 - tel.x * Yerlesim.MENU_YUKARI + tel.x * Yerlesim.MENU_OLCEGI * 0.5
+	dogrula(m.oyna_butonu.custom_minimum_size.x >= tel.x * 0.58 and m.oyna_butonu.custom_minimum_size.y >= tel.x * 0.11,
+		"telefonda Oyna butonu yeterince büyük olmalı: %s" % m.oyna_butonu.custom_minimum_size)
+	dogrula(m.bolumler_butonu.custom_minimum_size.x >= tel.x * 0.28 and m.bolumler_butonu.custom_minimum_size.y >= tel.x * 0.09,
 		"telefonda Bölümler butonu yeterince büyük olmalı: %s" % m.bolumler_butonu.custom_minimum_size)
 	dogrula(m.rekor.label_settings.font_size >= 110,
 		"telefonda Rekor fontu büyük olmalı: %d" % m.rekor.label_settings.font_size)
 	dogrula(m.mavi_rozet.size.y >= 68.0,
 		"telefonda mavi ok rozeti yeterince büyük olmalı: %s" % m.mavi_rozet.size)
-	dogrula(m.mavi_rozet.position.y + m.mavi_rozet.size.y <= arena_ust + 1.0,
-		"üst blok (rekor + rozet) arenaya taşmamalı: %.1f vs %.1f" % [m.mavi_rozet.position.y + m.mavi_rozet.size.y, arena_ust])
+	# Not: ağaç dışında Control.size önbellekteki eski (büyük ekrandan kalan) min boyuta kenetlenir;
+	# bu yüzden asıl rozet boyunu custom_minimum_size verir.
+	var rozet_alt: float = m.mavi_rozet.position.y + m.mavi_rozet.custom_minimum_size.y
+	dogrula(rozet_alt <= arena_ust + 1.0,
+		"üst blok (rekor + rozet) arenaya taşmamalı: %.1f vs %.1f" % [rozet_alt, arena_ust])
 	dogrula(m.kose.position.y >= arena_alt - 1.0 and m.kose.position.y + m.kose.size.y <= tel.y + 1.0,
 		"alt butonlar arenanın altında ve ekran içinde olmalı: %.1f..%.1f" % [m.kose.position.y, m.kose.position.y + m.kose.size.y])
 	m.free()

@@ -15,7 +15,6 @@ const KAYBETME_SONRASI := 0.15  # Kaybetme canlandırması bittikten sonra biti�
 const GERI_SAYIM_ADIMI := 0.6
 const GUVENLI_ALAN_KONTROL_ARALIGI := 0.5
 const GERI_TUSU_TEKRAR_MS := 250
-const KISAYOL_SANIYESI := 130.0  # Test sürümündeki menü kısayolu oyunu bu saniyeden başlatır.
 const GERCEK_SOLUK := 0.2          # Hayalet gösterimde gerçek ok/uyarı saydamlığı.
 const GERCEK_BELIRME := 0.3        # "Sıra sende!"de gerçek okların tekrar belirme süresi (sn).
 const KADEME_ATLA_SURESI: float = 8.0  # Oyun başında kademe atlama butonunun açık kalma penceresi (sn).
@@ -70,6 +69,11 @@ var kaybetme: Kaybetme  # Kaybetme canlandırması (en üstte çizilir).
 
 func _ready() -> void:
 	get_tree().set_quit_on_go_back(false)
+	var arka_katman := CanvasLayer.new()  # Dünyanın ve arayüzün arkasında ızgara + ışıma.
+	arka_katman.name = "ArkaPlanKatmani"
+	arka_katman.layer = -10
+	arka_katman.add_child(IzgaraArkaPlan.new())
+	add_child(arka_katman)
 	_yon_kilidini_uygula()
 	efektler = preload("res://scriptler/efektler.gd").new()
 	add_child(efektler)
@@ -127,12 +131,11 @@ func _ready() -> void:
 	bitis_ekrani.devam_et_istendi.connect(_ucretsiz_devam_et)
 	bitis_ekrani.mavi_devam_istendi.connect(_mavi_okla_devam_et)
 	ana_menu.oyna_istendi.connect(gecisi_baslat)
-	ana_menu.kisayol_istendi.connect(func(): oyunu_baslat(KISAYOL_SANIYESI))
 	ana_menu.bolumler_istendi.connect(bolumler_ekranini_ac)
 	bolumler_ekrani.bolum_secildi.connect(bolumu_baslat)
 	bolumler_ekrani.ana_menu_istendi.connect(ana_menuye_don)
 	ana_menu.ayarlar_istendi.connect(ayarlari_ac)
-	ana_menu.skinler_istendi.connect(skinleri_ac)
+	ana_menu.magaza_istendi.connect(skinleri_ac)
 	skinler_ekrani.geri_istendi.connect(skinleri_kapat)
 	skinler_ekrani.skin_degisti.connect(_skin_degisti)
 	pause_ekrani.ayarlar_istendi.connect(ayarlari_ac)
