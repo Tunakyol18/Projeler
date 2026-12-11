@@ -328,10 +328,18 @@ func test_enerji_hizi() -> void:
 		"yüksek enerjili bölümün varışı kısa olmalı (%.2f / %.2f)" % [float(nakarat[0]["varis"]), float(giris[0]["varis"])])
 
 
+func _ok_sayisi(harita: Array[Dictionary]) -> int:
+	var sayi := 0
+	for olay in harita:
+		if str(olay.get("tur", "")) == "ok":
+			sayi += 1
+	return sayi
+
+
 func test_zorluk_yogunluk() -> void:
-	var kolay := _harita(RitimKoreografi.KOLAY).size()
-	var orta := _harita(RitimKoreografi.ORTA).size()
-	var zor := _harita(RitimKoreografi.ZOR).size()
+	var kolay := _ok_sayisi(_harita(RitimKoreografi.KOLAY))
+	var orta := _ok_sayisi(_harita(RitimKoreografi.ORTA))
+	var zor := _ok_sayisi(_harita(RitimKoreografi.ZOR))
 	dogrula(kolay < orta, "KOLAY (%d) < ORTA (%d) olmalı" % [kolay, orta])
 	dogrula(orta < zor, "ORTA (%d) < ZOR (%d) olmalı" % [orta, zor])
 

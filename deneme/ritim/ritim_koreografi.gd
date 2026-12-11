@@ -30,6 +30,7 @@ const KUSATMA_VARIS := 1.5                              # Kuşatma oklarının u
 const GUCLU_AN_GUC := 0.85                              # Ölçü başında bu güçte ters yön.
 const KENAR_PAYI := 0.3                                 # Bölüm başında/sonunda ok konmaz (sn):
                                                         # tekrarlar birebir kalsın, sınırda ters yön çakışmasın.
+const BUYUK_BOSLUK := 2.5                               # Yağmurda bundan büyük boşluk ızgaradan doldurulur (sn).
 
 
 static func olustur(analiz: RitimAnalizi, zorluk: int) -> Array[Dictionary]:
@@ -73,6 +74,7 @@ static func olustur(analiz: RitimAnalizi, zorluk: int) -> Array[Dictionary]:
 				"bolum_bit": bit,
 				"saldiri": saldiri,
 				"izgara": analiz.alt_izgara(4),
+				"olcu_baslari": analiz.olcu_baslari,
 			}
 			desen = RitimDesenleri.desen(saldiri, slotlar, baglam)
 			if not ozel:
@@ -82,6 +84,7 @@ static func olustur(analiz: RitimAnalizi, zorluk: int) -> Array[Dictionary]:
 
 	_guclu_anlar(sonuc, analiz)
 	_adillik_duzelt(sonuc)
+	_tekrarlari_esitle(sonuc, analiz)
 	sonuc.sort_custom(_olay_sirala)
 	return sonuc
 
@@ -154,13 +157,30 @@ static func _saldiri_ata(analiz: RitimAnalizi, zorluk: int) -> Array[String]:
 
 # --- Cümleler ve ok yuvaları ---
 
-static func _cumleler(bas: float, bit: float, olcu: float) -> Array[Dictionary]:
+static func _cumleler(analiz: RitimAnalizi, bas: float, bit: float, olcu: float) -> Array[Dictionary]:
 	var adim := maxf(2.0 * olcu, 0.1)
+	# Cümle sınırları gerçek ölçü başlarına yaslanır; ölçü başı yoksa 8 vuruşluk adım.
+	var olcu_noktalari: Array[float] = []
+	for d in analiz.olcu_baslari:
+		var x := float(d)
+		if x >= bas - 0.02 and x < bit - 0.001:
+			olcu_noktalari.append(x)
 	var sinirlar: Array[float] = [bas]
 	var t := bas + adim
 	while t < bit - 0.25 * adim:
-		sinirlar.append(t)
-		t += adim
+		var sinir := t
+		if olcu_noktalari.size() >= 2:
+			var en := t
+			var en_mesafe := 1e9
+			for d in olcu_noktalari:
+				var f := absf(d - t)
+				if f < en_mesafe:
+					en_mesafe = f
+					en = d
+			if en_mesafe <= 0.5 * olcu and en > sinirlar[sinirlar.size() - 1] + 0.1:
+				sinir = en
+		sinirlar.append(sinir)
+		t = sinir + adim
 	if sinirlar.size() > 1 and bit - sinirlar[sinirlar.size() - 1] < 0.5 * adim:
 		sinirlar.remove_at(sinirlar.size() - 1)
 	sinirlar.append(bit)
@@ -175,7 +195,7 @@ static func _yuvalari_sec(
 ) -> Array[Dictionary]:
 	var sonuc: Array[Dictionary] = []
 	var enerji := clampf(analiz.enerji_ort(bas, bit), 0.02, 1.0)
-	var cumleler := _cumleler(bas, bit, olcu)
+	var cumleler := _cumleler(analiz, bas, bit, olcu)
 	var tam_izgara := analiz.alt_izgara(4)
 	for ci in cumleler.size():
 		var cumle: Dictionary = cumleler[ci]
@@ -210,7 +230,36 @@ static func _yuvalari_sec(
 			})
 			secilen += 1
 	sonuc.sort_custom(_slot_sirala)
+	if saldiri == "YAGMUR":
+		_buyuk_bosluklari_doldur(sonuc, bas, bit, tam_izgara)
 	return sonuc
+
+
+# Yağmurda uzun ölü boşluk bırakma: iki seçili yuva arası BUYUK_BOSLUK'tan büyükse
+# araya ızgara noktası ekler (intro gibi seyrek bölümlerde 5+ sn sessizlik olmasın).
+static func _buyuk_bosluklari_doldur(
+	slotlar: Array[Dictionary], bas: float, bit: float, izgara: PackedFloat64Array
+) -> void:
+	if slotlar.is_empty() or izgara.is_empty():
+		return
+	for _tur in 8:
+		var eklendi := false
+		for i in range(1, slotlar.size()):
+			var a: Dictionary = slotlar[i - 1]
+			var b: Dictionary = slotlar[i]
+			if float(b["t"]) - float(a["t"]) <= BUYUK_BOSLUK:
+				continue
+			var orta := _en_yakin(izgara, (float(a["t"]) + float(b["t"])) * 0.5)
+			if orta < bas + KENAR_PAYI - 0.001 or orta > bit - KENAR_PAYI + 0.001:
+				continue
+			if not _mesafe_uygun(slotlar, orta):
+				continue
+			slotlar.append({"t": orta, "guc": 0.2, "olcu": false, "cumle": int(a["cumle"])})
+			eklendi = true
+			break
+		if not eklendi:
+			break
+		slotlar.sort_custom(_slot_sirala)
 
 
 static func _adaylar(
@@ -357,6 +406,9 @@ static func _ekle_bolum(
 		o["bolum"] = no
 		o["saldiri"] = saldiri
 		o["pingpong_ses"] = str(o.get("pingpong_ses", ""))
+		if bool(o.get("isirik", false)) and int(o.get("cift", -1)) >= 0:
+			# Çift numarası tüm haritada tekil olsun (Ok._esini_isaretle eşleşmesi).
+			o["cift"] = no * 1000 + int(o["cift"])
 		sonuc.append(o)
 	for ham in desen["duyurular"]:
 		var d: Dictionary = ham
@@ -428,6 +480,60 @@ static func _adillik_duzelt(sonuc: Array[Dictionary]) -> void:
 		temiz.append(olay)
 	sonuc.clear()
 	sonuc.append_array(temiz)
+
+
+static func _tekrarlari_esitle(sonuc: Array[Dictionary], analiz: RitimAnalizi) -> void:
+	# Aynı kümenin ilk bölümünün (düzeltmelerden sonraki) yön/alan listesini sonraki
+	# bölümlere göreli zamana göre kopyala: tekrar garantisi düzeltme sırasına bağlı kalmasın.
+	var kumeler := {}
+	for i in analiz.bolumler.size():
+		var etiket := str(analiz.bolumler[i]["etiket"])
+		if etiket == "intro" or etiket == "outro":
+			continue
+		var kume := int(analiz.bolumler[i]["kume"])
+		if not kumeler.has(kume):
+			kumeler[kume] = []
+		kumeler[kume].append(i)
+	for kume in kumeler:
+		var bolumler: Array = kumeler[kume]
+		if bolumler.size() < 2:
+			continue
+		var kaynak_no := int(bolumler[0])
+		var kaynak := _bolum_oklari(sonuc, kaynak_no)
+		if kaynak.is_empty():
+			continue
+		var isirik_var := false
+		for ok in kaynak:
+			if bool(ok.get("isirik", false)):
+				isirik_var = true
+				break
+		if isirik_var:
+			continue  # Kıskaç çiftlerinin sırası kopyada zaten birebir; çift eşleşmesini bozma.
+		var kaynak_bas := float(analiz.bolumler[kaynak_no]["bas"])
+		for j in range(1, bolumler.size()):
+			var hedef_no := int(bolumler[j])
+			var hedef_bas := float(analiz.bolumler[hedef_no]["bas"])
+			for ok in _bolum_oklari(sonuc, hedef_no):
+				var goreli := float(ok["zaman"]) - hedef_bas
+				var en: Dictionary = {}
+				var en_fark := 0.12
+				for kaynak_ok in kaynak:
+					var fark := absf((float(kaynak_ok["zaman"]) - kaynak_bas) - goreli)
+					if fark <= en_fark:
+						en_fark = fark
+						en = kaynak_ok
+				if en.is_empty():
+					continue
+				for alan in ["yon", "yol", "sapma", "isirik", "yalanci", "aldatmaca", "pingpong_ses"]:
+					ok[alan] = en[alan]
+
+
+static func _bolum_oklari(sonuc: Array[Dictionary], bolum: int) -> Array[Dictionary]:
+	var sonuc_oklar: Array[Dictionary] = []
+	for olay in sonuc:
+		if str(olay.get("tur", "")) == "ok" and int(olay.get("bolum", -1)) == bolum:
+			sonuc_oklar.append(olay)
+	return sonuc_oklar
 
 
 static func _olay_sirala(a: Dictionary, b: Dictionary) -> bool:

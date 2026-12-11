@@ -530,3 +530,24 @@ func test_akis_bolum_sinyali() -> void:
 	dogrula(str(kutu[0][1]) == "KISKAC", "saldırı adı aynı olmalı")
 
 
+# Bölüm/ayna sinyali henüz gelmediyse bile, ondan önce yola çıkması gereken ok gecikmemeli.
+func test_akis_sinyal_oku_geciktirmez() -> void:
+	var ra := _ra()
+	if ra == null:
+		return
+	var saat := SahteSaat.new()
+	var olaylar: Array[Dictionary] = [
+		{"tur": "bolum", "zaman": 5.0, "bolum": 0, "saldiri": "YAGMUR"},
+		_ok_olayi(5.0, Yon.SAG, 1.0),
+	]
+	var akis = ra.new(olaylar, saat.oku, func() -> float: return 1.0)
+	saat.an = 3.7  # okun uyarı anı: 5,0 - 1,0 - 0,3
+	var gelen: Array = akis.ilerle(1.0 / 60.0, saat.an)
+	dogrula(gelen.size() == 1, "sinyal beklemeden ok uyarısı gelmeli (%d)" % gelen.size())
+	if gelen.is_empty():
+		return
+	dogrula(str(gelen[0]["tur"]) == "uyari", "olay uyarı olmalı")
+	var varis_ani: float = saat.an + 0.3 + 1.0 * float(gelen[0]["sure"])
+	dogrula(absf(varis_ani - 5.0) <= 0.001, "ok vuruş anında varmalı (%.4f)" % varis_ani)
+
+

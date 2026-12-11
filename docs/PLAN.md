@@ -1923,4 +1923,5 @@ otomatik üretilir (~30–60 sn).
 
 Kısa sonuç: iki şarkıda da aynı analiz + aynı zorluk birebir aynı harita; tüm ok varışları ¼ ızgarada;
 adillik boşlukları korunuyor; aynı kümedeki nakaratlar aynı yön dizisini alıyor. Orta zorlukta
-Gangnam Style 136 ok (30 ısırık), Despacito 87 ok (6 ısırık).
+Gangnam Style 384 ok (30 ısırık), Despacito 270 ok (6 ısırık); yoğunluk 1a'daki "yavaş, ruhsuz"
+geri bildirimine göre artırıldı (nakaratta ~1 ok/vuruş).

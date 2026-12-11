@@ -115,8 +115,8 @@ func _hata(mesaj: String) -> void:
 
 # Şarkı adından analiz dosyasını bulur (--analiz verilmişse o).
 func _bul_analiz(yol: String) -> String:
-	if _analiz_yolu != "":
-		return _analiz_yolu if FileAccess.file_exists(_analiz_yolu) else ""
+	if _analiz_yolu != "" and FileAccess.file_exists(_analiz_yolu):
+		return _analiz_yolu
 	var aday := "%s/%s%s" % [ANALIZ_KLASORU, yol.get_file().get_basename(), ANALIZ_EKI]
 	return aday if FileAccess.file_exists(aday) else ""
 
@@ -209,7 +209,7 @@ func _sarki_kur() -> void:
 	oyun.deneme_olumsuz = true
 	oyun.deneme_iskalandi.connect(func(): _isiklanan += 1)
 	oyun.bolumu_baslat("YAGMUR", 0)
-	akis = RitimAkisi.new(harita, _simdiki_saat, func() -> float: return oyun.uretici.varis_suresi)
+	akis = RitimAkisi.new(harita, _simdiki_saat, func() -> float: return oyun.uretici.varis_suresi * Arena.KALP_YOL_ORANI)
 	akis.ayna_hakki_geldi.connect(_ayna_hakki)
 	akis.bolum_basladi.connect(_bolum_basladi)
 	oyun.uretici.baslat(akis)

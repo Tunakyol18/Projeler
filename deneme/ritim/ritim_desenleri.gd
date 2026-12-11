@@ -150,33 +150,56 @@ static func _aldatmaca(slotlar: Array[Dictionary], baglam: Dictionary) -> Dictio
 	var vurus := float(baglam["vurus_suresi"])
 	var yon_bas := int(baglam["yon_bas"])
 	var izgara: PackedFloat64Array = baglam.get("izgara", PackedFloat64Array())
+	# Ölçüler gerçek ölçü başlarından; yoksa sabit adımdan.
+	var baslangiclar: Array[float] = [bas]
+	for d in baglam.get("olcu_baslari", []):
+		var x := float(d)
+		if x > bas + 0.1 and x < bit - 0.1:
+			baslangiclar.append(x)
+	baslangiclar.sort()
 	var olcu_no := 0
-	var m := bas
-	while m < bit - 0.01 and olcu > 0.01:
-		var son := minf(m + olcu, bit) - vurus
-		if not izgara.is_empty():
-			# Ölçü sonu vuruşu ızgaraya otursun (bölüm sınırı tam vuruş olmayabilir).
-			son = RitimKoreografi._en_yakin(izgara, son)
-		if son > m + 0.1:
-			var k := 0
-			for s in slotlar:
-				var t := float(s["t"])
-				if t < m - 0.001 or t >= son - 0.05:
-					continue
-				if absf(t - son) < RitimKoreografi.ASGARI_BOSLUK:
-					continue
-				var ok := _ok(t, yon_bas + olcu_no + 1 + k)
-				ok["aldatmaca"] = true
-				oklar.append(ok)
-				k += 1
-			var yavas := _ok(son, yon_bas + olcu_no)
-			yavas["yalanci"] = true
-			yavas["aldatmaca"] = true
-			yavas["varis_carpani"] = RitimKoreografi.ALDATMACA_VARIS
-			oklar.append(yavas)
-		m += olcu
-		olcu_no += 1
+	if baslangiclar.size() <= 1:
+		var m := bas
+		while m < bit - 0.01 and olcu > 0.01:
+			_aldatmaca_olcusu(oklar, slotlar, m, minf(m + olcu, bit), vurus, yon_bas, olcu_no, izgara)
+			m += olcu
+			olcu_no += 1
+	else:
+		for i in baslangiclar.size():
+			var m := baslangiclar[i]
+			var sonraki := bit if i + 1 >= baslangiclar.size() else baslangiclar[i + 1]
+			_aldatmaca_olcusu(oklar, slotlar, m, sonraki, vurus, yon_bas, olcu_no, izgara)
+			olcu_no += 1
 	return {"oklar": oklar, "duyurular": [], "ayna": []}
+
+
+# Bir ölçünün son vuruşuna yavaş yalancı oku, öncesine hızlı okları koyar.
+static func _aldatmaca_olcusu(
+	oklar: Array[Dictionary], slotlar: Array[Dictionary], m: float, sonraki: float, vurus: float,
+	yon_bas: int, olcu_no: int, izgara: PackedFloat64Array
+) -> void:
+	var son := sonraki - vurus
+	if not izgara.is_empty():
+		# Ölçü sonu vuruşu ızgaraya otursun (bölüm sınırı tam vuruş olmayabilir).
+		son = RitimKoreografi._en_yakin(izgara, son)
+	if son <= m + 0.1:
+		return
+	var k := 0
+	for s in slotlar:
+		var t := float(s["t"])
+		if t < m - 0.001 or t >= son - 0.05:
+			continue
+		if absf(t - son) < RitimKoreografi.ASGARI_BOSLUK:
+			continue
+		var ok := _ok(t, yon_bas + olcu_no + 1 + k)
+		ok["aldatmaca"] = true
+		oklar.append(ok)
+		k += 1
+	var yavas := _ok(son, yon_bas + olcu_no)
+	yavas["yalanci"] = true
+	yavas["aldatmaca"] = true
+	yavas["varis_carpani"] = RitimKoreografi.ALDATMACA_VARIS
+	oklar.append(yavas)
 
 
 # Kıskaç: ölçü başı + güçlü yuvada zıt yönden ısırık çifti; ilk ısırık 1 ölçü sonra;
@@ -209,12 +232,19 @@ static func _kiskac(slotlar: Array[Dictionary], baglam: Dictionary) -> Dictionar
 		# Ölçü başları 0,7'ye ulaşmıyorsa (vurgu ölçeği düşük şarkı) en güçlü iki ölçü
 		# başını yeterli say: Kıskaç adı boş kalmasın. (uygulayıcı)
 		esik = maxf(0.5, ikinci)
+	# İlk ısırık bölüm başından en az bir ölçü sonra: gerçek ölçü başını kullan.
+	var ilk_bite := bas + olcu
+	for d in baglam.get("olcu_baslari", []):
+		var x := float(d)
+		if x >= bas + 0.75 * olcu:
+			ilk_bite = x
+			break
 	for s in slotlar:
 		var t := float(s["t"])
 		var guclu := bool(s["olcu"]) and float(s["guc"]) >= esik - 0.0001
 		var yon := posmod(yon_bas + k, YON_SAYISI)
 		k += 1
-		if guclu and t >= bas + olcu - 0.001:
+		if guclu and t >= ilk_bite - 0.001:
 			var asildi := t - son_ayna >= CifteKalkan.SURE - 0.001 \
 				or isirik_sayisi >= CifteKalkan.AZAMI_BLOK
 			if asildi:
