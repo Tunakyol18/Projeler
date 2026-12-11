@@ -49,7 +49,7 @@ document.getElementById('ritimDosya').onchange=function(e){
 document.getElementById('ritimEksi').onclick=function(){ window.ritimGecikme(-1); };
 document.getElementById('ritimArti').onclick=function(){ window.ritimGecikme(1); };
 })();"""
-const WEB_GIZLE := "['ritimSec','ritimZorluk'].forEach(function(i){var e=document.getElementById(i);if(e)e.style.display='none';});"
+const WEB_GIZLE := "['ritimSec','ritimZorluk','ritimSurum'].forEach(function(i){var e=document.getElementById(i);if(e)e.style.display='none';});"
 
 var oyun: Node
 var akis: RitimAkisi
