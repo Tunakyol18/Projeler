@@ -26,6 +26,9 @@ const WEB_ANALIZLER: Array[String] = [
 const WEB_SURE_PAYI := 3.0      # Seçilen şarkının süresi analizdekinden bu kadar sapabilir (sn).
 const WEB_GECIKME_ADIMI := 0.01 # Ekrandaki −/+ tuşlarının adımı (sn).
 const AYAR_DOSYASI := "user://ritim_ayar.cfg"  # Gecikme cihazda saklanır (kullanıcı +70 ms buldu).
+# Kıvrık tutma (B: açılı sürükleme): parmak joystick gibi döner, kalkan serbest açıyı izler.
+const JOYSTICK_ESIK_ORANI := 0.03  # Basma noktasından bu kadar (kısa kenar) uzaklaşınca joystick.
+const KALKAN_DONUS_ATLA := 10.0    # `_donus_gecen`e yazılır: kalkan dönüş animasyonu araya girmesin.
 # Sayfanın üstüne gerçek HTML öğeleri: iOS dosya seçiciyi yalnız doğrudan dokunuşla açar.
 const WEB_HTML := """(function(){
 var eski=document.getElementById('ritimBar'); if(eski) eski.remove();
@@ -80,6 +83,13 @@ var _bolum_sayisi := 0
 var _saldiri_adi := ""
 var _dokunma := 0            # Ekrandaki parmak sayısı (uzun nota tutma bilgisi).
 var _fare_basili := false    # Fare sol tuşu basılı mı (uzun nota tutma bilgisi).
+var _parmaklar := {}         # { indeks: konum } — kıvrık tutma bitince kaydırma sıfırlanır.
+var _joystick_referans := Vector2.ZERO
+var _joystick_konum := Vector2.ZERO
+var _joystick_var := false   # Dokunma/fare basılı mı (joystick açısı için).
+var _kivrik_toplam := 0      # Haritadaki kıvrık notalar.
+var _kivrik_tuttu := 0
+var _kivrik_koptu := 0
 
 
 func _ready() -> void:
@@ -205,6 +215,15 @@ static func _baytlardan_ses(ad: String, veri: PackedByteArray) -> AudioStream:
 	return null
 
 
+# Joystick açısı: basma noktasından `konum`a vektörün açısı (radyan). Eşiğin altındaysa NAN.
+# Godot ekran açısı sağ 0, aşağı +PI/2: `Yon.aci` ile aynı düzlem (YUKARI -PI/2, SAG 0…).
+static func joystick_acisi(referans: Vector2, konum: Vector2, esik: float) -> float:
+	var fark := konum - referans
+	if fark.length() < esik:
+		return NAN
+	return fark.angle()
+
+
 func _zorluk_coz(ad: String) -> int:
 	match ad.to_lower():
 		"kolay":
@@ -273,14 +292,33 @@ func _baslat_analiz(yol: String, analiz_dosyasi: String) -> void:
 	_bolum_sayisi = analiz.bolumler.size()
 	var ok_sayisi := 0
 	var uzun_sayisi := 0
+	var kivrik_sayisi := 0
+	var kivrik_90 := 0
+	var kivrik_180 := 0
+	var ornekler: Array[String] = []
 	for olay in harita:
-		if str(olay["tur"]) == "ok":
-			ok_sayisi += 1
-			if float(olay.get("bitis", 0.0)) > 0.0:
-				uzun_sayisi += 1
-	print("[ritim] %s | ses %.1f sn | %.0f ms | bölüm %d | vurgu %d | uzun %d/%d | harita %d ok (zorluk %d)" % [
+		if str(olay["tur"]) != "ok":
+			continue
+		ok_sayisi += 1
+		if float(olay.get("bitis", 0.0)) > 0.0:
+			uzun_sayisi += 1
+		var kivrim := float(olay.get("kivrim", 0.0))
+		if absf(kivrim) > 0.0001:
+			kivrik_sayisi += 1
+			if absf(absf(kivrim) - PI) <= 0.001:
+				kivrik_180 += 1
+			else:
+				kivrik_90 += 1
+			if ornekler.size() < 5:
+				ornekler.append("%.2f(%d→%d,%d°)" % [
+					float(olay["zaman"]), int(olay["yon"]), int(olay.get("bitis_yon", olay["yon"])),
+					int(round(rad_to_deg(kivrim)))])
+	print("[ritim] %s | ses %.1f sn | %.0f ms | bölüm %d | vurgu %d | uzun %d/%d | harita %d ok (zorluk %d) | kıvrık %d (90: %d, 180: %d)" % [
 		_dosya_adi, ses.get_length(), t1 - t0, analiz.bolumler.size(), analiz.vurgular.size(),
-		uzun_sayisi, analiz.uzunlar.size(), ok_sayisi, _zorluk])
+		uzun_sayisi, analiz.uzunlar.size(), ok_sayisi, _zorluk,
+		kivrik_sayisi, kivrik_90, kivrik_180])
+	if not ornekler.is_empty():
+		print("[ritim] kıvrık örnek: " + " ".join(ornekler))
 	_ses = ses
 	_sarki_kur()
 
@@ -339,7 +377,9 @@ func _sarki_kur() -> void:
 	oyun.uretici.baslat(akis)
 	_yay = RitimYay.new()
 	add_child(_yay)
-	_yay.kur(oyun, harita, _simdiki_saat, bpm, _basili_getir)
+	_yay.kur(oyun, harita, _simdiki_saat, bpm, _basili_getir, _joystick_aci_getir)
+	_yay.kivrik_tutma_basladi.connect(_kivrik_basladi)
+	_yay.kivrik_tutma_bitti.connect(_kivrik_bitti)
 	_geribildirim = preload("res://deneme/ritim/ritim_geribildirim.gd").new()
 	add_child(_geribildirim)
 	_geribildirim.kur(oyun, _yay, _simdiki_saat, _vuruslar)
@@ -357,6 +397,12 @@ func _sarki_kur() -> void:
 	_tik_sira = 0
 	_bolum_no = 0
 	_saldiri_adi = ""
+	_kivrik_toplam = 0
+	_kivrik_tuttu = 0
+	_kivrik_koptu = 0
+	for olay in harita:
+		if str(olay.get("tur", "")) == "ok" and absf(float(olay.get("kivrim", 0.0))) > 0.0001:
+			_kivrik_toplam += 1
 	_yaz()
 
 
@@ -393,6 +439,7 @@ func _process(delta: float) -> void:
 		return
 	if _calar.stream_paused:
 		_calar.stream_paused = false
+	_kivrik_kalkani_ilerlet()
 	if not _caliyor:
 		_saat += delta  # Öndeki boşluk: şarkı başlamadan oklar yola çıkar.
 		if _saat >= 0.0:
@@ -442,8 +489,12 @@ func _yaz() -> void:
 			100.0 * float(vurulan) / float(maxi(zamanlama_sayisi, 1))]
 	var ok_bilgisi := "" if OKSUZ else " · ok %d · ıska %d · isabet %%%.0f" % [
 		_gonderilen, _isiklanan, 100.0 * float(isabet) / float(toplam)]
-	_etiket.text = "ritim · %s\n%s%s · BPM %.1f · gecikme %+.0f ms · tık %s%s" % [
-		_dosya_adi, bolum, ok_bilgisi, bpm, _gecikme * 1000.0, "açık" if _tikler else "kapalı", zamanlama]
+	var kivrik := ""
+	if _kivrik_toplam > 0:
+		kivrik = " · kıvrık %d/%d (koptu %d)" % [_kivrik_tuttu, _kivrik_toplam, _kivrik_koptu]
+	_etiket.text = "ritim · %s\n%s%s · BPM %.1f · gecikme %+.0f ms · tık %s%s%s" % [
+		_dosya_adi, bolum, ok_bilgisi, bpm, _gecikme * 1000.0, "açık" if _tikler else "kapalı",
+		kivrik, zamanlama]
 
 
 func _sarki_bitti() -> void:
@@ -476,16 +527,88 @@ func _basili_getir(yon: int) -> bool:
 	return false
 
 
-# Dokunma/fare basılılığını say (uzun nota tutma). Fare olayları dokunuştan da gelebilir;
-# ikisi ayrı sayılır, biri yeterlidir.
+# Joystick açısı: dokunma/fare varsa basma noktasından vektörün açısı, yoksa NAN (klavye).
+func _joystick_aci_getir() -> float:
+	if not _joystick_var or oyun == null or oyun.arena == null:
+		return NAN
+	return joystick_acisi(_joystick_referans, _joystick_konum, JOYSTICK_ESIK_ORANI * oyun.arena.kisa_kenar)
+
+
+# Kıvrık tutma başladı: oyunun kaydırma girdisini kapat (yoksa yön değişir → anında KOPTU).
+func _kivrik_basladi() -> void:
+	if oyun == null:
+		return
+	oyun.set_process_input(false)
+	oyun.set_process_unhandled_input(false)
+
+
+# Kıvrık tutma bitti: oyunun girdisini aç, kalkanı bitiş yönüne oturt, her parmağın
+# kaydırma referansını şimdiki konuma çek (eski sürükleme yanlış yön üretmesin).
+func _kivrik_bitti(bitis_yon: int, sonuc: String) -> void:
+	if sonuc == RitimYay.TUTTU:
+		_kivrik_tuttu += 1
+	elif sonuc == RitimYay.KOPTU:
+		_kivrik_koptu += 1
+	if oyun == null:
+		return
+	oyun.set_process_input(true)
+	oyun.set_process_unhandled_input(true)
+	oyun.kalkan.cevir(bitis_yon)
+	for indeks in _parmaklar:
+		var konum: Vector2 = _parmaklar[indeks]
+		oyun.kaydirma.basla(int(indeks), konum)
+	_yaz()
+
+
+# Tutma sırasında kalkan görüntüsünü serbest açıya koy: dokunmada joystick açısı,
+# klavyede yolun şimdiki açısı. Dönüş animasyonu araya girmesin diye `_donus_*` alanları
+# da aynı açıya çekilir.
+func _kivrik_kalkani_ilerlet() -> void:
+	if _yay == null or oyun == null or oyun.arena == null:
+		return
+	if _yay.tutulan_yon() < 0 or absf(_yay.tutulan_kivrim()) <= 0.0001:
+		return
+	var aci := _joystick_aci_getir()
+	if is_nan(aci):
+		aci = _yay.tutulan_aci()
+	if is_nan(aci):
+		return
+	var kalkan: Node = oyun.kalkan
+	kalkan.gorunen_aci = aci
+	kalkan._donus_bas = aci
+	kalkan._donus_hedef = aci
+	kalkan._donus_gecen = KALKAN_DONUS_ATLA
+	kalkan.queue_redraw()
+
+
+# Dokunma/fare basılılığını say (uzun nota tutma) ve joystick referansını güncelle.
+# Fare olayları dokunuştan da gelebilir (Android'de fare öykünmesi); ikisi ayrı sayılır.
 func _girdi_say(olay: InputEvent) -> void:
 	if olay is InputEventScreenTouch:
 		if olay.pressed:
 			_dokunma += 1
+			_parmaklar[olay.index] = olay.position
+			_joystick_referans = olay.position
+			_joystick_konum = olay.position
+			_joystick_var = true
 		else:
 			_dokunma = maxi(_dokunma - 1, 0)
+			_parmaklar.erase(olay.index)
+			if _parmaklar.is_empty() and not _fare_basili:
+				_joystick_var = false
+	elif olay is InputEventScreenDrag:
+		_parmaklar[olay.index] = olay.position
+		_joystick_konum = olay.position
 	elif olay is InputEventMouseButton and olay.button_index == MOUSE_BUTTON_LEFT:
 		_fare_basili = olay.pressed
+		if olay.pressed:
+			_joystick_referans = olay.position
+			_joystick_konum = olay.position
+			_joystick_var = true
+		elif _parmaklar.is_empty():
+			_joystick_var = false
+	elif olay is InputEventMouseMotion and _fare_basili:
+		_joystick_konum = olay.position
 
 
 func _input(olay: InputEvent) -> void:

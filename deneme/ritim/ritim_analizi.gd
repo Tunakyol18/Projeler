@@ -6,6 +6,7 @@ extends RefCounted
 # Sürüm 2: bölümlerde `kume`, şarkıda `vurgular`. Sürüm 1'de `kume` etikete göre
 # sıradan türetilir, `vurgular` boştur (eski dosyalar da açılabilsin).
 # Sürüm 3: şarkıda `uzunlar` (harmonik sinyalde süren ses bölgeleri: baş, bitiş, güç).
+# B aşaması: uzunlarda `egim` (-1/0/1; yoksa 0) — kıvrık tutmanın yönü.
 
 static var son_hata := ""
 
@@ -119,10 +120,15 @@ static func sozlukten(veri: Dictionary) -> RitimAnalizi:
 		if typeof(u) != TYPE_DICTIONARY or not (_sayi(u.get("bas")) and _sayi(u.get("bit"))):
 			son_hata = "uzunlarda bas/bit sayı olmalı"
 			return null
+		# `egim` (B: kıvrık tutma) isteğe bağlıdır; eski sürüm 3 dosyalarında yoktur.
+		var egim := 0
+		if _sayi(u.get("egim")):
+			egim = clampi(int(u["egim"]), -1, 1)
 		a.uzunlar.append({
 			"bas": float(u["bas"]),
 			"bit": float(u["bit"]),
 			"guc": clampf(float(u.get("guc", 0.0)), 0.0, 1.0),
+			"egim": egim,
 		})
 	a.uzunlar.sort_custom(func(x: Dictionary, y: Dictionary) -> bool:
 		return float(x["bas"]) < float(y["bas"]))

@@ -43,6 +43,9 @@ const BUYUK_BOSLUK := 2.5                               # Yağmurda bundan büy�
 const UZUN_EN_KISA_VURUS: Array[float] = [3.0, 2.0, 2.0]  # Kolay/orta/zor: en kısa uzun nota (vuruş).
 const UZUN_EN_AZ_GUC := 0.3                              # Bundan zayıf uzun nota haritaya girmez.
 const UZUN_YAKINLIK_VURUS := 0.5                         # Uzunun başına bu kadar (vuruş) yakın hamle uzun olur.
+# Kıvrık tutma (B: açılı sürükleme): bazı uzun notaların kuyruğu çekirdeğin çevresinde döner.
+const KIVRIM_EN_KISA_VURUS := 3.0   # Bundan kısa uzun nota düz tutulur (vuruş).
+const KIVRIM_180_VURUS := 4.0       # ZOR'da bundan uzun olan uzun nota 180° döner (vuruş).
 
 
 static func olustur(analiz: RitimAnalizi, zorluk: int) -> Array[Dictionary]:
@@ -105,6 +108,8 @@ static func olustur(analiz: RitimAnalizi, zorluk: int) -> Array[Dictionary]:
 	# göre sıkışıyorsa yönü düzeltilir (oynanabilirlik > birebir ilk ok).
 	_adillik_duzelt(sonuc)
 	_pingpong_isiklarini_esitle(sonuc)
+	# Kıvrım/bitiş yönü alanları tüm düzeltmelerden sonra yazılır (yön değişmiş olabilir).
+	_bitis_yonlerini_yaz(sonuc)
 	sonuc.sort_custom(_olay_sirala)
 	return sonuc
 
@@ -385,6 +390,45 @@ static func _onceki_zaman(onceki: Dictionary) -> float:
 	return float(onceki["zaman"])
 
 
+# Kıvrık notada kuyruğun `t` anındaki açısı (radyan). Tutma başlamadan önce yön açısı,
+# bittikten sonra `yon + kivrim`; arası yumuşak (smoothstep) geçiş.
+static func yol_acisi(ok: Dictionary, t: float) -> float:
+	var bas := float(ok["zaman"])
+	var bitis := float(ok.get("bitis", 0.0))
+	var aci := Yon.aci(int(ok["yon"]))
+	var kivrim := float(ok.get("kivrim", 0.0))
+	if absf(kivrim) <= 0.0001 or bitis <= bas + 0.001:
+		return aci
+	if t <= bas:
+		return aci
+	if t >= bitis:
+		return aci + kivrim
+	return aci + kivrim * smoothstep(0.0, 1.0, (t - bas) / (bitis - bas))
+
+
+# Okun bitiş yönü: `yon`dan `kivrim / 90°` adım döndürülmüşü (Yon sırası saat yönü).
+static func _ok_bitis_yon(ok: Dictionary) -> int:
+	return _bitis_yon(int(ok["yon"]), float(ok.get("kivrim", 0.0)))
+
+
+static func _bitis_yon(yon: int, kivrim: float) -> int:
+	return posmod(yon + int(round(kivrim / (PI * 0.5))), 4)
+
+
+# Uzunluğa, zorluğa ve perde eğimine göre kıvrım (radyan). `egim 0` ise yön bölümdeki
+# kıvrık notanın sırasına göre dönüşümlü (+, −, +…): deterministik.
+static func _kivrim_hesapla(zorluk: int, uzunluk_vurus: float, egim: int, sira: int) -> float:
+	if zorluk == KOLAY or uzunluk_vurus < KIVRIM_EN_KISA_VURUS - 0.0001:
+		return 0.0
+	var buyukluk := PI * 0.5
+	if zorluk == ZOR and uzunluk_vurus >= KIVRIM_180_VURUS - 0.0001:
+		buyukluk = PI
+	var isaret := egim
+	if isaret == 0:
+		isaret = 1 if sira % 2 == 0 else -1
+	return buyukluk * float(isaret)
+
+
 # --- Tekrar: aynı kümenin sonraki bölümü ilk bölümün haritasını göreli kopyalar ---
 
 static func _kopyala(
@@ -479,6 +523,8 @@ static func _ekle_bolum(
 		o["saldiri"] = saldiri
 		o["pingpong_ses"] = str(o.get("pingpong_ses", ""))
 		o["bitis"] = 0.0
+		o["kivrim"] = 0.0
+		o["bitis_yon"] = int(o["yon"])
 		if bool(o.get("isirik", false)) and int(o.get("cift", -1)) >= 0:
 			# Çift numarası tüm haritada tekil olsun (Ok._esini_isaretle eşleşmesi).
 			o["cift"] = no * 1000 + int(o["cift"])
@@ -535,12 +581,15 @@ static func _adillik_duzelt(sonuc: Array[Dictionary]) -> void:
 			# Çiftin iki okunun arası boşluk değil; sonraki ok çiftin ikincisine göre ölçülür.
 			onceki = ok
 			continue
+		# Kıvrık notada "önceki yön" tutmanın bittiği yöndür; boşluk da `bitis`ten ölçülür
+		# (A'daki `_onceki_zaman` mantığının yön eşi).
+		var o_yon := _ok_bitis_yon(onceki)
 		var dt := float(ok["zaman"]) - _onceki_zaman(onceki)
-		var gereken := gereken_bosluk(int(ok["yon"]), int(onceki["yon"]))
+		var gereken := gereken_bosluk(int(ok["yon"]), o_yon)
 		# Her ok bir dönüş (kullanıcı 2026-12-11): ritim hissi kalkanı vuruşta çevirmekten gelir,
 		# aynı yönden ardışık ok hareket yaptırmaz. Aynı yön ya da boşluk yetmiyorsa komşuya, sonra
 		# terse çevir; hiçbiri olmuyorsa oku sil.
-		if int(ok["yon"]) == int(onceki["yon"]) or dt < gereken - 0.0001:
+		if int(ok["yon"]) == o_yon or dt < gereken - 0.0001:
 			if bool(ok["isirik"]):
 				ok["_sil"] = true
 				for diger in oklar:
@@ -548,7 +597,6 @@ static func _adillik_duzelt(sonuc: Array[Dictionary]) -> void:
 						diger["_sil"] = true
 				continue
 			var bulundu := false
-			var o_yon := int(onceki["yon"])
 			# Komşu seçimi: önceki dönüşle aynı yöne devam (saat/ters saat), ilk okta saat yönü.
 			var adim := int(onceki.get("_adim", 1))
 			for yon in [int(ok["yon"]), posmod(o_yon + adim, 4), posmod(o_yon - adim, 4), Yon.ters(o_yon)]:
@@ -561,7 +609,7 @@ static func _adillik_duzelt(sonuc: Array[Dictionary]) -> void:
 			if not bulundu:
 				ok["_sil"] = true
 				continue
-		ok["_adim"] = 1 if posmod(int(ok["yon"]) - int(onceki["yon"]), 4) != 3 else -1
+		ok["_adim"] = 1 if posmod(int(ok["yon"]) - o_yon, 4) != 3 else -1
 		onceki = ok
 	var temiz: Array[Dictionary] = []
 	for olay in sonuc:
@@ -644,7 +692,7 @@ static func _tekrarlari_esitle(sonuc: Array[Dictionary], analiz: RitimAnalizi) -
 						en = kaynak_ok
 				if en.is_empty():
 					continue
-				for alan in ["yon", "yol", "sapma", "isirik", "yalanci", "aldatmaca", "pingpong_ses"]:
+				for alan in ["yon", "yol", "sapma", "isirik", "yalanci", "aldatmaca", "pingpong_ses", "kivrim"]:
 					ok[alan] = en[alan]
 
 
@@ -654,6 +702,16 @@ static func _bolum_oklari(sonuc: Array[Dictionary], bolum: int) -> Array[Diction
 		if str(olay.get("tur", "")) == "ok" and int(olay.get("bolum", -1)) == bolum:
 			sonuc_oklar.append(olay)
 	return sonuc_oklar
+
+
+# Tüm düzeltmelerden sonra ok olaylarına `kivrim` ve `bitis_yon` alanlarını yazar
+# (düz notada 0 ve `yon`; yön düzeltmeleri bitiş yönünü de değiştirmiş olabilir).
+static func _bitis_yonlerini_yaz(sonuc: Array[Dictionary]) -> void:
+	for olay in sonuc:
+		if str(olay.get("tur", "")) != "ok":
+			continue
+		olay["kivrim"] = float(olay.get("kivrim", 0.0))
+		olay["bitis_yon"] = _ok_bitis_yon(olay)
 
 
 # --- Uzun notalar (A: düz tutma) ---
@@ -688,13 +746,18 @@ static func _uzun_notalari_yerlestir(
 				var yeni_bas := bas + (float(u["bas"]) - kaynak_bas)
 				var yeni_bit := bas + (float(u["bit"]) - kaynak_bas)
 				if yeni_bas >= bas - 0.001 and yeni_bit <= bit + 0.001:
-					uzunlar.append({"bas": yeni_bas, "bit": yeni_bit})
+					# Kıvrım da göreli kopyalanır: aynı küme aynı desen (kıvrımlar dahil).
+					uzunlar.append({
+						"bas": yeni_bas,
+						"bit": yeni_bit,
+						"kivrim": float(u.get("kivrim", 0.0)),
+					})
 		else:
 			uzunlar = _cumle_uzunlari(analiz, bas, bit, zorluk, olcu, vurus)
 			if not ozel:
 				kume_ilk[kume] = {"bas": bas, "uzunlar": uzunlar}
 		for u in uzunlar:
-			_uzun_uygula(sonuc, i, float(u["bas"]), float(u["bit"]), vurus)
+			_uzun_uygula(sonuc, i, float(u["bas"]), float(u["bit"]), vurus, float(u.get("kivrim", 0.0)))
 
 
 # Her cümle için en güçlü uygun uzun notayı seçer (cümle başına en çok bir tane).
@@ -702,6 +765,7 @@ static func _cumle_uzunlari(
 	analiz: RitimAnalizi, bas: float, bit: float, zorluk: int, olcu: float, vurus: float
 ) -> Array[Dictionary]:
 	var sonuc: Array[Dictionary] = []
+	var kivrim_sira := 0
 	for cumle in _cumleler(analiz, bas, bit, olcu):
 		var c_bas := float(cumle["bas"])
 		var c_bit := float(cumle["bit"])
@@ -715,16 +779,29 @@ static func _cumle_uzunlari(
 			if (float(u["bit"]) - u_bas) / vurus < UZUN_EN_KISA_VURUS[zorluk] - 0.0001:
 				continue
 			if en_iyi.is_empty() or float(u["guc"]) > float(en_iyi["guc"]) + 0.0001:
-				en_iyi = {"bas": u_bas, "bit": float(u["bit"]), "guc": float(u["guc"])}
+				en_iyi = {
+					"bas": u_bas,
+					"bit": float(u["bit"]),
+					"guc": float(u["guc"]),
+					"egim": int(u.get("egim", 0)),
+				}
 		if not en_iyi.is_empty():
+			var uzunluk_vurus := (float(en_iyi["bit"]) - float(en_iyi["bas"])) / vurus
+			var kivrim := _kivrim_hesapla(zorluk, uzunluk_vurus, int(en_iyi["egim"]), kivrim_sira)
+			if absf(kivrim) > 0.0001:
+				kivrim_sira += 1
+			en_iyi["kivrim"] = kivrim
 			sonuc.append(en_iyi)
 	return sonuc
 
 
 # Uzunun başına en yakın hamleyi (yarım vuruş içinde) uzun nota yapar; yoksa `bas`a yeni
 # hamle ekler. Tutma aralığındaki diğer hamleler silinir; süre boyunca oyuncu basılı tutar.
+# `kivrim` sıfırdan farklıysa tutma sırasında yol kıvrılır (B: açılı sürükleme).
 # Yalancı (Aldatmaca) oklar uzun olmaz, aralıkta kalırlarsa silinir.
-static func _uzun_uygula(sonuc: Array[Dictionary], bolum: int, bas: float, bit: float, vurus: float) -> void:
+static func _uzun_uygula(
+	sonuc: Array[Dictionary], bolum: int, bas: float, bit: float, vurus: float, kivrim := 0.0
+) -> void:
 	if bit <= bas + 0.001:
 		return
 	var oklar := _bolum_oklari(sonuc, bolum)
@@ -762,6 +839,8 @@ static func _uzun_uygula(sonuc: Array[Dictionary], bolum: int, bas: float, bit: 
 			"bolum": bolum,
 			"saldiri": str(ornek.get("saldiri", "YAGMUR")),
 			"bitis": 0.0,
+			"kivrim": 0.0,
+			"bitis_yon": yon,
 		}
 		sonuc.append(yeni)
 		oklar.append(yeni)
@@ -769,6 +848,7 @@ static func _uzun_uygula(sonuc: Array[Dictionary], bolum: int, bas: float, bit: 
 	var aday: Dictionary = oklar[aday_i]
 	aday["zaman"] = bas
 	aday["bitis"] = bit
+	aday["kivrim"] = kivrim
 	for i in oklar.size():
 		if i == aday_i:
 			continue

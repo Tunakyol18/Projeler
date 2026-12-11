@@ -690,3 +690,112 @@ func test_ayni_kume_uzun_ayni() -> void:
 	dogrula(absf((float(bir["bitis"]) - bas1) - (float(iki["bitis"]) - bas2)) <= 0.001,
 		"iki nakaratta uzun göreli aynı zamanda bitmeli (%.3f / %.3f)" % [
 			float(bir["bitis"]) - bas1, float(iki["bitis"]) - bas2])
+
+
+# --- Kıvrık tutma (B: açılı sürükleme) ---
+
+func test_analiz_v3_egim_okunur() -> void:
+	var a := RitimAnalizi.sozlukten(_uzun_analizi([
+		{"bas": 18.0, "bit": 20.0, "guc": 0.8, "egim": -1},
+	]))
+	dogrula(a != null, "v3 analiz okunmalı: " + RitimAnalizi.son_hata)
+	if a != null and not a.uzunlar.is_empty():
+		dogrula(int(a.uzunlar[0]["egim"]) == -1, "egim okunmalı (%d)" % int(a.uzunlar[0]["egim"]))
+	var b := RitimAnalizi.sozlukten(_uzun_analizi([
+		{"bas": 18.0, "bit": 20.0, "guc": 0.8},
+	]))
+	dogrula(b != null and not b.uzunlar.is_empty(), "egimsiz v3 analiz okunmalı")
+	if b != null and not b.uzunlar.is_empty():
+		dogrula(int(b.uzunlar[0]["egim"]) == 0, "egim yoksa 0 sayılmalı (%d)" % int(b.uzunlar[0]["egim"]))
+
+
+func test_kolayda_kivrim_yok() -> void:
+	var harita := _uzun_harita([{"bas": 18.0, "bit": 20.0, "guc": 0.8, "egim": 1}],
+		RitimKoreografi.KOLAY)
+	dogrula(not harita.is_empty(), "harita boş olmamalı")
+	for olay in harita:
+		if str(olay.get("tur", "")) == "ok":
+			dogrula(absf(float(olay.get("kivrim", 0.0))) <= 0.0001,
+				"KOLAY'da kıvrım olmamalı (%.3f sn, %.3f)" % [float(olay["zaman"]), float(olay.get("kivrim", 0.0))])
+
+
+func test_orta_kivrim_90() -> void:
+	# 3 vuruşluk uzun (1,5 sn), egim 1: saat yönünde 90°.
+	var harita := _uzun_harita([{"bas": 18.0, "bit": 19.5, "guc": 0.8, "egim": 1}],
+		RitimKoreografi.ORTA)
+	var uzun := _bolum_uzunu(harita, 2)
+	dogrula(not uzun.is_empty(), "orta zorlukta kıvrık uzun nota olmalı")
+	if uzun.is_empty():
+		return
+	dogrula(absf(float(uzun["kivrim"]) - PI * 0.5) <= 0.001,
+		"kıvrım +90° olmalı (%.3f)" % float(uzun["kivrim"]))
+	dogrula(int(uzun["bitis_yon"]) == posmod(int(uzun["yon"]) + 1, 4),
+		"bitiş yönü saat yönünde komşu olmalı (%d → %d)" % [int(uzun["yon"]), int(uzun["bitis_yon"])])
+
+
+func test_zor_kivrim_180() -> void:
+	# 4 vuruşluk uzun (2,0 sn), egim -1: 180° (ters yön).
+	var harita := _uzun_harita([{"bas": 18.0, "bit": 20.0, "guc": 0.8, "egim": -1}],
+		RitimKoreografi.ZOR)
+	var uzun := _bolum_uzunu(harita, 2)
+	dogrula(not uzun.is_empty(), "zor zorlukta kıvrık uzun nota olmalı")
+	if uzun.is_empty():
+		return
+	dogrula(absf(absf(float(uzun["kivrim"])) - PI) <= 0.001,
+		"kıvrım 180° olmalı (%.3f)" % float(uzun["kivrim"]))
+	dogrula(int(uzun["bitis_yon"]) == Yon.ters(int(uzun["yon"])),
+		"bitiş yönü ters olmalı (%d → %d)" % [int(uzun["yon"]), int(uzun["bitis_yon"])])
+
+
+func test_kivrim_sonrasi_yon_farkli() -> void:
+	var harita := _uzun_harita([{"bas": 18.0, "bit": 20.0, "guc": 0.8, "egim": 1}],
+		RitimKoreografi.ORTA)
+	var uzun := _bolum_uzunu(harita, 2)
+	dogrula(not uzun.is_empty(), "kıvrık uzun nota bulunmalı")
+	if uzun.is_empty():
+		return
+	var bitis := float(uzun["bitis"])
+	var sonraki: Dictionary = {}
+	for olay in harita:
+		if str(olay.get("tur", "")) != "ok" or float(olay["zaman"]) <= bitis + 0.001:
+			continue
+		sonraki = olay
+		break
+	dogrula(not sonraki.is_empty(), "kıvrıktan sonra hamle olmalı")
+	if sonraki.is_empty():
+		return
+	dogrula(int(sonraki["yon"]) != int(uzun["bitis_yon"]),
+		"kıvrıktan sonraki hamle bitiş yönünden farklı olmalı (%d / %d)" % [
+			int(sonraki["yon"]), int(uzun["bitis_yon"])])
+	var gereken := RitimKoreografi.gereken_bosluk(int(sonraki["yon"]), int(uzun["bitis_yon"]))
+	var dt := float(sonraki["zaman"]) - bitis
+	dogrula(dt >= gereken - 0.0001,
+		"kıvrık bitişinden sonraki hamle çok yakın (%.3f < %.2f)" % [dt, gereken])
+
+
+func test_yol_acisi() -> void:
+	var ok := {"yon": Yon.SAG, "zaman": 1.0, "bitis": 3.0, "kivrim": PI * 0.5}
+	var a0 := Yon.aci(Yon.SAG)
+	dogrula(absf(RitimKoreografi.yol_acisi(ok, 0.5) - a0) <= 1e-5, "başta yol yön açısında olmalı")
+	dogrula(absf(RitimKoreografi.yol_acisi(ok, 2.0) - (a0 + PI * 0.25)) <= 1e-5,
+		"ortada yol açısı yarı yolda olmalı (%.4f)" % RitimKoreografi.yol_acisi(ok, 2.0))
+	dogrula(absf(RitimKoreografi.yol_acisi(ok, 3.0) - (a0 + PI * 0.5)) <= 1e-5,
+		"sonda yol bitiş açısında olmalı (%.4f)" % RitimKoreografi.yol_acisi(ok, 3.0))
+	dogrula(absf(RitimKoreografi.yol_acisi(ok, 4.0) - (a0 + PI * 0.5)) <= 1e-5,
+		"bitişten sonra açı değişmemeli")
+
+
+func test_ayni_kume_kivrim_ayni() -> void:
+	# İkinci nakaratın kendi uzunu ters eğimli; tekrar kuralı ilk bölümün kıvrımını kopyalar.
+	var harita := _uzun_harita([
+		{"bas": 18.0, "bit": 20.0, "guc": 0.8, "egim": 1},
+		{"bas": 42.0, "bit": 44.0, "guc": 0.75, "egim": -1},
+	], RitimKoreografi.ORTA)
+	var bir := _bolum_uzunu(harita, 2)
+	var iki := _bolum_uzunu(harita, 4)
+	dogrula(not bir.is_empty() and not iki.is_empty(), "iki nakaratta da kıvrık uzun olmalı")
+	if bir.is_empty() or iki.is_empty():
+		return
+	dogrula(absf(float(bir["kivrim"]) - float(iki["kivrim"])) <= 0.001,
+		"aynı kümede kıvrım aynı olmalı (%.3f / %.3f)" % [float(bir["kivrim"]), float(iki["kivrim"])])
+	dogrula(float(bir["kivrim"]) > 0.0, "ilk bölümün eğimi saat yönünde olmalı (%.3f)" % float(bir["kivrim"]))

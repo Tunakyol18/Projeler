@@ -12,7 +12,9 @@ ayrılan perkusif/harmonik sinyallerden onset strength + peak picking ile
 bulunur ve vuruş ızgarasının ¼ alt bölümlerine oturtulur (§7.2.1).
 
 Sürüm 3 (uzun notalar): şarkıya `uzunlar` eklenir — harmonik sinyalde süren ses
-bölgeleri (vokal uzatması, synth tutması). Ayrıntı: `uzunlari_bul`.
+bölgeleri (vokal uzatması, synth tutması). Her bölgeye `egim` (-1/0/1) eklenir:
+bölgenin ilk/son üçte birinin medyan perdesi (`librosa.pyin`, C2–C6) karşılaştırılır
+(B: kıvrık tutma). Ayrıntı: `uzunlari_bul`, `perde_egimi`.
 """
 
 from __future__ import annotations
@@ -62,6 +64,12 @@ UZUN_ILK_PENCERE = 0.15         # sn; bölgenin tepe enerjisi bu pencerede aran�
 UZUN_ASGARI_ARALIK = 0.15       # sn; bölge başladıktan sonra yeni vurgu için en az süre
 UZUN_YENIDEN_ENERJI = 1.2       # yeni melodik vurgu sayılması için enerji artışı (bölge ortalamasına göre)
 UZUN_CHROMA_FMIN = "C3"         # chroma alt sınırı: bas/davul değil melodi izlenir
+
+# Uzun notanın perde eğimi (`egim`, sürüm 3 eki): bölgenin ilk/son üçte birinin medyan perdesi.
+EGIM_FMIN = "C2"                # pyin alt sınırı
+EGIM_FMAX = "C6"                # pyin üst sınırı
+EGIM_EN_AZ_SESLI = 3            # her üçte birde en az bu kadar sesli kare
+EGIM_ESIK = 1.0                 # yarım ses: bundan büyük fark eğim sayılır
 
 
 # --------------------------------------------------------------------------- #
@@ -266,6 +274,53 @@ def _vurus_araligi(vuruslar: np.ndarray) -> float:
     return float(np.median(araliklar)) if len(araliklar) else 0.0
 
 
+def perde_egimi(segment: np.ndarray, sr: int) -> int:
+    """Ses parçasının perde eğimi: yükselen +1, alçalan -1, sabit/kararsız 0.
+
+    `librosa.pyin` (C2–C6) ile kare başına perde; ilk üçte birin ve son üçte
+    birin sesli karelerinin medyan MIDI perdesi karşılaştırılır. Fark +1 yarım
+    sesten büyükse 1, -1'den küçükse -1, yoksa 0. Sesli kare azsa 0.
+    """
+    import librosa
+
+    y = np.asarray(segment, dtype=np.float32)
+    if len(y) < max(1024, int(0.1 * sr)):
+        return 0
+    f0, sesli, _ = librosa.pyin(
+        y,
+        fmin=float(librosa.note_to_hz(EGIM_FMIN)),
+        fmax=float(librosa.note_to_hz(EGIM_FMAX)),
+        sr=sr,
+        frame_length=2048,
+        hop_length=UZUN_HOP,
+    )
+    if f0 is None or len(f0) < 6:
+        return 0
+    n = len(f0)
+    uc = max(1, n // 3)
+    ilk_maske = np.asarray(sesli[:uc], dtype=bool) & np.isfinite(f0[:uc])
+    son_maske = np.asarray(sesli[-uc:], dtype=bool) & np.isfinite(f0[-uc:])
+    ilk = np.asarray(f0[:uc], dtype=float)[ilk_maske]
+    son = np.asarray(f0[-uc:], dtype=float)[son_maske]
+    if len(ilk) < EGIM_EN_AZ_SESLI or len(son) < EGIM_EN_AZ_SESLI:
+        return 0
+    fark = float(librosa.hz_to_midi(np.median(son)) - librosa.hz_to_midi(np.median(ilk)))
+    if fark >= EGIM_ESIK:
+        return 1
+    if fark <= -EGIM_ESIK:
+        return -1
+    return 0
+
+
+def _bolge_egimi(harmonik: np.ndarray, sr: int, p: int, j: int) -> int:
+    """Bölgenin kare aralığındaki (`p`..`j`) perde eğimi."""
+    bas_ornek = int(p) * UZUN_HOP
+    bit_ornek = int(j) * UZUN_HOP
+    if bit_ornek - bas_ornek < int(0.2 * sr):
+        return 0
+    return perde_egimi(harmonik[bas_ornek:bit_ornek], sr)
+
+
 def uzunlari_bul(y: np.ndarray, sr: int, vuruslar: np.ndarray, sure: float) -> list[dict]:
     """Harmonik sinyalde süren ses bölgelerini (uzun notalar) bulur.
 
@@ -396,6 +451,7 @@ def uzunlari_bul(y: np.ndarray, sr: int, vuruslar: np.ndarray, sure: float) -> l
             "bas": round(bas, 3),
             "bit": round(bit, 3),
             "guc": ortalama,
+            "egim": _bolge_egimi(harmonik, sr, p, j),
         })
 
     if not bulunan:
@@ -414,7 +470,7 @@ def uzunlari_bul(y: np.ndarray, sr: int, vuruslar: np.ndarray, sure: float) -> l
         kalan.append(uzun)
     kalan.sort(key=lambda u: u["bas"])
     return [
-        {"bas": u["bas"], "bit": u["bit"], "guc": round(float(u["guc"]), 4)}
+        {"bas": u["bas"], "bit": u["bit"], "guc": round(float(u["guc"]), 4), "egim": int(u["egim"])}
         for u in kalan
     ]
 

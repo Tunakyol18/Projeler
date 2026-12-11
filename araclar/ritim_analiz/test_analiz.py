@@ -45,8 +45,8 @@ def gecerli_v3_ornek() -> dict:
     analiz = gecerli_v2_ornek()
     analiz["surum"] = 3
     analiz["uzunlar"] = [
-        {"bas": 1.0, "bit": 3.0, "guc": 0.8},
-        {"bas": 5.0, "bit": 7.5, "guc": 0.4},
+        {"bas": 1.0, "bit": 3.0, "guc": 0.8, "egim": 1},
+        {"bas": 5.0, "bit": 7.5, "guc": 0.4, "egim": 0},
     ]
     return analiz
 
@@ -89,6 +89,20 @@ def test_v3_uzunlar_eksik_hata():
     del analiz["uzunlar"]
     hatalar = dogrula(analiz)
     assert any("uzunlar" in h for h in hatalar), hatalar
+
+
+def test_v3_egim_2_hata():
+    analiz = gecerli_v3_ornek()
+    analiz["uzunlar"][0]["egim"] = 2
+    hatalar = dogrula(analiz)
+    assert any("egim" in h for h in hatalar), hatalar
+
+
+def test_v3_egim_yoksa_gecerli():
+    """`egim` isteğe bağlı: eski sürüm 3 dosyaları da geçerli (okuyucu 0 sayar)."""
+    analiz = gecerli_v3_ornek()
+    del analiz["uzunlar"][0]["egim"]
+    assert dogrula(analiz) == []
 
 
 def test_olcu_basi_vurus_degilse_hata():

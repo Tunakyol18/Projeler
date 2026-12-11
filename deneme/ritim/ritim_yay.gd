@@ -32,11 +32,20 @@ const KUYRUK_ALFA := 0.45        # Uzun notanın kuyruk bandı saydamlığı.
 const KUYRUK_DILIMI := 20        # Kuyruk bandının yay üzerindeki nokta sayısı.
 const TUTMA_PARILTI_KALINLIK_ORANI := 0.03  # Tutulurken kalkan çizgisindeki sürekli parlama.
 const TUTMA_PARILTI_ALFA := 0.85
+# Kıvrık tutma (B: açılı sürükleme): yol kalkana serbest açıyla izlenir.
+const KIVRIM_TOLERANS := PI * 35.0 / 180.0  # Yoldan izin verilen sapma (35°).
+const SAPMA_AFFI := 0.15         # Bu kadar süre kesintisiz sapma affedilir (sn).
+const KIVRIM_KUYRUK_NOKTA := 24  # Kıvrık kuyruğu çizen nokta sayısı.
+const KIVRIM_KUYRUK_KALINLIK := 2.5  # Kıvrık kuyruk kalınlığı / yay kalınlığı.
+const REHBER_ALFA := 0.5         # Tutarken rehber yayın saydamlığı.
+const HEDEF_NOKTA_ORANI := 0.012 # Hedef noktasının yarıçapı (kısa kenar oranı).
 
 const YAZI_POP_SURESI := 0.12   # Mükemmel/Tuttu yazısının büyüyüp oturma süresi (sn).
 const YAZI_POP_OLCEK := 1.5
 
 signal yargi_verildi(sonuc: String, yon: int)  # Geri bildirim (efekt, ses, kombo) için.
+signal kivrik_tutma_basladi  # Kıvrık tutma başladı: oyunun girdisi kapanır, kalkan serbest açıya geçer.
+signal kivrik_tutma_bitti(bitis_yon: int, sonuc: String)  # Tutma bitti: kalkan bitiş yönüne oturur.
 
 const MUKEMMEL := "MÜKEMMEL"
 const IYI := "İYİ"
@@ -52,6 +61,7 @@ var yaklasma := YAY_SURESI          # Bu şarkıda yayın kapanma süresi (sn): 
 var _oyun: Node
 var _saat: Callable
 var _basili_getir := Callable()     # (yon) -> bool: o yönde girdi basılı mı (klavye/dokunma/fare).
+var _aci_getir := Callable()        # () -> float: joystick açısı; klavyede NAN.
 var _oklar: Array[Dictionary] = []   # Yalnız "ok" olayları, varışa göre sıralı.
 var _yargi_sira := 0                 # Henüz yargılanmamış ilk yay.
 var _tutulan := -1                   # Tutulan uzun notanın indeksi (-1: tutma yok).
@@ -60,14 +70,18 @@ var _parilti_yon := -1
 var _parilti_zamani := -100.0
 var _yazi := ""
 var _yazi_zamani := -100.0
+var _sapma_bas := -1.0               # Kesintisiz sapmanın başladığı an (-1: sapma yok).
+var _son_sapma := 0.0                # Son ölçülen sapma (radyan; çizim için).
+var _son_simdi := 0.0                # `tutulan_aci()` için son saat.
 
 
 func kur(oyun: Node, harita: Array[Dictionary], saat: Callable, bpm := 0.0,
-		basili_getir := Callable()) -> void:
+		basili_getir := Callable(), aci_getir := Callable()) -> void:
 	yaklasma = YAY_VURUS * 60.0 / bpm if bpm > 0.0 else YAY_SURESI
 	_oyun = oyun
 	_saat = saat
 	_basili_getir = basili_getir
+	_aci_getir = aci_getir
 	_oklar.clear()
 	for olay in harita:
 		if str(olay.get("tur", "")) == "ok":
@@ -113,13 +127,33 @@ func ilerle(simdi: float, bakilan_yon: int) -> void:
 
 
 # Uzun notanın tutulması: her karede çağrılır. `simdi < bitis - IYI_PENCERE` iken yön
-# yanlışsa ya da girdi basılı değilse KOPTU; `bitis - IYI_PENCERE`ye kadar tutulduysa TUTTU.
-func tut(simdi: float, bakilan_yon: int, basili: bool) -> void:
+# yanlışsa, girdi basılı değilse ya da kıvrık yoldan `SAPMA_AFFI`dan uzun sapılırsa KOPTU;
+# `bitis - IYI_PENCERE`ye kadar tutulduysa TUTTU.
+# `bakilan_aci`: kalkanın joystick açısı (radyan); klavyede NAN → kıvrık yolda sapma 0.
+func tut(simdi: float, bakilan_yon: int, basili: bool, bakilan_aci := NAN) -> void:
 	if _tutulan < 0:
 		return
+	_son_simdi = simdi
 	var ok: Dictionary = _oklar[_tutulan]
 	var bitis := float(ok.get("bitis", 0.0))
-	var dogru := bakilan_yon == int(ok["yon"]) and basili
+	var kivrim := float(ok.get("kivrim", 0.0))
+	var dogru := false
+	_son_sapma = 0.0
+	if absf(kivrim) > 0.0001:
+		# Kıvrık tutma: yön kuralı kalkar, parmak yolu izlemeli.
+		if basili:
+			if not is_nan(bakilan_aci):
+				_son_sapma = absf(angle_difference(bakilan_aci, RitimKoreografi.yol_acisi(ok, simdi)))
+			if _son_sapma <= KIVRIM_TOLERANS:
+				_sapma_bas = -1.0
+				dogru = true
+			elif _sapma_bas < 0.0:
+				_sapma_bas = simdi
+				dogru = true  # Kısa sapma affedilir.
+			else:
+				dogru = simdi - _sapma_bas <= SAPMA_AFFI
+	else:
+		dogru = bakilan_yon == int(ok["yon"]) and basili
 	if simdi < bitis - IYI_PENCERE:
 		if dogru:
 			return
@@ -129,7 +163,7 @@ func tut(simdi: float, bakilan_yon: int, basili: bool) -> void:
 	elif dogru:
 		_yazi = TUTTU
 		_yazi_zamani = simdi
-		_parilti_yon = int(ok["yon"])
+		_parilti_yon = _ok_bitis_yon(ok)
 		_parilti_zamani = simdi
 		sayilar[TUTTU] += 1
 	else:
@@ -137,7 +171,10 @@ func tut(simdi: float, bakilan_yon: int, basili: bool) -> void:
 		_yazi_zamani = simdi
 		sayilar[KOPTU] += 1
 	yargi_verildi.emit(_yazi, int(ok["yon"]))
+	_kivrik_bitti_duyur(ok, _yazi)
 	_tutulan = -1
+	_sapma_bas = -1.0
+	_son_sapma = 0.0
 	_yargi_sira += 1
 
 
@@ -145,6 +182,7 @@ func _yargila(sonuc: String, simdi: float, yon: int) -> void:
 	sayilar[sonuc] += 1
 	_yazi = sonuc
 	_yazi_zamani = simdi
+	_son_simdi = simdi
 	if sonuc == MUKEMMEL or sonuc == IYI or sonuc == ERKEN:
 		_parilti_yon = yon
 		_parilti_zamani = simdi
@@ -152,6 +190,10 @@ func _yargila(sonuc: String, simdi: float, yon: int) -> void:
 	# Uzun nota: baş MÜKEMMEL/İYİ/ERKEN ise tutma durumuna geçilir, yargı henüz bitmez.
 	if sonuc != ISKA and float(_oklar[_yargi_sira].get("bitis", 0.0)) > 0.0:
 		_tutulan = _yargi_sira
+		_sapma_bas = -1.0
+		_son_sapma = 0.0
+		if absf(float(_oklar[_tutulan].get("kivrim", 0.0))) > 0.0001:
+			kivrik_tutma_basladi.emit()
 		return
 	_yargi_sira += 1
 
@@ -159,6 +201,31 @@ func _yargila(sonuc: String, simdi: float, yon: int) -> void:
 # Tutulan uzun notanın yönü (-1: tutma yok).
 func tutulan_yon() -> int:
 	return int(_oklar[_tutulan]["yon"]) if _tutulan >= 0 and _tutulan < _oklar.size() else -1
+
+
+# Tutulan kıvrık notanın kıvrımı (0: tutma yok ya da düz tutma).
+func tutulan_kivrim() -> float:
+	if _tutulan < 0 or _tutulan >= _oklar.size():
+		return 0.0
+	return float(_oklar[_tutulan].get("kivrim", 0.0))
+
+
+# Tutulan kıvrık notanın şimdiki yol açısı (NAN: tutma yok). Kalkan görüntüsü ve geri
+# bildirim kıvılcımı bunu kullanır.
+func tutulan_aci() -> float:
+	if _tutulan < 0 or _tutulan >= _oklar.size():
+		return NAN
+	return RitimKoreografi.yol_acisi(_oklar[_tutulan], _son_simdi)
+
+
+# Okun bitiş yönü (kıvrım/90° adım; Yon sırası saat yönü).
+func _ok_bitis_yon(ok: Dictionary) -> int:
+	return posmod(int(ok["yon"]) + int(round(float(ok.get("kivrim", 0.0)) / (PI * 0.5))), 4)
+
+
+func _kivrik_bitti_duyur(ok: Dictionary, sonuc: String) -> void:
+	if absf(float(ok.get("kivrim", 0.0))) > 0.0001:
+		kivrik_tutma_bitti.emit(_ok_bitis_yon(ok), sonuc)
 
 
 func _process(_delta: float) -> void:
@@ -173,7 +240,10 @@ func _process(_delta: float) -> void:
 	var basili := false
 	if _basili_getir.is_valid():
 		basili = bool(_basili_getir.call(yon))
-	tut(simdi, yon, basili)
+	var bakilan_aci := NAN
+	if _aci_getir.is_valid():
+		bakilan_aci = float(_aci_getir.call())
+	tut(simdi, yon, basili, bakilan_aci)
 	queue_redraw()
 
 
@@ -193,27 +263,37 @@ func _draw() -> void:
 		var kalan := float(ok["zaman"]) - simdi
 		if kalan > yaklasma:
 			break
+		var kivrim := float(ok.get("kivrim", 0.0))
+		var tutulan_bu := _tutulan == i
 		var aci := Yon.aci(int(ok["yon"]))
+		if tutulan_bu and absf(kivrim) > 0.0001:
+			aci = RitimKoreografi.yol_acisi(ok, simdi)
 		var renk := Tema.renk("siradaki_ok_1") if k == 0 else Tema.renk("kalkan")
 		if k > 0:
 			renk.a = IKINCI_SEFFAFLIK / float(k)
-		# Uzun nota: yayın arkasında tutma süresini gösteren dolu kuyruk bandı (halka dilimi).
-		# İç kenar yayın şimdiki yarıçapı, dış kenar tutmanın biteceği anın yarıçapı.
+		# Uzun nota: yayın arkasında tutma süresini gösteren kuyruk.
+		# Düz notada halka dilimi; kıvrık notada yolu izleyen kalın şerit.
 		var bitis := float(ok.get("bitis", 0.0))
 		if bitis > 0.0:
-			var ic_kenar := maxf(yay_yaricapi(kalan, ic, dis, yaklasma), ic)
-			var dis_kenar := yay_yaricapi(bitis - simdi, ic, dis, yaklasma)
-			if dis_kenar > ic_kenar + 1.0:
-				var kuyruk := renk
-				kuyruk.a = KUYRUK_ALFA if k == 0 else IKINCI_SEFFAFLIK / float(k)
-				draw_colored_polygon(
-					_halka_dilimi(arena.merkez, ic_kenar, dis_kenar, aci, YAY_ACISI), kuyruk)
+			var kuyruk := renk
+			kuyruk.a = KUYRUK_ALFA if k == 0 else IKINCI_SEFFAFLIK / float(k)
+			if absf(kivrim) > 0.0001:
+				_kivrik_kuyruk_ciz(arena, ok, simdi, ic, dis, kuyruk)
+			else:
+				var ic_kenar := maxf(yay_yaricapi(kalan, ic, dis, yaklasma), ic)
+				var dis_kenar := yay_yaricapi(bitis - simdi, ic, dis, yaklasma)
+				if dis_kenar > ic_kenar + 1.0:
+					draw_colored_polygon(
+						_halka_dilimi(arena.merkez, ic_kenar, dis_kenar, aci, YAY_ACISI), kuyruk)
 		if k == 0:
 			# Kalkan çizgisinde ince hedef: yay buraya değince çevir.
 			var hedef := Tema.renk("siradaki_ok_1")
 			hedef.a = 0.5
 			draw_arc(arena.merkez, ic, aci - YAY_ACISI * 0.5, aci + YAY_ACISI * 0.5, 24, hedef,
 				arena.kisa_kenar * HEDEF_KALINLIK_ORANI, true)
+			# Kıvrık tutarken rehber: şimdiki açıdan bitiş açısına ince yay + hedef nokta.
+			if tutulan_bu and absf(kivrim) > 0.0001:
+				_kivrik_rehber_ciz(arena, ok, simdi, ic)
 		draw_arc(arena.merkez, yay_yaricapi(kalan, ic, dis, yaklasma), aci - YAY_ACISI * 0.5, aci + YAY_ACISI * 0.5,
 			24, renk, kalin, true)
 	var parilti := simdi - _parilti_zamani
@@ -225,7 +305,9 @@ func _draw() -> void:
 			arena.kisa_kenar * PARILTI_KALINLIK_ORANI, true)
 	# Tutulurken kalkan çizgisinde sürekli parlama: oyuncu "tutuyorum" geribildirimini görsün.
 	if _tutulan >= 0 and _tutulan < _oklar.size():
-		var tut_aci := Yon.aci(int(_oklar[_tutulan]["yon"]))
+		var tut_aci := tutulan_aci()
+		if is_nan(tut_aci):
+			tut_aci = Yon.aci(int(_oklar[_tutulan]["yon"]))
 		var tut_renk := Tema.renk("vurgu")
 		tut_renk.a = TUTMA_PARILTI_ALFA
 		draw_arc(arena.merkez, ic, tut_aci - YAY_ACISI * 0.5, tut_aci + YAY_ACISI * 0.5, 24, tut_renk,
@@ -244,6 +326,46 @@ func _draw() -> void:
 		var genislik := font.get_string_size(_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, boy).x
 		var konum := arena.merkez + Vector2(-genislik * 0.5, -arena.kisa_kenar * YAZI_YUKSEKLIK_ORANI)
 		draw_string(font, konum, _yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, boy, yazi_rengi)
+
+
+# Kıvrık notanın kuyruğu: düz bant yerine yolu izleyen kalın şerit.
+# `t` ∈ [max(zaman, simdi), bitis] için yarıçap `yay_yaricapi(t − simdi)`, açı `yol_acisi(t)`.
+func _kivrik_kuyruk_ciz(
+	arena: Arena, ok: Dictionary, simdi: float, ic: float, dis: float, renk: Color
+) -> void:
+	var bas := maxf(float(ok["zaman"]), simdi)
+	var bitis := float(ok.get("bitis", 0.0))
+	if bitis <= bas + 0.001:
+		return
+	var noktalar := PackedVector2Array()
+	for i in KIVRIM_KUYRUK_NOKTA + 1:
+		var t := lerpf(bas, bitis, float(i) / float(KIVRIM_KUYRUK_NOKTA))
+		var aci := RitimKoreografi.yol_acisi(ok, t)
+		var r := yay_yaricapi(t - simdi, ic, dis, yaklasma)
+		noktalar.append(arena.merkez + Vector2.from_angle(aci) * r)
+	var kalinlik := arena.kisa_kenar * YAY_KALINLIK_ORANI * KIVRIM_KUYRUK_KALINLIK
+	draw_polyline(noktalar, renk, kalinlik, true)
+
+
+# Tutarken rehber: şimdiki yol açısından bitiş açısına ince yay ve şimdiki açıda hedef nokta.
+# Sapma toleransı aşıldıysa hedef noktası `kalp` renginde uyarır.
+func _kivrik_rehber_ciz(arena: Arena, ok: Dictionary, simdi: float, ic: float) -> void:
+	var a_simdi := RitimKoreografi.yol_acisi(ok, simdi)
+	var a_bitis := Yon.aci(int(ok["yon"])) + float(ok.get("kivrim", 0.0))
+	var kivrim := float(ok.get("kivrim", 0.0))
+	if kivrim > 0.0 and a_bitis < a_simdi:
+		a_bitis += TAU
+	elif kivrim < 0.0 and a_bitis > a_simdi:
+		a_bitis -= TAU
+	var rehber := Tema.renk("vurgu")
+	rehber.a = REHBER_ALFA
+	draw_arc(arena.merkez, ic, a_simdi, a_bitis, KIVRIM_KUYRUK_NOKTA, rehber,
+		arena.kisa_kenar * HEDEF_KALINLIK_ORANI, true)
+	var nokta := Tema.renk("vurgu")
+	if absf(_son_sapma) > KIVRIM_TOLERANS:
+		nokta = Tema.renk("kalp")
+	draw_circle(arena.merkez + Vector2.from_angle(a_simdi) * ic,
+		arena.kisa_kenar * HEDEF_NOKTA_ORANI, nokta)
 
 
 # Merkez çevresinde `ic`..`dis` yarıçapları arasında, `aci` çevresinde `yay_acisi` kadar

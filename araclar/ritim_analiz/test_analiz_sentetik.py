@@ -150,6 +150,42 @@ def test_sentetik_vurgular(tmp_path):
     assert float(en_yakin.max()) <= 0.0015, f"ızgara dışı vurgu var (en uzak {en_yakin.max():.4f} sn)"
 
 
+# --- Sürüm 3: uzun notanın perde eğimi (`egim`) ---
+
+EGIM_SR = 22050      # pyin için yeterli, testi hızlı tutar.
+EGIM_SURE = 2.0      # glissando süresi (sn)
+
+
+def _egim_sinyali(f0_bas: float, f0_son: float) -> np.ndarray:
+    """Doğrusal perde rampalı sinüs (glissando); sabit ton için f0_bas == f0_son."""
+    t = np.arange(int(EGIM_SURE * EGIM_SR)) / EGIM_SR
+    frekans = np.linspace(f0_bas, f0_son, len(t)) if f0_son != f0_bas else np.full(len(t), f0_bas)
+    faz = 2 * np.pi * np.cumsum(frekans) / EGIM_SR
+    return 0.3 * np.sin(faz)
+
+
+def test_egim_yukselen_glissando():
+    """220 → 330 Hz (yaklaşık +7 yarım ses): egim 1."""
+    assert analiz.perde_egimi(_egim_sinyali(220.0, 330.0), EGIM_SR) == 1
+
+
+def test_egim_alan_glissando():
+    """330 → 220 Hz: egim -1."""
+    assert analiz.perde_egimi(_egim_sinyali(330.0, 220.0), EGIM_SR) == -1
+
+
+def test_egim_sabit_ton():
+    """Sabit 261,6 Hz: egim 0."""
+    assert analiz.perde_egimi(_egim_sinyali(261.63, 261.63), EGIM_SR) == 0
+
+
+def test_egim_bolge_cerceveleri():
+    """`_bolge_egimi`, kare aralığını örneğe çevirip aynı sonucu vermeli."""
+    sinyal = _egim_sinyali(220.0, 330.0)
+    kare = len(sinyal) // analiz.UZUN_HOP
+    assert analiz._bolge_egimi(sinyal, EGIM_SR, 0, kare) == 1
+
+
 # --- Sürüm 3: uzun notalar ---
 
 UZUN_BAS = 10.0      # sabit tonun başlangıcı (sn)

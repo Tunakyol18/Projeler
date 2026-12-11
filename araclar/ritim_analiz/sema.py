@@ -5,7 +5,8 @@ Sürüm 2 (1b): bölümlerde `kume` (müzikal olarak aynı bölümler aynı numa
 geçerlidir (eski dosyalar okunabilsin).
 
 Sürüm 3 (uzun notalar): şarkıda `uzunlar` — harmonik sinyalde süren, ¼ ızgaraya
-oturmuş ses bölgeleri (`bas`, `bit`, `guc`). Sürüm 1 ve 2 hâlâ geçerlidir.
+oturmuş ses bölgeleri (`bas`, `bit`, `guc`); B aşamasında isteğe bağlı `egim`
+(-1/0/1: uzun notanın perde eğimi). Sürüm 1 ve 2 hâlâ geçerlidir.
 
 Tasarım: docs/superpowers/specs/2026-12-11-ritim-modu-design.md §7.1, §7.2.1.
 """
@@ -195,6 +196,12 @@ def dogrula(analiz: dict) -> list[str]:
                 onceki_bas = bas
                 if not _sayi(guc) or not 0.0 <= guc <= 1.0:
                     hatalar.append(f"uzunlar[{i}] guc 0..1 aralığında olmalı, {guc!r} bulundu")
+                # `egim` isteğe bağlıdır (eski sürüm 3 dosyaları); varsa -1, 0 veya 1 olmalı.
+                egim = uzun.get("egim", 0)
+                if not isinstance(egim, int) or isinstance(egim, bool) or egim not in (-1, 0, 1):
+                    hatalar.append(
+                        f"uzunlar[{i}] egim -1, 0 veya 1 olmalı, {egim!r} bulundu"
+                    )
 
     return hatalar
 

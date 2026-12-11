@@ -192,7 +192,10 @@ func _process(_delta: float) -> void:
 		var tut_yon: int = _yay.tutulan_yon()
 		if tut_yon >= 0:
 			var arena: Arena = _oyun.arena
-			var aci := Yon.aci(tut_yon)
+			# Kıvrık tutmada kıvılcım yolun şimdiki açısından çıkar (düz tutmada yön açısı).
+			var aci: float = _yay.tutulan_aci()
+			if is_nan(aci):
+				aci = Yon.aci(tut_yon)
 			_kivilcim(arena.merkez + Vector2.from_angle(aci) * arena.kalkan_yaricapi, aci, TUTMA_KIVILCIM)
 			_oyun.kalkan.parla()
 	queue_redraw()

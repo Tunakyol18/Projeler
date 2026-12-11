@@ -1954,3 +1954,10 @@ TUTTU, erken bırakır ya da başka yöne dönerse KOPTU. Ayrıntı: `build/riti
   kodla üretilen yumuşak bas vuruş sesi (kullanıcı osu!'nun tiz seslerini sevmiyor; ileride türe göre ses düşünülebilir).
   Gecikme cihazda saklanır (`user://ritim_ayar.cfg`), adım 10 ms; kullanıcının tabletinde ~+70 ms.
 
+**Kıvrık tutma (B: açılı sürükleme) — 2026-12-11:** uzun notalara analizde `egim` (-1/0/1; `librosa.pyin` ile
+ilk/son üçte birin medyan perdesi) eklendi. Haritada ORTA'da ≥3 vuruş ±90°, ZOR'da ≥4 vuruş ±180° kıvrılır
+(`egim 0` ise bölüm içinde dönüşümlü); ok olayında `kivrim` (radyan) ve `bitis_yon`. Oyuncu parmağını kaldırmadan
+joystick gibi döner: kalkan serbest açıyla yolu izler (±35°, 0,15 sn affı), tutma boyunca oyunun kaydırma girdisi
+kapalıdır; bitince kalkan bitiş yönüne oturur ve parmak referansları sıfırlanır. Klavyede yönün tuşu basılıysa
+kalkan yolu kendisi izler. Ayrıntı: `build/ritim/kivrik_rapor.md`.
+

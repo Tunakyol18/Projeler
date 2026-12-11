@@ -708,6 +708,111 @@ func test_uzun_sonrasi_sirada_yay_yargilanir() -> void:
 	yay.free()
 
 
+# --- Kıvrık tutma (B: açılı sürükleme) ---
+
+func _kivrik_ok(zaman: float, yon: int, bitis: float, kivrim: float) -> Dictionary:
+	return {"tur": "ok", "zaman": zaman, "yon": yon, "bitis": bitis, "kivrim": kivrim}
+
+
+# Yolu adım adım izleyen `bakilan_aci` ile sonuna kadar tutulursa TUTTU.
+func test_kivrik_tuttu() -> void:
+	var ok := _kivrik_ok(1.0, Yon.SAG, 3.0, PI * 0.5)
+	var yay := _yay_kur([ok])
+	yay.donus(Yon.SAG, 1.0)
+	dogrula(yay.sayilar[RitimYay.MUKEMMEL] == 1, "kıvrık notanın başı mükemmel sayılmalı")
+	dogrula(not is_nan(yay.tutulan_aci()), "tutulurken yol açısı NAN olmamalı")
+	var t := 1.0
+	while t < 3.0 - RitimYay.IYI_PENCERE:
+		yay.tut(t, Yon.SAG, true, RitimKoreografi.yol_acisi(ok, t))
+		t += 0.02
+	yay.tut(3.0 - RitimYay.IYI_PENCERE, Yon.SAG, true, RitimKoreografi.yol_acisi(ok, 3.0))
+	dogrula(yay.sayilar[RitimYay.TUTTU] == 1, "yolu izleyen tutma TUTTU olmalı (%d)"
+		% int(yay.sayilar[RitimYay.TUTTU]))
+	dogrula(yay.sayilar[RitimYay.KOPTU] == 0, "kopma olmamalı (%d)" % int(yay.sayilar[RitimYay.KOPTU]))
+	yay.free()
+
+
+# 60° sapma 0,2 sn sürerse KOPTU (ilk 0,15 sn affedilir).
+func test_kivrik_sapinca_koptu() -> void:
+	var ok := _kivrik_ok(1.0, Yon.SAG, 3.0, PI * 0.5)
+	var yay := _yay_kur([ok])
+	yay.donus(Yon.SAG, 1.0)
+	yay.tut(1.2, Yon.SAG, true, RitimKoreografi.yol_acisi(ok, 1.2) + deg_to_rad(60.0))
+	dogrula(yay.sayilar[RitimYay.KOPTU] == 0, "kısa sapma affedilmeli (%d)"
+		% int(yay.sayilar[RitimYay.KOPTU]))
+	yay.tut(1.4, Yon.SAG, true, RitimKoreografi.yol_acisi(ok, 1.4) + deg_to_rad(60.0))
+	dogrula(yay.sayilar[RitimYay.KOPTU] == 1, "0,2 sn sapma KOPTU olmalı (%d)"
+		% int(yay.sayilar[RitimYay.KOPTU]))
+	yay.free()
+
+
+# 0,1 sn sapmadan sonra yola dönülürse tutma sürer.
+func test_kivrik_kisa_sapma_affedilir() -> void:
+	var ok := _kivrik_ok(1.0, Yon.SAG, 3.0, PI * 0.5)
+	var yay := _yay_kur([ok])
+	yay.donus(Yon.SAG, 1.0)
+	yay.tut(1.2, Yon.SAG, true, RitimKoreografi.yol_acisi(ok, 1.2) + deg_to_rad(60.0))
+	yay.tut(1.3, Yon.SAG, true, RitimKoreografi.yol_acisi(ok, 1.3))
+	dogrula(yay.sayilar[RitimYay.KOPTU] == 0, "0,1 sn sapma affedilmeli (%d)"
+		% int(yay.sayilar[RitimYay.KOPTU]))
+	var t := 1.32
+	while t < 3.0 - RitimYay.IYI_PENCERE:
+		yay.tut(t, Yon.SAG, true, RitimKoreografi.yol_acisi(ok, t))
+		t += 0.02
+	yay.tut(3.0 - RitimYay.IYI_PENCERE, Yon.SAG, true, RitimKoreografi.yol_acisi(ok, 3.0))
+	dogrula(yay.sayilar[RitimYay.TUTTU] == 1, "sapmadan sonra tutma TUTTU olmalı (%d)"
+		% int(yay.sayilar[RitimYay.TUTTU]))
+	yay.free()
+
+
+# Klavyede açı yoktur (NAN): yönün tuşu basılıysa kalkan yolu kendisi izler.
+func test_kivrik_klavye_aci_yok() -> void:
+	var ok := _kivrik_ok(1.0, Yon.SAG, 3.0, PI * 0.5)
+	var yay := _yay_kur([ok])
+	yay.donus(Yon.SAG, 1.0)
+	var t := 1.0
+	while t < 3.0 - RitimYay.IYI_PENCERE:
+		yay.tut(t, Yon.SAG, true)
+		t += 0.02
+	yay.tut(3.0 - RitimYay.IYI_PENCERE, Yon.SAG, true)
+	dogrula(yay.sayilar[RitimYay.TUTTU] == 1, "klavyede kıvrık tutma TUTTU olmalı (%d)"
+		% int(yay.sayilar[RitimYay.TUTTU]))
+	dogrula(yay.sayilar[RitimYay.KOPTU] == 0, "klavyede kopma olmamalı (%d)"
+		% int(yay.sayilar[RitimYay.KOPTU]))
+	yay.free()
+
+
+func test_kivrik_birakinca_koptu() -> void:
+	var ok := _kivrik_ok(1.0, Yon.SAG, 3.0, PI * 0.5)
+	var yay := _yay_kur([ok])
+	yay.donus(Yon.SAG, 1.0)
+	yay.tut(1.5, Yon.SAG, false, RitimKoreografi.yol_acisi(ok, 1.5))
+	dogrula(yay.sayilar[RitimYay.KOPTU] == 1, "parmak bırakılınca KOPTU olmalı (%d)"
+		% int(yay.sayilar[RitimYay.KOPTU]))
+	yay.free()
+
+
+# --- Joystick girdisi (B: açılı sürükleme) ---
+
+const _DENEME := preload("res://deneme/ritim/ritim_deneme.gd")
+
+
+func test_joystick_acisi() -> void:
+	var esik := 10.0
+	var referans := Vector2(100.0, 100.0)
+	dogrula(is_nan(_DENEME.joystick_acisi(referans, referans, esik)), "hareketsiz parmak NAN olmalı")
+	dogrula(is_nan(_DENEME.joystick_acisi(referans, Vector2(105.0, 100.0), esik)),
+		"eşik altı sürükleme NAN olmalı")
+	var saga: float = _DENEME.joystick_acisi(referans, Vector2(130.0, 100.0), esik)
+	dogrula(absf(saga) <= 1e-5, "sağa sürükleme 0 radyan olmalı (%.4f)" % saga)
+	var asagi: float = _DENEME.joystick_acisi(referans, Vector2(100.0, 130.0), esik)
+	dogrula(absf(asagi - PI * 0.5) <= 1e-5, "aşağı sürükleme +90° olmalı (%.4f)" % asagi)
+	var yukari: float = _DENEME.joystick_acisi(referans, Vector2(100.0, 70.0), esik)
+	dogrula(absf(yukari + PI * 0.5) <= 1e-5, "yukarı sürükleme -90° olmalı (%.4f)" % yukari)
+	var sol: float = _DENEME.joystick_acisi(referans, Vector2(70.0, 100.0), esik)
+	dogrula(absf(absf(sol) - PI) <= 1e-5, "sola sürükleme ±180° olmalı (%.4f)" % sol)
+
+
 const _GERIBILDIRIM := preload("res://deneme/ritim/ritim_geribildirim.gd")
 
 
