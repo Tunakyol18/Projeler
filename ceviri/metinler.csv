@@ -204,3 +204,14 @@ KALAN,%d to go,%d kaldı
 BASARIM_ACILDI,Achievement unlocked,Başarım açıldı
 SKIN_GOREV_KILIDI,Unlocked by Who's the Boss?,Kimmiş Patron? başarımıyla açılır
 KALKAN_PATRON,Boss,Patron
+ESYALAR_SEKME,Items,Eşyalar
+ESYA_HIZLI,Head Start,Hızlı Başlangıç
+ESYA_HIZLI_ACIKLAMA,Start the run at speed level 2.,Oyuna 2. hız kademesinden başla.
+ESYA_MAVI_SANS,Blue Arrow Chance ×2,Mavi Ok Şansı ×2
+ESYA_MAVI_SANS_ACIKLAMA,Blue arrows come twice as often this run.,Bu oyunda mavi ok iki kat sık gelir.
+ESYA_SAVURMA,Shield Burst,Kalkan Savurması
+ESYA_SAVURMA_ACIKLAMA,"Double-tap: burst shields 3 ways.","Çift dokun: 3 yöne kalkan savur."
+ESYA_STOK,x%d,x%d
+ESYA_HIZLI_KISA,Fast,Hızlı
+ESYA_MAVI_SANS_KISA,Blue ×2,Mavi ×2
+ESYA_SAVURMA_KISA,Burst,Savurma

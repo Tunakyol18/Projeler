@@ -7,6 +7,7 @@ const UNLEM_ARA_ORANI := 0.045       # Kıskaç ünleminin kalkan üst çeperind
 const UNLEM_BOY_ORANI := 0.075       # Ünlemin toplam yüksekliği.
 const UNLEM_KALINLIK_ORANI := 0.017  # Ünlem çizgisi kalınlığı.
 const KALP_PARLAMA_KATI := 2.4       # Kıskaç uyarısında kalp ardındaki parıltı yarıçapı (kalp yarıçapı katı).
+const KALKAN_KALINLIK_ORANI := 0.022  # Savurma yayının kalınlığı / kısa kenar (oyunun kalkanıyla aynı).
 
 var arena: Arena
 var skin: String = CekirdekCizim.VARSAYILAN:
@@ -53,16 +54,28 @@ var _halka_belirme := 1.0   # 0→1: halka yeni kazanılınca büyüyerek beliri
 var _kirilma := 1.0         # 0→1: halka kırılınca parçalara ayrılıp kaybolur (1 = efekt yok)
 var _zaman := 0.0           # Nabız ve dönen ışık için geçen süre (yalnızca halka varken/kırılırken akar)
 var _halka_tween: Tween
+# Kalkan savurması yayları (PLAN.md §43): yönler ve ilerleme oranı; boşsa çizilmez.
+var savurma_yonler: Array[int] = []
+var savurma_oran := 0.0
 
 
 func _process(delta: float) -> void:
-	if kalp_gorunur or halka_var or _kirilma < 1.0 or zafer_parilti > 0.0:
+	if kalp_gorunur or halka_var or _kirilma < 1.0 or zafer_parilti > 0.0 or not savurma_yonler.is_empty():
 		_zaman += delta
 		queue_redraw()
 
 
 func ayarla(arena_: Arena) -> void:
 	arena = arena_
+	queue_redraw()
+
+
+# Savurmanın yaylarını günceller (boş yön listesi = savurma yok).
+func savurma_ayarla(yonler_: Array, oran_: float) -> void:
+	if yonler_.is_empty() and savurma_yonler.is_empty() and is_equal_approx(oran_, savurma_oran):
+		return
+	savurma_yonler.assign(yonler_)
+	savurma_oran = oran_
 	queue_redraw()
 
 
@@ -137,6 +150,20 @@ func _draw() -> void:
 		var renk := Tema.renk("vurgu")
 		renk.a = 1.0 - zafer_parilti
 		Isima.parilti(self, arena.merkez, yaricap, renk)
+	if not savurma_yonler.is_empty():
+		_savurma_ciz()
+
+
+# Kalkan savurması: seçili kalkan stilinin yayı, kalkan yarıçapından arena kenarına kayar ve sona
+# doğru saydamlaşıp incelir (oyunun kalkanıyla aynı stil).
+func _savurma_ciz() -> void:
+	var s := arena.kisa_kenar
+	var oran := clampf(savurma_oran, 0.0, 1.0)
+	var r := lerpf(arena.kalkan_yaricapi, arena.dogma_yaricapi, oran)
+	var kalinlik := s * KALKAN_KALINLIK_ORANI * (1.0 - 0.25 * oran)
+	var guc := 1.0 - 0.6 * oran
+	for yon: int in savurma_yonler:
+		KalkanCizim.ciz(self, halka_stil, arena.merkez, r, Yon.aci(yon), kalinlik, 0.0, _zaman, guc)
 
 
 # Kıskaç uyarısı ünlemi: kalkanın hemen üstünde, yuvarlak uçlu gövde + altta nokta.

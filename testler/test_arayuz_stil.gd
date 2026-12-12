@@ -88,7 +88,7 @@ func test_ikon_bilinmeyen() -> void:
 	# Bilinmeyen ad çizim dışında da hata vermez (hiçbir şey çizmez).
 	var kontrol := Control.new()
 	IkonCizim.ciz(kontrol, "yok", Vector2(50, 50), 40.0, Color.WHITE)
-	dogrula(IkonCizim.VARLIKLAR == ["oyna", "liste", "elmas", "cark", "tik"], "bilinen ikon listesi beklenen gibi olmalı")
+	dogrula(IkonCizim.VARLIKLAR == ["oyna", "liste", "elmas", "cark", "tik", "hizli", "mavi_sans", "savurma"], "bilinen ikon listesi beklenen gibi olmalı")
 	kontrol.free()
 
 

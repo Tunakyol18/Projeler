@@ -699,3 +699,72 @@ func test_fiyatlar_ve_patron_skini() -> void:
 	dogrula(kayit.kalkan_skin == "patron", "açıldıktan sonra patron kalkanı seçilebilmeli, %s" % kayit.kalkan_skin)
 	kayit.free()
 	_dosyayi_sil()
+
+# --- Ma�aza e�yalar� (PLAN.md �43) ---
+
+func test_esya_al_ve_harca() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	if not kayit.has_method("esya_al") or not kayit.has_method("esya_harca") or not kayit.has_method("esya_sayisi"):
+		dogrula(false, "Kayit.esya_al / esya_harca / esya_sayisi yok")
+		kayit.free()
+		_dosyayi_sil()
+		return
+	dogrula(kayit.esya_sayisi("SAVURMA") == 0, "ba�ta stok 0 olmal�")
+	kayit.mavi_ok = 5
+	dogrula(not kayit.esya_al("SAVURMA"), "5 mavi okla 6'l�k e�ya al�namamal�")
+	dogrula(kayit.mavi_ok == 5, "ba�ar�s�z al�m bakiyeyi d���rmemeli, %d" % kayit.mavi_ok)
+	dogrula(kayit.esya_sayisi("SAVURMA") == 0, "ba�ar�s�z al�m sto�u art�rmamal�")
+	kayit.mavi_ok = 10
+	dogrula(kayit.esya_al("SAVURMA"), "10 mavi okla 6'l�k e�ya al�nmal�")
+	dogrula(kayit.mavi_ok == 4, "6 harcan�p 4 kalmal�, %d" % kayit.mavi_ok)
+	dogrula(kayit.esya_sayisi("SAVURMA") == 1, "stok 1 olmal�, %d" % kayit.esya_sayisi("SAVURMA"))
+	# AZAMI_STOK (9) s�n�r�nda al�m yok.
+	kayit.esya_stok["HIZLI"] = 9
+	kayit.mavi_ok = 100
+	dogrula(not kayit.esya_al("HIZLI"), "stok 9 iken al�m olmamal�")
+	dogrula(kayit.esya_sayisi("HIZLI") == 9 and kayit.mavi_ok == 100, "s�n�rda bakiye ve stok de�i�memeli")
+	dogrula(not kayit.esya_al("OLMAYAN"), "bilinmeyen e�ya al�namamal�")
+	# Harcama: 1 -> 0 true, 0'da false.
+	dogrula(kayit.esya_harca("SAVURMA"), "stok varken harcama true d�nmeli")
+	dogrula(kayit.esya_sayisi("SAVURMA") == 0, "harcama sto�u 0'a indirmeli")
+	dogrula(not kayit.esya_harca("SAVURMA"), "stok 0'da harcama false d�nmeli")
+	kayit.free()
+	_dosyayi_sil()
+
+
+func test_esya_stok_kaydedilir() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	if not kayit.has_method("esya_al"):
+		dogrula(false, "Kayit.esya_al() yok")
+		kayit.free()
+		_dosyayi_sil()
+		return
+	kayit.mavi_ok = 20
+	kayit.esya_al("HIZLI")
+	kayit.esya_al("MAVI_SANS")
+	kayit.kaydet()
+	kayit.free()
+
+	var yeni = _yeni_kayit()
+	yeni.yukle()
+	dogrula(yeni.esya_sayisi("HIZLI") == 1, "HIZLI sto�u kal�c� olmal�, %d" % yeni.esya_sayisi("HIZLI"))
+	dogrula(yeni.esya_sayisi("MAVI_SANS") == 1, "MAVI_SANS sto�u kal�c� olmal�, %d" % yeni.esya_sayisi("MAVI_SANS"))
+	dogrula(yeni.esya_sayisi("SAVURMA") == 0, "al�nmayan e�ya 0 olmal�")
+	# Bozuk de�erler 0 say�l�r; ge�erli olan korunur.
+	var dosya := ConfigFile.new()
+	dosya.set_value("esyalar", "stok", {"HIZLI": -3, "MAVI_SANS": "x", "SAVURMA": 4, 5: 2})
+	dosya.save(TEST_YOLU)
+	var bozuk = _yeni_kayit()
+	bozuk.yukle()
+	dogrula(bozuk.esya_sayisi("HIZLI") == 0, "negatif stok 0 say�lmal�, %d" % bozuk.esya_sayisi("HIZLI"))
+	dogrula(bozuk.esya_sayisi("MAVI_SANS") == 0, "metin stok 0 say�lmal�, %d" % bozuk.esya_sayisi("MAVI_SANS"))
+	dogrula(bozuk.esya_sayisi("SAVURMA") == 4, "ge�erli stok korunmal�, %d" % bozuk.esya_sayisi("SAVURMA"))
+	bozuk.free()
+	yeni.free()
+	_dosyayi_sil()

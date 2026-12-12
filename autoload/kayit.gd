@@ -42,6 +42,8 @@ var ogretilen: Array[String] = []
 # Görev sayaçları (ad → toplam) ve toplanmış görev/başarım id'leri (PLAN.md §41).
 var gorev_sayaclari: Dictionary = {}
 var toplanan_gorevler: Array[String] = []
+# Mağaza eşyalarının stoğu: eşya id → adet (PLAN.md §43).
+var esya_stok: Dictionary = {}
 
 
 func _ready() -> void:
@@ -205,6 +207,7 @@ func yukle() -> void:
 	ogretilen = []
 	gorev_sayaclari = {}
 	toplanan_gorevler = []
+	esya_stok = {}
 	var dosya := ConfigFile.new()
 	if dosya.load(dosya_yolu) != OK:
 		return
@@ -288,6 +291,19 @@ func yukle() -> void:
 		for oge in okunan_toplanan:
 			if typeof(oge) == TYPE_STRING and not toplanan_gorevler.has(String(oge)):
 				toplanan_gorevler.append(String(oge))
+	# Eşya stoğu: yalnızca bilinen eşyalar ve geçerli adetler alınır; bozuk değer 0 sayılır.
+	var okunan_esya = dosya.get_value("esyalar", "stok", {})
+	if typeof(okunan_esya) == TYPE_DICTIONARY:
+		for ad in okunan_esya:
+			if typeof(ad) != TYPE_STRING:
+				continue
+			var adet = okunan_esya[ad]
+			if typeof(adet) != TYPE_INT or int(adet) <= 0:
+				continue
+			var esya_id := String(ad)
+			if Esyalar.bul(esya_id).is_empty():
+				continue
+			esya_stok[esya_id] = mini(int(adet), Esyalar.AZAMI_STOK)
 	_gorevleri_geriye_donuk_tamamla()
 
 
@@ -313,6 +329,7 @@ func kaydet() -> void:
 	dosya.set_value("ogretici", "gorulen", ogretilen)
 	dosya.set_value("gorevler", "sayaclar", gorev_sayaclari)
 	dosya.set_value("gorevler", "toplanan", toplanan_gorevler)
+	dosya.set_value("esyalar", "stok", esya_stok)
 	dosya.save(dosya_yolu)
 
 
@@ -409,6 +426,40 @@ func mavi_ok_harca(adet: int) -> bool:
 	if adet <= 0 or mavi_ok < adet:
 		return false
 	mavi_ok -= adet
+	kaydet()
+	return true
+
+
+# --- Mağaza eşyaları (PLAN.md §43) ---
+
+func esya_sayisi(id: String) -> int:
+	var deger = esya_stok.get(id, 0)
+	if typeof(deger) != TYPE_INT:
+		return 0
+	return maxi(int(deger), 0)
+
+
+# Eşyayı mavi okla alır (stok +1); bakiye yetmiyorsa ya da stok dolduysa false döner.
+func esya_al(id: String) -> bool:
+	var tanim := Esyalar.bul(id)
+	if tanim.is_empty():
+		return false
+	if esya_sayisi(id) >= Esyalar.AZAMI_STOK:
+		return false
+	var fiyat: int = int(tanim.get("fiyat", 0))
+	if mavi_ok < fiyat:
+		return false
+	mavi_ok -= fiyat
+	esya_stok[id] = esya_sayisi(id) + 1
+	kaydet()
+	return true
+
+
+# Oyun başında eşya kullanılınca stoktan 1 düşer; stok yoksa false döner.
+func esya_harca(id: String) -> bool:
+	if esya_sayisi(id) <= 0:
+		return false
+	esya_stok[id] = esya_sayisi(id) - 1
 	kaydet()
 	return true
 

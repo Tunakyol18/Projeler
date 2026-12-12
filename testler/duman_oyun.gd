@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Uçtan uca duman testi: gerçek oyun sahnesini başsız çalıştırır, kalkanı otomatik çevirerek
-# 40 blok yapar (çifte kalkan hakkı kazanılmalı), sonra okları kaçırır (ilk kaçış hakkı yemeli,
+# 50 blok yapar (tam kalkan halkası dolmalı), sonra okları kaçırır (ilk kaçış halkayı yemeli,
 # ikincisi oyunu bitirmeli).
 #   godot --headless --path . --script res://testler/duman_oyun.gd
 
@@ -25,6 +25,7 @@ func _initialize() -> void:
 	if kayit != null:  # Gerçek rekor dosyasına dokunma.
 		kayit.dosya_yolu = "user://duman_ayarlar.cfg"
 		kayit.rekor = 0
+		kayit.esya_stok = {}  # Eşya penceresi ayrı duman testinde; oyun döngüsü hemen başlasın (§43).
 	sahne = load("res://sahneler/oyun.tscn").instantiate()
 	root.add_child(sahne)
 
@@ -60,20 +61,15 @@ func _process(delta: float) -> bool:
 			sahne.kalkan.cevir(en_yakin.yon)
 	match asama:
 		"blok":
-			# Kıskaç çıkarsa ayna hakkı harcanır ve 30 blokta geri gelir; hak yeniden hazır olunca doğrula.
-			if sahne.skor >= CifteKalkan.HALKA_BLOK_YAVAS and sahne.cifte.hak_var:
-				_dogrula(sahne.cifte.hak_var, "ayna hakkı kazanılmış olmalı")
-				_dogrula(sahne.arena_cizim.halka_var, "hak varken halka çizimde görünmeli")
-				_dogrula(sahne.hud.yetenekler.ayna == "hazir" and sahne.hud.yetenekler.halka, "hak varken göstergede ayna ve halka yanmalı")
+			# Ayna hakkı artık blokla kazanılmaz (§43); halka 50 blokta dolar.
+			if sahne.skor >= CifteKalkan.HALKA_BLOK_YAVAS and sahne.cifte.halka_var:
+				_dogrula(sahne.arena_cizim.halka_var, "halka dolunca çizimde görünmeli")
 				otomatik = false
 				asama = "ilk_kacis"
 		"ilk_kacis":
 			if not sahne.cifte.halka_var:
 				_dogrula(sahne.durum == Durum.OYUN, "ilk kaçışta halka vuruşu yutmalı, oyun sürmeli")
 				_dogrula(not sahne.arena_cizim.halka_var, "halka kırılınca çizimden gitmeli")
-				# Kullanıcı (2026-12-07): halka ile ayna hakkı ayrı; halka kırılınca ayna hakkı kalır.
-				_dogrula(sahne.cifte.hak_var and sahne.hud.yetenekler.ayna == "hazir" and not sahne.hud.yetenekler.halka,
-					"halka kırılınca ayna hakkı kalmalı, halka sönmeli")
 				asama = "ikinci_kacis"
 		"ikinci_kacis":
 			if sahne.durum == Durum.BITTI:

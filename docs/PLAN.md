@@ -1975,3 +1975,60 @@ Görevler ana menüde, duraklatmada (en yakın 3) ve oyun bitti ekranında ("Sı
   - Günde 2 video, her biri 2–3 mavi ok (öneri).
   - Tek seferlik "geliştiriciyi destekle" satın alımı (ör. özel skin) — kullanıcı onayladı.
 - Zamanlama: AdMob + satın alım altyapısı ilk yayına yakın; 13 yaş altı hedeflenmeyecek; mağaza sayfasında Undertale/Undyne adı yok.
+
+## 43. Mağaza eşyaları ve ayna yalnız Kıskaç'ta (2026-12-12)
+Görevlerle şişen mavi ok ekonomisine harcama yeri. Tasarım:
+[specs/2026-12-12-magaza-esyalari-design.md](superpowers/specs/2026-12-12-magaza-esyalari-design.md), uygulama planı:
+[plans/2026-12-12-magaza-esyalari.md](superpowers/plans/2026-12-12-magaza-esyalari.md) (6 görev, DeepSeek uyguladı).
+
+Özet: Mağaza'ya 5. sekme **Eşyalar** (skinler gibi basılı tutarak alınır, stok birikir): **Hızlı Başlangıç** (3),
+**Mavi Ok Şansı ×2** (5), **Kalkan Savurması** (6 mavi ok). Sahip olunan *başlangıç* eşyaları oyunun ilk 4 saniyesinde
+ekranın altında (yatayda çemberin sağında) düğme olarak çıkar; dokunulursa o oyunda etkinleşir (en çok 2 eşya),
+dokunulmazsa kaybolur ve stokta kalır. Ayna kalkanı artık yalnızca Kıskaç'ta açılabilir; sol alttaki yetenek ikonları kalktı.
+
+### 43.1 İlerleme
+- [x] Ayna yalnız Kıskaç'ta: blok sayacı kalktı (`CifteKalkan.blok_kaydet` yalnız halka sayar), Kıskaç kartı
+  `hak_ver()`, Kıskaç bitince (ya da başka saldırıya geçilince) `hak_sil()`; `ayna_sayac`/`AYNA_BLOK`/`KAZANC_AYNA` silindi.
+  `oyun.kiskac_aktif()` eklendi (ana oyunda akışın aktif saldırısı, bölümde bölümün kendisi). `YetenekGostergesi`
+  (sol alt ikonlar) ve testi silindi; `Yerlesim.hud()` içindeki `"yetenek"` alanı kalktı.
+- [x] Eşya verisi (`scriptler/esyalar.gd`): fiyatlar, `LISTE` (sıra = Mağaza ve düğme sırası), azami stok 9,
+  oyun başı azami 2, başlangıç penceresi 4 sn, hızlı başlangıç 40. oyun saniyesi, mavi ok çarpanı 2, savurma 1,2 sn.
+  Kalıcı stok `Kayit.esya_stok` + `esya_al`/`esya_harca`/`esya_sayisi` (bozuk değer 0 sayılır).
+- [x] Mağaza'da **Eşyalar** sekmesi (5. sekme; beş sekme dört ekranda tek satıra sığar): 3 kart `Esyalar.LISTE`
+  sırasıyla, kodla çizilmiş ikonlar (`ikon_cizim.gd`: hizli/mavi_sans/savurma), tek satır açıklama (autowrap yok;
+  sığmazsa yazı küçülür, yine sığmazsa "…" ile kırpılır), fiyat (sayı + mavi ok) ve sağ üstte stok "x2" (0 ise gizli).
+  Satın alma skinlerle aynı basılı tutma yolu; stok doluyken tutma başlamaz ve kart soluk görünür.
+- [x] Oyun başı düğmeleri (`arayuz/esya_cubugu.gd`): dikeyde çemberin altında yan yana, yatayda çemberin sağında alt
+  alta; düğme en az 0,30·taban en / 0,11·taban boy (hedef 0,34·taban), yazı 0,032·taban; altında kalan süre çubuğu.
+  Dokunuş ham okunur ve TÜKETİLİR: kalkan dönmez, çift dokunuş sayılmaz, ayna/savurma açılmaz. Düğmede kısa ad
+  (`ESYA_<ID>_KISA`) kullanılır (uzun ad 0,30·taban enine 0,028·taban yazıyla sığmıyordu).
+- [x] Başlangıç penceresi: 4 sn ve yalnızca OYUN durumunda işler (duraklatınca durur); ok gelmez, `gecen_sure` artmaz.
+  Süre bitince, 2 eşya seçilince ya da seçilebilir eşya kalmayınca kapanır, çubuk gizlenir ve akış kurulur.
+  Öğretici açıkken, stok yokken ve bölümlerde/test modunda açılmaz. Duraklatmada çubuk gizlenir, devam edince
+  kalan eşyalarla geri gelir.
+- [x] Hızlı başlangıç: `gecen_sure = 40` (2. hız kademesi); arena, HUD hız oku ve müzik o kademeye geçer; skor 0'dan başlar;
+  akış pencere kapanınca `SaldiriAkisi.serbest_suresi` ile kurulur.
+- [x] Mavi ok şansı ×2: `SaldiriAkisi.mavi_carpani`; serbest tekli okta mavi olasılığı iki katı, 15 sn soğuma aynı.
+- [x] Kalkan savurması (`scriptler/kalkan_savurmasi.gd`): Kıskaç dışında çift dokunuş, oyun başına 1 kez; kalkan
+  yarıçapından doğma çemberine 1,2 sn'de giden 3 yay yolundaki normal okları siler (skor/blok/görev sayılmaz), mavi oku
+  toplar. Çizim seçili kalkan stiliyle (`arena_cizim.savurma_*`), sona doğru saydamlaşıp incelir. Ölüm, menü ve
+  duraklatma savurmayı durdurur.
+- [x] Testler: yeni `test_esyalar`, `test_skinler_ekrani`, `test_esya_cubugu`, `test_kalkan_savurmasi`; güncellenen
+  `test_cifte_kalkan`, `test_akis`, `test_yerlesim`, `test_mavi_ok`, `test_kayit`, `test_arayuz_stil`; `duman_durum`
+  (5 yeni adım) ve `duman_oyun`; `test_yetenek_gostergesi` silindi.
+- [x] Tam koşu `TUMU GECTI (473 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`, `--quit` hatasız (2026-12-12).
+
+**Tablette nasıl denenir**
+1. Mağaza → **Eşyalar**: 3 kart (Hızlı Başlangıç, Mavi Ok Şansı ×2, Kalkan Savurması). Kartı basılı tut →
+   stok artar ("x2"), bakiye düşer; stok 9'da kart soluk ve tutma başlamaz.
+2. Ana menü → **Oyna**: altında (yatayda çemberin sağında) sahip olduğun eşyaların düğmeleri 4 sn çıkar, altında ince
+   süre çubuğu. Düğmeye dokun → stoktan 1 düşer, o oyunda etkisi başlar, çubuk kalanlarla güncellenir. Dokunmazsan
+   pencere kapanır, stok kalır.
+3. **Hızlı Başlangıç**: oyun 2. hız kademesinde başlar (HUD hız oku 2, müzik sertleşir), skor 0'dan sayılır.
+4. **Mavi Ok Şansı ×2**: mavi oklar belirgin sık gelir; iki mavi ok arası bekleme yine 15 sn.
+5. **Kalkan Savurması**: oyun başında düğmesi çıkmaz (başlangıç eşyası değil); oyunda **çift dokun** → kalkanın baktığı
+   yön dışındaki 3 yöne kalkan yayları ilerler ve yollarındaki okları siler (skor artmaz, mavi ok toplanır). Oyun başına
+   bir kez; ikinci çift dokunuş bir şey yapmaz, duraklat/devam sonrası da kullanılamaz.
+6. **Kıskaç**'ta çift dokunuş yine ayna kalkanını açar; Kıskaç dışında ayna açılmaz (Kalkan Savurması varsa o kullanılır).
+   Sol alttaki ayna/halka ikonları yok; halka ve ayna arenada görünüyor.
+7. **Bölümler**'de eşya düğmesi, başlangıç penceresi ve savurma yoktur.

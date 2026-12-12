@@ -31,6 +31,7 @@ var asama: int = Asama.SERBEST
 var aktif_ad := ""
 var ogretici_bekle: Callable  # func(ad: String) -> bool; true ise alan boşalana dek kartı tutar.
 var mavi_ok_acik: bool = false  # Yalnızca ana sonsuz modda true; demo/bölüm/testlerde kapalı.
+var mavi_carpani: float = 1.0   # Mavi ok şansı çarpanı (Mavi Ok Şansı ×2 eşyası, PLAN.md §43).
 var mavi_ogretici_bekle: Callable  # func() -> bool; true ise ilk mavi oktan önce hologram öğretici açılır.
 # Bölüm kancaları: boş değilse serbest bölüm sonunda Saldiri.sec yerine bu tanım kurulur.
 var zorunlu_tanim: Dictionary = {}
@@ -216,7 +217,7 @@ func _mavi_olasilik(t: float) -> float:
 	for i in range(1, MAVI_KADEME_ESIKLERI.size()):
 		if t >= MAVI_KADEME_ESIKLERI[i]:
 			idx = i
-	return MAVI_OLASILIK[clampi(idx, 0, MAVI_OLASILIK.size() - 1)]
+	return MAVI_OLASILIK[clampi(idx, 0, MAVI_OLASILIK.size() - 1)] * mavi_carpani
 
 
 func _serbest_ilerle(delta: float, t: float, olaylar: Array) -> void:
@@ -270,8 +271,8 @@ func _serbest_ilerle(delta: float, t: float, olaylar: Array) -> void:
 			if not zorunlu_tanim.is_empty():
 				_bekleyen_tanim = zorunlu_tanim
 			else:
-				var ayna_var := _ayna != null and _ayna.hak_var
-				_bekleyen_tanim = Saldiri.sec(t, aktif_ad, _rng, ayna_var)
+				# Ana oyunda Kıskaç her zaman seçilebilir: ayna hakkını Kıskaç'ın kendisi verir (§43).
+				_bekleyen_tanim = Saldiri.sec(t, aktif_ad, _rng, true)
 		if ogretici_bekle.is_valid() and ogretici_bekle.call(_bekleyen_tanim["ad"]) and kalan_varis() > 0.0:
 			return
 		var tanim := _bekleyen_tanim
@@ -285,7 +286,13 @@ func _serbest_ilerle(delta: float, t: float, olaylar: Array) -> void:
 func saldiri_kur(tanim: Dictionary, t: float) -> Array:
 	_bekleyen_tanim = {}
 	tanim = Saldiri.hal(tanim, t)
-	aktif_ad = tanim["ad"]
+	# Kıskaç ayna hakkını verir; başka bir saldırıya geçilince kullanılmamış hak silinir (§43).
+	var yeni_ad := String(tanim["ad"])
+	if _ayna != null and aktif_ad == "KISKAC" and yeni_ad != "KISKAC":
+		_ayna.hak_sil()
+	aktif_ad = yeni_ad
+	if _ayna != null and yeni_ad == "KISKAC":
+		_ayna.hak_ver()
 	_a_tarafi = _rng.randi_range(0, 3)
 	_adimlar = Saldiri.ac(tanim, _a_tarafi, _rng.randi_range(0, 1) == 0, _rng)
 	_adim_no = 0
@@ -362,3 +369,6 @@ func _saldiri_ilerle(delta: float, t: float, olaylar: Array) -> void:
 		asama = Asama.SERBEST
 		_serbest_kalan = serbest_sabit if serbest_sabit >= 0.0 else serbest_suresi(t)
 		_tekli_sayac = Zorluk.aralik(t)
+		# Kıskaç bitti: kullanılmamış ayna hakkı silinir (§43).
+		if _ayna != null and aktif_ad == "KISKAC":
+			_ayna.hak_sil()

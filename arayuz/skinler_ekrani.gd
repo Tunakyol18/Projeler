@@ -1,7 +1,8 @@
 extends Control
 
-# 3 sekmeli Skinler ekranı: Çekirdek (6) · Kalkan (6) · Ok (12: Klasik + 6 Zıt/Nemesis + 5 Tematik).
-# Başlangıç klasikleri ücretsiz; diğer skinler Mavi Ok ile BASILI TUTARAK kalıcı açılır (kısa dokunuş asla satın almaz).
+# 5 sekmeli Mağaza ekranı: Çekirdek (6) · Kalkan (6) · Ok (12: Klasik + 6 Zıt/Nemesis + 5 Tematik) ·
+# Temalar (4) · Eşyalar (3). Başlangıç klasikleri ücretsiz; diğer skinler Mavi Ok ile BASILI TUTARAK
+# kalıcı açılır (kısa dokunuş asla satın almaz). Eşyalar tek oyunluktur ve biriktirilebilir (PLAN.md §43).
 
 signal geri_istendi
 signal skin_degisti(ad: String)
@@ -22,7 +23,7 @@ const KAPLAMA_IC_PAY := 0.02     # Kaplamanın kart kenarından içeri payı / k
 const KART_KOSE_ORANI := 0.10    # Köşe yarıçapı / kart kısa kenarı (kart stili ve kaplama aynı).
 const AZAMI_KARE_SURESI := 0.05  # sn: tek karede tutma/animasyon ilerlemesi üst sınırı (takılma = kazara satın alma olmasın).
 const IPUCU_BOY := 0.075         # "Basılı tut" ipucu yazı boyu / kart kısa kenarı.
-const SEKMELER: Array[String] = ["cekirdek", "kalkan", "ok", "tema"]
+const SEKMELER: Array[String] = ["cekirdek", "kalkan", "ok", "tema", "esya"]
 const OK_ONIZLEME_NOTALARI: Array[int] = [64, 62, 60, 67, 69]
 const SEKME_YAZI_ORANI := 0.042   # Sekme yazı boyu hedefi = pencere kısa kenarı x bu; dört sekme sığmazsa küçülür.
 const SEKME_YATAY_PAY := 0.4     # Sekme kapsülünün sol/sağ iç boşluğu = sekme yazı boyu x bu.
@@ -377,8 +378,18 @@ func _aktif_liste() -> Array[String]:
 			return KalkanCizim.SIRA
 		"ok":
 			return OkCizim.SIRA
+		"esya":
+			return _esya_idleri()
 		_:
 			return CekirdekCizim.SIRA
+
+
+# Eşya kartlarının sırası Esyalar.LISTE ile aynıdır (Mağaza ve oyun içi düğmeler tek kaynaktan).
+func _esya_idleri() -> Array[String]:
+	var sonuc: Array[String] = []
+	for tanim: Dictionary in Esyalar.LISTE:
+		sonuc.append(String(tanim["id"]))
+	return sonuc
 
 
 func _aktif_secili() -> String:
@@ -389,6 +400,8 @@ func _aktif_secili() -> String:
 			return Kayit.kalkan_skin
 		"ok":
 			return Kayit.ok_skin
+		"esya":
+			return ""  # Eşya kartı "sahip olunan" bir skin değildir; takma/seçme yoktur.
 		_:
 			return Kayit.skin
 
@@ -401,6 +414,8 @@ func _fiyat(kategori: String, ad: String) -> int:
 			return KalkanCizim.fiyat(ad)
 		"ok":
 			return OkCizim.fiyat(ad)
+		"esya":
+			return int(Esyalar.bul(ad).get("fiyat", 0))
 		_:
 			return CekirdekCizim.fiyat(ad)
 
@@ -413,6 +428,8 @@ func _ad_anahtari(kategori: String, ad: String) -> String:
 			return KalkanCizim.ceviri_anahtari(ad)
 		"ok":
 			return OkCizim.ceviri_anahtari(ad)
+		"esya":
+			return Esyalar.ceviri_ad(ad)
 		_:
 			return CekirdekCizim.ceviri_anahtari(ad)
 
@@ -420,6 +437,8 @@ func _ad_anahtari(kategori: String, ad: String) -> String:
 func _acik_mi(kategori: String, ad: String) -> bool:
 	if kategori == "tema":
 		return true
+	if kategori == "esya":
+		return false  # Eşya her seferinde yeniden alınır (stok birikir).
 	return Kayit.skin_acik(kategori, ad)
 
 
@@ -450,6 +469,9 @@ func dokunus_basladi(ad: String) -> void:
 		return
 	if _sekme == "tema":
 		return
+	if _sekme == "esya":
+		_esya_dokunus_basladi(ad)
+		return
 	if _sekme == "ok":  # Bakiye yetse de yetmese de okun sesi dinletilir.
 		Ses.ok_onizle(ad, OK_ONIZLEME_NOTALARI[_ok_onizleme_indeks])
 		_ok_onizleme_indeks = (_ok_onizleme_indeks + 1) % OK_ONIZLEME_NOTALARI.size()
@@ -463,6 +485,18 @@ func dokunus_basladi(ad: String) -> void:
 		_kaplama = 0.0
 
 
+# Eşya kartında tutma: stok doluysa ya da bakiye yetmiyorsa başlamaz (PLAN.md §43).
+func _esya_dokunus_basladi(ad: String) -> void:
+	if Kayit.esya_sayisi(ad) >= Esyalar.AZAMI_STOK:
+		return
+	var bedel: int = _fiyat("esya", ad)
+	if bedel < 0 or Kayit.mavi_ok < bedel:
+		return
+	_tutulan = ad
+	_kaplama_ad = ad
+	_kaplama = 0.0
+
+
 # Kısa dokunuş (tutma dolmadan bırakıldı): açık skin takılır, çekirdek önizlenir.
 func dokunus_bitti() -> void:
 	var ad: String = _dokunus_ad
@@ -471,6 +505,13 @@ func dokunus_bitti() -> void:
 	_dokunus_tamam = false
 	_tutulan = ""  # Kaplama KAPLAMA_GERI sürede geri çekilir.
 	if ad == "" or tamam:
+		return
+	if _sekme == "esya":
+		# Eşya kartında kısa dokunuş hiçbir şey yapmaz; yalnızca basılı tutma alır.
+		if Kayit.mavi_ok < _fiyat("esya", ad):
+			_yetersiz_ad = ad
+			_yetersiz_t = YETERSIZ_SURE
+		_kartlari_yenile()
 		return
 	if _sekme == "tema":
 		Tema.sec(ad)
@@ -529,6 +570,9 @@ func _satin_al(ad: String) -> void:
 	_tutulan = ""
 	_kaplama = 0.0
 	_dokunus_tamam = true
+	if _sekme == "esya":
+		_esya_al(ad)
+		return
 	if not Kayit.skin_satin_al(_sekme, ad, _fiyat(_sekme, ad)):
 		return
 	_onizlenen_cekirdek = ""
@@ -540,6 +584,21 @@ func _satin_al(ad: String) -> void:
 	if bakiye_rozet != null:
 		bakiye_rozet.queue_redraw()
 	skin_degisti.emit(ad)
+
+
+# Eşya alımı: stok +1, bakiye düşer; takma/seçme ve skin değişikliği yoktur (PLAN.md §43).
+func _esya_al(ad: String) -> void:
+	if not Kayit.esya_al(ad):
+		_yetersiz_ad = ad
+		_yetersiz_t = YETERSIZ_SURE
+		_kartlari_yenile()
+		return
+	_parlama_ad = ad
+	_parlama_t = PARLAMA_SURE
+	Ses.an_cal("hak")
+	_kartlari_yenile()
+	if bakiye_rozet != null:
+		bakiye_rozet.queue_redraw()
 
 
 func _kartlari_yenile() -> void:
@@ -591,9 +650,10 @@ func _stil_uygula() -> void:
 		"kalkan": tr("SEKME_KALKAN"),
 		"ok": tr("SEKME_OK"),
 		"tema": tr("SEKME_TEMA"),
+		"esya": tr("ESYALAR_SEKME"),
 	}
 	var ekran_kisa_sekme: float = Yerlesim.ui_taban(_ekran)
-	# Dört sekme tek satıra sığsın: yazı boyu hedeften başlar, sığmazsa küçülür (geri tuşu taşmaz).
+	# Beş sekme tek satıra sığsın: yazı boyu hedeften başlar, sığmazsa küçülür (geri tuşu taşmaz).
 	var sekme_alan: float = boyut.x * (1.0 - 2.0 * PENCERE_YATAY_PAY)
 	var sekme_yazi_boy: int = sekme_yazi_boyu(sekme_adlari.values(), sekme_alan, float(aralik), ekran_kisa_sekme)
 	for kat: String in SEKMELER:
@@ -876,6 +936,8 @@ func _kart_ciz(ad: String) -> void:
 	var kisa: float = minf(boy.x, boy.y)
 	var acik: bool = _acik_mi(_sekme, ad)
 	var secili: bool = acik and ad == _aktif_secili()
+	# Dolu stoklu eşya kartı soluk görünür: tutma başlamaz (PLAN.md §43).
+	var soluk: bool = _sekme == "esya" and Kayit.esya_sayisi(ad) >= Esyalar.AZAMI_STOK
 	var merkez := Vector2(boy.x * 0.5, boy.y * 0.46)
 
 	# Ad satırı önce ölçülür (yazı gerekirse küçültülür): tema önizlemesi adın üstünde kalan
@@ -922,6 +984,8 @@ func _kart_ciz(ad: String) -> void:
 			var alt_renk: Color = Tema.renk("su_ok") if ad == "su" else Tema.renk("ok")
 			OkCizim.ciz(kart, ad, uzunluk, kalinlik, uc, alt_renk, isima, _anim_t + 1.1)
 			kart.draw_set_transform_matrix(Transform2D.IDENTITY)
+		"esya":
+			_esya_kart_ciz(kart, ad, boy, kisa, font, soluk)
 
 	# 2. Alt satırda skin adı.
 	var ad_renk: Color
@@ -929,10 +993,12 @@ func _kart_ciz(ad: String) -> void:
 		ad_renk = Tema.renk_temadan(ad, "yazi")
 	else:
 		ad_renk = Tema.renk("yazi") if acik else Color(Tema.renk("yazi"), 0.6)
+	if soluk:
+		ad_renk.a *= 0.45
 	kart.draw_string(font, Vector2((boy.x - olcu.x) * 0.5, y_yazi), ad_metni,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy, ad_renk)
 
-	if _sekme != "tema":
+	if _sekme != "tema" and _sekme != "esya":
 		var pad: float = maxf(kisa * 0.055, 7.0)
 		# 3. Zıt ok etiketi (sol üstte, Ok sekmesinde).
 		if _sekme == "ok" and OkCizim.zit_mi(ad):
@@ -989,6 +1055,72 @@ func _kart_ciz(ad: String) -> void:
 					ip_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, ip_boy, ip_renk)
 
 	_kart_kaplama_ciz(kart, ad, boy, kisa)
+
+
+# Eşya kartı (PLAN.md §43): sağ üstte fiyat (sayı + mavi ok) ve stok ("x2", 0 ise gizli), ortada
+# kodla çizilmiş ikon, altında TEK satır açıklama. Autowrap yoktur: açıklama sığmazsa yazı küçülür,
+# yine sığmazsa "…" ile kırpılır; böylece kartın yüksekliği metinden bağımsız kalır (UI KURALI 4).
+func _esya_kart_ciz(kart: Button, ad: String, boy: Vector2, kisa: float, font: Font, soluk: bool) -> void:
+	var tanim := Esyalar.bul(ad)
+	if tanim.is_empty():
+		return
+	var pad: float = maxf(kisa * 0.055, 7.0)
+	var alfa: float = 0.45 if soluk else 1.0
+	var bedel: int = int(tanim.get("fiyat", 0))
+	# Fiyat: skin kartlarının fiyat çizimiyle aynı (sayı + mavi ok).
+	var f_boy: int = maxi(int(clampf(kisa * 0.088, 11.0, 16.0)), 10)
+	var f_metin: String = "×%d" % bedel
+	var f_olcu: Vector2 = font.get_string_size(f_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, f_boy)
+	var ikon_b: float = float(f_boy) * 1.25
+	var ara: float = 4.0
+	var sag_x: float = boy.x - pad - f_olcu.x
+	var cy: float = pad + maxf(ikon_b * 0.5, font.get_ascent(f_boy) * 0.55)
+	var f_alfa: float = (1.0 if Kayit.mavi_ok >= bedel else 0.45) * alfa
+	MaviOkCizim.ikon_ciz(kart, Vector2(sag_x - ara - ikon_b * 0.5, cy), ikon_b, _anim_t, f_alfa)
+	var f_renk: Color = Tema.renk("mavi_ok_cekirdek")
+	f_renk.a = f_alfa
+	kart.draw_string(font, Vector2(sag_x, cy + font.get_ascent(f_boy) * 0.36), f_metin,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, f_boy, f_renk)
+	# Stok: sağ üstte, fiyatın altında ("x2"); 0 ise gösterilmez.
+	var stok: int = Kayit.esya_sayisi(ad)
+	if stok > 0:
+		var s_boy: int = maxi(int(clampf(kisa * 0.075, 10.0, 14.0)), 9)
+		var s_metin: String = tr("ESYA_STOK") % stok
+		var s_olcu: Vector2 = font.get_string_size(s_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, s_boy)
+		var s_renk: Color = Tema.renk("vurgu")
+		s_renk.a = 0.95 * alfa
+		kart.draw_string(font, Vector2(boy.x - pad - s_olcu.x,
+			cy + ikon_b * 0.5 + pad * 0.7 + font.get_ascent(s_boy)),
+			s_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, s_boy, s_renk)
+	# İkon (kodla çizilir; skin çizimlerinin kendi kimlik renkleri korunur).
+	var ikon_boy: float = clampf(kisa * 0.38, 22.0, 64.0)
+	var ikon_renk: Color = Tema.renk("kalkan")
+	ikon_renk.a = alfa
+	IkonCizim.ciz(kart, String(tanim["ikon"]), Vector2(boy.x * 0.5, boy.y * 0.34), ikon_boy, ikon_renk)
+	# Tek satır açıklama: önce yazı küçülür, sonra gerekirse kırpılır.
+	var ac_metin: String = tr(Esyalar.ceviri_aciklama(ad))
+	var ac_boy: int = maxi(int(clampf(kisa * 0.062, 9.0, 12.0)), 9)
+	var ac_en: float = maxf(boy.x - pad * 2.0, 24.0)
+	while ac_boy > 8 and font.get_string_size(ac_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, ac_boy).x > ac_en:
+		ac_boy -= 1
+	var ac_renk: Color = Tema.renk("yazi")
+	ac_renk.a = 0.82 * alfa
+	kart.draw_string(font, Vector2(pad, boy.y * 0.60 + font.get_ascent(ac_boy)),
+		kirp_metin(font, ac_metin, ac_boy, ac_en), HORIZONTAL_ALIGNMENT_CENTER, ac_en, ac_boy, ac_renk)
+
+
+# Metni azami ene sığacak biçimde "…" ile kısaltır (autowrap/label gerekmez).
+static func kirp_metin(font: Font, metin: String, boy: int, azami_en: float) -> String:
+	if font.get_string_size(metin, HORIZONTAL_ALIGNMENT_LEFT, -1, boy).x <= azami_en:
+		return metin
+	var kirpik := "…"
+	var sonuc := ""
+	for i in metin.length():
+		var deneme: String = sonuc + metin[i]
+		if font.get_string_size(deneme + kirpik, HORIZONTAL_ALIGNMENT_LEFT, -1, boy).x > azami_en:
+			break
+		sonuc = deneme
+	return sonuc + kirpik
 
 
 # Basılı tutma dolumu (soldan sağa), yetersiz bakiye yanıp sönmesi ve satın alma parlaması.

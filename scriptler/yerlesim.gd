@@ -24,11 +24,9 @@ const TELEFON_ORANI := 1.8   # Uzun kenar / kısa kenar bundan büyükse telefon
 const TABLET_KISA_INC := 4.5 # Fiziksel kısa kenar bu inç ve üstüyse tablet.
 const TABLET_DIYAGONAL_INC := 7.0  # Fiziksel köşegen bu inç ve üstüyse tablet.
 const TELEFON_UST := 0.05    # Telefonda kutu ve duraklat bu kadar aşağıda (çentik, yuvarlak köşe).
-const TELEFON_ALT := 0.06    # Telefonda yetenekler bu kadar yukarıda.
+const TELEFON_ALT := 0.06    # Telefonda alt hizalı düğmeler ("Geç", Bölümler) bu kadar yukarıda.
 const KUTU_EN := 0.42
 const KUTU_ORAN := 0.30      # Kutu boyu / eni (hız oku gizli; sayılar tam yüksekliği kullanır).
-const YETENEK_EN := 0.28
-const YETENEK_ORAN := 26.0 / 60.0
 const AD_ARALIGI := 0.065    # Saldırı adının satırı: kutunun altından (yatayda).
 const AD_UST_ASGARI := 0.12  # Dikeyde üst boşluk bu orandan darsa sol moda düşer.
 const DURAKLAT_BOY := 0.122
@@ -117,16 +115,15 @@ static func menu(ekran: Vector2) -> Dictionary:
 
 
 # Oyun ekranında göstergelerin yerleri (ekran = HUD'un güvenli alan içindeki boyutu): sol üstte skor
-# kutusu, sağ üstte duraklat (kutuyla aynı hizada), sol altta yetenekler, kutunun altında saldırı adı.
+# kutusu, sağ üstte duraklat (kutuyla aynı hizada), kutunun altında saldırı adı. Sol alttaki yetenek
+# ikonları kaldırıldı (§43): halka ve ayna zaten arenada çiziliyor.
 static func hud(ekran: Vector2) -> Dictionary:
 	var s := minf(ekran.x, ekran.y)
 	var telefon := maxf(ekran.x, ekran.y) / maxf(s, 1.0) > TELEFON_ORANI
 	var kenar := HUD_KENAR * s
 	var ust := kenar + (TELEFON_UST * s if telefon else 0.0)
-	var alt := kenar + (TELEFON_ALT * s if telefon else 0.0)
 	var kutu := Rect2(kenar, ust, KUTU_EN * s, KUTU_EN * s * KUTU_ORAN)
 	var d := DURAKLAT_BOY * s
-	var yetenek_boyu := Vector2(YETENEK_EN * s, YETENEK_EN * s * YETENEK_ORAN)
 	var ust_sinir: float = maxf(kutu.end.y, ust + d)
 	var arena_ust: float = ekran.y * 0.5 - Arena.DOGMA_ORANI * s
 	var ad_ustte: bool = ekran.y > ekran.x and (arena_ust - ust_sinir) >= AD_UST_ASGARI * s
@@ -136,7 +133,6 @@ static func hud(ekran: Vector2) -> Dictionary:
 		"duraklat": Rect2(ekran.x - kenar - d, ust, d, d),
 		"seviye_cizgisi": Rect2(kenar, ust + d * 0.5 - SEVIYE_CIZGI_KALINLIK * s * 0.5,
 			maxf(ekran.x - 3.0 * kenar - d, 0.0), SEVIYE_CIZGI_KALINLIK * s),
-		"yetenek": Rect2(Vector2(kenar, ekran.y - alt - yetenek_boyu.y), yetenek_boyu),
 		"ad_y": kutu.end.y + AD_ARALIGI * s,
 		"ad_ustte": ad_ustte,
 		"ad_alani": ad_alani,

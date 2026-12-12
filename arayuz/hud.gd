@@ -1,9 +1,9 @@
 extends Control
 
-# Oyun sırasındaki gösterge (PLAN.md §19, §26): sol üstte skor kutusu (skor | rekor, hız oku), sağ üstte
-# duraklat butonu, sol altta yetenekler (ayna, halka; dokunulmaz), kutunun altında kayan saldırı adı,
-# ortada tanıtım kartı / "Sıra sende!" / geri sayım. Yerler Yerlesim.hud'dan, HUD'un (güvenli alan
-# içindeki) boyutuna göre; boyut değişince yeniden yerleşir.
+# Oyun sırasındaki gösterge (PLAN.md §19, §26, §43): sol üstte skor kutusu (skor | rekor, hız oku),
+# sağ üstte duraklat butonu, kutunun altında kayan saldırı adı, ortada tanıtım kartı / "Sıra sende!" /
+# geri sayım. Yerler Yerlesim.hud'dan, HUD'un (güvenli alan içindeki) boyutuna göre; boyut değişince
+# yeniden yerleşir. Sol alttaki yetenek ikonları kalktı (§43): halka ve ayna zaten arenada görünüyor.
 
 signal duraklat_istendi
 signal ogretici_gec_istendi
@@ -58,7 +58,6 @@ const GOREV_SERIT_PAY := 0.012
 
 @onready var skor_kutusu: SkorKutusu = $SkorKutusu
 @onready var duraklat_butonu: Button = $DuraklatButonu
-@onready var yetenekler: YetenekGostergesi = $YetenekGostergesi
 @onready var geri_sayim: Label = $GeriSayim
 @onready var saldiri_duyurusu: SaldiriDuyurusu = $SaldiriDuyurusu
 @onready var tanitim: Control = $Tanitim
@@ -92,6 +91,8 @@ var gorev_kuyrugu: Array[String] = []  # Sırada bekleyen görev id'leri.
 var _gorev_tween: Tween
 var _son_hud_ekran: Vector2 = Vector2.ZERO
 var _son_hud: Dictionary = {}
+var esya_cubugu: EsyaCubugu            # Oyun başı eşya düğmeleri (kodla eklenir, §43).
+var _esya_idleri: Array[String] = []   # Çubukta gösterilen eşyalar (yerleşim yenilenince tekrar çizilir).
 
 
 func _ready() -> void:
@@ -124,6 +125,9 @@ func _ready() -> void:
 	gorev_bildirim.visible = false
 	gorev_bildirim.draw.connect(_gorev_bildirim_ciz)
 	add_child(gorev_bildirim)
+	esya_cubugu = EsyaCubugu.new()
+	esya_cubugu.name = "EsyaCubugu"
+	add_child(esya_cubugu)
 	set_process(false)
 	duraklat_butonu.pressed.connect(duraklat_istendi.emit)
 	resized.connect(func(): yerlesimi_uygula(size))
@@ -141,7 +145,6 @@ func stil_uygula() -> void:
 		var h := Yerlesim.hud(ekran)
 		_tanitimi_yerlestir(ekran, h["kutu"].position.x, minf(ekran.x, ekran.y), _tanitim_ust)
 	duraklat_butonu.queue_redraw()
-	yetenekler.queue_redraw()
 	if mavi_bildirim != null:
 		mavi_bildirim.queue_redraw()
 	if gorev_bildirim != null:
@@ -189,9 +192,6 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	var duraklat: Rect2 = h["duraklat"]
 	duraklat_butonu.position = duraklat.position
 	duraklat_butonu.size = duraklat.size
-	var yetenek: Rect2 = h["yetenek"]
-	yetenekler.position = yetenek.position
-	yetenekler.size = yetenek.size
 	saldiri_duyurusu.yerlesimi_uygula(ekran, h)
 	var s := minf(ekran.x, ekran.y)
 	var yatay := ekran.x >= ekran.y
@@ -213,6 +213,9 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	_mavi_bildirim_yerlestir()
 	_gorev_bildirim_yerlestir()
 	_gec_yerlestir()
+	# Eşya çubuğu görünürse yeni boyuta göre yeniden yerleşir.
+	if esya_cubugu != null and not _esya_idleri.is_empty():
+		esya_cubugu.goster(_esya_idleri, ekran, Rect2(Vector2.ZERO, ekran))
 
 
 # Kartı, metinleri ve zemini yerleştirir; ust true ise arena görünsün diye üst kısma yerleşir.
@@ -361,17 +364,33 @@ func _seviye_cizgisi_yerlestir() -> void:
 
 func duraklat_butonu_goster(goster: bool) -> void:
 	duraklat_butonu.visible = goster
-	yetenekler.visible = goster
 	_process_guncelle()
 
 
-# Sol alttaki yetenekler: ayna "hazir"/"acik"/"yok", açıkken kalan süre oranı, halka var mı.
-func yetenekleri_goster(ayna: String, kalan_oran: float, halka: bool) -> void:
-	yetenekler.goster(ayna, kalan_oran, halka)
+# --- Oyun başı eşya düğmeleri (PLAN.md §43) ---
+
+# Sahip olunan başlangıç eşyalarının düğmelerini gösterir (yerleşim HUD'un boyutuna göre).
+func esya_cubugu_goster(idler: Array[String]) -> void:
+	if esya_cubugu == null:
+		return
+	_esya_idleri = idler.duplicate()
+	var ekran: Vector2 = _son_hud_ekran if _son_hud_ekran.x > 0.0 and _son_hud_ekran.y > 0.0 else size
+	if ekran.x <= 0.0 or ekran.y <= 0.0:
+		return
+	esya_cubugu.position = Vector2.ZERO
+	esya_cubugu.goster(_esya_idleri, ekran, Rect2(Vector2.ZERO, ekran))
 
 
-func yetenek_vurgusu(deger: float) -> void:
-	yetenekler.vurgu = deger
+func esya_cubugu_gizle() -> void:
+	_esya_idleri = []
+	if esya_cubugu != null:
+		esya_cubugu.gizle()
+
+
+# Pencerenin kalan süresi (0..1): düğmelerin altındaki ince çubuk.
+func esya_cubugu_kalan_orani(oran: float) -> void:
+	if esya_cubugu != null:
+		esya_cubugu.kalan_orani(oran)
 
 
 func geri_sayim_goster(sayi: int) -> void:
@@ -399,6 +418,7 @@ func temizle() -> void:
 	sira_sende_gizle()
 	_mavi_bildirim_gizle()
 	gorev_bildirimlerini_temizle()
+	esya_cubugu_gizle()
 
 
 # Mavi ok toplandığında skor kutusunun altında +1 ve çapraz büyülü mavi ok gösterir, sonra yavaşça solar.

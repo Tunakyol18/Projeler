@@ -25,6 +25,7 @@ var durum: int = Durum.MENU
 var skor := 0
 var gecen_sure := 0.0  # Yalnızca OYUN durumunda artar; zorluk buna bağlı.
 var cifte := CifteKalkan.new()
+var savurma := KalkanSavurmasi.new()  # Kalkan savurması eşyası (PLAN.md §43).
 var ogretici := Ogretici.new()
 var kiskac_uyarisi := YanipSonme.new()
 var _soluk_tween: Tween
@@ -51,6 +52,13 @@ var _guvenli_alan_sayaci := 0.0
 var _son_geri_tusu_ms := -100000
 var _geciste := false
 var _gecis_suresi := 0.0
+# Mağaza eşyaları (PLAN.md §43): bu koşuda kullanılanlar (en çok OYUN_BASI_AZAMI), başlangıç
+# penceresinin kalan süresi, hızlı başlangıç ve mavi ok şansı bayrakları.
+var _kullanilan_esyalar: Array[String] = []
+var _esya_penceresi_var := false
+var _esya_penceresi_kalan := 0.0
+var _hizli_baslangic_uygulandi := false
+var _mavi_sans_etkin := false
 
 @onready var arena_cizim: Node2D = $ArenaCizim
 @onready var uretici: Node2D = $OkUretici
@@ -142,6 +150,8 @@ func _ready() -> void:
 	uretici.duyuru_yandi.connect(func(a: bool): Ses.an_cal("ping" if a else "pong"))
 	hud.duraklat_istendi.connect(duraklat)
 	hud.ogretici_gec_istendi.connect(_ogretici_gec)
+	if hud.esya_cubugu != null:
+		hud.esya_cubugu.esya_secildi.connect(_esya_secildi)
 	pause_ekrani.devam_istendi.connect(devam_et)
 	pause_ekrani.tekrar_istendi.connect(_tekrar)
 	pause_ekrani.menu_istendi.connect(_menuye_don)
@@ -343,6 +353,14 @@ func oyunu_baslat(baslangic := 0.0) -> void:
 	skor = 0
 	gecen_sure = baslangic
 	cifte = CifteKalkan.new()
+	savurma = KalkanSavurmasi.new()
+	# Yeni koşu: eşya kullanımları sıfırlanır (Devam ederken korunur, PLAN.md §43).
+	_kullanilan_esyalar.clear()
+	_hizli_baslangic_uygulandi = false
+	_mavi_sans_etkin = false
+	_esya_penceresi_var = false
+	_esya_penceresi_kalan = 0.0
+	hud.esya_cubugu_gizle()
 	hud.skor_goster(skor)
 	var bas_kademe: int = HizOku.kademe_bul(baslangic)
 	_skinleri_uygula()
@@ -356,12 +374,15 @@ func oyunu_baslat(baslangic := 0.0) -> void:
 		if ogretici.basla("TEMEL"):
 			_ogretici_saldiri = ""
 			_ogretici_durumu_uygula()
+	# Eşya seçme penceresi (öğretici yokken): süre bitene dek akış ilerlemez (§43).
+	_esya_penceresi_dene()
 
 
 func _ana_oyun_akisini_kur(ilk_serbest: float = SaldiriAkisi.ILK_SERBEST) -> void:
 	uretici.baslat(null, ilk_serbest)
 	uretici.akis.ayna_bagla(cifte)
 	uretici.akis.mavi_ok_acik = true
+	uretici.akis.mavi_carpani = Esyalar.MAVI_SANS_CARPANI if _mavi_sans_etkin else 1.0
 	uretici.akis.ogretici_bekle = func(ad: String) -> bool:
 		return bolum_adi == "" and (_halka_ogretici_hazir() or not Kayit.ogretici_gorulmus(ad))
 	uretici.akis.mavi_ogretici_bekle = func() -> bool:
@@ -377,6 +398,14 @@ func bolumu_baslat(ad: String, seviye: int) -> void:
 	skor = 0
 	gecen_sure = 0.0
 	cifte = CifteKalkan.new()
+	savurma = KalkanSavurmasi.new()
+	# Bölümlerde eşya yoktur; yeni koşu sayılır (PLAN.md §43).
+	_kullanilan_esyalar.clear()
+	_hizli_baslangic_uygulandi = false
+	_mavi_sans_etkin = false
+	_esya_penceresi_var = false
+	_esya_penceresi_kalan = 0.0
+	hud.esya_cubugu_gizle()
 	bolum_akisi = BolumAkisi.new(_bolum_rng, ad, seviye)
 	hud.bolumde_goster(bolum_akisi.seviye_sayisi(), bolum_akisi.boss_var())
 	_skinleri_uygula()
@@ -424,7 +453,6 @@ func _seviye_basladi(seviye: int, boss: bool, hak: bool) -> void:
 		# Boss'a girerken oyuncuya bir tam kalkan verilir (tasarım §5.3).
 		cifte.halka_var = true
 		_halkayi_goster()
-		_yetenekleri_guncelle()
 
 
 # Boss aşaması: 1'de ızgara nabzı + en sert pad, 2'de ayrıca kenar uyarısı.
@@ -487,7 +515,6 @@ func _bolum_test_modu() -> bool:
 # Bölümün verdiği hak: ayna hakkı ve halka. Açık aynaya dokunulmaz; yalnızca hak tazelenir.
 func _hak_ver() -> void:
 	cifte.hak_ver()
-	_yetenekleri_guncelle()
 	_halkayi_goster()
 
 
@@ -509,6 +536,8 @@ func duraklat() -> void:
 		kalkan.visible = true
 	hud.geri_sayim_gizle()
 	hud.tanitim_duraklat(true)
+	# Duraklatmada eşya düğmeleri gizlenir: dokunuşları pause ekranına geçsin (PLAN.md §43).
+	hud.esya_cubugu_gizle()
 	pause_ekrani.goster()
 	durum_degistir(Durum.DURAKLADI)
 
@@ -531,6 +560,8 @@ func devam_et() -> void:
 	hud.tanitim_duraklat(false)
 	Ses.an_cal("sayim_son")
 	durum_degistir(Durum.OYUN)
+	# Eşya penceresi hâlâ açıksa çubuk kalan eşyalarla geri gelir.
+	_esya_penceresi_guncelle()
 
 
 static func mavi_devam_maliyeti(devam_sayisi: int) -> int:
@@ -567,6 +598,7 @@ func _mavi_okla_devam_et() -> void:
 func _kalp_tamiriyle_devam_et() -> void:
 	bitis_ekrani.gizle()
 	Ses.kaybetme_sustur(0.25)
+	_savurmayi_durdur()
 	if cifte.acik:
 		cifte.kapat()
 	kalkan.sifirla()
@@ -634,6 +666,7 @@ func _siradaki_gorev() -> String:
 func oyunu_bitir() -> void:
 	_olum_say()
 	durum_degistir(Durum.BITTI)
+	_savurmayi_durdur()
 	_gosterimi_temizle()
 	_kiskac_uyarisi_sifirla()
 	_olum_sesi()
@@ -665,6 +698,7 @@ func _bolum_bitir(tamam: bool) -> void:
 	_boss_efektlerini_sifirla()
 	_geri_sayim_no += 1
 	durum_degistir(Durum.BITTI)
+	_savurmayi_durdur()
 	_gosterimi_temizle()
 	_kiskac_uyarisi_sifirla()
 	if tamam:
@@ -941,7 +975,6 @@ func _kiskac_uyarisi_baslat() -> void:
 func _kiskac_uyarisi_sifirla() -> void:
 	kiskac_uyarisi.sifirla()
 	arena_cizim.uyari = 0.0
-	hud.yetenek_vurgusu(0.0)
 
 
 func _sahneyi_temizle() -> void:
@@ -954,7 +987,9 @@ func _sahneyi_temizle() -> void:
 	_oklari_temizle()
 	kalkan.sifirla()
 	arena_cizim.halka_sifirla()
-	hud.yetenekleri_goster("yok", 0.0, false)
+	_savurmayi_durdur()
+	_esya_penceresi_var = false
+	_esya_penceresi_kalan = 0.0
 	hud.temizle()
 
 
@@ -974,6 +1009,39 @@ func _blok_efekti(ok: Ok) -> void:
 	efektler.blok(ok.konum(arena), ok.aci(), int(Tema.efekt("kivilcim")), arena.kisa_kenar,
 		ok.renk_anahtari(), ok.skin, Kayit.kalkan_skin)
 	kalkan.parla()
+
+
+# Mavi ok toplama: kalbe değince ve savurma silince aynı yol (PLAN.md §43).
+func _mavi_ok_topla(ok: Ok) -> void:
+	ok.queue_free()
+	Kayit.mavi_ok_ekle(1)
+	efektler.mavi_topla(arena.merkez, arena.kisa_kenar)
+	Ses.an_cal("hak")
+	hud.mavi_ok_kazanildi()
+	if _gorev_sayilir():
+		_gorev_bitti(Kayit.sayac_ekle("mavi_ok", 1, false))
+
+
+# Okun çekirdeğe uzaklığının (kalkan yarıçapı → doğma çemberi) aralığındaki oranı: soldurma eşiği.
+func _ok_oran(ok: Ok) -> float:
+	var aralik: float = arena.dogma_yaricapi - arena.kalkan_yaricapi
+	if aralik <= 0.0:
+		return 0.0
+	return clampf((ok.mesafe(arena) - arena.kalkan_yaricapi) / aralik, 0.0, 1.0)
+
+
+# Savurmanın yaylarını arenaya bildirir (bitince temizlenir).
+func _savurmayi_guncelle() -> void:
+	if savurma.aktif:
+		arena_cizim.savurma_ayarla(savurma.yonler, savurma.oran)
+	else:
+		arena_cizim.savurma_ayarla([], 0.0)
+
+
+func _savurmayi_durdur() -> void:
+	savurma.sifirla()
+	if arena_cizim != null:
+		arena_cizim.savurma_ayarla([], 0.0)
 
 
 # --- Ekran ve sistem olayları ---
@@ -1150,10 +1218,13 @@ func _process(delta: float) -> void:
 		return
 	if durum != Durum.OYUN:
 		return
+	# Eşya seçme penceresi (PLAN.md §43): ok gelmez, oyun süresi işlemez; pencere kapanınca akış kurulur.
+	if _esya_penceresi_var:
+		_esya_penceresi_ilerle(delta)
+		return
 	hayalet.dokunus_ilerle(delta)
 	kiskac_uyarisi.ilerle(delta)
 	arena_cizim.uyari = kiskac_uyarisi.parlaklik()
-	hud.yetenek_vurgusu(arena_cizim.uyari)
 	var od := delta * ogretici.hiz_carpani()
 	gecen_sure += od
 	var t := gecen_sure  # Zorluk saniyesi: ana oyunda geçen süre, bölümde kademenin saniyesi.
@@ -1168,11 +1239,21 @@ func _process(delta: float) -> void:
 		Zorluk.asiri = bolum_akisi.asiri()
 		hud.seviye_ilerleme(bolum_akisi.seviye_ilerleme())
 	cifte.ilerle(od)
+	savurma.ilerle(od)
+	_savurmayi_guncelle()
 	_karsi_kalkani_guncelle()
 	for ok: Ok in oklar.get_children():
 		if ok.is_queued_for_deletion():
 			continue
 		ok.ilerle(od)
+		# Kalkan savurması yolundaki okları siler: skor/blok/görev sayılmaz; mavi ok toplanır (§43).
+		if savurma.aktif and savurma.vurur_mu(ok.yon, _ok_oran(ok)):
+			if ok.mavi:
+				_mavi_ok_topla(ok)
+			else:
+				_blok_efekti(ok)
+				ok.queue_free()
+			continue
 		match Carpisma.ok_kontrol(ok, ok.mesafe(arena), kalkan.yon, arena, cifte.acik):
 			Carpisma.Sonuc.BLOK:
 				_blok_efekti(ok)
@@ -1187,26 +1268,21 @@ func _process(delta: float) -> void:
 				_karsi_kalkani_guncelle()
 				_blok_say(ok.pingpong_ses)
 			Carpisma.Sonuc.VURUS:
-				ok.queue_free()
 				if ok.mavi:
-					Kayit.mavi_ok_ekle(1)
-					efektler.mavi_topla(arena.merkez, arena.kisa_kenar)
-					Ses.an_cal("hak")
-					hud.mavi_ok_kazanildi()
-					if _gorev_sayilir():
-						_gorev_bitti(Kayit.sayac_ekle("mavi_ok", 1, false))
-				elif cifte.hakki_kullan():
-					arena_cizim.halka_kirildi()
-					_yetenekleri_guncelle()
-					Ses.an_cal("ayna_kir")
-					if _gorev_sayilir():
-						_gorev_bitti(Kayit.sayac_ekle("tam_kalkan", 1, false))
-				elif bolum_adi != "":
-					_bolum_bitir(false)
-					return
+					_mavi_ok_topla(ok)
 				else:
-					oyunu_bitir()
-					return
+					ok.queue_free()
+					if cifte.hakki_kullan():
+						arena_cizim.halka_kirildi()
+						Ses.an_cal("ayna_kir")
+						if _gorev_sayilir():
+							_gorev_bitti(Kayit.sayac_ekle("tam_kalkan", 1, false))
+					elif bolum_adi != "":
+						_bolum_bitir(false)
+						return
+					else:
+						oyunu_bitir()
+						return
 			_:
 				ok.guncelle(arena)
 	uretici.varis_suresi = Zorluk.varis_suresi(t)
@@ -1275,7 +1351,6 @@ func _blok_say(ses_anahtari: String = "") -> void:
 	var kazanc := cifte.blok_kaydet(HizOku.kademe_bul(gecen_sure))
 	if kazanc != 0:
 		_halkayi_goster()
-		_yetenekleri_guncelle()
 		Ses.an_cal("hak")
 
 
@@ -1329,24 +1404,147 @@ func _aktif_saldiri() -> String:
 	return String(akis.aktif_ad)
 
 
-# Hak varsa ayna kalkanını (kodda çifte kalkan) açar: çift dokunuş ya da Boşluk tuşu;
-# yalnızca oyun sırasında. Halka kalır (kullanıcı, 2026-12-07).
+# Çift dokunuş / Boşluk: Kıskaç'ta ayna kalkanı açılır (§43). Kıskaç dışında bu çağrı eşya
+# (Kalkan Savurması) dener. Yalnızca oyun sırasında ve öğretici girdiyi açtıysa. Halka kalır.
 func cifte_kalkan_ac() -> void:
-	if durum != Durum.OYUN or not ogretici.girdi_acik() or not cifte.ac():
+	if durum != Durum.OYUN or not ogretici.girdi_acik() or _esya_penceresi_var:
 		return
-	_karsi_kalkani_guncelle()
-	Ses.an_cal("ayna_ac")
+	if kiskac_aktif():
+		if not cifte.ac():
+			return
+		_karsi_kalkani_guncelle()
+		Ses.an_cal("ayna_ac")
+		return
+	# Kıskaç dışında: Kalkan Savurması eşyası varsa o kullanılır, yoksa hiçbir şey olmaz (§43).
+	if esya_kullan(Esyalar.SAVURMA):
+		savurma.baslat(kalkan.yon)
+		_savurmayi_guncelle()
+		Ses.an_cal("ayna_ac")
 
 
-# Ayna kalkanının yayları ve sol alttaki yetenekler; oyun sırasında her karede.
+# Kıskaç saldırısı sürüyor mu: ana oyunda akışın aktif saldırısı, bölümde bölümün kendisi (§43).
+func kiskac_aktif() -> bool:
+	if bolum_adi != "":
+		return bolum_adi == "KISKAC"
+	if uretici == null or uretici.akis == null:
+		return false
+	return String(uretici.akis.aktif_ad) == "KISKAC"
+
+
+# --- Mağaza eşyaları (PLAN.md §43) ---
+
+func esya_penceresi_acik() -> bool:
+	return _esya_penceresi_var
+
+
+# Eşya şu an kullanılabilir mi: ana oyun, öğretici ve test modu değil, stok var, bu koşuda
+# kullanılmamış ve oyun başı sınırı dolmamış olmalı.
+func esya_kullanilabilir(id: String) -> bool:
+	if bolum_adi != "" or _bolum_test_modu():
+		return false
+	if durum != Durum.OYUN or ogretici.aktif():
+		return false
+	if Kayit.esya_sayisi(id) <= 0:
+		return false
+	if _kullanilan_esyalar.has(id):
+		return false
+	return _kullanilan_esyalar.size() < Esyalar.OYUN_BASI_AZAMI
+
+
+# Eşyayı bu koşu için kullanır: stoktan 1 düşer, etkisini uygular. Kullanılamıyorsa false.
+func esya_kullan(id: String) -> bool:
+	if not esya_kullanilabilir(id):
+		return false
+	if not Kayit.esya_harca(id):
+		return false
+	_kullanilan_esyalar.append(id)
+	match id:
+		Esyalar.HIZLI:
+			_hizli_baslangic_uygula()
+		Esyalar.MAVI_SANS:
+			_mavi_sans_etkin = true
+	return true
+
+
+# Stokta olan başlangıç eşyaları (oyun başı düğmeleri), Esyalar.LISTE sırasıyla.
+func _baslangic_esyalari() -> Array[String]:
+	var sonuc: Array[String] = []
+	for id: String in Esyalar.baslangic_idleri():
+		if Kayit.esya_sayisi(id) > 0:
+			sonuc.append(id)
+	return sonuc
+
+
+# Başlangıç penceresini açar (stokta başlangıç eşyası varsa ve öğretici yoksa).
+func _esya_penceresi_dene() -> void:
+	if bolum_adi != "" or ogretici.aktif():
+		return
+	var idler := _baslangic_esyalari()
+	if idler.is_empty():
+		return
+	_esya_penceresi_var = true
+	_esya_penceresi_kalan = Esyalar.BASLANGIC_PENCERESI
+	hud.esya_cubugu_goster(idler)
+	hud.esya_cubugu_kalan_orani(1.0)
+
+
+# Pencere yalnız oyun durumunda işler (duraklatınca durur); ok üretilmez, oyun süresi artmaz.
+func _esya_penceresi_ilerle(delta: float) -> void:
+	if not _esya_penceresi_var:
+		return
+	_esya_penceresi_kalan = maxf(_esya_penceresi_kalan - delta, 0.0)
+	hud.esya_cubugu_kalan_orani(_esya_penceresi_kalan / Esyalar.BASLANGIC_PENCERESI)
+	if _esya_penceresi_kalan <= 0.0:
+		_esya_penceresi_kapat()
+
+
+# Seçimden sonra kalan eşyaları tazeler; 2 eşya dolduysa ya da seçilebilir kalmadıysa pencereyi kapatır.
+func _esya_penceresi_guncelle() -> void:
+	if not _esya_penceresi_var:
+		return
+	var kalanlar: Array[String] = []
+	for id: String in Esyalar.baslangic_idleri():
+		if esya_kullanilabilir(id):
+			kalanlar.append(id)
+	if _kullanilan_esyalar.size() >= Esyalar.OYUN_BASI_AZAMI or kalanlar.is_empty():
+		_esya_penceresi_kapat()
+		return
+	hud.esya_cubugu_goster(kalanlar)
+
+
+func _esya_penceresi_kapat() -> void:
+	if not _esya_penceresi_var:
+		return
+	_esya_penceresi_var = false
+	_esya_penceresi_kalan = 0.0
+	hud.esya_cubugu_gizle()
+	# Pencere kapanınca ok akışı kurulur (hızlı başlangıçta 40. saniyeden, devam yolundaki gibi).
+	_ana_oyun_akisini_kur(SaldiriAkisi.serbest_suresi(gecen_sure))
+
+
+func _esya_secildi(id: String) -> void:
+	if durum != Durum.OYUN or not _esya_penceresi_var:
+		return
+	if not esya_kullan(id):
+		return
+	_esya_penceresi_guncelle()
+
+
+# Hızlı başlangıç: oyun 40. saniyeden (2. hız kademesi) başlar; skor 0'dan sayılır.
+func _hizli_baslangic_uygula() -> void:
+	_hizli_baslangic_uygulandi = true
+	gecen_sure = Esyalar.HIZLI_BASLANGIC_SURESI
+	var kademe: int = HizOku.kademe_bul(gecen_sure)
+	arena_cizim.hiz_kademesi = kademe
+	hud.hiz_kademesi(kademe, false)
+	Ses.hiz_kademesi(kademe)
+
+
+# Ayna kalkanının yayları ve halka çizimi; oyun sırasında her karede. Halka yalnız blokla değil
+# Kıskaç'ın verdiği hakla da gelebilir (§43), bu yüzden çizim burada da tazelenir.
 func _karsi_kalkani_guncelle() -> void:
 	kalkan.karsi_goster(cifte.kalan_sure / CifteKalkan.SURE if cifte.acik else 0.0)
-	_yetenekleri_guncelle()
-
-
-func _yetenekleri_guncelle() -> void:
-	hud.yetenekleri_goster(YetenekGostergesi.ayna_durumu(cifte.hak_var, cifte.acik),
-			cifte.kalan_sure / CifteKalkan.SURE, cifte.halka_var)
+	_halkayi_goster()
 
 
 # Kalbe ilk varacak ok aktif hız kademesinin renginde çizilir (yeşil→sarı→turuncu→kırmızı).

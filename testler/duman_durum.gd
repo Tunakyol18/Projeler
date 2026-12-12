@@ -68,6 +68,7 @@ func _calistir() -> void:
 	await _bolum_tamamlaninca_kalp_saglam()
 	await _canlandirmada_menuye_donus()
 	_cift_dokunus_ayna_kalkanini_acar()
+	_kiskac_disinda_ayna_acilmaz()
 	await _ayna_acilinca_halka_kalir()
 	if sahne.has_method("ayarlari_ac"):
 		_ayarlar_ana_menuden_acilir_ve_geri_doner()
@@ -87,7 +88,8 @@ func _calistir() -> void:
 	await _uzun_ekranda_menu_ve_bitis()
 	await _diger_ekranlar_tasmaz()
 	await _tema_degisince_menu_yenilenir()
-	await _magaza_dar_ekranda_dort_sekme()
+	await _magaza_dar_ekranda_bes_sekme()
+	await _esya_karti_yerlesim()
 	await _kayan_listeye_dokunus_takmaz()
 
 
@@ -108,8 +110,8 @@ func _tema_degisince_menu_yenilenir() -> void:
 	await process_frame
 
 
-# Dar ve geniş ekranda mağazanın dört sekmesi ile geri düğmesi görünür kalmalı; Türkçe ve İngilizce.
-func _magaza_dar_ekranda_dort_sekme() -> void:
+# Dar ve geniş ekranda mağazanın beş sekmesi ile geri düğmesi görünür kalmalı; Türkçe ve İngilizce.
+func _magaza_dar_ekranda_bes_sekme() -> void:
 	var eski_yerel: String = TranslationServer.get_locale()
 	for dil: String in ["tr", "en"]:
 		TranslationServer.set_locale(dil)
@@ -120,8 +122,8 @@ func _magaza_dar_ekranda_dort_sekme() -> void:
 			await process_frame
 			var alan := Rect2(Vector2.ZERO, boyut)
 			var pencere: Rect2 = sahne.skinler_ekrani.sutun.get_global_rect()
-			_dogrula(sahne.skinler_ekrani._sekme_butonlari.size() == 4,
-				"%s/%s ekranında 4 sekme butonu olmalı, %d" % [dil, boyut, sahne.skinler_ekrani._sekme_butonlari.size()])
+			_dogrula(sahne.skinler_ekrani._sekme_butonlari.size() == 5,
+				"%s/%s ekranında 5 sekme butonu olmalı, %d" % [dil, boyut, sahne.skinler_ekrani._sekme_butonlari.size()])
 			var kutular: Array[Rect2] = []
 			for anahtar in sahne.skinler_ekrani._sekme_butonlari:
 				var buton: Control = sahne.skinler_ekrani._sekme_butonlari[anahtar]
@@ -130,6 +132,17 @@ func _magaza_dar_ekranda_dort_sekme() -> void:
 					"'%s' sekme butonu %s/%s ekranında tamamen görünmeli" % [anahtar, dil, boyut])
 				_dogrula(pencere.encloses(kutu),
 					"'%s' sekmesi %s/%s penceresinin içinde olmalı" % [anahtar, dil, boyut])
+				# Yazı düğmenin içinde kalmalı (kırpılmamalı): iç paylar (kapsülün content margin'leri)
+				# çıkarıldıktan sonra sığmalı.
+				var font: Font = buton.get_theme_font("font")
+				var yazi_boy: int = buton.get_theme_font_size("font_size")
+				var yazi_en: float = font.get_string_size(buton.text, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy).x
+				var stil: StyleBox = buton.get_theme_stylebox("normal")
+				var ic_en: float = kutu.size.x - stil.content_margin_left - stil.content_margin_right
+				_dogrula(yazi_en <= ic_en + 0.5,
+					"'%s' sekme yazısı sığmalı (%s/%s): %.1f > %.1f" % [buton.text, dil, boyut, yazi_en, ic_en])
+				_dogrula(yazi_boy >= sahne.skinler_ekrani.SEKME_YAZI_ASGARI,
+					"'%s' sekme yazı boyu en küçükten büyük olmalı, %d" % [buton.text, yazi_boy])
 				kutular.append(kutu)
 			for i in kutular.size():
 				for j in range(i + 1, kutular.size()):
@@ -137,13 +150,55 @@ func _magaza_dar_ekranda_dort_sekme() -> void:
 						"%s/%s: sekmeler çakışmamalı" % [dil, boyut])
 			var satir: HBoxContainer = sahne.skinler_ekrani.sekme_satiri
 			_dogrula(satir.get_combined_minimum_size().x <= satir.size.x + 0.5,
-				"%s/%s: dört sekme tek satıra sığmalı (%.1f > %.1f)" % [dil, boyut,
+				"%s/%s: beş sekme tek satıra sığmalı (%.1f > %.1f)" % [dil, boyut,
 					satir.get_combined_minimum_size().x, satir.size.x])
 			_dogrula(alan.encloses(sahne.skinler_ekrani.geri_butonu.get_global_rect()),
 				"geri butonu %s/%s ekranında tamamen görünmeli" % [dil, boyut])
 			sahne.skinleri_kapat()
 			await process_frame
 	TranslationServer.set_locale(eski_yerel)
+
+
+# Eşyalar sekmesi (§43, UI KURALI 1-6): üç ekranda kartlar ve Geri pencerenin içinde, Geri sağ altta,
+# kartlar dokunma hedefinden büyük.
+func _esya_karti_yerlesim() -> void:
+	sahne.ana_menuye_don()
+	var taban_en := 0.20
+	var taban_boy := 0.085
+	for boyut: Vector2 in [Vector2(800, 1280), Vector2(1280, 800), Vector2(720, 1600)]:
+		sahne.skinleri_ac()
+		sahne.skinler_ekrani.yerlesimi_uygula(boyut)
+		sahne.skinler_ekrani.sekme_sec("esya")
+		await process_frame
+		await process_frame
+		var alan := Rect2(Vector2.ZERO, boyut)
+		var pencere: Rect2 = sahne.skinler_ekrani.sutun.get_global_rect()
+		var kisa: float = minf(boyut.x, boyut.y)
+		var taban: float = Yerlesim.ui_taban(boyut)
+		_dogrula(alan.encloses(pencere), "%s: mağaza penceresi ekran içinde olmalı, %s" % [boyut, pencere])
+		for id: String in ["HIZLI", "MAVI_SANS", "SAVURMA"]:
+			var kart: Control = sahne.skinler_ekrani.kart_butonu(id)
+			_dogrula(kart != null, "%s: %s eşya kartı bulunamadı" % [boyut, id])
+			if kart == null:
+				continue
+			var kutu := kart.get_global_rect()
+			_dogrula(alan.encloses(kutu), "%s: %s kartı ekran içinde olmalı, %s" % [boyut, id, kutu])
+			_dogrula(pencere.encloses(kutu), "%s: %s kartı pencerenin içinde olmalı, %s" % [boyut, id, kutu])
+			_dogrula(minf(kart.size.x, kart.size.y) >= kisa * sahne.skinler_ekrani.DOKUNMA_HEDEFI - 0.5,
+				"%s: %s kartı dokunma hedefinden küçük" % [boyut, id])
+			_dogrula(kart.size.y >= taban * taban_boy - 0.5 and kart.size.x >= taban * taban_en - 0.5,
+				"%s: %s kartı UI KURALI 2 boyundan küçük: %s" % [boyut, id, kart.size])
+		var geri: Rect2 = sahne.skinler_ekrani.geri_butonu.get_global_rect()
+		_dogrula(alan.encloses(geri) and pencere.encloses(geri),
+			"%s: Geri butonu ekranın ve pencerenin içinde olmalı, %s" % [boyut, geri])
+		var merkez: Vector2 = geri.get_center()
+		_dogrula(merkez.x >= pencere.position.x + pencere.size.x * 0.5
+				and merkez.y >= pencere.position.y + pencere.size.y * 0.5,
+			"%s: Geri butonu sağ altta olmalı, %s" % [boyut, geri])
+		_dogrula(geri.size.y >= taban * taban_boy - 0.5 and geri.size.x >= taban * taban_en - 0.5,
+			"%s: Geri butonu UI KURALI 2 boyundan küçük: %s" % [boyut, geri])
+		sahne.skinleri_kapat()
+		await process_frame
 
 
 # Kayan (fiske/lastik) listeye dokunmak yalnızca listeyi durdurur; kısa dokunuş skin takmaz.
@@ -230,13 +285,20 @@ func _kayan_listeye_dokunus_takmaz() -> void:
 	_halka_kirildiysa_ogretici_yok()
 	_ogretici_bir_kez()
 	_ogretici_bolumde_yok()
-	_ayna_ogreticisi()
+	_bloklar_ayna_hakki_vermez()
 	_ogretici_sifirla()
 	await _temel_ogretici_akisi()
 	await _temel_yarida_menu()
 	await _temel_bolumde_yok()
 	await _temel_duraklat_devam()
 	await _kiskac_uyarisi()
+	# Mağaza eşyaları (PLAN.md §43).
+	await _esya_penceresi()
+	await _esya_penceresi_sure_dolar()
+	await _esya_penceresi_yoksa_acilmaz()
+	await _savurma_oklari_siler()
+	await _kiskacta_cift_dokunus_ayna()
+	await _savurma_bolumde_yok()
 	# Görevler ve başarımlar (PLAN.md §41).
 	if kayit != null and kayit.has_method("sayac"):
 		await _gorev_skor_sayaci()
@@ -320,12 +382,13 @@ func _saldiri_ortasinda_pause_kaldigi_yerden_surer() -> void:
 	_dogrula(akis.asama == akis.Asama.SALDIRI and akis.aktif_ad == ad and akis.kalan_adim() == kalan, "duraklamada saldırı ilerlememeli")
 
 
-# Çifte kalkan: hak yokken açılmaz; açıkken duraklamada süre akmaz; Tekrar her şeyi sıfırlar.
+# Ayna kalkanı: hak yokken açılmaz; açıkken duraklamada süre akmaz; Tekrar her şeyi sıfırlar.
 func _cifte_kalkan_duraklamada_durur_tekrarda_sifirlanir() -> void:
 	sahne.oyunu_baslat()
 	sahne.cifte_kalkan_ac()
 	_dogrula(not sahne.cifte.acik, "hak yokken çifte kalkan açılmamalı")
 	sahne.cifte.hak_var = true
+	sahne.uretici.akis.aktif_ad = "KISKAC"  # Ayna yalnız Kıskaç'ta açılır (§43).
 	sahne.cifte_kalkan_ac()
 	_dogrula(sahne.cifte.acik and sahne.kalkan.karsi_oran > 0.0, "hak varken çifte kalkan açılmalı ve çizilmeli")
 	sahne.duraklat()
@@ -333,9 +396,9 @@ func _cifte_kalkan_duraklamada_durur_tekrarda_sifirlanir() -> void:
 	await create_timer(2.0).timeout
 	_dogrula(is_equal_approx(sahne.cifte.kalan_sure, kalan), "duraklamada çifte kalkan süresi akmamalı")
 	sahne.oyunu_baslat()
-	_dogrula(not sahne.cifte.acik and not sahne.cifte.hak_var and sahne.cifte.ayna_sayac == 0 and sahne.cifte.halka_sayac == 0, "Tekrar çifte kalkanı sıfırlamalı")
+	_dogrula(not sahne.cifte.acik and not sahne.cifte.hak_var and sahne.cifte.halka_sayac == 0, "Tekrar çifte kalkanı sıfırlamalı")
 	_dogrula(sahne.kalkan.karsi_oran == 0.0, "Tekrar karşı kalkanı kaldırmalı")
-	_dogrula(sahne.hud.yetenekler.ayna == "yok" and not sahne.hud.yetenekler.halka, "Tekrar yetenekleri söndürmeli")
+	_dogrula(not sahne.arena_cizim.halka_var, "Tekrar halkayı söndürmeli")
 
 
 func _tekrar_yeni_akis_baslatir() -> void:
@@ -654,14 +717,22 @@ func _bolumde_pause_menu_bolumlere_doner() -> void:
 
 
 func _kademede_hak_verilir() -> void:
-	sahne.bolumu_baslat("KUSATMA", 0)
+	# Bölüm Kıskaç'ı hakkını kart öncesi `hak_verildi` ile alır (§43).
+	sahne.bolumu_baslat("KISKAC", 0)
 	await create_timer(0.1).timeout
-	_dogrula(sahne.cifte.hak_var and sahne.hud.yetenekler.ayna == "hazir", "Kuşatma bölümünde kademe başında hak verilmeli")
+	sahne.uretici.hak_verildi.emit()
+	_dogrula(sahne.cifte.hak_var, "Kıskaç bölümü hak_verildi ile ayna hakkı almalı")
 	sahne.cifte_kalkan_ac()
-	_dogrula(sahne.cifte.acik, "verilen hakla çifte kalkan açılmalı")
+	_dogrula(sahne.cifte.acik, "Kıskaç bölümünde verilen hakla çifte kalkan açılmalı")
 	sahne._seviye_basladi(1, false, true)
 	_dogrula(sahne.cifte.acik and sahne.cifte.hak_var, "yeni seviye açık karşı kalkanı kapatmamalı, hakkı tazelemeli")
 	_dogrula(sahne.bolum_seviye == 1, "seviye olayı bolum_seviye'yi güncellemeli")
+	# §43: ayna yalnız Kıskaç'ta açılır; Kuşatma'nın verdiği hak aynayı açmaz.
+	sahne.bolumu_baslat("KUSATMA", 0)
+	await create_timer(0.1).timeout
+	_dogrula(sahne.cifte.hak_var, "Kuşatma bölümünde kademe başında hak verilmeli")
+	sahne.cifte_kalkan_ac()
+	_dogrula(not sahne.cifte.acik, "Kıskaç dışındaki bölümde ayna açılmamalı (§43)")
 	sahne.bolumu_baslat("GIRDAP", 0)
 	await create_timer(0.1).timeout
 	_dogrula(not sahne.cifte.hak_var, "Girdap bölümünde hak verilmemeli")
@@ -896,7 +967,7 @@ func _menude_demo_oynar() -> void:
 	_dogrula(dogan[0] >= 1, "menüde 6 sn içinde en az bir demo oku doğmalı, %d doğdu" % dogan[0])
 	_dogrula(sahne.skor == 0, "demo skora sayılmamalı, %d geldi" % sahne.skor)
 	_dogrula(kayit == null or kayit.rekor == onceki_rekor, "demo rekora sayılmamalı")
-	_dogrula(sahne.cifte.ayna_sayac == 0 and sahne.cifte.halka_sayac == 0 and not sahne.cifte.hak_var, "demo çifte kalkan sayacına sayılmamalı")
+	_dogrula(sahne.cifte.halka_sayac == 0 and not sahne.cifte.hak_var, "demo çifte kalkan sayacına sayılmamalı")
 	_dogrula(sahne.durum == Durum.MENU, "demoda ölüm olmamalı, durum MENU kalmalı (%d)" % sahne.durum)
 	sahne.oyunu_baslat()
 	await process_frame
@@ -1354,11 +1425,12 @@ func _dokunus(konum: Vector2, basili: bool) -> void:
 	sahne._unhandled_input(olay)
 
 
-# Çift dokunuş (kaydırmasız iki hızlı dokunuş) hak varken ayna kalkanını açar; tek dokunuş açmaz.
+# Çift dokunuş (kaydırmasız iki hızlı dokunuş) Kıskaç'ta ayna kalkanını açar; tek dokunuş açmaz.
 func _cift_dokunus_ayna_kalkanini_acar() -> void:
 	sahne.oyunu_baslat()
 	_dogrula(sahne.durum == Durum.OYUN, "oyun başlamalı")
 	sahne.cifte.hak_var = true
+	sahne.uretici.akis.aktif_ad = "KISKAC"  # Ayna yalnız Kıskaç'ta açılır (§43).
 	var nokta: Vector2 = sahne.arena.merkez + Vector2(sahne.arena.kisa_kenar * 0.3, 0)
 	_dokunus(nokta, true)
 	_dokunus(nokta, false)
@@ -1366,6 +1438,20 @@ func _cift_dokunus_ayna_kalkanini_acar() -> void:
 	_dokunus(nokta, true)
 	_dokunus(nokta, false)
 	_dogrula(sahne.cifte.acik, "çift dokunuş ayna kalkanını açmalı")
+	sahne.ana_menuye_don()
+
+
+# Ayna yalnızca Kıskaç saldırısında açılabilir: Kıskaç dışında hak olsa bile açılmaz (§43).
+func _kiskac_disinda_ayna_acilmaz() -> void:
+	sahne.oyunu_baslat()
+	sahne.uretici.akis.aktif_ad = "YAGMUR"
+	sahne.cifte.hak_var = true
+	sahne.cifte_kalkan_ac()
+	_dogrula(not sahne.cifte.acik, "Kıskaç dışında ayna kalkanı açılmamalı")
+	_dogrula(sahne.cifte.hak_var, "Kıskaç dışında ayna hakkı harcanmamalı")
+	sahne.uretici.akis.aktif_ad = "KISKAC"
+	sahne.cifte_kalkan_ac()
+	_dogrula(sahne.cifte.acik, "Kıskaç aktifken ayna kalkanı açılmalı")
 	sahne.ana_menuye_don()
 
 
@@ -1453,18 +1539,20 @@ func _stil_degisince_pad_yeni_tiniya_gecer() -> void:
 # Kullanıcı (2026-12-07): ayna kalkanı açılınca halka (yedek can) kalır ve bir oku yine yutar.
 func _ayna_acilinca_halka_kalir() -> void:
 	sahne.oyunu_baslat()
-	for i in CifteKalkan.HALKA_BLOK_YAVAS:
-		sahne._blok_say()
+	sahne.cifte.halka_var = true
+	sahne._halkayi_goster()
+	sahne.cifte.hak_var = true
+	sahne.uretici.akis.aktif_ad = "KISKAC"  # Ayna yalnız Kıskaç'ta açılır (§43).
 	_dogrula(sahne.hud.get_node_or_null("CifteKalkanButonu") == null, "ayna butonu kalkmış olmalı (PLAN.md §19)")
-	_dogrula(sahne.arena_cizim.halka_var and sahne.hud.yetenekler.ayna == "hazir" and sahne.hud.yetenekler.halka,
-		"50 blokta halka ve hazır ayna göstergede yanmalı")
+	_dogrula(sahne.hud.get_node_or_null("YetenekGostergesi") == null, "sol alttaki yetenek ikonları kalkmış olmalı (§43)")
+	_dogrula(sahne.arena_cizim.halka_var, "halka çizimde görünmeli")
 	sahne.cifte_kalkan_ac()
 	_dogrula(sahne.cifte.acik, "ayna açılmalı")
+	_dogrula(sahne.cifte.halka_var, "ayna açılınca halka kalmalı")
 	_dogrula(sahne.arena_cizim.halka_var, "ayna açılınca halka çizimde kalmalı")
-	_dogrula(sahne.hud.yetenekler.ayna == "acik" and sahne.hud.yetenekler.halka, "ayna açılınca göstergede açık, halka duruyor")
-	var oran: float = sahne.hud.yetenekler.kalan_oran
+	var oran: float = sahne.kalkan.karsi_oran
 	await create_timer(0.5).timeout
-	_dogrula(sahne.hud.yetenekler.kalan_oran < oran, "açık aynanın yayları kalan süreyle kısalmalı")
+	_dogrula(sahne.kalkan.karsi_oran < oran, "açık aynanın yayları kalan süreyle kısalmalı")
 	sahne.ana_menuye_don()
 
 
@@ -2056,16 +2144,16 @@ func _ogretici_bolumde_yok() -> void:
 	kayit.ogretilen.assign(yedek)
 
 
-func _ayna_ogreticisi() -> void:
+func _bloklar_ayna_hakki_vermez() -> void:
 	var yedek: Array[String] = kayit.ogretilen.duplicate()
 	kayit.ogretilen.assign(["TEMEL"])
 	sahne.oyunu_baslat()
-	for i in CifteKalkan.AYNA_BLOK:
+	for i in 60:
 		sahne._blok_say()
-	_dogrula(sahne.cifte.hak_var, "30 blokta ayna hakkı dolmalı")
-	_dogrula(not kayit.ogretici_gorulmus("AYNA"), "ilk aynada AYNA öğreticisi kaydedilmemeli (PLAN.md §26)")
-	_dogrula(not sahne.ogretici.aktif() and not sahne.hayalet.visible, "ilk aynada öğretici/hayalet çıkmamalı")
-	_dogrula(is_equal_approx(sahne.ogretici.hiz_carpani(), 1.0), "ilk aynada oyun durmamalı")
+	_dogrula(not sahne.cifte.hak_var, "bloklar ayna hakkı vermemeli (%d blokta geldi)" % sahne.skor)
+	_dogrula(not kayit.ogretici_gorulmus("AYNA"), "AYNA öğreticisi kaydedilmemeli (PLAN.md §26)")
+	_dogrula(not sahne.ogretici.aktif() and not sahne.hayalet.visible, "ayna için öğretici/hayalet çıkmamalı")
+	_dogrula(is_equal_approx(sahne.ogretici.hiz_carpani(), 1.0), "oyun durmamalı")
 	sahne.ana_menuye_don()
 	kayit.ogretilen.assign(yedek)
 
@@ -2203,18 +2291,17 @@ func _kiskac_uyarisi() -> void:
 	kayit.ogretici_gordu("KISKAC")
 	kayit.ogretici_gordu("YAGMUR")
 	sahne.oyunu_baslat()
-	if sahne.arena_cizim.get("uyari") == null or sahne.hud.yetenekler.get("vurgu") == null:
-		_dogrula(false, "arena_cizim.uyari veya hud.yetenekler.vurgu yok")
+	if sahne.arena_cizim.get("uyari") == null:
+		_dogrula(false, "arena_cizim.uyari yok")
 		sahne.ana_menuye_don()
 		kayit.ogretilen.assign(yedek)
 		return
 	sahne.uretici.saldiri_basladi.emit("KISKAC")
 	await create_timer(0.15).timeout
-	_dogrula(sahne.arena_cizim.uyari > 0.5 and sahne.hud.yetenekler.vurgu > 0.5,
-		"Kıskaç başında ünlem ve ayna simgesi parlamalı (%.2f, %.2f)" % [sahne.arena_cizim.uyari, sahne.hud.yetenekler.vurgu])
+	_dogrula(sahne.arena_cizim.uyari > 0.5, "Kıskaç başında ünlem parlamalı (%.2f)" % sahne.arena_cizim.uyari)
 	await create_timer(0.8).timeout
-	_dogrula(is_equal_approx(sahne.arena_cizim.uyari, 0.0) and is_equal_approx(sahne.hud.yetenekler.vurgu, 0.0),
-		"0,8 sn sonra uyarı sönmüş olmalı (%.2f, %.2f)" % [sahne.arena_cizim.uyari, sahne.hud.yetenekler.vurgu])
+	_dogrula(is_equal_approx(sahne.arena_cizim.uyari, 0.0),
+		"0,8 sn sonra uyarı sönmüş olmalı (%.2f)" % sahne.arena_cizim.uyari)
 	sahne.uretici.saldiri_basladi.emit("YAGMUR")
 	await create_timer(0.15).timeout
 	_dogrula(is_equal_approx(sahne.arena_cizim.uyari, 0.0), "başka saldırıda Kıskaç uyarısı çıkmamalı")
@@ -2848,6 +2935,232 @@ func _skinler_ses_onizleme_ve_geri_donus() -> void:
 
 
 # --- Görevler ve başarımlar (PLAN.md §41) ---
+
+# --- Mağaza eşyaları (PLAN.md §43) ---
+
+# Öğreticileri görülmüş sayar; eşya testleri kendi tabanını kurar (sıra bağımsız).
+func _esya_ortami_kur(stok: Dictionary) -> void:
+	kayit.esya_stok = stok.duplicate()
+	kayit.mavi_ok = 50
+	kayit.ogretilen.assign(Saldirilar.SIRA + ["TEMEL", "HALKA", "MAVI_OK", "AYNA"])
+
+
+# Başlangıç penceresi: stoklu eşyalar için açılır, ok gelmez, süre işlemez; düğme dokunuşları
+# eşyayı kullanır ama oyuna sızmaz (UI KURALI 7); iki eşyada pencere kapanır.
+func _esya_penceresi() -> void:
+	var eski_stok: Dictionary = kayit.esya_stok.duplicate()
+	var eski_mavi: int = kayit.mavi_ok
+	var eski_ogretilen: Array[String] = kayit.ogretilen.duplicate()
+	_esya_ortami_kur({"HIZLI": 1, "MAVI_SANS": 1, "SAVURMA": 1})
+	sahne.oyunu_baslat()
+	_dogrula(sahne.esya_penceresi_acik(), "stoklu başlangıç eşyasıyla pencere açılmalı")
+	var cubuk = sahne.hud.esya_cubugu
+	_dogrula(cubuk != null and cubuk.visible, "eşya çubuğu görünmeli")
+	var dogan := [0]
+	var say := func(_ok): dogan[0] += 1
+	sahne.uretici.ok_dogdu.connect(say)
+	var bas_yon: int = sahne.kalkan.yon
+	await create_timer(0.25).timeout
+	_dogrula(dogan[0] == 0, "pencerede ok doğmamalı, %d doğdu" % dogan[0])
+	_dogrula(is_equal_approx(sahne.gecen_sure, 0.0), "pencerede oyun süresi işlememeli, %.2f" % sahne.gecen_sure)
+	if cubuk == null or cubuk.dugme("HIZLI") == null:
+		_dogrula(false, "HIZLI eşya düğmesi yok")
+		sahne.uretici.ok_dogdu.disconnect(say)
+		kayit.esya_stok = eski_stok
+		kayit.mavi_ok = eski_mavi
+		kayit.ogretilen.assign(eski_ogretilen)
+		sahne.ana_menuye_don()
+		return
+	# HIZLI düğmesine iki hızlı dokunuş (çift dokunuş sayılmamalı) + MAVI_SANS'a bir dokunuş.
+	var hizli: Button = cubuk.dugme("HIZLI")
+	var nokta_hizli: Vector2 = _pencere_konumu(hizli, hizli.size * 0.5)
+	await _gercek_dokun(nokta_hizli)
+	await create_timer(0.08).timeout
+	await _gercek_dokun(nokta_hizli)
+	await create_timer(0.08).timeout
+	var mavi: Button = cubuk.dugme("MAVI_SANS")
+	if mavi != null and mavi.visible:
+		await _gercek_dokun(_pencere_konumu(mavi, mavi.size * 0.5))
+	await create_timer(0.05).timeout
+	sahne.uretici.ok_dogdu.disconnect(say)
+	_dogrula(sahne.kalkan.yon == bas_yon, "eşya düğmesi kalkanı çevirmemeli (%d → %d)" % [bas_yon, sahne.kalkan.yon])
+	_dogrula(not sahne.cifte.acik, "eşya düğmesi aynayı açmamalı")
+	if "savurma" in sahne:
+		_dogrula(not sahne.savurma.aktif, "eşya düğmesi savurmayı başlatmamalı")
+	_dogrula(kayit.esya_sayisi("HIZLI") == 0, "HIZLI stoktan düşmeli, %d" % kayit.esya_sayisi("HIZLI"))
+	_dogrula(kayit.esya_sayisi("MAVI_SANS") == 0, "MAVI_SANS stoktan düşmeli, %d" % kayit.esya_sayisi("MAVI_SANS"))
+	_dogrula(not sahne.esya_penceresi_acik(), "iki eşya seçilince pencere kapanmalı")
+	# HizOku otomatik yüklenen (Ses) bir sınıf: bu betikte sınıf adıyla derlenmez; load ile çağrılır.
+	var hiz_oku: Script = load("res://arayuz/hiz_oku.gd")
+	_dogrula(hiz_oku.kademe_bul(sahne.gecen_sure) == 2,
+		"hızlı başlangıç 2. hız kademesinden başlamalı, %.2f" % sahne.gecen_sure)
+	_dogrula(sahne.hud.skor_kutusu.hiz_oku.kademe == 2,
+		"HUD hız oku 2. kademede olmalı, %d" % sahne.hud.skor_kutusu.hiz_oku.kademe)
+	_dogrula(sahne.uretici.akis != null and is_equal_approx(sahne.uretici.akis.mavi_carpani, Esyalar.MAVI_SANS_CARPANI),
+		"mavi ok şansı ×2 etkin olmalı")
+	_dogrula(not sahne.esya_kullanilabilir("SAVURMA"), "bir oyunda en çok 2 eşya kullanılabilir")
+	kayit.esya_stok = eski_stok
+	kayit.mavi_ok = eski_mavi
+	kayit.ogretilen.assign(eski_ogretilen)
+	sahne.ana_menuye_don()
+	await process_frame
+
+
+# Pencere süresi duraklatmada durur; süre dolunca kapanır ve dokunulmayan eşya stokta kalır.
+func _esya_penceresi_sure_dolar() -> void:
+	var eski_stok: Dictionary = kayit.esya_stok.duplicate()
+	var eski_mavi: int = kayit.mavi_ok
+	var eski_ogretilen: Array[String] = kayit.ogretilen.duplicate()
+	_esya_ortami_kur({"MAVI_SANS": 1})
+	sahne.oyunu_baslat()
+	_dogrula(sahne.esya_penceresi_acik(), "stok varken pencere açılmalı")
+	sahne.duraklat()
+	await create_timer(0.8).timeout
+	_dogrula(sahne.esya_penceresi_acik(), "duraklatınca pencere süresi durmalı")
+	sahne.devam_et()
+	await create_timer(sahne.GERI_SAYIM_ADIMI * 3.0 + 0.3).timeout
+	_dogrula(sahne.durum == Durum.OYUN and sahne.esya_penceresi_acik(),
+		"devam edince pencere kalan süreyle sürmeli (durum %d)" % sahne.durum)
+	await create_timer(Esyalar.BASLANGIC_PENCERESI + 0.6).timeout
+	_dogrula(not sahne.esya_penceresi_acik(), "süre dolunca pencere kapanmalı")
+	_dogrula(kayit.esya_sayisi("MAVI_SANS") == 1,
+		"dokunulmayan eşya stokta kalmalı, %d" % kayit.esya_sayisi("MAVI_SANS"))
+	_dogrula(sahne.durum == Durum.OYUN, "süre dolunca oyun sürmeli")
+	kayit.esya_stok = eski_stok
+	kayit.mavi_ok = eski_mavi
+	kayit.ogretilen.assign(eski_ogretilen)
+	sahne.ana_menuye_don()
+	await process_frame
+
+
+# Stok yokken, öğreticide ve bölümde eşya penceresi açılmaz; eşya kullanılamaz.
+func _esya_penceresi_yoksa_acilmaz() -> void:
+	var eski_stok: Dictionary = kayit.esya_stok.duplicate()
+	var eski_mavi: int = kayit.mavi_ok
+	var eski_ogretilen: Array[String] = kayit.ogretilen.duplicate()
+	_esya_ortami_kur({})
+	sahne.oyunu_baslat()
+	_dogrula(not sahne.esya_penceresi_acik(), "stok yokken pencere açılmamalı")
+	# Öğretici aktifken pencere açılmaz (stok olsa da).
+	kayit.ogretilen.assign([])
+	_esya_ortami_kur({"HIZLI": 1})
+	kayit.ogretilen.assign([])
+	sahne.oyunu_baslat()
+	_dogrula(sahne.ogretici.aktif(), "TEMEL öğreticisi başlamalı")
+	_dogrula(not sahne.esya_penceresi_acik(), "öğretici varken eşya penceresi açılmamalı")
+	sahne.ana_menuye_don()
+	await process_frame
+	# Bölümde stok olsa da pencere açılmaz ve eşya kullanılamaz.
+	_esya_ortami_kur({"HIZLI": 1, "MAVI_SANS": 1})
+	sahne.bolumu_baslat("GIRDAP", 0)
+	_dogrula(not sahne.esya_penceresi_acik(), "bölümde eşya penceresi açılmamalı")
+	_dogrula(not sahne.esya_kullanilabilir("HIZLI"), "bölümde eşya kullanılamamalı")
+	kayit.esya_stok = eski_stok
+	kayit.mavi_ok = eski_mavi
+	kayit.ogretilen.assign(eski_ogretilen)
+	sahne.ana_menuye_don()
+	await process_frame
+
+
+# Kalkan savurması (§43): çift dokunuş kalkanın yönü dışındaki üç yöndeki okları siler; normal ok
+# skor/blok saymaz, mavi ok toplanır; oyun başına bir kez.
+func _savurma_oklari_siler() -> void:
+	var eski_stok: Dictionary = kayit.esya_stok.duplicate()
+	var eski_mavi: int = kayit.mavi_ok
+	var eski_ogretilen: Array[String] = kayit.ogretilen.duplicate()
+	_esya_ortami_kur({"SAVURMA": 1})
+	kayit.rekor = 0
+	sahne.oyunu_baslat()
+	_dogrula(not sahne.kiskac_aktif(), "test Kıskaç dışında olmalı")
+	sahne.uretici.durdur()  # Kendi oklarımızı koyacağız.
+	sahne.kalkan.cevir(Yon.YUKARI)
+	var ok_betik: Script = load("res://scriptler/ok.gd")
+	var yoldakiler: Array = []
+	for ikili: Array in [[Yon.SAG, false], [Yon.SOL, false], [Yon.ASAGI, true]]:
+		var ok: Node2D = ok_betik.new()
+		ok.yon = int(ikili[0])
+		ok.mavi = bool(ikili[1])
+		ok.oran = 0.6
+		ok.varis_suresi = 10.0  # Savurma yetişene kadar yavaş ilerlesin.
+		sahne.oklar.add_child(ok)
+		yoldakiler.append(ok)
+	var kalkan_yonunde: Node2D = ok_betik.new()
+	kalkan_yonunde.yon = Yon.YUKARI  # Kalkanın baktığı yön: savurma dokunmaz.
+	kalkan_yonunde.oran = 0.6
+	kalkan_yonunde.varis_suresi = 100.0
+	sahne.oklar.add_child(kalkan_yonunde)
+	var skor_once: int = sahne.skor
+	var mavi_once: int = kayit.mavi_ok
+	sahne.cifte_kalkan_ac()
+	_dogrula(sahne.savurma.aktif, "Kıskaç dışında çift dokunuş savurmayı başlatmalı")
+	if not sahne.savurma.aktif:
+		kayit.esya_stok = eski_stok
+		kayit.mavi_ok = eski_mavi
+		kayit.ogretilen.assign(eski_ogretilen)
+		sahne.ana_menuye_don()
+		return
+	_dogrula(kayit.esya_sayisi("SAVURMA") == 0, "savurma stoktan düşmeli, %d" % kayit.esya_sayisi("SAVURMA"))
+	for i in 40:
+		sahne._process(0.05)
+	_dogrula(yoldakiler.all(func(o): return o.is_queued_for_deletion()), "savurma yoldaki 3 oku silmeli")
+	_dogrula(not kalkan_yonunde.is_queued_for_deletion(), "kalkanın kendi yönündeki oka dokunulmamalı")
+	_dogrula(sahne.skor == skor_once, "savurma skoru artırmamalı, %d" % sahne.skor)
+	_dogrula(kayit.mavi_ok == mavi_once + 1, "mavi ok savurmayla toplanmalı, %d" % kayit.mavi_ok)
+	_dogrula(sahne.durum == Durum.OYUN, "savurma ölüm getirmemeli, durum %d" % sahne.durum)
+	_dogrula(not sahne.savurma.aktif, "süre dolunca savurma bitmeli")
+	# İkinci çift dokunuş hiçbir şey yapmaz; devam sonrası da kullanılamaz.
+	sahne.cifte_kalkan_ac()
+	_dogrula(not sahne.savurma.aktif, "savurma ikinci kez başlamamalı")
+	sahne.duraklat()
+	sahne.devam_et()
+	await create_timer(sahne.GERI_SAYIM_ADIMI * 3.0 + 0.25).timeout
+	kayit.esya_stok["SAVURMA"] = 1  # Stok geri gelse bile bu koşuda kullanılmış sayılır.
+	sahne.cifte_kalkan_ac()
+	_dogrula(not sahne.savurma.aktif, "devam sonrası da ikinci kez kullanılamamalı")
+	kayit.esya_stok = eski_stok
+	kayit.mavi_ok = eski_mavi
+	kayit.ogretilen.assign(eski_ogretilen)
+	sahne.ana_menuye_don()
+	await process_frame
+
+
+# Kıskaç'ta çift dokunuş aynayı açar; savurma başlamaz ve stok harcanmaz.
+func _kiskacta_cift_dokunus_ayna() -> void:
+	var eski_stok: Dictionary = kayit.esya_stok.duplicate()
+	var eski_mavi: int = kayit.mavi_ok
+	var eski_ogretilen: Array[String] = kayit.ogretilen.duplicate()
+	_esya_ortami_kur({"SAVURMA": 1})
+	sahne.oyunu_baslat()
+	sahne.uretici.akis.aktif_ad = "KISKAC"
+	sahne.cifte.hak_var = true
+	sahne.cifte_kalkan_ac()
+	_dogrula(sahne.cifte.acik, "Kıskaç'ta çift dokunuş ayna kalkanını açmalı")
+	_dogrula(not sahne.savurma.aktif, "Kıskaç'ta savurma başlamamalı")
+	_dogrula(kayit.esya_sayisi("SAVURMA") == 1, "Kıskaç'ta savurma stoğu harcanmamalı, %d" % kayit.esya_sayisi("SAVURMA"))
+	kayit.esya_stok = eski_stok
+	kayit.mavi_ok = eski_mavi
+	kayit.ogretilen.assign(eski_ogretilen)
+	sahne.ana_menuye_don()
+	await process_frame
+
+
+# Bölümlerde savurma yoktur: çift dokunuş hiçbir şey yapmaz, stok değişmez.
+func _savurma_bolumde_yok() -> void:
+	var eski_stok: Dictionary = kayit.esya_stok.duplicate()
+	var eski_mavi: int = kayit.mavi_ok
+	var eski_ogretilen: Array[String] = kayit.ogretilen.duplicate()
+	_esya_ortami_kur({"SAVURMA": 1})
+	sahne.bolumu_baslat("GIRDAP", 0)
+	await create_timer(0.1).timeout
+	sahne.cifte_kalkan_ac()
+	_dogrula(not sahne.savurma.aktif, "bölümde savurma başlamamalı")
+	_dogrula(kayit.esya_sayisi("SAVURMA") == 1, "bölümde savurma stoğu değişmemeli, %d" % kayit.esya_sayisi("SAVURMA"))
+	kayit.esya_stok = eski_stok
+	kayit.mavi_ok = eski_mavi
+	kayit.ogretilen.assign(eski_ogretilen)
+	sahne.ana_menuye_don()
+	await process_frame
+
 
 # Her görev testi kendi sayaç tabanını kurar (sıra bağımsız).
 func _gorev_sayaclarini_sifirla() -> void:
