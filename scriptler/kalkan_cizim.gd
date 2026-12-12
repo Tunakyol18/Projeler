@@ -4,11 +4,13 @@ class_name KalkanCizim
 # ayna kalkanı (karşı yay) da aynı stilin yarı saydam/incelmiş halini çizer.
 
 const VARSAYILAN: String = "kalp"
-const SIRA: Array[String] = ["kalp", "alev", "kristal", "reaktor", "nova", "hilal", "patron"]
+const SIRA: Array[String] = ["kalp", "tel", "alev", "kristal", "reaktor", "nova", "hilal", "patron"]
 const FIYATLAR: Dictionary = {
-	"kalp": 0, "alev": 30, "kristal": 30, "reaktor": 40, "nova": 50, "hilal": 50,
+	"kalp": 0, "tel": 5, "alev": 12, "kristal": 30, "reaktor": 40, "nova": 50, "hilal": 50,
 	"patron": -1,  # Satılmaz: yalnızca "Kimmiş Patron?" başarımı toplanınca açılır (PLAN.md §41).
 }
+# Tel kalkanının kendi kimlik rengi (CLAUDE.md deri istisnası): tek ince neon tel.
+const TEL_RENK: String = "#B388FF"
 # Patron kalkanının kendi kimlik renkleri (CLAUDE.md deri istisnası): altın gövde, koyu altın kenar,
 # açık parıltı ve ortadaki kırmızı taş.
 const PATRON_GOVDE: String = "#FFC94D"
@@ -42,6 +44,8 @@ static func ciz(tuval: CanvasItem, stil: String, merkez: Vector2, yaricap: float
 		return
 	var isima: float = Tema.efekt("isima")
 	match stil:
+		"tel":
+			_tel_ciz(tuval, merkez, yaricap, aci, kalinlik, parlama, guc, isima)
 		"alev":
 			_alev_ciz(tuval, merkez, yaricap, aci, kalinlik, parlama, zaman, guc, isima)
 		"kristal":
@@ -80,6 +84,28 @@ static func _klasik_ciz(tuval: CanvasItem, merkez: Vector2, r: float, aci: float
 	ic.reverse()
 	dis.append_array(ic)
 	tuval.draw_colored_polygon(dis, renk)
+
+
+# Tel: 90° yayın tamamını kaplayan tek ince neon tel, iki uçta küçük yuvarlak başlık (PLAN.md §44).
+# 90° çarpışma alanı değişmez; ayna kalkanı aynı stilin yarı saydamıdır (guc).
+static func _tel_ciz(tuval: CanvasItem, merkez: Vector2, r: float, aci: float,
+		kalinlik: float, parlama: float, guc: float, isima: float) -> void:
+	var half: float = YAY_GENISLIGI * 0.5
+	var tel: Color = Color(TEL_RENK)
+	tel.a *= guc
+	var ic: Color = tel.lerp(Color.WHITE, 0.55)
+	var tel_kalinlik: float = maxf(kalinlik * 0.40, 1.2)
+	if isima > 0.0:
+		var hale := tel
+		hale.a = (0.34 + 0.45 * parlama) * isima * guc
+		Isima.yay(tuval, merkez, r, aci - half - 0.08, aci + half + 0.08, 24, hale, tel_kalinlik * 4.2)
+	tuval.draw_arc(merkez, r, aci - half, aci + half, 28, tel, tel_kalinlik, true)
+	tuval.draw_arc(merkez, r - tel_kalinlik * 0.16, aci - half + 0.02, aci + half - 0.02, 28,
+		Color(ic, 0.9 * guc), maxf(tel_kalinlik * 0.42, 1.0), true)
+	for sgn: float in [-1.0, 1.0]:
+		var uc := merkez + Vector2.from_angle(aci + sgn * half) * r
+		tuval.draw_circle(uc, maxf(tel_kalinlik * 0.95, 1.8), tel)
+		tuval.draw_circle(uc, maxf(tel_kalinlik * 0.48, 1.0), Color(1.0, 1.0, 1.0, 0.9 * guc))
 
 
 static func _alev_ciz(tuval: CanvasItem, merkez: Vector2, r: float, aci: float,

@@ -9,6 +9,12 @@ const SAHNE := "res://arayuz/bitis_ekrani.tscn"
 func _kur() -> Control:
 	var paket: PackedScene = load(SAHNE)
 	var e: Control = paket.instantiate()
+	# Ağaca eklenir: `_ready` (@onready bağları) ve etiket ölçümleri ağaç içinde doğru çalışır.
+	# Kare işlemez (testler eşzamanlı), bu yüzden yerleşim `yerlesimi_uygula` ile elle yapılır.
+	var dongu := Engine.get_main_loop()
+	if dongu is SceneTree:
+		dongu.root.add_child(e)
+	e._ready()  # Ağaçta ilk kare işlemediği için hazırlık elle yapılır.
 	e.ust_kutu = e.get_node("UstKutu")
 	e.baslik = e.get_node("UstKutu/Baslik")
 	e.skor_basligi = e.get_node("UstKutu/SkorBasligi")
@@ -21,7 +27,6 @@ func _kur() -> Control:
 	e.butonlar = e.get_node("Butonlar")
 	e.tekrar_butonu = e.get_node("Butonlar/Tekrar")
 	e.menu_butonu = e.get_node("Butonlar/Menu")
-	e._ready()
 	return e
 
 
@@ -319,40 +324,208 @@ func test_bolum_zafer_yeni_rekor_ve_mavi_gizli() -> void:
 
 # --- Görevler (PLAN.md §41) ---
 
-# Skorun altında bitmeye en yakın görev: ad, ilerleme çubuğu, kalan ve ödül.
-func test_siradaki_gorev_satiri() -> void:
+# Bölüm zaferinde açılan başarımlar artık sol üstteki "Görev Tamam" kuyruğunda gösterilir (2026-12-12).
+func test_basarim_kuyrukla_gosterilir() -> void:
 	var e := _kur()
-	Kayit.gorev_sayaclari = {"skor_tek": 412}
-	e.goster(412, 500, false, {"siradaki_gorev": "GOREV_SKOR_2"})
-	dogrula(e.siradaki_kutu.visible, "sıradaki görev satırı görünmeli")
-	dogrula(e.siradaki_etiket.text.contains(tr("GOREV_SKOR_2")),
-		"satır görev adını yazmalı, '%s'" % e.siradaki_etiket.text)
-	dogrula(e.siradaki_kalan.text == tr("KALAN") % 88, "88 kaldı yazmalı, '%s'" % e.siradaki_kalan.text)
-	dogrula(e.siradaki_rozet.metin() == "+4" and e.siradaki_rozet.ikonlu(),
-		"ödül +4 ve mavi ok ikonlu olmalı, '%s'" % e.siradaki_rozet.metin())
-	dogrula(e.siradaki_aciklama.text == tr(Gorevler.ceviri_aciklama("GOREV_SKOR_2")), "kart açıklamayı yazmalı")
-	dogrula(e.siradaki_cubuk.kademe_sayisi == 4 and e.siradaki_cubuk.biten == 1,
-		"çubuk 4 kademeli, 2. kademede olmalı (%d, %d)" % [e.siradaki_cubuk.kademe_sayisi, e.siradaki_cubuk.biten])
-	dogrula(absf(e.siradaki_cubuk.oran - 0.824) < 0.001, "çubuk 412/500 dolu olmalı, %.3f" % e.siradaki_cubuk.oran)
-	e.goster(412, 500, false, {})
-	dogrula(not e.siradaki_kutu.visible, "görev yoksa satır gizli olmalı")
-	e.free()
-	Kayit.gorev_sayaclari.clear()
-
-
-# Bölüm zaferinde açılan başarımlar; iki başarım iki satır.
-func test_basarim_acildi_satiri() -> void:
-	var e := _kur()
+	if not ("gorev_kuyrugu" in e) or e.gorev_kuyrugu == null:
+		dogrula(false, "BitisEkrani.gorev_kuyrugu yok")
+		e.free()
+		return
 	var tek: Array[String] = ["BASARIM_PINGPONG"]
 	e.bolum_goster("Ping-Pong", 8, 8, true, 0, 0, tek)
-	dogrula(e.basarim_etiket.visible, "başarım satırı görünmeli")
-	dogrula(e.basarim_etiket.text.contains(tr("BASARIM_PINGPONG")),
-		"başarım adı yazılmalı, '%s'" % e.basarim_etiket.text)
-	dogrula(e.basarim_etiket.text.contains(tr("BASARIM_ACILDI")), "BAŞARIM_ACILDI ile başlamalı")
-	var iki: Array[String] = ["BASARIM_PINGPONG", "BASARIM_PATRON"]
-	e.bolum_goster("Ping-Pong", 8, 8, true, 0, 0, iki)
-	dogrula(e.basarim_etiket.text.count("\n") == 1, "iki başarım iki satır olmalı: '%s'" % e.basarim_etiket.text)
+	dogrula(e.gorev_kuyrugu.aktif(), "bölüm zaferinde kuyruk etkin olmalı")
+	e.gorev_kuyrugu._process(e.gorev_kuyrugu.BASLAMA_GECIKMESI + 0.7)
+	dogrula(e.gorev_kuyrugu.gorunen_kutu_sayisi() == 1,
+		"başarım kutusu görünmeli, %d" % e.gorev_kuyrugu.gorunen_kutu_sayisi())
+	dogrula(e.gorev_kuyrugu.baslik_metni(0) == tr("BASARIM_TAMAM"),
+		"başarımda 'Başarım Açıldı' yazmalı, '%s'" % e.gorev_kuyrugu.baslik_metni(0))
+	dogrula(e.gorev_kuyrugu.id_metni(0) == tr(Gorevler.ceviri_ad("BASARIM_PINGPONG")),
+		"başarımın adı yazılmalı, '%s'" % e.gorev_kuyrugu.id_metni(0))
 	var bos: Array[String] = []
+	e.gizle()
 	e.bolum_goster("Ping-Pong", 8, 8, false, 0, 0, bos)
-	dogrula(not e.basarim_etiket.visible, "başarım yoksa satır gizli olmalı")
+	dogrula(not e.gorev_kuyrugu.aktif(), "başarım yoksa kuyruk başlamamalı")
+	e.free()
+
+
+# --- Ödül çubuğu (PLAN.md §44) ---
+
+# Ana oyunda çubuk görünür ve animasyonu başlar; bölüm ekranında ve veri yokken gizlidir.
+func test_odul_cubugu_ana_oyunda_gorunur_bolumde_gizli() -> void:
+	var e := _kur()
+	if not ("odul_cubugu" in e) or e.odul_cubugu == null:
+		dogrula(false, "BitisEkrani.odul_cubugu yok")
+		e.free()
+		return
+	var h := Odul.hesapla(0, 0, 30)
+	e.goster(30, 50, false, { "tur": "normal", "eski_rekor": 50, "cubuk": h, "bakiye_once": 4 })
+	dogrula(e.odul_cubugu.visible, "çubuk verisi varsa ana oyunda görünmeli")
+	dogrula(not e.odul_cubugu.bitti, "çubuk animasyonu başlamalı")
+	e.goster(30, 50, false, { "tur": "normal", "eski_rekor": 50 })
+	dogrula(not e.odul_cubugu.visible, "çubuk verisi yoksa gizli olmalı")
+	e.goster(30, 50, false, { "tur": "normal", "eski_rekor": 50, "cubuk": h, "bakiye_once": 4 })
+	e.bolum_goster("Yağmur", 2, 8, false, 1, 3)
+	dogrula(not e.odul_cubugu.visible, "bölüm modunda çubuk gizli olmalı")
+	e.free()
+
+
+# Düğme dışında bir yere dokunmak animasyonu atlar (düğmeler hep basılabilir kalır).
+func test_bos_yere_dokunmak_cubugu_atlar() -> void:
+	var e := _kur()
+	if not ("odul_cubugu" in e) or e.odul_cubugu == null:
+		dogrula(false, "BitisEkrani.odul_cubugu yok")
+		e.free()
+		return
+	e.yerlesimi_uygula(Vector2(1280, 800))
+	e.goster(30, 50, false, { "tur": "normal", "eski_rekor": 50, "cubuk": Odul.hesapla(0, 0, 30), "bakiye_once": 0 })
+	e.yerlesimi_uygula(Vector2(1280, 800))
+	var olay := InputEventScreenTouch.new()
+	olay.pressed = true
+	olay.position = Vector2(4.0, 4.0)
+	e._input(olay)
+	dogrula(e.odul_cubugu.bitti, "boş yere dokunmak animasyonu atlamalı")
+	dogrula(e.tekrar_butonu.disabled == false, "dokunma Tekrar düğmesini kilitlememeli")
+	e.free()
+
+
+# --- Yerleşim (2026-12-12): sıradaki görev kartı kalktı, hiçbir öğe üst üste binmez ---
+
+# Yatay (1600×1000) ve dikey (1000×1600): başlık, skor, rekor, söz, çubuk, stok, düğmeler ve ağlayan
+# çekirdek alanı ikişer ikişer kesişmez; üst öğeler üst alanda, sayaç düğmelerin üstünde kalır.
+func test_bitis_yerlesimi_cakismaz() -> void:
+	for ekran: Vector2 in [Vector2(1600, 1000), Vector2(1000, 1600), Vector2(2136, 3200), Vector2(1080, 2400)]:
+		# Her ekran için temiz bir örnek: asgari boyut önbelleği kareler arasında tazelenir.
+		var e := _kur()
+		e.goster(120, 500, false, {
+			"tur": "normal",
+			"eski_rekor": 500,
+			"aglayan_rekor": true,
+			"soz_metni": "Bu kadar zor olmamalı.",
+			"cubuk": Odul.hesapla(0, 0, 30),
+			"bakiye_once": 4,
+			"mavi_ok_stok": 9,
+		})
+		e.yerlesimi_uygula(ekran)
+		var b: Dictionary = Yerlesim.bitis(ekran)
+		var ust: Rect2 = b["ust"]
+		var s: float = Yerlesim.ui_taban(ekran)
+		for ad: String in ["baslik", "skor", "rekor", "soz", "cubuk"]:
+			var r: Rect2 = _alan(e, ad, s)
+			dogrula(r.size.x > 0.0 and r.size.y > 0.0, "%s: %s ölçüsü olmalı: %s" % [ekran, ad, r])
+			dogrula(ust.grow(1.0).encloses(r), "%s: %s üst alanda kalmalı: %s (üst %s)" % [ekran, ad, r, ust])
+		var stok: Rect2 = _alan(e, "stok", s)
+		dogrula(stok.end.y <= e._butonlar_alani.position.y + 0.5,
+			"%s: stok sayacı düğmelerin üstünde olmalı: %s vs %s" % [ekran, stok, e._butonlar_alani])
+		var adlar: Array[String] = ["baslik", "skor", "rekor", "soz", "cubuk", "stok", "dugme", "aglayan"]
+		for i in adlar.size():
+			for j in range(i + 1, adlar.size()):
+				var a: Rect2 = _alan(e, adlar[i], s)
+				var c: Rect2 = _alan(e, adlar[j], s)
+				dogrula(not a.intersects(c), "%s: %s ile %s kesişmemeli: %s vs %s" % [ekran, adlar[i], adlar[j], a, c])
+		e.free()
+
+
+# Yerleşim testi için adlandırılmış alanlar (yerel dikdörtgenler).
+func _alan(e: Control, ad: String, s: float) -> Rect2:
+	match ad:
+		"baslik":
+			return e.baslik.get_global_rect()
+		"skor":
+			return e.skor_degeri.get_global_rect()
+		"rekor":
+			return e.rekor.get_global_rect()
+		"soz":
+			return e.soz.get_global_rect()
+		"cubuk":
+			return e.odul_cubugu.get_global_rect()
+		"stok":
+			return e._stok_alani(s)
+		"dugme":
+			return e.butonlar.get_global_rect()
+		"aglayan":
+			return e._aglayan_alani
+	return Rect2()
+
+
+# Dikey ekranda sol üstteki "Görev Tamam" kuyruğu içeriğin üstüne binmez: üstte o kadar yer boş kalır.
+func test_dikeyde_kuyruk_ustte_kalir() -> void:
+	var e := _kur()
+	if not ("gorev_kuyrugu" in e) or e.gorev_kuyrugu == null:
+		dogrula(false, "BitisEkrani.gorev_kuyrugu yok")
+		e.free()
+		return
+	var bitenler: Array[String] = ["GOREV_SKORK_1", "GOREV_YON"]
+	e.goster(120, 500, false, {
+		"tur": "normal", "eski_rekor": 500, "soz_metni": "İyi direndin.",
+		"cubuk": Odul.hesapla(0, 0, 30), "bakiye_once": 4, "biten_gorevler": bitenler,
+	})
+	e.yerlesimi_uygula(Vector2(1000, 1600))
+	var k: Control = e.gorev_kuyrugu
+	var gecen := 0.0
+	while gecen < k.BASLAMA_GECIKMESI + 0.8:
+		k._process(0.05)
+		gecen += 0.05
+	dogrula(k.gorunen_kutu_sayisi() == 2, "iki kutu görünmeli, %d" % k.gorunen_kutu_sayisi())
+	var kutu1: Control = k.get_node_or_null("Kutu1")
+	dogrula(kutu1 != null, "ikinci kutu düğümü olmalı")
+	if kutu1 != null:
+		var alt: float = kutu1.get_global_rect().end.y
+		var baslik_ust: float = e.baslik.get_global_rect().position.y
+		dogrula(alt <= baslik_ust + 0.5,
+			"kuyruk başlığın üstünde kalmalı: kuyruk altı %.1f, başlık üstü %.1f" % [alt, baslik_ust])
+	e.free()
+
+
+# Rekor: "Rekor" kelimesi kalktı; skorun sağında kupa ikonu + sayı, yeni rekorda gizli.
+func test_rekor_kupasi_ve_sayi() -> void:
+	var e := _kur()
+	if not ("rekor_ikon" in e) or e.rekor_ikon == null:
+		dogrula(false, "BitisEkrani.rekor_ikon yok")
+		e.free()
+		return
+	e.goster(120, 500, false, { "tur": "normal", "eski_rekor": 500 })
+	dogrula(e.rekor.visible and e.rekor_ikon.visible, "normal bitişte rekor ikonu ve sayısı görünmeli")
+	dogrula(e.rekor.text == "500", "rekor etiketi yalnız sayıyı yazmalı, '%s'" % e.rekor.text)
+	dogrula(not e.rekor.text.contains(tr("REKOR")), "rekor etiketinde 'Rekor' kelimesi olmamalı")
+	var skor_boy: int = e.skor_degeri.label_settings.font_size
+	dogrula(e.rekor.label_settings.font_size >= int(float(skor_boy) * 0.4)
+			and e.rekor.label_settings.font_size <= int(float(skor_boy) * 0.6),
+		"rekor yazısı skorun ~yarısı olmalı: %d vs %d" % [e.rekor.label_settings.font_size, skor_boy])
+	e.goster(600, 500, true, { "tur": "rekor", "eski_rekor": 500 })
+	dogrula(not e.rekor.visible and not e.rekor_ikon.visible, "yeni rekorda rekor öğesi gizlenmeli")
+	e.free()
+
+
+# Söz: vurgu renginde, en fazla iki satır.
+func test_soz_vurgu_renginde_ve_iki_satir() -> void:
+	var e := _kur()
+	e.goster(50, 100, false, { "tur": "normal", "soz_metni": "İyi direndin." })
+	dogrula(e.soz.visible, "söz görünmeli")
+	dogrula(e.soz.label_settings != null and e.soz.label_settings.font_color == Tema.renk("vurgu"),
+		"söz vurgu renginde olmalı")
+	dogrula(e.soz.max_lines_visible == 2, "söz en fazla 2 satır olmalı, %d" % e.soz.max_lines_visible)
+	e.free()
+
+
+# İlk oyunda (eski rekor 0) puan alınca başlık "Yeni rekor!" olur (2026-12-13).
+func test_ilk_oyunda_rekor_basligi() -> void:
+	var e := _kur()
+	e.goster(39, 39, true, {"tur": "normal", "eski_rekor": 0})
+	dogrula(e.baslik.text == tr("YENI_REKOR"), "ilk oyunda başlık yeni rekor olmalı, '%s'" % e.baslik.text)
+	e.goster(0, 0, false, {"tur": "erken", "eski_rekor": 0})
+	dogrula(e.baslik.text == tr("OYUN_BITTI"), "0 puanda başlık Oyun Bitti olmalı, '%s'" % e.baslik.text)
+	e.free()
+
+
+# Dikey tablette yer dar olsa da başlık en çok %80'e küçülür (2026-12-13).
+func test_dikey_tablette_baslik_buyuk_kalir() -> void:
+	var ekran := Vector2(2136, 3200)
+	var e := _kur()
+	var biten: Array[String] = ["GOREV_ADIM_1"]
+	e.goster(39, 120, false, {"tur": "normal", "eski_rekor": 120, "soz_metni": "Bu kadar zor olmamalı.",
+		"cubuk": Odul.hesapla(0, 0, 30), "biten_gorevler": biten})
+	e.yerlesimi_uygula(ekran)
+	var temel: int = int(Yerlesim.bitis(ekran)["yazi"]["baslik"])
+	var boy: int = e.baslik.label_settings.font_size
+	dogrula(boy >= int(temel * 0.8) - 1, "başlık en az temelin %%80'i olmalı: %d / %d" % [boy, temel])
 	e.free()

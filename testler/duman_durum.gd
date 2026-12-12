@@ -1468,6 +1468,9 @@ func _blokta_melodi_notasi() -> void:
 
 func _yeni_saldirida_akor_ilerler() -> void:
 	sahne.oyunu_baslat()
+	# "Kaç farklı saldırıyla karşılaştın" görevi (PLAN.md §44) saldırı başında yazılır ve biten görev
+	# "hak" sesi çalar; bu senaryo yalnız kart sesini ölçtüğü için sayaç önceden doldurulur.
+	kayit.gorev_sayaclari["saldiri_cesit"] = 99
 	sesler.clear()
 	sahne.uretici.saldiri_basladi.emit("KUSATMA")
 	_dogrula(sesler == ["kart_f"], "yeni saldırıda çekirdek kesilmeden kart sesi F ile çalmalı, %s geldi" % [sesler])
@@ -2541,6 +2544,9 @@ func _mavi_ok_toplama_ve_blok() -> void:
 func _mavi_ok_devam_rekor_ve_ucretsiz_tepki() -> void:
 	var eski_rekor: int = kayit.rekor
 	var eski_mavi: int = kayit.mavi_ok
+	# Ödül çubuğu (PLAN.md §44) yarıda bırakılan koşuyu da ödüllendirir: önce menüye dönüp
+	# bakiye/rekor beklentileri sıfırdan kurulur.
+	sahne.ana_menuye_don()
 	# Senaryo A: Rekor kır (150 > 100), mavi okla devam et, 150'de (0 yeni blok) tekrar öl.
 	kayit.rekor = 100
 	kayit.mavi_ok = 4
@@ -2560,6 +2566,7 @@ func _mavi_ok_devam_rekor_ve_ucretsiz_tepki() -> void:
 		"2. mavi devam maliyeti 2 olmalı: %s" % [b2])
 
 	# Senaryo B: Ücretsiz devam -> ölümde tek seferlik tepki + mavi devam x1 -> tekrar ölümde tepki tekrarlanmaz.
+	sahne.ana_menuye_don()
 	kayit.rekor = 200
 	kayit.mavi_ok = 3
 	sahne.oyunu_baslat()
@@ -2706,7 +2713,7 @@ func _skinler_ekrani_ve_secim() -> void:
 	_dogrula(sahne.skinler_ekrani.visible, "Skinler butonuna basınca Skinler ekranı açılmalı")
 	sahne.gecisi_baslat()
 	_dogrula(not sahne._geciste, "Skinler açıkken kaydırma/geçiş oyunu başlatmamalı")
-	# Basılı tutarak 'kalp' çekirdek (35 ok), 'alev' kalkan (30 ok), 'su' ok (30 ok) açılır ve takılır.
+	# Basılı tutarak 'kalp' çekirdek (15 ok), 'alev' kalkan (12 ok), 'su' ok (30 ok) açılır ve takılır.
 	sahne.skinler_ekrani.sekme_sec("cekirdek")
 	sahne.skinler_ekrani.dokunus_basladi("kalp")
 	_skin_tut(sahne.skinler_ekrani.SATIN_ALMA_TUTMA + 0.1)
@@ -2716,7 +2723,7 @@ func _skinler_ekrani_ve_secim() -> void:
 	sahne.skinler_ekrani.sekme_sec("ok")
 	sahne.skinler_ekrani.dokunus_basladi("su")
 	_skin_tut(sahne.skinler_ekrani.SATIN_ALMA_TUTMA + 0.1)
-	_dogrula(kayit.mavi_ok == 25, "35+30+30=95 mavi ok harcanıp 25 kalmalı, %d" % kayit.mavi_ok)
+	_dogrula(kayit.mavi_ok == 63, "15+12+30=57 mavi ok harcanıp 63 kalmalı, %d" % kayit.mavi_ok)
 	_dogrula(sahne.arena_cizim.skin == "kalp" and sahne.kalkan.skin == "alev" and kayit.ok_skin == "su",
 		"satın alınan skinler anında sahneye uygulanmalı (%s / %s / %s)" % [sahne.arena_cizim.skin, sahne.kalkan.skin, kayit.ok_skin])
 	sahne._geri_tusu()
@@ -3062,8 +3069,9 @@ func _esya_penceresi_yoksa_acilmaz() -> void:
 	await process_frame
 
 
-# Kalkan savurması (§43): çift dokunuş kalkanın yönü dışındaki üç yöndeki okları siler; normal ok
-# skor/blok saymaz, mavi ok toplanır; oyun başına bir kez.
+# Kalkan savurması (§43, 2026-12-13 dolum yeteneği): sol alttaki düğme kalkanın yönü dışındaki üç yöndeki
+# okları siler; normal ok skor/blok saymaz, mavi ok toplanır. Koşu dolu başlar, ilk kullanım stoktan düşer,
+# sonra her 100 blokta yeniden dolar (bedava); çift dokunuş artık savurmaz; devam dolumu korur.
 func _savurma_oklari_siler() -> void:
 	var eski_stok: Dictionary = kayit.esya_stok.duplicate()
 	var eski_mavi: int = kayit.mavi_ok
@@ -3091,8 +3099,19 @@ func _savurma_oklari_siler() -> void:
 	sahne.oklar.add_child(kalkan_yonunde)
 	var skor_once: int = sahne.skor
 	var mavi_once: int = kayit.mavi_ok
+	sahne._process(0.0)
+	var dugme: Control = sahne.hud.savurma_dugmesi
+	_dogrula(dugme != null and dugme.visible, "stokta savurma varken sol alt düğme görünmeli")
+	_dogrula(dugme != null and dugme.hazir(), "koşu savurma dolu başlamalı")
+	if dugme != null:
+		var dugme_alani := Rect2(dugme.merkez - Vector2.ONE * dugme.yaricap, Vector2.ONE * dugme.yaricap * 2.0)
+		var ekran: Vector2 = sahne.get_viewport_rect().size
+		_dogrula(dugme_alani.position.x < ekran.x * 0.3 and dugme_alani.end.y > ekran.y * 0.7,
+			"savurma düğmesi sol altta olmalı: %s / %s" % [dugme_alani, ekran])
 	sahne.cifte_kalkan_ac()
-	_dogrula(sahne.savurma.aktif, "Kıskaç dışında çift dokunuş savurmayı başlatmalı")
+	_dogrula(not sahne.savurma.aktif, "çift dokunuş artık savurmayı başlatmamalı")
+	_dogrula(sahne.savurma_kullan(), "dolu düğme savurmayı başlatmalı")
+	_dogrula(sahne.savurma.aktif, "düğme savurmayı başlatmalı")
 	if not sahne.savurma.aktif:
 		kayit.esya_stok = eski_stok
 		kayit.mavi_ok = eski_mavi
@@ -3108,15 +3127,28 @@ func _savurma_oklari_siler() -> void:
 	_dogrula(kayit.mavi_ok == mavi_once + 1, "mavi ok savurmayla toplanmalı, %d" % kayit.mavi_ok)
 	_dogrula(sahne.durum == Durum.OYUN, "savurma ölüm getirmemeli, durum %d" % sahne.durum)
 	_dogrula(not sahne.savurma.aktif, "süre dolunca savurma bitmeli")
-	# İkinci çift dokunuş hiçbir şey yapmaz; devam sonrası da kullanılamaz.
-	sahne.cifte_kalkan_ac()
-	_dogrula(not sahne.savurma.aktif, "savurma ikinci kez başlamamalı")
+	# Boş düğme savurmaz; 99 blokta hâlâ dolmamış, 100. blokta hazır; ikinci kullanım stoktan düşmez.
+	_dogrula(sahne.savurma_dolum == 0, "kullanınca dolum sıfırlanmalı, %d" % sahne.savurma_dolum)
+	_dogrula(not sahne.savurma_kullan(), "dolmamış düğme savurmamalı")
+	for i in Esyalar.SAVURMA_DOLUM - 1:
+		sahne._blok_say()
+	_dogrula(not sahne.savurma_hazir(), "99 blokta savurma hazır olmamalı")
+	sahne._blok_say()
+	_dogrula(sahne.savurma_hazir(), "100 blokta savurma yeniden hazır olmalı")
+	_dogrula(sahne.savurma_kullan(), "dolan düğme yeniden savurmalı")
+	_dogrula(kayit.esya_sayisi("SAVURMA") == 0, "koşudaki ikinci kullanım stoktan düşmemeli")
+	for i in 40:
+		sahne._process(0.05)
+	# Devam (duraklat → devam) dolumu korur.
+	for i in 30:
+		sahne._blok_say()
 	sahne.duraklat()
 	sahne.devam_et()
 	await create_timer(sahne.GERI_SAYIM_ADIMI * 3.0 + 0.25).timeout
-	kayit.esya_stok["SAVURMA"] = 1  # Stok geri gelse bile bu koşuda kullanılmış sayılır.
-	sahne.cifte_kalkan_ac()
-	_dogrula(not sahne.savurma.aktif, "devam sonrası da ikinci kez kullanılamamalı")
+	_dogrula(sahne.savurma_dolum == 30, "devam dolumu korumalı, %d" % sahne.savurma_dolum)
+	sahne.ana_menuye_don()
+	sahne._process(0.0)
+	_dogrula(dugme == null or not dugme.visible, "menüde savurma düğmesi gizlenmeli")
 	kayit.esya_stok = eski_stok
 	kayit.mavi_ok = eski_mavi
 	kayit.ogretilen.assign(eski_ogretilen)
@@ -3136,6 +3168,7 @@ func _kiskacta_cift_dokunus_ayna() -> void:
 	sahne.cifte_kalkan_ac()
 	_dogrula(sahne.cifte.acik, "Kıskaç'ta çift dokunuş ayna kalkanını açmalı")
 	_dogrula(not sahne.savurma.aktif, "Kıskaç'ta savurma başlamamalı")
+	_dogrula(not sahne.savurma_kullan(), "Kıskaç'ta savurma düğmesi çalışmamalı")
 	_dogrula(kayit.esya_sayisi("SAVURMA") == 1, "Kıskaç'ta savurma stoğu harcanmamalı, %d" % kayit.esya_sayisi("SAVURMA"))
 	kayit.esya_stok = eski_stok
 	kayit.mavi_ok = eski_mavi
@@ -3154,6 +3187,9 @@ func _savurma_bolumde_yok() -> void:
 	await create_timer(0.1).timeout
 	sahne.cifte_kalkan_ac()
 	_dogrula(not sahne.savurma.aktif, "bölümde savurma başlamamalı")
+	_dogrula(not sahne.savurma_kullan(), "bölümde savurma düğmesi çalışmamalı")
+	sahne._process(0.0)
+	_dogrula(not sahne.hud.savurma_dugmesi.visible, "bölümde savurma düğmesi görünmemeli")
 	_dogrula(kayit.esya_sayisi("SAVURMA") == 1, "bölümde savurma stoğu değişmemeli, %d" % kayit.esya_sayisi("SAVURMA"))
 	kayit.esya_stok = eski_stok
 	kayit.mavi_ok = eski_mavi
@@ -3220,6 +3256,12 @@ func _gorev_test_modu_ana_oyunu_etkilemez() -> void:
 	for i in 10:
 		sahne._blok_say()
 	_dogrula(kayit.sayac("skor_tek") >= 10, "test bayrağı açıkken ana oyunda skor sayılmalı, %d" % kayit.sayac("skor_tek"))
+	# Bölümler'in test modunda "seviye geç" görevi de artmaz (inceleme odağı 3).
+	sahne.bolum_adi = "YAGMUR"
+	sahne._bolum_baslangic_seviye = 0
+	sahne.seviye_gorevini_say(1)
+	_dogrula(kayit.sayac("bolum_seviye") == 0, "test modunda seviye görevi sayılmamalı, %d" % kayit.sayac("bolum_seviye"))
+	sahne.bolum_adi = ""
 	sahne.bolumler_ekrani.test_modu = false
 	sahne.ana_menuye_don()
 
@@ -3307,10 +3349,14 @@ func _gorevler_ekrani_menu() -> void:
 	await process_frame
 	_dogrula(sahne.gorevler_ekrani.visible and sahne.durum == Durum.MENU, "Görevler düğmesi ekranı açmalı")
 	_dogrula(not menu.sutun.visible, "görevler açıkken ana menü düğmeleri gizlenmeli")
-	_dogrula(sahne.gorevler_ekrani.satir_idleri().size() == 8, "ilk sekme başarımlar (8 satır) olmalı")
+	_dogrula(sahne.gorevler_ekrani.sekme == "basarim" and sahne.gorevler_ekrani.satir_idleri().size() == 8,
+		"Görevler ekranı Başarımlar sekmesiyle (8 satır) açılmalı, '%s' / %d" % [sahne.gorevler_ekrani.sekme, sahne.gorevler_ekrani.satir_idleri().size()])
+	sahne.gorevler_ekrani.sekme_sec("basarim")
+	await process_frame
+	_dogrula(sahne.gorevler_ekrani.satir_idleri().size() == 8, "Başarımlar sekmesi (8 satır) olmalı")
 	sahne.gorevler_ekrani.sekme_sec("gorev")
 	await process_frame
-	_dogrula(sahne.gorevler_ekrani.satir_idleri().size() == 6, "görev sekmesinde kademe grubu başına 1, toplam 6 satır olmalı")
+	_dogrula(sahne.gorevler_ekrani.satir_idleri().size() == 15, "görev sekmesinde kademe grubu başına 1, toplam 15 satır olmalı")
 	sahne._geri_tusu()
 	await process_frame
 	_dogrula(not sahne.gorevler_ekrani.visible and sahne.durum == Durum.MENU and menu.sutun.visible,
@@ -3347,16 +3393,23 @@ func _gorevler_duraklatmadan() -> void:
 # Oyun bitti ekranı skorun altında bitmemiş görevlerden rastgele birini kartta gösterir (PLAN.md §41).
 func _bitis_ekrani_gorev_satiri() -> void:
 	_gorev_sayaclarini_sifirla()
-	kayit.gorev_sayaclari = {"skor_tek": 412}
 	sahne.oyunu_baslat()
 	sahne.skor = 412
+	# Bir blok anında görev sayacı işlenmiş gibi: 412 skor GOREV_SKOR_1'i bitirir (hedef 250).
+	sahne._gorev_bitti(kayit.sayac_en_az("skor_tek", 412, false))
 	sahne.oyunu_bitir()
 	await create_timer(sahne.kaybetme.TOPLAM + sahne.KAYBETME_SONRASI + 0.2).timeout
 	_dogrula(sahne.bitis_ekrani.visible, "bitiş ekranı açılmalı")
-	_dogrula(sahne.bitis_ekrani.siradaki_kutu.visible, "bitiş ekranında sıradaki görev satırı görünmeli")
-	var adlar: Array[String] = []
-	for id: String in Gorevler.en_yakin(kayit.gorev_sayaclari, Gorevler.LISTE.size()):
-		adlar.append(tr(Gorevler.ceviri_ad(id)))
-	_dogrula(sahne.bitis_ekrani.siradaki_etiket.text in adlar,
-		"kart bitmemiş grupların şu anki kademelerinden birini göstermeli, '%s'" % sahne.bitis_ekrani.siradaki_etiket.text)
+	# Sıradaki görev kartı kalktı (2026-12-12): biten görevler sol üstteki kuyrukta belirir.
+	_dogrula(sahne.bitis_ekrani.gorev_kuyrugu != null, "bitiş ekranında görev kuyruğu olmalı")
+	if sahne.bitis_ekrani.gorev_kuyrugu != null:
+		var kuyruk = sahne.bitis_ekrani.gorev_kuyrugu
+		_dogrula(kuyruk.aktif(), "koşuda biten görev kuyruğa verilmeli")
+		await create_timer(kuyruk.BASLAMA_GECIKMESI + 0.7).timeout
+		_dogrula(kuyruk.gorunen_kutu_sayisi() >= 1,
+			"kuyrukta en az bir kutu görünmeli, %d" % kuyruk.gorunen_kutu_sayisi())
+		var beklenen: String = tr(Gorevler.ceviri_ad(sahne._kosuda_bitenler[0]))
+		_dogrula(kuyruk.id_metni(0) == beklenen,
+			"ilk kutu biten görevi yazmalı, '%s' (beklenen '%s')" % [kuyruk.id_metni(0), beklenen])
+		_dogrula(kuyruk.baslik_metni(0) == tr("GOREV_TAMAM"), "üst yazı 'Görev Tamam' olmalı")
 	sahne.ana_menuye_don()

@@ -26,6 +26,8 @@ var skor := 0
 var gecen_sure := 0.0  # Yalnızca OYUN durumunda artar; zorluk buna bağlı.
 var cifte := CifteKalkan.new()
 var savurma := KalkanSavurmasi.new()  # Kalkan savurması eşyası (PLAN.md §43).
+var savurma_dolum: int = Esyalar.SAVURMA_DOLUM  # Savurma yeteneğinin dolumu (blok); koşu dolu başlar.
+var _savurma_odendi := false  # Bu koşuda savurma için stoktan 1 düştü mü (sonraki kullanımlar bedava).
 var ogretici := Ogretici.new()
 var kiskac_uyarisi := YanipSonme.new()
 var _soluk_tween: Tween
@@ -59,6 +61,20 @@ var _esya_penceresi_var := false
 var _esya_penceresi_kalan := 0.0
 var _hizli_baslangic_uygulandi := false
 var _mavi_sans_etkin := false
+# Ödül döngüsü (PLAN.md §44): çubuğa sayılan skor, rekor ikramiyesi bayrağı, koşunun çarpanı
+# (0 = henüz belirlenmedi), bitiş ekranına verilecek sonuçlar.
+var _cubuga_sayilan := 0
+var _rekor_ikramiyesi_verildi := false
+var _kosu_carpani := 0
+var _son_cubuk: Dictionary = {}
+# Bu koşuda biten görev/başarım id'leri (PLAN.md §44, 2026-12-12): ödül kendiliğinden toplanmaz;
+# bitiş ekranı yalnızca bu listeyi "Görev Tamam" kuyruğunda gösterir.
+var _kosuda_bitenler: Array[String] = []
+# Bölüm koşusunun başladığı seviye: "Bölümler'de bir seviye geç" görevi yalnız yeni seviyeleri sayar.
+var _bolum_baslangic_seviye := 0
+# Görev sayaçları (PLAN.md §44): koşuda bloklanan yönler ve koşunun sayılıp sayılmadığı.
+var _kosu_yonleri: Array[int] = []
+var _kosu_sayildi := false
 
 @onready var arena_cizim: Node2D = $ArenaCizim
 @onready var uretici: Node2D = $OkUretici
@@ -123,6 +139,9 @@ func _ready() -> void:
 			var ogretici_acildi := false
 			if bolum_adi == "":  # Ana oyunda görülen saldırı Bölümler'de o hıza kadar açılır (PLAN.md §20).
 				Kayit.saldiri_gordu(ad, HizOku.kademe_bul(gecen_sure))
+				# Görev "kaç farklı saldırıyla karşılaştın" (PLAN.md §44): görülen saldırı sayısı yazılır.
+				if _gorev_sayilir():
+					_gorev_bitti(Kayit.sayac_en_az("saldiri_cesit", Kayit.gorulen_saldiri_sayisi(), false))
 				# Gereken öğreticiler art arda oynar; saldırı hepsi bitince başlar. Kıskaç önce gelir
 				# (çift dokunuşu öğretir), sonra tam kalkan, sonra saldırının kendisi.
 				var kuyruk: Array[String] = []
@@ -152,6 +171,8 @@ func _ready() -> void:
 	hud.ogretici_gec_istendi.connect(_ogretici_gec)
 	if hud.esya_cubugu != null:
 		hud.esya_cubugu.esya_secildi.connect(_esya_secildi)
+	if hud.savurma_dugmesi != null:
+		hud.savurma_dugmesi.basildi.connect(savurma_kullan)
 	pause_ekrani.devam_istendi.connect(devam_et)
 	pause_ekrani.tekrar_istendi.connect(_tekrar)
 	pause_ekrani.menu_istendi.connect(_menuye_don)
@@ -341,6 +362,18 @@ func bolumler_ekranini_ac(odak_ad := "") -> void:
 	_menu_yerlesimini_uygula()  # Tam ekran sayfa: arkada demo oynamaz.
 
 
+# Yeni koşunun ortak sıfırlaması (ana oyun ve bölüm). Devam ederken çağrılmaz: bu yüzden aynı koşuda
+# biten görevler/başarımlar korunur ve bitiş ekranı hepsini listeler (PLAN.md §44).
+func _yeni_kosu_temizle() -> void:
+	_kosu_carpani = 0
+	_cubuga_sayilan = 0
+	_rekor_ikramiyesi_verildi = false
+	_son_cubuk = {}
+	_kosuda_bitenler.clear()
+	_kosu_yonleri = []
+	_kosu_sayildi = false
+
+
 # baslangic: zorluk ve saldırı havuzu için oyun saniyesi (test kısayolu dışında 0).
 func oyunu_baslat(baslangic := 0.0) -> void:
 	_ekranlari_kapat()
@@ -350,10 +383,13 @@ func oyunu_baslat(baslangic := 0.0) -> void:
 	_ucretsiz_tepki_bekliyor = false
 	_mavi_devam_sayisi = 0
 	_kosu_basi_rekor = Kayit.rekor
+	_yeni_kosu_temizle()
 	skor = 0
 	gecen_sure = baslangic
 	cifte = CifteKalkan.new()
 	savurma = KalkanSavurmasi.new()
+	savurma_dolum = Esyalar.SAVURMA_DOLUM
+	_savurma_odendi = false
 	# Yeni koşu: eşya kullanımları sıfırlanır (Devam ederken korunur, PLAN.md §43).
 	_kullanilan_esyalar.clear()
 	_hizli_baslangic_uygulandi = false
@@ -394,7 +430,9 @@ func bolumu_baslat(ad: String, seviye: int) -> void:
 	_ekranlari_kapat()
 	bolum_adi = ad
 	bolum_seviye = seviye
+	_bolum_baslangic_seviye = seviye
 	_ucretsiz_devam_kullanildi = false
+	_yeni_kosu_temizle()
 	skor = 0
 	gecen_sure = 0.0
 	cifte = CifteKalkan.new()
@@ -440,6 +478,7 @@ func _seviye_basladi(seviye: int, boss: bool, hak: bool) -> void:
 	bolum_seviye = seviye
 	if not _bolum_test_modu():
 		Kayit.bolum_seviye_ulasti(bolum_adi, seviye)
+		seviye_gorevini_say(seviye)
 	hud.seviye_goster(seviye)
 	hud.saldiri_adi_goster(tr("BOSS") if boss else tr("SEVIYE") % (seviye + 1))
 	var hiz := HizOku.kademe_bul(bolum_akisi.hiz_saniyesi())
@@ -453,6 +492,15 @@ func _seviye_basladi(seviye: int, boss: bool, hak: bool) -> void:
 		# Boss'a girerken oyuncuya bir tam kalkan verilir (tasarım §5.3).
 		cifte.halka_var = true
 		_halkayi_goster()
+
+
+# "Bölümler'de bir seviye geç" görevi (PLAN.md §44): geçilen her yeni seviye +1 yazar. Koşunun
+# başladığı seviye ve aynı seviyeden yeniden başlama sayılmaz (test modunda da sayılmaz).
+func seviye_gorevini_say(seviye: int) -> void:
+	if _bolum_test_modu() or seviye <= _bolum_baslangic_seviye:
+		return
+	_gorev_bitti(Kayit.sayac_ekle("bolum_seviye", seviye - _bolum_baslangic_seviye))
+	_bolum_baslangic_seviye = seviye
 
 
 # Boss aşaması: 1'de ızgara nabzı + en sert pad, 2'de ayrıca kenar uyarısı.
@@ -642,6 +690,9 @@ func _bitis_hazirla() -> Dictionary:
 	var ucretsiz_devam: bool = bool(secim["ucretsiz_devam"])
 	var maliyet: int = mavi_devam_maliyeti(_mavi_devam_sayisi)
 	var mavi_maliyet: int = maliyet if (not ucretsiz_devam and Kayit.mavi_ok >= maliyet) else 0
+	# Çubuk bu ölümde zaten bakiyeye eklendi: bitiş ekranı animasyonu onu baştan göstersin diye önceki
+	# bakiye geri hesaplanır (PLAN.md §44). Görev ödülleri artık toplanmadığı için düşülmez.
+	var kazanilan: int = int(_son_cubuk.get("kazanilan", 0))
 	return {
 		"tur": etkin_tur,
 		"eski_rekor": eski_rekor,
@@ -652,15 +703,27 @@ func _bitis_hazirla() -> Dictionary:
 		"aglayan_rekor": bool(secim["aglayan_rekor"]),
 		"mavi_devam_maliyet": mavi_maliyet,
 		"mavi_ok_stok": Kayit.mavi_ok,
-		"siradaki_gorev": _siradaki_gorev(),
+		"cubuk": _son_cubuk,
+		"biten_gorevler": _kosuda_bitenler.duplicate(),
+		"bakiye_once": maxi(Kayit.mavi_ok - kazanilan, 0),
 	}
 
 
-# Bitiş ekranı kartındaki görev: bitmemiş görev gruplarının şu anki kademelerinden rastgele biri
-# (her ölümde başka bir hedef görünsün diye); yoksa boş (PLAN.md §41).
-func _siradaki_gorev() -> String:
-	var adaylar: Array[String] = Gorevler.en_yakin(Kayit.gorev_sayaclari, Gorevler.LISTE.size())
-	return adaylar[randi() % adaylar.size()] if not adaylar.is_empty() else ""
+# Çubuk kancası (PLAN.md §44): bu eklemede yeni sayılan bloklar, koşunun çarpanı ve rekor ikramiyesiyle
+# çubuğa eklenir. Bölümde çubuk yoktur. Çarpan koşu başına bir kez, blok > 0 olan ilk eklemede belirlenir.
+func _cubuga_ekle() -> Dictionary:
+	if bolum_adi != "":
+		return {}
+	var eklenen: int = skor - _cubuga_sayilan
+	_cubuga_sayilan = skor
+	var rekor: bool = skor > _kosu_basi_rekor and not _rekor_ikramiyesi_verildi
+	if rekor:
+		_rekor_ikramiyesi_verildi = true
+	if _kosu_carpani == 0 and eklenen > 0:
+		var gun := Time.get_date_string_from_system()
+		_kosu_carpani = Odul.GUNUN_ILKI_CARPANI if Kayit.gunun_ilki_mi(gun) else 1
+		Kayit.gunu_isaretle(gun)
+	return Kayit.cubuk_ekle(eklenen, rekor, maxi(_kosu_carpani, 1))
 
 
 func oyunu_bitir() -> void:
@@ -676,6 +739,9 @@ func oyunu_bitir() -> void:
 	arena_cizim.halka_sifirla()
 	_kaybetmeyi_baslat()
 	Kayit.rekor_dene(skor)
+	_son_cubuk = _cubuga_ekle()  # Ölüm anında: uygulama kapansa da ilerleme kalır (PLAN.md §44).
+	# Biten görevler artık kendiliğinden toplanmaz: oyuncu ödülleri Görevler'den elle toplar; bitiş
+	# ekranı yalnızca bu koşuda bitenleri "Görev Tamam" kuyruğuyla gösterir (2026-12-12).
 	var no := _geri_sayim_no
 	await get_tree().create_timer(Kaybetme.TOPLAM + KAYBETME_SONRASI).timeout
 	if no == _geri_sayim_no and durum == Durum.BITTI:
@@ -783,6 +849,7 @@ func _goruntuyu_duzelt() -> void:
 func _yarim_kosuyu_kaydet() -> void:
 	if bolum_adi == "" and (durum == Durum.OYUN or durum == Durum.DURAKLADI):
 		Kayit.rekor_dene(skor)
+		_cubuga_ekle()  # Yarıda bırakılan koşu da çubuğa sayılır (PLAN.md §44).
 
 
 func _halka_ogretici_hazir() -> bool:
@@ -1196,6 +1263,7 @@ func _process(delta: float) -> void:
 	if _guvenli_alan_sayaci >= GUVENLI_ALAN_KONTROL_ARALIGI:
 		_guvenli_alan_sayaci = 0.0
 		_guvenli_alani_uygula(float(get_window().size.y) / get_viewport_rect().size.y)
+	_savurma_dugmesini_guncelle()
 	if kaybetme.calisiyor or kaybetme.tamir_calisiyor:
 		kaybetme.ilerle(delta)
 		_donusum_uygula(kaybetme.donusum())
@@ -1234,6 +1302,9 @@ func _process(delta: float) -> void:
 		arena_cizim.hiz_kademesi = hiz_kademesi
 		hud.hiz_kademesi(hiz_kademesi, true)  # Yükselişte kademe sesi (PLAN.md §19).
 		Ses.hiz_kademesi(hiz_kademesi)  # Pad sertleşir (PLAN.md §21); aynı kademede iş yapmaz.
+		# Görev "2. hız kademesine ulaş" (PLAN.md §44); hızlı başlangıç ta sayılır.
+		if _gorev_sayilir():
+			_gorev_bitti(Kayit.sayac_en_az("kademe_en", hiz_kademesi, false))
 	else:
 		t = bolum_akisi.hiz_saniyesi()
 		Zorluk.asiri = bolum_akisi.asiri()
@@ -1258,7 +1329,7 @@ func _process(delta: float) -> void:
 			Carpisma.Sonuc.BLOK:
 				_blok_efekti(ok)
 				ok.queue_free()
-				_blok_say(ok.pingpong_ses)
+				_blok_say(ok.pingpong_ses, ok.yon)
 				if ok.isirik:
 					_esini_isaretle(ok)
 			Carpisma.Sonuc.KARSI_BLOK:
@@ -1266,7 +1337,7 @@ func _process(delta: float) -> void:
 				ok.queue_free()
 				cifte.karsi_blok()
 				_karsi_kalkani_guncelle()
-				_blok_say(ok.pingpong_ses)
+				_blok_say(ok.pingpong_ses, ok.yon)
 			Carpisma.Sonuc.VURUS:
 				if ok.mavi:
 					_mavi_ok_topla(ok)
@@ -1337,7 +1408,7 @@ func _esini_isaretle(ok: Ok) -> void:
 			diger.esi_bloklandi = true
 
 
-func _blok_say(ses_anahtari: String = "") -> void:
+func _blok_say(ses_anahtari: String = "", yon: int = Yon.YOK) -> void:
 	if ses_anahtari != "":
 		Ses.an_cal(ses_anahtari)
 	else:
@@ -1348,10 +1419,20 @@ func _blok_say(ses_anahtari: String = "") -> void:
 	hud.skor_goster(skor)
 	if _gorev_sayilir():
 		_gorev_bitti(Kayit.sayac_en_az("skor_tek", skor, false))
+		_gorev_bitti(Kayit.sayac_ekle("blok_toplam", 1, false))
+		# Görev "dört yönden blokla": okun geldiği yön koşu içi kümede bir kez sayılır.
+		if yon != Yon.YOK:
+			if not _kosu_yonleri.has(yon):
+				_kosu_yonleri.append(yon)
+			_gorev_bitti(Kayit.sayac_en_az("dort_yon", _kosu_yonleri.size(), false))
+	savurma_dolum = mini(savurma_dolum + 1, Esyalar.SAVURMA_DOLUM)
 	var kazanc := cifte.blok_kaydet(HizOku.kademe_bul(gecen_sure))
 	if kazanc != 0:
 		_halkayi_goster()
 		Ses.an_cal("hak")
+		# "Tam kalkan kazan" görevi her kazanımı toplar (PLAN.md §44).
+		if _gorev_sayilir() and (kazanc & CifteKalkan.KAZANC_HALKA) != 0:
+			_gorev_bitti(Kayit.sayac_ekle("halka_kazan", 1, false))
 
 
 # --- Görevler ve başarımlar (PLAN.md §41) ---
@@ -1366,12 +1447,16 @@ func _gorev_sayilir() -> bool:
 	return true
 
 
-# Yeni biten görevleri HUD şeridiyle bildirir (sırayla) ve bir kez ses çalar.
+# Yeni biten görevleri HUD şeridiyle bildirir (sırayla), bir kez ses çalar ve bu koşunun listesine
+# ekler (bitiş ekranı gösterir; ödül toplanmaz). Aynı id iki kez yazılmaz.
 func _gorev_bitti(idler: Array[String]) -> void:
 	if idler.is_empty():
 		return
 	for id: String in idler:
-		hud.gorev_bildirimi(id)
+		if not _kosuda_bitenler.has(id):
+			_kosuda_bitenler.append(id)
+		if hud != null:
+			hud.gorev_bildirimi(id)
 	Ses.an_cal("hak")
 
 
@@ -1383,6 +1468,10 @@ func _olum_say() -> void:
 			if bolum_adi == "KISKAC" or bolum_adi == "KUSATMA":
 				idler.append_array(Kayit.sayac_ekle("olum_" + bolum_adi, 1, false))
 		else:
+			# Görev "3 oyun oyna": koşunun ilk ölümü bir oyun sayılır (devamlar saymaz).
+			if not _kosu_sayildi:
+				_kosu_sayildi = true
+				idler.append_array(Kayit.sayac_ekle("kosu", 1, false))
 			var saldiri := _aktif_saldiri()
 			if saldiri == "KISKAC" or saldiri == "KUSATMA":
 				idler.append_array(Kayit.sayac_ekle("olum_" + saldiri, 1, false))
@@ -1415,11 +1504,52 @@ func cifte_kalkan_ac() -> void:
 		_karsi_kalkani_guncelle()
 		Ses.an_cal("ayna_ac")
 		return
-	# Kıskaç dışında: Kalkan Savurması eşyası varsa o kullanılır, yoksa hiçbir şey olmaz (§43).
-	if esya_kullan(Esyalar.SAVURMA):
-		savurma.baslat(kalkan.yon)
-		_savurmayi_guncelle()
-		Ses.an_cal("ayna_ac")
+	# Kıskaç dışında çift dokunuş artık bir şey yapmaz: savurma sol alttaki düğmeyle kullanılır (2026-12-13).
+
+
+# Savurma yeteneği bu koşuda var mı: stokta varsa (ya da bu koşu için zaten ödendiyse) ve mod uygunsa.
+func savurma_var() -> bool:
+	if bolum_adi != "" or _bolum_test_modu() or ogretici.aktif():
+		return false
+	if _savurma_odendi:
+		return true
+	return Kayit.esya_sayisi(Esyalar.SAVURMA) > 0 and _kullanilan_esyalar.size() < Esyalar.OYUN_BASI_AZAMI
+
+
+func savurma_hazir() -> bool:
+	return durum == Durum.OYUN and savurma_var() and savurma_dolum >= Esyalar.SAVURMA_DOLUM \
+		and not savurma.aktif and not kiskac_aktif() and not _esya_penceresi_var and ogretici.girdi_acik()
+
+
+# Sol alttaki düğme: hazırsa savurur (koşudaki ilk kullanım stoktan 1 düşer), dolum sıfırlanır.
+func savurma_kullan() -> bool:
+	if not savurma_hazir():
+		if hud.savurma_dugmesi != null:
+			hud.savurma_dugmesi.titre()
+		return false
+	if not _savurma_odendi:
+		if not esya_kullan(Esyalar.SAVURMA):
+			return false
+		_savurma_odendi = true
+	savurma_dolum = 0
+	savurma.baslat(kalkan.yon)
+	_savurmayi_guncelle()
+	_savurma_dugmesini_guncelle()
+	Ses.an_cal("ayna_ac")
+	return true
+
+
+func _savurma_dugmesini_guncelle() -> void:
+	var d: SavurmaDugmesi = hud.savurma_dugmesi
+	if d == null:
+		return
+	var gorunur: bool = durum == Durum.OYUN and savurma_var()
+	if d.visible != gorunur:
+		d.visible = gorunur
+		d.queue_redraw()
+	if gorunur:
+		d.durum_ayarla(float(savurma_dolum) / float(Esyalar.SAVURMA_DOLUM),
+			not kiskac_aktif() and not _esya_penceresi_var)
 
 
 # Kıskaç saldırısı sürüyor mu: ana oyunda akışın aktif saldırısı, bölümde bölümün kendisi (§43).

@@ -26,6 +26,8 @@ const MENU_GECISI := 1.0    # Menü ↔ oyun pad düzeyi geçişi (sn).
 const SESSIZ_DB := -80.0
 const TEKLER: Array[String] = ["tik", "bolum_sonu", "gecis"]
 const EN_YUKSEK_KADEME := 4
+# Ödül çubuğu tıkı: her dolum sınırında bir öncekinden tiz (mevcut nota dosyaları, 1. kademe).
+const CUBUK_NOTALARI: Array[int] = [57, 59, 60, 62, 64, 67, 69]
 # Seçili çekirdeğin ses dünyası: anlar, bitiş müzikleri ve tekler bu stil klasöründen çalar.
 const CEKIRDEK_STILLERI: Dictionary = {
 	"kristal": "fiziksel", "hilal": "fiziksel", "alev": "fiziksel",
@@ -105,8 +107,7 @@ func blok() -> void:
 	if not acik:
 		return
 	var midi: int = muzik.blok_notasi()
-	var ad: String = nota_adi(midi, kademe) if ok_skin == "kalp" else "ok_%s_%d_%d" % [ok_skin, midi, kademe]
-	_cal_yol(ok_nota_yolu(ok_skin, midi, kademe), ad, linear_to_db(_nota_seviye))
+	_cal_yol(ok_nota_yolu(ok_skin, midi, kademe), ok_nota_adi(ok_skin, midi, kademe), linear_to_db(_nota_seviye))
 
 
 # Skinler mağazasında bir okun sesini dinletir; seçili oku değiştirmez, menü kısıklığına takılmaz.
@@ -114,8 +115,44 @@ func ok_onizle(skin_adi: String, midi: int = 64, kademe_: int = 1) -> void:
 	if not acik or not OkCizim.gecerli_mi(skin_adi):
 		return
 	var k: int = clampi(kademe_, 1, EN_YUKSEK_KADEME)
-	var ad: String = nota_adi(midi, k) if skin_adi == "kalp" else "ok_%s_%d_%d" % [skin_adi, midi, k]
-	_cal_yol(ok_nota_yolu(skin_adi, midi, k), ad, 0.0)
+	_cal_yol(ok_nota_yolu(skin_adi, midi, k), ok_nota_adi(skin_adi, midi, k), 0.0)
+
+
+# Ödül çubuğu tıkı: bitiş ekranında çubuk dolarken sırayla yükselen kısa nota (seçili okun sesiyle).
+func cubuk_tiki(adim: int) -> void:
+	var midi: int = CUBUK_NOTALARI[clampi(adim, 0, CUBUK_NOTALARI.size() - 1)]
+	_cal_yol(ok_nota_yolu(ok_skin, midi, 1), ok_nota_adi(ok_skin, midi, 1), linear_to_db(_nota_seviye))
+
+
+# Görevlerden ok toplama sesleri (2026-12-13): blok notalarından ayrı, parlak "ödül" ailesi
+# (araclar/topla_sesleri.py üretir). Varışlar La minör pentatonik yükselir, son varış La majör akor.
+const TOPLA_KLASORU := "res://sesler/arayuz/"
+const TOPLA_VARIS_SAYISI := 8
+
+
+static func topla_adi(varis: int) -> String:
+	return "topla_%d" % clampi(varis, 1, TOPLA_VARIS_SAYISI)
+
+
+# i. ok varışı (1'den başlar; 8'den sonrası en tiz notada kalır).
+func topla_sesi(varis: int) -> void:
+	_arayuz_cal(topla_adi(varis))
+
+
+func topla_son() -> void:
+	_arayuz_cal("topla_son")
+
+
+func topla_patla() -> void:
+	_arayuz_cal("topla_patla")
+
+
+func topla_firlat() -> void:
+	_arayuz_cal("topla_firlat")
+
+
+func _arayuz_cal(ad: String) -> void:
+	_cal_yol(TOPLA_KLASORU + ad + ".ogg", ad, linear_to_db(_nota_seviye))
 
 
 func cekirdek_sec(yeni: String) -> void:
@@ -211,7 +248,8 @@ func pad_baslat() -> void:
 	if akis is AudioStreamOggVorbis:
 		akis.loop = true
 	var konum := 0.0  # Aynı çekirdeğin yeni kademesi eskisinin konumundan sürer (4 katman hizalı); çekirdek değişince baştan.
-	if _pad_dosya.begins_with("res://sesler/cekirdek/%s/" % cekirdek) and _pad[_pad_etkin].playing:
+	var kaynak_klasoru: String = yol.get_base_dir() + "/"
+	if _pad_dosya.begins_with(kaynak_klasoru) and _pad[_pad_etkin].playing:
 		konum = _pad[_pad_etkin].get_playback_position()
 	if _pad_dosya != "" or _pad[_pad_etkin].playing:  # Çalan ya da sönmekte olan: öbür oynatıcıya geç.
 		if _pad_dosya != "":
@@ -464,19 +502,40 @@ func _akis(yol: String) -> AudioStream:
 
 # Çekirdeğin arka plan döngüsü: kademe 1..4 aynı bestenin birebir hizalı katmanlarıdır.
 static func cekirdek_arka_yolu(cekirdek_adi: String, kademe_: int) -> String:
-	return "res://sesler/cekirdek/%s/arka_%d.ogg" % [cekirdek_adi, clampi(kademe_, 1, EN_YUKSEK_KADEME)]
+	# Kendi müzik klasörü olan çekirdek (ör. İnci, PLAN.md §45) onu kullanır; yoksa ses kaynağınınkini.
+	var klasor: String = cekirdek_adi
+	if not ResourceLoader.exists("res://sesler/cekirdek/%s/arka_1.ogg" % cekirdek_adi):
+		klasor = cekirdek_ses_kaynagi(cekirdek_adi)
+	return "res://sesler/cekirdek/%s/arka_%d.ogg" % [klasor, clampi(kademe_, 1, EN_YUKSEK_KADEME)]
 
 
 static func cekirdek_stili(cekirdek_adi: String) -> String:
-	return String(CEKIRDEK_STILLERI.get(cekirdek_adi, "fiziksel"))
+	return String(CEKIRDEK_STILLERI.get(cekirdek_ses_kaynagi(cekirdek_adi), "fiziksel"))
+
+
+# Yeni skinlerin ses kaynağı: eşlenmişse o adın ses dünyası (ok/çekirdek), değilse kendisi.
+static func ok_ses_kaynagi(ad: String) -> String:
+	return String(OkCizim.SES_KAYNAGI.get(ad, ad))
+
+
+static func cekirdek_ses_kaynagi(ad: String) -> String:
+	return String(CekirdekCizim.SES_KAYNAGI.get(ad, ad))
 
 
 # Standart ok (kalp) Neon notalarını kullanır; diğer oklar sesler/oklar/<ok>/ altındadır.
 static func ok_nota_yolu(skin_adi: String, midi: int, kademe_: int) -> String:
+	var kaynak: String = ok_ses_kaynagi(skin_adi)
 	var k: int = clampi(kademe_, 1, EN_YUKSEK_KADEME)
-	if skin_adi == "kalp":
+	if kaynak == "kalp":
 		return dosya_yolu("neon", nota_adi(midi, k))
-	return "res://sesler/oklar/%s/nota_%d_%d.ogg" % [skin_adi, midi, k]
+	return "res://sesler/oklar/%s/nota_%d_%d.ogg" % [kaynak, midi, k]
+
+
+# calindi sinyalinde yayılan kısa ad: kaynak "kalp" ise nota_<midi>, değilse ok_<kaynak>_<midi>_<kademe>.
+static func ok_nota_adi(skin_adi: String, midi: int, kademe_: int) -> String:
+	var kaynak: String = ok_ses_kaynagi(skin_adi)
+	var k: int = clampi(kademe_, 1, EN_YUKSEK_KADEME)
+	return nota_adi(midi, k) if kaynak == "kalp" else "ok_%s_%d_%d" % [kaynak, midi, k]
 
 
 # 1. kademe bugünkü pad_<akor>; 2–4 pad_<akor>_<kademe> (PLAN.md §21).

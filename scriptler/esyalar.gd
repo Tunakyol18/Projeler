@@ -20,6 +20,9 @@ const BASLANGIC_PENCERESI := 4.0     # sn: oyun başında eşya seçme penceresi
 const HIZLI_BASLANGIC_SURESI := 40.0 # oyun saniyesi (2. hız kademesi).
 const MAVI_SANS_CARPANI := 2.0
 const SAVURMA_SURESI := 1.2          # sn: kalkan yarıçapından arena kenarına.
+# Kalkan savurması dolum yeteneği (2026-12-13): stokta varsa sol altta düğme; koşu dolu başlar, her
+# kullanımdan sonra bu kadar blokta yeniden dolar. Koşudaki ilk kullanım stoktan 1 düşer, sonrakiler bedava.
+const SAVURMA_DOLUM := 100
 
 
 # Eşyanın tanımı; yoksa boş sözlük.

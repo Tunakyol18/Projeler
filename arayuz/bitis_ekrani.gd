@@ -20,12 +20,18 @@ const BAM_FLAS_SURESI: float = 0.24
 const BAM_PARCACIK_SAYISI: int = 18
 const DAMLA_SAYISI: int = 5
 const DAMLA_DONGU: float = 1.35
-const KART_EN := 0.80  # Görev kartının en çok eni (kısa kenar oranı).
+const SOZ_BUYUTME: float = 1.4   # Söz yazısı eskisinin bu katı (2026-12-12).
+const SOZ_SATIR_SINIRI: int = 2  # Söz en fazla bu kadar satır.
+const BUYUME_EN_COK: float = 1.2       # Yer varsa ölüm ekranı yazılarının büyüyebileceği en çok oran.
+const YIGIN_DIKEY_KONUM: float = 0.35  # Boş alanda yığının yeri: 0 en üst, 1 alt hizalı.
+const BASLIK_EN_AZ_OLCEK: float = 0.8  # Sığdırma küçültmesinde başlığın inebileceği en küçük oran.
+const REKOR_YAZI_ORANI: float = 0.5  # Rekor sayısı / skor yazısı boyu.
+const REKOR_IKON_ORANI: float = 1.35 # Kupa ikonu / rekor yazısı boyu.
 
-@onready var ust_kutu: VBoxContainer = $UstKutu
+@onready var ust_kutu: Control = $UstKutu
 @onready var baslik: Label = $UstKutu/Baslik
 @onready var skor_basligi: Label = $UstKutu/SkorBasligi
-@onready var skor_satiri: BoxContainer = $UstKutu/SkorSatiri
+@onready var skor_satiri: Control = $UstKutu/SkorSatiri
 @onready var skor_degeri: Label = $UstKutu/SkorSatiri/SkorDegeri
 @onready var rekor: Label = $UstKutu/SkorSatiri/Rekor
 @onready var yeni_rekor: Label = $UstKutu/YeniRekor
@@ -42,22 +48,19 @@ var _mavi_ok_stok: int = 0
 var _aglayan_rekor: bool = false
 var mavi_devam_butonu: Button
 var _alt_satir: HBoxContainer
-# Görev satırı (PLAN.md §41): "Sıradaki: <ad>", ilerleme çubuğu, "N kaldı", "+ödül".
-var siradaki_kutu: PanelContainer     # Görev kartı.
-var siradaki_baslik: Label            # "Sıradaki görev" küçük üst yazı.
-var siradaki_etiket: Label            # Kademenin adı.
-var siradaki_aciklama: Label
-var siradaki_alt: HBoxContainer
-var siradaki_cubuk: IlerlemeCubugu
-var siradaki_kalan: Label
-var siradaki_rozet: OdulRozeti
-var basarim_etiket: Label  # Bölüm zaferinde yeni açılan başarımlar.
+# Rekor sayısının solundaki kupa ikonu (kodla çizilir; yeni rekorda gizlenir).
+var rekor_ikon: Control
+# Sol üstteki "Görev Tamam" kuyruğu: bu koşuda biten görevler/başarımlar (2026-12-12).
+var gorev_kuyrugu: GorevKuyrugu
+var odul_cubugu: OdulCubugu  # Mavi ok çubuğu (PLAN.md §44); yalnızca ana oyunda görünür.
 var _dugme_yazi_boyu: int = 20
 var _eski_rekor: int = 0
 var _ekran: Vector2 = Vector2(1280.0, 800.0)
 var _ust_temel_konum: Vector2 = Vector2.ZERO
 var _butonlar_alani: Rect2 = Rect2()
 var _aglayan_alani: Rect2 = Rect2()
+var _guvenli_sol: float = 0.0
+var _guvenli_ust: float = 0.0
 var _guvenli_sag: float = 0.0
 var _guvenli_alt: float = 0.0
 
@@ -79,6 +82,9 @@ var _bam_flas: float = 0.0
 var _bam_sarsinti_sure: float = 0.0
 var _bam_parcaciklar: Array[Dictionary] = []
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _kuruldu: bool = false  # _ready bir kez kurar (testler ağaca ekleyip elle çağırır).
+var _yerlesim_tekrar: bool = false  # Asgari boyut tazelenince yerleşim yeniden uygulanıyor mu.
+var _kuyruk_var: bool = false       # Bu gösterimde sol üstte kuyruk olacak mı (dikeyde üst pay).
 
 
 static func durum_renk_anahtari(tur: String) -> String:
@@ -132,6 +138,9 @@ static func aglayan_alan(ekran: Vector2, butonlar_kutusu: Rect2,
 
 
 func _ready() -> void:
+	if _kuruldu:
+		return
+	_kuruldu = true
 	_rng.randomize()
 	mavi_devam_butonu = Button.new()
 	mavi_devam_butonu.name = "MaviDevam"
@@ -148,8 +157,7 @@ func _ready() -> void:
 	butonlar.add_child(_alt_satir)
 	tekrar_butonu.pressed.connect(_ana_buton_basildi)
 	menu_butonu.pressed.connect(menu_istendi.emit)
-	_gorev_satirlarini_kur()
-	ust_kutu.sort_children.connect(queue_redraw)
+	_ekstra_ogeleri_kur()
 	visible = false
 	set_process(false)
 
@@ -162,7 +170,9 @@ func aktif_tur() -> String:
 	return _tur
 
 
-func guvenli_alan_uygula(_sol: float, _ust: float, sag: float, alt: float) -> void:
+func guvenli_alan_uygula(sol: float, ust: float, sag: float, alt: float) -> void:
+	_guvenli_sol = sol
+	_guvenli_ust = ust
 	_guvenli_sag = sag
 	_guvenli_alt = alt
 	_aglayan_alani = aglayan_alan(_ekran, _butonlar_alani, _guvenli_sag, _guvenli_alt)
@@ -170,142 +180,82 @@ func guvenli_alan_uygula(_sol: float, _ust: float, sag: float, alt: float) -> vo
 		queue_redraw()
 
 
-# Görev kartı kodla kurulur (PLAN.md §41): skorun altında bu oyunda ilerleyebilecek görevlerden
-# rastgele biri; üstte "Sıradaki görev" + kademe adı ve sağda ödül (mavi ok), altında açıklama ve
-# kademeli çubuk + kalan. Bölüm zaferinde "Başarım açıldı" satırı.
-func _gorev_satirlarini_kur() -> void:
-	siradaki_kutu = PanelContainer.new()
-	siradaki_kutu.name = "SiradakiGorev"
-	siradaki_kutu.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	siradaki_kutu.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	siradaki_kutu.visible = false
-	ust_kutu.add_child(siradaki_kutu)
-	ust_kutu.move_child(siradaki_kutu, skor_satiri.get_index() + 1)
+# Kodla kurulan öğeler: rekorun solundaki kupa ikonu, mavi ok çubuğu ve bölüm zaferindeki başarım
+# satırı. Üst kutu artık kapsayıcı değil, yerleşimi `_ust_sirala` yapar (2026-12-12).
+func _ekstra_ogeleri_kur() -> void:
+	rekor_ikon = Control.new()
+	rekor_ikon.name = "RekorIkon"
+	rekor_ikon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rekor_ikon.visible = false
+	rekor_ikon.draw.connect(_rekor_ikon_ciz)
+	skor_satiri.add_child(rekor_ikon)
 
-	var ic := VBoxContainer.new()
-	ic.name = "Ic"
-	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	siradaki_kutu.add_child(ic)
-	var ust := HBoxContainer.new()
-	ust.name = "Ust"
-	ust.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ic.add_child(ust)
-	var adlar := VBoxContainer.new()
-	adlar.name = "Adlar"
-	adlar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	adlar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	adlar.add_theme_constant_override("separation", 0)
-	ust.add_child(adlar)
-	siradaki_baslik = Label.new()
-	siradaki_baslik.name = "Baslik"
-	siradaki_baslik.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	adlar.add_child(siradaki_baslik)
-	siradaki_etiket = Label.new()
-	siradaki_etiket.name = "Etiket"
-	siradaki_etiket.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	adlar.add_child(siradaki_etiket)
-	siradaki_rozet = OdulRozeti.new()
-	siradaki_rozet.name = "Rozet"
-	siradaki_rozet.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	ust.add_child(siradaki_rozet)
+	odul_cubugu = OdulCubugu.new()
+	odul_cubugu.name = "OdulCubugu"
+	odul_cubugu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	odul_cubugu.visible = false
+	ust_kutu.add_child(odul_cubugu)
 
-	siradaki_aciklama = Label.new()
-	siradaki_aciklama.name = "Aciklama"
-	siradaki_aciklama.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	siradaki_aciklama.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	ic.add_child(siradaki_aciklama)
+	gorev_kuyrugu = GorevKuyrugu.new()
+	gorev_kuyrugu.name = "GorevKuyrugu"
+	gorev_kuyrugu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(gorev_kuyrugu)
 
-	siradaki_alt = HBoxContainer.new()
-	siradaki_alt.name = "Alt"
-	siradaki_alt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ic.add_child(siradaki_alt)
-	siradaki_cubuk = IlerlemeCubugu.new()
-	siradaki_cubuk.name = "Cubuk"
-	siradaki_cubuk.custom_minimum_size = Vector2(0.0, 6.0)
-	siradaki_cubuk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	siradaki_cubuk.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	siradaki_alt.add_child(siradaki_cubuk)
-	siradaki_kalan = Label.new()
-	siradaki_kalan.name = "Kalan"
-	siradaki_kalan.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	siradaki_alt.add_child(siradaki_kalan)
-
-	basarim_etiket = Label.new()
-	basarim_etiket.name = "BasarimAcildi"
-	basarim_etiket.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	basarim_etiket.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	basarim_etiket.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	basarim_etiket.visible = false
-	ust_kutu.add_child(basarim_etiket)
+	# Asgari boyut önbelleği bir kare gecikir (yazı boyu küçülünce boyut kırpılır): tazelenince
+	# yerleşim bir kez daha uygulanır. Ekran döndürmede çakışma kalmaz.
+	for dugum: Control in [baslik, skor_degeri, rekor, soz, yeni_rekor]:
+		if dugum != null and not dugum.minimum_size_changed.is_connected(_asgari_degisti):
+			dugum.minimum_size_changed.connect(_asgari_degisti)
 
 
-# Verilen görevi kartta gösterir; boş id kartı gizler.
-func _siradaki_gorevi_goster(id: String) -> void:
-	var tanim := Gorevler.bul(id)
-	if id.is_empty() or tanim.is_empty():
-		siradaki_kutu.visible = false
+# Bir öğenin asgari boyutu tazelendi: yerleşimi yeniden uygula (kare içinde bir kez).
+func _asgari_degisti() -> void:
+	if not visible or _yerlesim_tekrar or _ekran.x <= 0.0 or _ekran.y <= 0.0:
 		return
-	var simdiki: int = Gorevler.ilerleme(id, Kayit.gorev_sayaclari)
-	var hedef: int = maxi(int(tanim["hedef"]), 1)
-	var kademeler: Array[String] = Gorevler.grup_kademeleri(String(tanim["sayac"]))
-	siradaki_baslik.text = tr("SIRADAKI_GOREV")
-	siradaki_etiket.text = tr(Gorevler.ceviri_ad(id))
-	siradaki_aciklama.text = tr(Gorevler.ceviri_aciklama(id))
-	siradaki_cubuk.oran = float(simdiki) / float(hedef)
-	siradaki_cubuk.kademe_sayisi = maxi(kademeler.size(), 1)
-	siradaki_cubuk.biten = maxi(kademeler.find(id), 0)
-	siradaki_kalan.text = tr("KALAN") % maxi(hedef - simdiki, 0)
-	siradaki_rozet.ayarla(tanim)
-	siradaki_kutu.visible = true
+	_yerlesim_tekrar = true
+	yerlesimi_uygula(_ekran)
+	_yerlesim_tekrar = false
 
 
-# Kart: üst kutunun enini aşmaz, kısa kenara göre en çok KART_EN; köşeli, kenarlı yarı saydam zemin.
-func _siradaki_kart_yerlesimi(ust_en: float, s: float) -> void:
-	var en: float = minf(ust_en, s * KART_EN)
-	var kutu := StyleBoxFlat.new()
-	var zemin := Tema.renk("arka_plan_ic")
-	zemin.a = 0.72
-	kutu.bg_color = zemin
-	var kenar := Tema.renk("dugme")
-	kenar.a = 0.55
-	kutu.border_color = kenar
-	kutu.set_border_width_all(maxi(1, roundi(s * 0.0025)))
-	kutu.set_corner_radius_all(maxi(6, roundi(s * 0.022)))
-	kutu.anti_aliasing = true
-	kutu.content_margin_left = s * 0.024
-	kutu.content_margin_right = s * 0.024
-	kutu.content_margin_top = s * 0.012
-	kutu.content_margin_bottom = s * 0.014
-	siradaki_kutu.add_theme_stylebox_override("panel", kutu)
-	siradaki_kutu.custom_minimum_size = Vector2(en, 0.0)
-	var ic_en: float = maxf(en - s * 0.048, 0.0)
-	siradaki_aciklama.custom_minimum_size = Vector2(ic_en, 0.0)
-	siradaki_kutu.get_node("Ic").add_theme_constant_override("separation", int(s * 0.005))
-	siradaki_kutu.get_node("Ic/Ust").add_theme_constant_override("separation", int(s * 0.020))
-	siradaki_alt.add_theme_constant_override("separation", int(s * 0.014))
-	siradaki_cubuk.custom_minimum_size = Vector2(0.0, maxf(s * 0.010, 4.0))
+# Kupa silueti: rekor sayısının solunda, rekor yazısıyla aynı boyda.
+func _rekor_ikon_ciz() -> void:
+	if rekor_ikon == null or not rekor_ikon.visible:
+		return
+	var boy: float = minf(rekor_ikon.size.x, rekor_ikon.size.y)
+	if boy <= 2.0:
+		return
+	IkonCizim.ciz(rekor_ikon, "kupa", rekor_ikon.size * 0.5, boy, Tema.renk("rekor"))
 
 
-# Bölüm zaferinde yeni açılan başarımlar: her biri ayrı satırda (Patron da açıldıysa iki satır).
-func _basarimlari_goster(basarimlar: Array[String]) -> void:
-	var metinler: Array[String] = []
-	for id: String in basarimlar:
-		metinler.append("%s: %s" % [tr("BASARIM_ACILDI"), tr(Gorevler.ceviri_ad(id))])
-	basarim_etiket.text = "\n".join(metinler)
-	basarim_etiket.visible = not metinler.is_empty()
+# Bölüm zaferinde/ölümde açılan başarımları ve bu koşuda biten görevleri sol üstteki kuyruğa verir
+# (2026-12-12). Kuyruk dokunmayı yutmaz, düğmeleri engellemez.
+func _kuyrugu_baslat(idler: Array, s: float) -> void:
+	if gorev_kuyrugu == null:
+		return
+	var liste: Array[String] = []
+	for id in idler:
+		liste.append(String(id))
+	gorev_kuyrugu.baslat(liste, s)
+	if gorev_kuyrugu.visible:
+		gorev_kuyrugu.position = Vector2(_guvenli_sol + Yerlesim.BITIS_KENAR * s,
+			_guvenli_ust + Yerlesim.BITIS_KENAR * s)
 
 
 # secenekler: { "tur": String, "eski_rekor": int, "soz_metni": String,
-#               "ucretsiz_devam": bool, "aglayan_rekor": bool, "siradaki_gorev": String }
+#               "ucretsiz_devam": bool, "aglayan_rekor": bool, "biten_gorevler": Array }
 # 3 parametreli eski çağrılarla tam geriye dönük uyumlu.
 func goster(skor: int, en_yuksek: int, yeni_mi: bool, secenekler: Dictionary = {}) -> void:
 	_animasyonlari_durdur()
 	_bolum_modu = false
 	_tur = String(secenekler.get("tur", "rekor" if yeni_mi else "normal"))
+	# İlk oyunda da (eski rekor 0) puan aldıysan ekran "Yeni rekor!" der (2026-12-13). Müzik ve söz
+	# seçimi Muzik.bitis_turu'ndaki ilk koşu kuralını korur; yalnız başlık ve renk rekor olur.
+	if yeni_mi and skor > 0 and (_tur == "normal" or _tur == "erken"):
+		_tur = "rekor"
 	_eski_rekor = int(secenekler.get("eski_rekor", 0 if yeni_mi else en_yuksek))
 	_ucretsiz_devam = bool(secenekler.get("ucretsiz_devam", false))
 	_mavi_devam_maliyet = 0 if _ucretsiz_devam else maxi(int(secenekler.get("mavi_devam_maliyet", 0)), 0)
-	_mavi_ok_stok = maxi(int(secenekler.get("mavi_ok_stok", 0)), 0)
+	_mavi_ok_stok = maxi(int(secenekler.get("mavi_ok_stok", Kayit.mavi_ok)), 0)
 	_aglayan_rekor = bool(secenekler.get("aglayan_rekor", false)) and _eski_rekor > 0
 	var soz_metni: String = String(secenekler.get("soz_metni", ""))
 
@@ -324,22 +274,35 @@ func goster(skor: int, en_yuksek: int, yeni_mi: bool, secenekler: Dictionary = {
 	_bam_parcaciklar.clear()
 
 	if _bam_aktif:
-		# Yeni rekorda sabit eski rekor satırı yok; yeni skor eskinin üstüne BAM! diye düşer.
+		# Yeni rekorda sabit eski rekor öğesi yok; yeni skor eskinin üstüne BAM! diye düşer.
 		rekor.visible = false
+		rekor_ikon.visible = false
 		skor_degeri.text = str(_eski_rekor) if is_inside_tree() else str(skor)
 	else:
 		skor_degeri.text = str(skor)
-		rekor.text = "%s %d" % [tr("REKOR"), en_yuksek]
+		rekor.text = str(en_yuksek)
 		rekor.visible = not yeni_mi
+		rekor_ikon.visible = rekor.visible
 
 	soz.text = soz_metni
 	soz.visible = not soz_metni.is_empty()
-	_siradaki_gorevi_goster(String(secenekler.get("siradaki_gorev", "")))
-	basarim_etiket.visible = false
 	tekrar_butonu.text = tr("DEVAM") if _ucretsiz_devam else tr("YENIDEN")
 	menu_butonu.text = tr("ANA_MENU")
+	var bitenler: Array = secenekler.get("biten_gorevler", [])
+	_kuyruk_var = not bitenler.is_empty()
 	var ekran: Vector2 = get_viewport_rect().size if is_inside_tree() else _ekran
 	yerlesimi_uygula(ekran)
+	# Biten görevler sol üstteki kuyrukta sırayla belirir (ödül yok; oyuncu elle toplar).
+	_kuyrugu_baslat(bitenler, Yerlesim.ui_taban(ekran))
+	# Ödül çubuğu: veri varsa açılış (ve BAM) bittikten sonra tık tık dolar (PLAN.md §44).
+	var cubuk_verisi: Dictionary = secenekler.get("cubuk", {})
+	if odul_cubugu != null and not cubuk_verisi.is_empty():
+		var gecikme: float = ACILIS_SURESI
+		if _bam_aktif:
+			gecikme += BAM_BEKLEME + BAM_DUSUS_SURESI
+		odul_cubugu.baslat(cubuk_verisi, int(secenekler.get("bakiye_once", 0)), gecikme)
+	elif odul_cubugu != null:
+		odul_cubugu.durdur()
 	_ac()
 
 
@@ -368,16 +331,20 @@ func bolum_goster(saldiri_metni: String, seviye: int, seviye_sayisi: int, zafer:
 	skor_degeri.text = tr("BOSS") if seviye >= seviye_sayisi else "%d/%d" % [seviye + 1, seviye_sayisi]
 	rekor.text = ""
 	rekor.visible = false
+	rekor_ikon.visible = false
 	yeni_rekor.text = tr("ZAFER")
 	yeni_rekor.visible = zafer
 	soz.text = ""
 	soz.visible = false
-	siradaki_kutu.visible = false
-	_basarimlari_goster(basarimlar)
 	tekrar_butonu.text = tr("YENIDEN") if zafer else tr("BASTAN_BASLA")
 	menu_butonu.text = tr("BOLUMLER")
+	if odul_cubugu != null:
+		odul_cubugu.durdur()  # Bölümlerde çubuk yok (PLAN.md §44).
+	_kuyruk_var = not basarimlar.is_empty()
 	var ekran: Vector2 = get_viewport_rect().size if is_inside_tree() else _ekran
 	yerlesimi_uygula(ekran)
+	# Açılan başarımlar aynı kuyrukla gösterilir (basarim_etiket kalktı, 2026-12-12).
+	_kuyrugu_baslat(basarimlar, Yerlesim.ui_taban(ekran))
 	_ac()
 
 
@@ -398,20 +365,18 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 
 	ust_kutu.position = _ust_temel_konum
 	ust_kutu.size = ust.size
-	ust_kutu.add_theme_constant_override("separation", int(s * (0.008 if yatay else 0.015)))
+	if gorev_kuyrugu != null:
+		# "Görev Tamam" kuyruğu güvenli alanın sol üst köşesinde durur.
+		var kuyruk_kenar: float = Yerlesim.BITIS_KENAR * s
+		gorev_kuyrugu.position = Vector2(_guvenli_sol + kuyruk_kenar, _guvenli_ust + kuyruk_kenar)
+		gorev_kuyrugu.size = Vector2(maxf(ekran.x - _guvenli_sol - _guvenli_sag, 1.0),
+			maxf(ekran.y - _guvenli_ust - _guvenli_alt, 1.0))
 
-	skor_satiri.vertical = not yatay or _bolum_modu
-	skor_satiri.add_theme_constant_override("separation", int(s * (0.05 if not skor_satiri.vertical else 0.012)))
 	rekor.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if _bolum_modu else TextServer.AUTOWRAP_OFF
-	# İlk açılışta (henüz hiç sıralanmamışken) satır kaydırmalı etiketler 0 genişlikte
-	# harf harf kırılıp üst kutuyu patlatmasın diye genişlik önceden verilir.
-	soz.custom_minimum_size = Vector2(ust.size.x, 0.0)
-	soz.size = Vector2(ust.size.x, 0.0)
-	_siradaki_kart_yerlesimi(ust.size.x, s)
-	basarim_etiket.custom_minimum_size = Vector2(ust.size.x, 0.0)
-	rekor.custom_minimum_size = Vector2(ust.size.x, 0.0) if _bolum_modu else Vector2.ZERO
-	if _bolum_modu:
-		rekor.size = Vector2(ust.size.x, 0.0)
+	# Söz: en çok iki satır, kaydırmalı; genişliği yığın yerleşimi verir.
+	soz.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if soz.visible:
+		soz.max_lines_visible = SOZ_SATIR_SINIRI
 
 	var renk_anahtari: String = durum_renk_anahtari(_tur)
 	var temel_skor_boy: int = int(yazi["skor"])
@@ -419,22 +384,35 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 		temel_skor_boy = maxi(int(float(temel_skor_boy) * 0.84), 28)
 	var temel_baslik_boy: int = int(yazi["baslik"])
 	var temel_kucuk_boy: int = int(yazi["kucuk"])
-	var temel_soz_boy: int = maxi(int(float(temel_kucuk_boy) * 0.96), 14)
+	# Söz eskisinden belirgin büyük (2026-12-12): ~1,4 katı.
+	var temel_soz_boy: int = maxi(int(float(temel_kucuk_boy) * 0.96 * SOZ_BUYUTME), 16)
 	var temel_ayirim: int = int(s * (0.008 if yatay else 0.015))
-	var olcek: float = 1.0
-	for _deneme in 2:
-		ust_kutu.add_theme_constant_override("separation", maxi(int(float(temel_ayirim) * olcek), 2))
+	# Dikeyde "Görev Tamam" kuyruğu sol üstte içeriğin üstüne biner: üstte o kadar yer boş bırakılır.
+	var kuyruk_inset: float = 0.0
+	if not yatay and _kuyruk_var:
+		kuyruk_inset = GorevKuyrugu.kaplanan_yukseklik(s) + Yerlesim.BITIS_KENAR * s
+	# Yer varsa yazılar biraz büyür (2026-12-13: alan boş kalıyordu); sığmazsa döngü küçültür.
+	var olcek: float = BUYUME_EN_COK
+	for deneme in 5:
+		# Başlık öncelikli: diğerleri küçülürken o en çok BASLIK_EN_AZ_OLCEK'e iner (dikey tablette okunur kalır).
 		_ust_yazi_stillerini_uygula(
-			maxi(int(float(temel_baslik_boy) * olcek), 16),
+			maxi(int(float(temel_baslik_boy) * maxf(olcek, BASLIK_EN_AZ_OLCEK)), 16),
 			maxi(int(float(temel_skor_boy) * olcek), 22),
 			maxi(int(float(temel_kucuk_boy) * olcek), 12),
 			maxi(int(float(temel_soz_boy) * olcek), 12),
 			renk_anahtari
 		)
-		var gereken: float = ust_kutu.get_combined_minimum_size().y
-		if ust.size.y <= 0.0 or gereken <= ust.size.y:
+		# Yer yetmezse önce söz ve çubuk küçülür: çubuğun boyu ölçekle birlikte iner.
+		if odul_cubugu != null:
+			odul_cubugu.istenen_boy = maxf(s * OdulCubugu.YUKSEKLIK_ORANI * olcek, s * 0.05)
+		_skor_satiri_sirala(ust.size.x, s)
+		var gereken: float = _ust_sirala(ust, maxi(int(float(temel_ayirim) * olcek), 2))
+		var kullanilir: float = maxf(ust.size.y - kuyruk_inset, ust.size.y * 0.35)
+		if ust.size.y <= 0.0 or gereken <= kullanilir + 0.5:
 			break
-		olcek = clampf(olcek * (ust.size.y / gereken) * 0.95, 0.45, 0.98)
+		olcek = clampf(olcek * (kullanilir / gereken) * 0.95, 0.35, olcek * 0.98)
+	# Sığdıysa yığın boş alanın ortasının biraz üstüne kayar (alt hizalı kalmaz).
+	_ust_sirala(ust, maxi(int(float(temel_ayirim) * olcek), 2), kuyruk_inset)
 	ust_kutu.position = _ust_temel_konum
 	ust_kutu.size = ust.size
 
@@ -490,16 +468,107 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	butonlar.size = etkin_alt.size
 	_butonlar_alani = etkin_alt
 	_aglayan_alani = aglayan_alan(ekran, etkin_alt, _guvenli_sag, _guvenli_alt)
+	# Çubuk dolunca kopan mavi ok alt stok sayacına uçar: hedef global olarak verilir.
+	if odul_cubugu != null:
+		odul_cubugu.bakiye_hedefi = get_global_transform() * _stok_alani(s).get_center()
 	if mavi_devam_butonu != null and mavi_devam_butonu.visible:
 		mavi_devam_butonu.queue_redraw()
 	queue_redraw()
+
+
+# Ağaçta kare işlemeden de doğru sonuç veren asgari boyut. `get_combined_minimum_size()` önbelleği
+# bir sonraki karede tazelenir; yerleşim aynı karede kesinleşmesi gerektiği için doğrudan hesaplanır.
+func _asgari(dugum: Control) -> Vector2:
+	if dugum is OdulCubugu:
+		return Vector2(0.0, (dugum as OdulCubugu).istenen_boy)
+	var asgari: Vector2 = dugum.get_minimum_size()
+	return Vector2(maxf(asgari.x, dugum.custom_minimum_size.x),
+		maxf(asgari.y, dugum.custom_minimum_size.y))
+
+
+# Üst kutudaki öğeleri tek sütunda, alt hizalı dizer (başlık → skor satırı → söz → mavi ok çubuğu →
+# başarımlar). Kapsayıcı yerine elle yerleştirme: yerleşim aynı karede kesinleşir ve test edilebilir.
+# Dönen değer yığının toplam yüksekliğidir (üst alana sığıyor mu diye bakılır).
+func _ust_sirala(ust: Rect2, ayirim: int, ust_pay: float = -1.0) -> float:
+	var ogeler: Array[Control] = [baslik, skor_basligi, skor_satiri, yeni_rekor, soz, odul_cubugu]
+	var gorunenler: Array[Control] = []
+	for o: Control in ogeler:
+		if o == null or not o.visible:
+			continue
+		# Kaydırmalı söz etiketi yüksekliğini enine göre hesaplar: önce genişlik verilir.
+		o.size.x = ust.size.x
+		gorunenler.append(o)
+	var toplam: float = float(ayirim) * float(maxi(gorunenler.size() - 1, 0))
+	for o: Control in gorunenler:
+		toplam += _asgari(o).y
+	# Yığın üst kutunun içinde alt hizalı durur (konumlar üst kutuya göre yereldir). ust_pay verilirse
+	# (son yerleşim) üst paydan sonraki boş alanda ortanın biraz üstüne konur.
+	var y: float = ust.size.y - toplam
+	if ust_pay >= 0.0:
+		var bos: float = ust.size.y - ust_pay - toplam
+		if bos > 0.0:
+			y = ust_pay + bos * YIGIN_DIKEY_KONUM
+	for o: Control in gorunenler:
+		var h: float = _asgari(o).y
+		o.position = Vector2(0.0, y)
+		o.size = Vector2(ust.size.x, h)
+		y += h + float(ayirim)
+	return toplam
+
+
+# Skor satırı: yatayda "skor" + sağında kupa ikonu ve rekor sayısı ortalanır; bölümde alt alta.
+# Çocukların yerleri de burada verilir (satır bir kapsayıcı değildir).
+func _skor_satiri_sirala(ust_en: float, s: float) -> void:
+	var orta_ara: float = maxf(ust_en * 0.02, 6.0)
+	var ikon_ara: float = maxf(s * 0.008, 2.0)
+	var ikon_var: bool = rekor_ikon != null and rekor_ikon.visible
+	var sira: Array = []  # [Control, kendinden önceki boşluk]
+	if skor_degeri.visible:
+		sira.append([skor_degeri, 0.0])
+	if _bolum_modu:
+		var y: float = 0.0
+		var toplam_h: float = 0.0
+		for i in sira.size():
+			var o: Control = sira[i][0]
+			toplam_h += _asgari(o).y
+		for i in sira.size():
+			var o: Control = sira[i][0]
+			var olcu: Vector2 = _asgari(o)
+			o.position = Vector2((ust_en - olcu.x) * 0.5, y)
+			o.size = olcu
+			y += olcu.y + ikon_ara
+		skor_satiri.custom_minimum_size = Vector2(ust_en, maxf(toplam_h, 1.0))
+		skor_satiri.size = skor_satiri.custom_minimum_size
+		return
+	if ikon_var:
+		sira.append([rekor_ikon, orta_ara])
+	if rekor.visible:
+		sira.append([rekor, ikon_ara if ikon_var else orta_ara])
+	var toplam_en: float = 0.0
+	var h: float = 0.0
+	for i in sira.size():
+		var o: Control = sira[i][0]
+		var olcu: Vector2 = _asgari(o)
+		toplam_en += float(sira[i][1]) + olcu.x
+		h = maxf(h, olcu.y)
+	var x: float = (ust_en - toplam_en) * 0.5
+	for i in sira.size():
+		var o: Control = sira[i][0]
+		x += float(sira[i][1])
+		var olcu: Vector2 = _asgari(o)
+		o.position = Vector2(x, (h - olcu.y) * 0.5)
+		o.size = Vector2(olcu.x, olcu.y)
+		x += olcu.x
+	skor_satiri.custom_minimum_size = Vector2(ust_en, maxf(h, 1.0))
+	skor_satiri.size = skor_satiri.custom_minimum_size
 
 
 func _process(delta: float) -> void:
 	if not visible:
 		return
 	_anim_t += delta
-	var yeniden_ciz: bool = _aglayan_rekor or _bam_dusuyor or _mavi_devam_maliyet > 0 or (_soz_tween != null and _soz_tween.is_running()) or (_bam_tween != null and _bam_tween.is_running())
+	var cubuk_aksiyor: bool = odul_cubugu != null and odul_cubugu.visible and not odul_cubugu.bitti
+	var yeniden_ciz: bool = _aglayan_rekor or _bam_dusuyor or _mavi_devam_maliyet > 0 or cubuk_aksiyor or (_soz_tween != null and _soz_tween.is_running()) or (_bam_tween != null and _bam_tween.is_running())
 	if _bam_flas > 0.0:
 		_bam_flas = maxf(0.0, _bam_flas - delta / BAM_FLAS_SURESI)
 		yeniden_ciz = true
@@ -544,12 +613,16 @@ func _draw() -> void:
 		_bam_ciz(s, renk, isima)
 	if _aglayan_rekor and _eski_rekor > 0:
 		_aglayan_ciz(s)
-	if _mavi_devam_maliyet > 0 and not _ucretsiz_devam:
+	if _stok_gosterilmeli():
 		_mavi_stok_ciz(s)
 
 
 func gizle() -> void:
 	_animasyonlari_durdur()
+	if odul_cubugu != null:
+		odul_cubugu.durdur()
+	if gorev_kuyrugu != null:
+		gorev_kuyrugu.sifirla()
 	_bam_aktif = false
 	_bam_dusuyor = false
 	_bam_flas = 0.0
@@ -565,6 +638,23 @@ func gizle() -> void:
 	modulate.a = 1.0
 	visible = false
 	set_process(false)
+
+
+# Düğme dışında bir yere dokunmak ödül çubuğu animasyonunu atlar; düğmeler hep basılabilir kalır.
+func _input(olay: InputEvent) -> void:
+	if not visible or odul_cubugu == null:
+		return
+	var yer := Vector2.ZERO
+	if olay is InputEventScreenTouch and olay.pressed:
+		yer = olay.position
+	elif olay is InputEventMouseButton and olay.pressed and olay.button_index == MOUSE_BUTTON_LEFT:
+		yer = olay.position
+	else:
+		return
+	for dugme in [tekrar_butonu, menu_butonu, mavi_devam_butonu]:
+		if dugme != null and dugme.visible and dugme.get_global_rect().has_point(yer):
+			return
+	odul_cubugu.atla()
 
 
 func _ana_buton_basildi() -> void:
@@ -646,20 +736,60 @@ func _mavi_buton_ciz() -> void:
 func _mavi_stok_ciz(s: float) -> void:
 	if _butonlar_alani.size.x <= 0.0:
 		return
+	var alan: Rect2 = _stok_alani(s)
 	var font: Font = ArayuzStil.BASLIK_FONTU
 	var yazi_boy: int = maxi(roundi(s * 0.032), 14)
-	var metin: String = str(_mavi_ok_stok)
-	var olcu: Vector2 = font.get_string_size(metin, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy)
 	var ikon_boy: float = float(yazi_boy) * 1.35
 	var ara: float = maxf(s * 0.01, 4.0)
-	var toplam_en: float = ikon_boy + ara + olcu.x
-	var cy: float = _butonlar_alani.position.y - maxf(s * 0.034, 18.0)
-	var bas_x: float = _butonlar_alani.position.x + (_butonlar_alani.size.x - toplam_en) * 0.5
-	MaviOkCizim.ikon_ciz(self, Vector2(bas_x + ikon_boy * 0.5, cy), ikon_boy, _anim_t, 0.92)
-	var baseline_y: float = cy + font.get_ascent(yazi_boy) * 0.36
+	var cy: float = alan.get_center().y
+	var metin: String = str(_stok_degeri())
+	MaviOkCizim.ikon_ciz(self, Vector2(alan.position.x + ikon_boy * 0.5, cy), ikon_boy, _anim_t, 0.92)
+	var x: float = alan.position.x + ikon_boy + ara
 	var renk: Color = Tema.renk("mavi_ok_cekirdek")
 	renk.a = 0.92
-	draw_string(font, Vector2(bas_x + ikon_boy + ara, baseline_y), metin, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy, renk)
+	var zibrit: float = odul_cubugu.zibrit_degeri() if odul_cubugu != null else 0.0
+	if zibrit > 0.0:
+		# Mavi ok her varışta sayacı zıplatır (çubuktaki ZIBRIT_SONME ile söner).
+		var metin_en: float = font.get_string_size(metin, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy).x
+		var olcek: float = 1.0 + 0.35 * zibrit
+		draw_set_transform(Vector2(x + metin_en * 0.5, cy), 0.0, Vector2(olcek, olcek))
+		draw_string(font, Vector2(-metin_en * 0.5, font.get_ascent(yazi_boy) * 0.36), metin,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy, renk)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+	else:
+		draw_string(font, Vector2(x, cy + font.get_ascent(yazi_boy) * 0.36), metin,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy, renk)
+
+
+# Alt stok sayacının kapladığı alan (yerel): çizim ve uçan okun hedefi aynı yerden hesaplanır.
+# En, animasyon sonundaki değere göre ayrılır; sayaç büyürken yerinden kaymaz.
+func _stok_alani(s: float) -> Rect2:
+	var font: Font = ArayuzStil.BASLIK_FONTU
+	var yazi_boy: int = maxi(roundi(s * 0.032), 14)
+	var en_metin: String = str(maxi(_stok_degeri(), _mavi_ok_stok))
+	var olcu: Vector2 = font.get_string_size(en_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy)
+	var ikon_boy: float = float(yazi_boy) * 1.35
+	var ara: float = maxf(s * 0.01, 4.0)
+	var h: float = maxf(ikon_boy, float(yazi_boy))
+	var toplam_en: float = ikon_boy + ara + maxf(olcu.x, float(yazi_boy) * 0.6)
+	var cy: float = _butonlar_alani.position.y - maxf(s * 0.034, 18.0)
+	var bas_x: float = _butonlar_alani.position.x + (_butonlar_alani.size.x - toplam_en) * 0.5
+	return Rect2(Vector2(bas_x, cy - h * 0.5), Vector2(toplam_en, h))
+
+
+# Stok sayacı: ana oyunda hep görünür (mavi ok bakiyesi tek yerde burada yazar); bölümde yalnızca
+# mavi okla devam açıkken.
+func _stok_gosterilmeli() -> bool:
+	if _bolum_modu:
+		return _mavi_devam_maliyet > 0 and not _ucretsiz_devam
+	return true
+
+
+# Sayaçtaki değer: çubuk animasyonu sırasında gösterilen (tık tık artan) bakiye.
+func _stok_degeri() -> int:
+	if odul_cubugu != null and odul_cubugu.visible:
+		return odul_cubugu.gosterilen_bakiye()
+	return _mavi_ok_stok
 
 
 func _baslik_metni(tur: String) -> String:
@@ -690,17 +820,15 @@ func _ust_yazi_stillerini_uygula(baslik_boy: int, skor_boy: int, kucuk_boy: int,
 	_skor_yazi_boyu = skor_boy
 	var eski_gorunuyor: bool = _bam_aktif and not _bam_carpti
 	_neon_etiket(skor_degeri, ArayuzStil.BASLIK_FONTU, skor_boy, rekor_c if eski_gorunuyor else yazi_c)
-	_neon_etiket(rekor, null, kucuk_boy, rekor_c)
+	# Rekor: "Rekor" kelimesi yok; solda kupa ikonu, sağda sayı (skor yazısının yarısı kadar).
+	var rekor_boy: int = maxi(int(float(skor_boy) * REKOR_YAZI_ORANI), 12)
+	_neon_etiket(rekor, ArayuzStil.BASLIK_FONTU, rekor_boy, rekor_c)
+	if rekor_ikon != null:
+		var ikon_boy: float = float(rekor_boy) * REKOR_IKON_ORANI
+		rekor_ikon.custom_minimum_size = Vector2(ikon_boy, ikon_boy)
+		rekor_ikon.queue_redraw()
 	_neon_etiket(yeni_rekor, ArayuzStil.BASLIK_FONTU, kucuk_boy, durum_c)
-	_neon_etiket(soz, null, soz_boy, yazi_c)
-	var kart_kucuk: int = maxi(int(float(kucuk_boy) * 0.66), 8)
-	_neon_etiket(siradaki_baslik, null, kart_kucuk, rekor_c)
-	_neon_etiket(siradaki_etiket, ArayuzStil.BASLIK_FONTU, maxi(int(float(kucuk_boy) * 0.88), 10), yazi_c)
-	_neon_etiket(siradaki_aciklama, null, kart_kucuk, yazi_c)
-	siradaki_aciklama.modulate.a = 0.78
-	_neon_etiket(siradaki_kalan, null, kart_kucuk, rekor_c)
-	siradaki_rozet.yazi_boy = maxi(int(float(kucuk_boy) * 0.9), 10)
-	_neon_etiket(basarim_etiket, null, kucuk_boy, durum_c)
+	_neon_etiket(soz, null, soz_boy, Tema.renk("vurgu"))
 	if _soz_tween == null or not _soz_tween.is_running():
 		soz.modulate = Color(1.0, 1.0, 1.0, 0.92)
 
@@ -915,10 +1043,10 @@ func _etiket_neonu_ciz(etiket: Label, konum: Vector2, isima: float, guc: float) 
 		draw_set_transform(pivot_nokta, 0.0, etiket.scale)
 		temel -= pivot_nokta
 
+	# 2026-12-13: üç halkalı 28 kopya bulanık "hayalet yazı" gibi duruyordu; yalnız yazıya çok yakın tek ince
+	# hale kalır (hafif ışık, kenar keskin).
 	var halkalar: Array[Dictionary] = [
-		{ "r": maxf(float(boyut) * 0.032, 1.5), "n": 8, "faz": 0.0, "a": 0.13 },
-		{ "r": maxf(float(boyut) * 0.075, 3.2), "n": 8, "faz": PI / 8.0, "a": 0.065 },
-		{ "r": maxf(float(boyut) * 0.135, 5.5), "n": 12, "faz": 0.0, "a": 0.028 },
+		{ "r": maxf(float(boyut) * 0.022, 1.0), "n": 8, "faz": 0.0, "a": 0.10 },
 	]
 	for h: Dictionary in halkalar:
 		var r: float = float(h["r"])

@@ -62,6 +62,7 @@ var bakiye_rozet: Control
 var sekme_satiri: HBoxContainer
 var kaydirma: ScrollContainer
 var izgara: GridContainer
+var satin_alma: SatinAlmaGosterisi  # Satın alma gösterisi (PLAN.md §44); mağazanın üstünde.
 
 var _sekme: String = "cekirdek"
 var _sekme_butonlari: Dictionary = {}  # kategori -> Button
@@ -182,6 +183,9 @@ func _ready() -> void:
 	alt.add_child(geri_butonu)
 
 	_kartlari_kur()
+	satin_alma = SatinAlmaGosterisi.new()
+	satin_alma.name = "SatinAlmaGosterisi"
+	add_child(satin_alma)  # En son çocuk: her şeyin üstünde çizilir ve dokunuşu yutar.
 	if not Tema.degisti.is_connected(_tema_degisti):
 		Tema.degisti.connect(_tema_degisti)
 	set_process(false)
@@ -192,7 +196,11 @@ func _tema_degisti() -> void:
 		_stil_uygula()
 		_kartlari_yenile()
 
+
 func goster() -> void:
+	if satin_alma != null:
+		satin_alma.kapat()  # Önceki oturumdan açık kalmış gösteri varsa kapanır.
+	Kayit.magaza_goruldu()  # Mağaza noktası, mağaza görülünce söner (PLAN.md §44).
 	_demo_t = -1.0
 	_kaydirmayi_sifirla()
 	var boyut: Vector2 = get_viewport_rect().size if is_inside_tree() else _ekran
@@ -206,6 +214,8 @@ func goster() -> void:
 
 
 func gizle() -> void:
+	if satin_alma != null:
+		satin_alma.kapat()
 	visible = false
 	_kaydirmayi_sifirla()
 	_demo_t = -1.0
@@ -584,6 +594,8 @@ func _satin_al(ad: String) -> void:
 	if bakiye_rozet != null:
 		bakiye_rozet.queue_redraw()
 	skin_degisti.emit(ad)
+	if satin_alma != null:
+		satin_alma.goster(_sekme, ad)  # Satın alma gösterisi (PLAN.md §44).
 
 
 # Eşya alımı: stok +1, bakiye düşer; takma/seçme ve skin değişikliği yoktur (PLAN.md §43).

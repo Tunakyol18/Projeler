@@ -14,7 +14,7 @@ const PENCERE_BOY_YATAY := 0.94
 const PENCERE_EN_DIKEY := 0.94
 const PENCERE_BOY_DIKEY := 1.38
 const SATIR_ALFA := 0.5       # Satır zemininin saydamlığı.
-const CARPI := "✓"
+const CARPI := ArayuzStil.CARPI
 # Ölçüler ekranın kısa kenarına (Yerlesim.ui_taban) oranla; Mağaza ekranıyla aynı dokunma boyları.
 const SEKME_BOY := 0.10       # Sekme düğmesi boyu.
 const SEKME_ARASI := 0.06     # İki sekme arası boşluk.
@@ -22,6 +22,9 @@ const GERI_EN_YATAY := 0.22   # Sağ alt Geri düğmesi eni (Mağaza ile aynı).
 const GERI_EN_DIKEY := 0.34
 const GERI_BOY := 0.085
 const KILITLI_ALFA := 0.42    # Henüz toplanamayan ödül düğmesinin soluk görünümü.
+const SEVINC_SURESI := 0.25    # Topla düğmesinin büyüyüp oturması (sn).
+const SEVINC_OLCEK := 0.25     # En büyük büyüme oranı (1.0 → 1.25).
+const YENILE_GECIKMESI := 0.25 # Toplamadan sonra satırlar bu kadar sonra tazelenir (düğme sönmesin).
 
 var sekme: String = "basarim"
 
@@ -32,6 +35,7 @@ var baslik: Label
 var sekme_satiri: HBoxContainer
 var kaydirma: ScrollContainer
 var satirlar_kutusu: VBoxContainer
+var toplama: ToplamaGosterisi  # Uçan mavi oklar ve bakiye hapı (2026-12-12).
 
 var _sekme_butonlari: Dictionary = {}  # sekme adı → Button
 var _satir_ad: Dictionary = {}         # görev id → ad etiketi
@@ -47,6 +51,8 @@ var _durduran: bool = false    # Bu dokunuş yalnızca kayan listeyi durdurdu (�
 var _son_hiz: float = 0.0
 var _basla_yer := Vector2.ZERO
 var _basta_odul: String = ""   # Dokunuşun başladığı ödül düğmesinin satır id'si.
+var _sevinc: Array[Dictionary] = []  # Büyüyüp oturan "Topla" düğmeleri: {dugme, t}
+var _yenile_bekle: float = -1.0      # Toplamadan sonra satırların tazelenmesi için kalan süre.
 
 
 # İlerleme çubukları ayrı betikte (arayuz/ilerleme_cubugu.gd): duraklatma paneli de aynısını kullanır.
@@ -89,15 +95,7 @@ func _ready() -> void:
 	sekme_satiri.name = "Sekmeler"
 	sekme_satiri.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	kutu.add_child(sekme_satiri)
-	for ad: String in SEKMELER:
-		var dugme := Button.new()
-		dugme.name = "Sekme_" + ad
-		dugme.focus_mode = Control.FOCUS_NONE
-		dugme.toggle_mode = true
-		dugme.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		dugme.pressed.connect(sekme_sec.bind(ad))
-		sekme_satiri.add_child(dugme)
-		_sekme_butonlari[ad] = dugme
+	sekme = "basarim"
 
 	kaydirma = ScrollContainer.new()
 	kaydirma.name = "Kaydirma"
@@ -130,8 +128,16 @@ func _ready() -> void:
 	geri_butonu.pressed.connect(geri_istendi.emit)
 	alt.add_child(geri_butonu)
 
+	# Gösteri katmanı en üstte: bakiye hapı ve uçan mavi oklar (dokunmayı engellemez).
+	toplama = ToplamaGosterisi.new()
+	toplama.name = "Toplama"
+	toplama.set_anchors_preset(Control.PRESET_FULL_RECT)
+	toplama.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(toplama)
+
 	if not Tema.degisti.is_connected(_tema_degisti):
 		Tema.degisti.connect(_tema_degisti)
+	_sekmeleri_kur()
 	_stil_uygula(_ekran)
 	_secimleri_goster()
 	_satirlari_kur()
@@ -143,7 +149,48 @@ func _tema_degisti() -> void:
 		_satirlari_kur()
 
 
+# Gösterilecek sekmeler: Başarımlar / Görevler (çaylak görevleri artık Görevler'de kademeli satır).
+func sekmeler() -> Array[String]:
+	return SEKMELER.duplicate()
+
+
+func _sekme_metni(ad: String) -> String:
+	match ad:
+		"basarim":
+			return tr("BASARIMLAR")
+	return tr("GOREVLER_SEKME")
+
+
+func _sekmeleri_kur() -> void:
+	if sekme_satiri == null:
+		return
+	var liste := sekmeler()
+	if not liste.has(sekme):
+		sekme = "basarim"
+	for cocuk in sekme_satiri.get_children():
+		sekme_satiri.remove_child(cocuk)
+		cocuk.queue_free()
+	_sekme_butonlari.clear()
+	for ad: String in liste:
+		var dugme := Button.new()
+		dugme.name = "Sekme_" + ad
+		dugme.focus_mode = Control.FOCUS_NONE
+		dugme.toggle_mode = true
+		dugme.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		dugme.pressed.connect(sekme_sec.bind(ad))
+		sekme_satiri.add_child(dugme)
+		_sekme_butonlari[ad] = dugme
+
+
+func _yenile() -> void:
+	_sekmeleri_kur()
+	_stil_uygula(_ekran)
+	_secimleri_goster()
+	_satirlari_kur()
+
+
 func goster() -> void:
+	_sekmeleri_kur()
 	yerlesimi_uygula(get_viewport_rect().size)
 	_secimleri_goster()
 	_satirlari_kur()
@@ -167,12 +214,12 @@ func guvenli_alan_uygula(sol: float, ust: float, sag: float, alt: float) -> void
 
 
 # O sekmede gösterilen satırların id'leri (LISTE sırasıyla); test bunu okur. Görevler sekmesinde her
-# kademe grubu tek satırdır ve satırın id'si grubun şu anki kademesidir.
+# kademe grubu tek satırdır ve satırın id'si grubun şu anki kademesidir (grup anahtarı: sayaç değil).
 func satir_idleri() -> Array[String]:
 	var sonuc: Array[String] = []
 	if sekme == "gorev":
-		for sayac: String in Gorevler.gruplar("gorev"):
-			sonuc.append(Gorevler.grup_simdiki(sayac, Kayit.gorev_sayaclari))
+		for anahtar: String in Gorevler.gruplar("gorev"):
+			sonuc.append(Gorevler.grup_simdiki(anahtar, Kayit.gorev_sayaclari))
 		return sonuc
 	for tanim: Dictionary in Gorevler.LISTE:
 		if String(tanim["tur"]) == sekme:
@@ -191,7 +238,7 @@ func satir_topla_butonu(id: String) -> Button:
 
 
 func sekme_sec(ad: String) -> void:
-	if not (ad in SEKMELER):
+	if not (ad in sekmeler()):
 		return
 	sekme = ad
 	_secimleri_goster()
@@ -199,13 +246,63 @@ func sekme_sec(ad: String) -> void:
 	_kaydirmayi_sifirla()
 
 
-# Ödülü verir: yalnızca toplanabilir görevde true döner ve listeyi tazeler.
+# Ödülü verir: yalnızca toplanabilir görevde true döner. Kayıt hemen güncellenir (mantık değişmez);
+# gösteri düğmeden bakiye hapına doğru okları uçurur. Satırlar bir süre sonra tazelenir ki düğmenin
+# büyüyüp oturması görünsün (2026-12-12).
 func topla(id: String) -> bool:
+	var odul: int = int(Gorevler.bul(id).get("odul", 0))
+	var dugme: Button = _dugme_bul(id)
 	if not Kayit.gorev_topla(id):
 		return false
-	Ses.an_cal("hak")
-	call_deferred("_satirlari_kur")  # Düğme kendi sinyalinde silinmesin.
+	if toplama != null and odul > 0:
+		var hap: Dictionary = _hap_geometrisi()
+		var bas: Vector2 = hap["merkez"]
+		if dugme != null and is_instance_valid(dugme):
+			bas = dugme.get_global_rect().get_center()
+		toplama.baslat(bas, hap["merkez"], odul, Kayit.mavi_ok - odul)
+	if dugme != null and is_instance_valid(dugme):
+		_sevinc.append({"dugme": dugme, "t": 0.0})
+	_yenile_bekle = YENILE_GECIKMESI
 	return true
+
+
+# Satırın "Topla" düğmesini bulur: düğme satır id'siyle saklanır, tıklaması toplanacak kademeyle bağlıdır.
+func _dugme_bul(id: String) -> Button:
+	if _satir_topla.has(id):
+		return _satir_topla[id]
+	for anahtar in _satir_topla:
+		var dugme: Button = _satir_topla[anahtar]
+		if dugme != null and is_instance_valid(dugme) and String(dugme.get_meta("odul_id", "")) == id:
+			return dugme
+	return null
+
+
+# Bakiye hapının yeri (global merkez), boyu ve yazı boyu: başlığın sağında, onunla dikey ortalı.
+# Dar ekranda başlık sola yaslanır, hap hemen sağına gelir (üst üste binmez).
+func _hap_geometrisi() -> Dictionary:
+	var taban: float = maxf(Yerlesim.ui_taban(_ekran), 200.0)
+	var yazi_boy: int = maxi(int(taban * ToplamaGosterisi.HAP_YAZI_ORANI), 13)
+	var hap := Vector2(maxf(taban * ToplamaGosterisi.HAP_EN_ORANI, 96.0), maxf(float(yazi_boy) * 2.2, 30.0))
+	var alan: Rect2 = baslik.get_global_rect() if baslik != null else Rect2()
+	var ara: float = maxf(taban * 0.012, 6.0)
+	var baslik_en := 0.0
+	if baslik != null:
+		var font: Font = ArayuzStil.BASLIK_FONTU
+		var baslik_boy: int = baslik.get_theme_font_size("font_size")
+		baslik_en = font.get_string_size(baslik.text, HORIZONTAL_ALIGNMENT_LEFT, -1, baslik_boy).x
+	var merkez: Vector2
+	# Ortada duran başlığın sağında hap için yer var mı? Yoksa başlık sola yaslanır.
+	var bosluk: float = (alan.size.x - baslik_en) * 0.5
+	if alan.size.x > 0.0 and hap.x + ara > bosluk:
+		baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var sol: float = alan.position.x + baslik_en + ara
+		hap.x = minf(hap.x, maxf(alan.end.x - sol, 72.0))
+		merkez = Vector2(sol + hap.x * 0.5, alan.get_center().y)
+	else:
+		if baslik != null:
+			baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		merkez = Vector2(alan.end.x - hap.x * 0.5, alan.get_center().y)
+	return {"merkez": merkez, "boy": hap, "yazi_boy": yazi_boy}
 
 
 func yerlesimi_uygula(ekran: Vector2) -> void:
@@ -238,11 +335,11 @@ func _stil_uygula(ekran: Vector2) -> void:
 		geri_en = minf(geri_en, _temel_sutun.size.x * 0.5)
 	geri_butonu.custom_minimum_size = Vector2(geri_en, GERI_BOY * taban)
 	var sekme_yazi := maxi(int(taban * 0.032), 12)
-	for ad: String in SEKMELER:
+	for ad: String in _sekme_butonlari:
 		var dugme: Button = _sekme_butonlari.get(ad)
 		if dugme == null:
 			continue
-		dugme.text = tr("BASARIMLAR") if ad == "basarim" else tr("GOREVLER_SEKME")
+		dugme.text = _sekme_metni(ad)
 		ArayuzStil.secenek(dugme, sekme_yazi)
 		dugme.custom_minimum_size = Vector2(0.0, maxf(taban * SEKME_BOY, 40.0))
 	sekme_satiri.add_theme_constant_override("separation", int(taban * SEKME_ARASI))
@@ -253,7 +350,7 @@ func _stil_uygula(ekran: Vector2) -> void:
 
 
 func _secimleri_goster() -> void:
-	for ad: String in SEKMELER:
+	for ad: String in _sekme_butonlari:
 		var dugme: Button = _sekme_butonlari.get(ad)
 		if dugme != null:
 			dugme.button_pressed = ad == sekme
@@ -314,6 +411,34 @@ func _process(delta: float) -> void:
 	kaydirma.scroll_vertical = int(sinirli)
 	# Lastik payı: taşan kısım listeyi görsel olarak kaydırır (Mağaza ekranıyla aynı).
 	satirlar_kutusu.position.y = -sinirli - DikeyKaydirma.tasma(_kaydirma.konum, en_cok)
+	# Toplama gösterisi: hapın yeri ve düğmelerin büyüyüp oturması.
+	if toplama != null:
+		toplama.kisa_kenar = maxf(Yerlesim.ui_taban(_ekran), 200.0)
+		var hap: Dictionary = _hap_geometrisi()
+		toplama.hap_ayarla(hap["merkez"], hap["boy"], int(hap["yazi_boy"]))
+	_ilerlet_sevinc(delta)
+	if _yenile_bekle >= 0.0:
+		_yenile_bekle -= delta
+		if _yenile_bekle < 0.0:
+			_yenile()
+
+
+# Toplanan "Topla" düğmeleri kısa bir büyüyüp oturma yapar (tween yok: ağaç dışında da çalışır).
+func _ilerlet_sevinc(delta: float) -> void:
+	for i in range(_sevinc.size() - 1, -1, -1):
+		var s: Dictionary = _sevinc[i]
+		var dugme: Control = s["dugme"]
+		if not is_instance_valid(dugme) or not dugme.is_inside_tree():
+			_sevinc.remove_at(i)
+			continue
+		s["t"] = float(s["t"]) + delta / SEVINC_SURESI
+		var t: float = float(s["t"])
+		if t >= 1.0:
+			dugme.scale = Vector2.ONE
+			_sevinc.remove_at(i)
+			continue
+		dugme.pivot_offset = dugme.size * 0.5
+		dugme.scale = Vector2.ONE * (1.0 + SEVINC_OLCEK * sin(t * PI))
 
 
 # Ham dokunuşlar (mouse emülasyonu çift işlemesin diye yalnızca ScreenTouch/ScreenDrag): sürükleme
@@ -366,7 +491,8 @@ func _satir_kur(id: String, taban: float) -> Control:
 	var tamam: bool = Gorevler.tamam_mi(id, Kayit.gorev_sayaclari)
 	# Kademe grubu: bitenler dolu, şu anki kısmen dolu, sonrakiler gizli. Toplanmamış en eski kademenin
 	# "Topla"sı bu satırda durur; grubun tüm kademeleri toplanınca ✓.
-	var kademeler: Array[String] = Gorevler.grup_kademeleri(String(tanim["sayac"]))
+	var tur := String(tanim["tur"])
+	var kademeler: Array[String] = Gorevler.grup_kademeleri(Gorevler.grup_anahtari(tanim), tur)
 	var biten: int = 0
 	var odul_id: String = id
 	var toplandi: bool = true
@@ -459,6 +585,7 @@ func _satir_kur(id: String, taban: float) -> Control:
 		if toplanabilir:
 			ArayuzStil.vurgulu_buton(dugme, yazi_boy)
 			dugme.pressed.connect(topla.bind(odul_id))
+			dugme.set_meta("odul_id", odul_id)
 			_satir_topla[id] = dugme
 		else:
 			ArayuzStil.buton(dugme, yazi_boy)

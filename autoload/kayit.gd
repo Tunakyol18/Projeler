@@ -6,13 +6,27 @@ extends Node
 const VARSAYILAN_CEKIRDEK: String = "kristal"
 const VARSAYILAN_KALKAN: String = "kalp"
 const VARSAYILAN_OK: String = "kalp"
-const SKINLER: Array[String] = ["kristal", "kalp", "alev", "reaktor", "nova", "hilal"]
-const KALKAN_SKINLERI: Array[String] = ["kalp", "alev", "kristal", "reaktor", "nova", "hilal", "patron"]
+const SKINLER: Array[String] = ["kristal", "inci", "kalp", "alev", "reaktor", "nova", "hilal"]
+const KALKAN_SKINLERI: Array[String] = ["kalp", "tel", "alev", "kristal", "reaktor", "nova", "hilal", "patron"]
 const OK_SKINLERI: Array[String] = [
-	"kalp", "su", "sonik", "glitch", "karadelik", "gunes", "diken",
+	"kalp", "igne", "su", "sonik", "glitch", "karadelik", "gunes", "diken",
 	"alev", "kristal", "reaktor", "nova", "hilal",
 ]
 const EN_YUKSEK_KADEME := 4  # Eski hız kademesi kaydı (yalnızca bölüm kilidi için okunur).
+# Eski kayıttaki çaylak görev id'leri yeni ilk kademe id'lerine taşınır: ödül ikinci kez alınamaz
+# (PLAN.md §44). Kaynakta düz yazılmaz; yalnızca eski dosyaları yeni tabloya taşımak için kullanılır.
+const ESKI_GOREV_IDLERI := {
+	"CAYLAK_BLOK": "GOREV_ADIM_1",
+	"CAYLAK_YON": "GOREV_YON",
+	"CAYLAK_KOSU": "GOREV_KOSU_1",
+	"CAYLAK_SKOR_30": "GOREV_SKORK_1",
+	"CAYLAK_SKOR_75": "GOREV_SKORK_2",
+	"CAYLAK_SALDIRI": "GOREV_SALDIRI_1",
+	"CAYLAK_SATIN": "GOREV_SATIN_1",
+	"CAYLAK_KADEME": "GOREV_KADEME_1",
+	"CAYLAK_HALKA": "GOREV_HALKA_1",
+	"CAYLAK_BOLUM": "GOREV_BOLUM_1",
+}
 # Eski kayıttaki tema adı (başka bir oyuna ait karakter adı taşıdığı için yeniden adlandırıldı).
 # Kaynakta düz yazılmaz; yalnızca eski dosyaları yeni ada taşımak için kullanılır.
 const ESKI_TEMA_ADI: String = "und" + "yne"
@@ -44,6 +58,12 @@ var gorev_sayaclari: Dictionary = {}
 var toplanan_gorevler: Array[String] = []
 # Mağaza eşyalarının stoğu: eşya id → adet (PLAN.md §43).
 var esya_stok: Dictionary = {}
+# Ödül çubuğu (PLAN.md §44): şimdiki dolum, doldurulmuş çubuk sayısı ve günün ilk oyunu işareti.
+var cubuk_dolum: int = 0
+var cubuk_sayisi: int = 0
+var cubuk_son_gun: String = ""
+# Mağaza noktasının söndüğü bakiye (PLAN.md §44; Task 6 kullanır).
+var magaza_gorulen_bakiye: int = 0
 
 
 func _ready() -> void:
@@ -144,6 +164,7 @@ func skin_satin_al(kategori: String, ad: String, fiyat: int) -> bool:
 	if not (ad in gecerli_liste):
 		return false
 	if not skin_acik(kategori, ad):
+		# Yalnızca gerçek satın alma sayılır (açık skini yeniden takmak değil; PLAN.md §44).
 		var bedel: int = maxi(fiyat, 0)
 		if mavi_ok < bedel:
 			return false
@@ -155,6 +176,7 @@ func skin_satin_al(kategori: String, ad: String, fiyat: int) -> bool:
 				acik_kalkanlar.append(ad)
 			"ok":
 				acik_oklar.append(ad)
+		sayac_ekle("satin_alma", 1, false)
 	match kategori:
 		"cekirdek":
 			skin = ad
@@ -208,6 +230,10 @@ func yukle() -> void:
 	gorev_sayaclari = {}
 	toplanan_gorevler = []
 	esya_stok = {}
+	cubuk_dolum = 0
+	cubuk_sayisi = 0
+	cubuk_son_gun = ""
+	magaza_gorulen_bakiye = 0
 	var dosya := ConfigFile.new()
 	if dosya.load(dosya_yolu) != OK:
 		return
@@ -289,8 +315,12 @@ func yukle() -> void:
 	var okunan_toplanan = dosya.get_value("gorevler", "toplanan", [])
 	if typeof(okunan_toplanan) == TYPE_ARRAY:
 		for oge in okunan_toplanan:
-			if typeof(oge) == TYPE_STRING and not toplanan_gorevler.has(String(oge)):
-				toplanan_gorevler.append(String(oge))
+			if typeof(oge) != TYPE_STRING:
+				continue
+			# Eski çaylak id'si yeni ilk kademenin id'sine çevrilir; yinelenen id eklenmez.
+			var id := String(ESKI_GOREV_IDLERI.get(String(oge), String(oge)))
+			if not toplanan_gorevler.has(id):
+				toplanan_gorevler.append(id)
 	# Eşya stoğu: yalnızca bilinen eşyalar ve geçerli adetler alınır; bozuk değer 0 sayılır.
 	var okunan_esya = dosya.get_value("esyalar", "stok", {})
 	if typeof(okunan_esya) == TYPE_DICTIONARY:
@@ -304,6 +334,19 @@ func yukle() -> void:
 			if Esyalar.bul(esya_id).is_empty():
 				continue
 			esya_stok[esya_id] = mini(int(adet), Esyalar.AZAMI_STOK)
+	# Ödül çubuğu: bozuk değerler varsayılana, taşan dolum hedefin bir eksiğine kırpılır.
+	var okunan_cubuk_sayi = dosya.get_value("cubuk", "sayi", 0)
+	if typeof(okunan_cubuk_sayi) == TYPE_INT and int(okunan_cubuk_sayi) >= 0:
+		cubuk_sayisi = int(okunan_cubuk_sayi)
+	var okunan_cubuk_dolum = dosya.get_value("cubuk", "dolum", 0)
+	if typeof(okunan_cubuk_dolum) == TYPE_INT:
+		cubuk_dolum = clampi(int(okunan_cubuk_dolum), 0, Odul.hedef(cubuk_sayisi) - 1)
+	var okunan_cubuk_gun = dosya.get_value("cubuk", "son_gun", "")
+	if typeof(okunan_cubuk_gun) == TYPE_STRING:
+		cubuk_son_gun = String(okunan_cubuk_gun)
+	var okunan_bakiye = dosya.get_value("magaza", "gorulen_bakiye", 0)
+	if typeof(okunan_bakiye) == TYPE_INT and int(okunan_bakiye) >= 0:
+		magaza_gorulen_bakiye = int(okunan_bakiye)
 	_gorevleri_geriye_donuk_tamamla()
 
 
@@ -330,6 +373,10 @@ func kaydet() -> void:
 	dosya.set_value("gorevler", "sayaclar", gorev_sayaclari)
 	dosya.set_value("gorevler", "toplanan", toplanan_gorevler)
 	dosya.set_value("esyalar", "stok", esya_stok)
+	dosya.set_value("cubuk", "dolum", cubuk_dolum)
+	dosya.set_value("cubuk", "sayi", cubuk_sayisi)
+	dosya.set_value("cubuk", "son_gun", cubuk_son_gun)
+	dosya.set_value("magaza", "gorulen_bakiye", magaza_gorulen_bakiye)
 	dosya.save(dosya_yolu)
 
 
@@ -430,6 +477,74 @@ func mavi_ok_harca(adet: int) -> bool:
 	return true
 
 
+# --- Mağaza noktası (PLAN.md §44) ---
+
+# Üç skin kategorisinde bakiyeyle alınabilecek kilitli bir skin var mı? (Eşya ve temalar hariç:
+# eşyalar hep ucuz olduğu için nokta hiç sönmezdi.) Patron gibi fiyatı negatif skinler sayılmaz.
+func alinabilir_var() -> bool:
+	for kategori: String in ["cekirdek", "kalkan", "ok"]:
+		for ad: String in _kategori_listesi(kategori):
+			if skin_acik(kategori, ad):
+				continue
+			var bedel: int = _skin_fiyati(kategori, ad)
+			if bedel > 0 and bedel <= mavi_ok:
+				return true
+	return false
+
+
+# Mağaza açıldı: nokta söner; bakiye bu değeri aşınca yeniden yanar.
+func magaza_goruldu() -> void:
+	magaza_gorulen_bakiye = mavi_ok
+	kaydet()
+
+
+func _skin_fiyati(kategori: String, ad: String) -> int:
+	match kategori:
+		"cekirdek":
+			return CekirdekCizim.fiyat(ad)
+		"kalkan":
+			return KalkanCizim.fiyat(ad)
+		"ok":
+			return OkCizim.fiyat(ad)
+	return 0
+
+
+# --- Ödül çubuğu (PLAN.md §44) ---
+
+# Bu gün henüz oynanmadıysa true (günün ilk oyunu ×2 için).
+func gunun_ilki_mi(gun: String) -> bool:
+	return gun != cubuk_son_gun
+
+
+# Günü işaretler; kaydetmez (oyun koşu çarpanını belirlerken kaydı kendisi yazar).
+func gunu_isaretle(gun: String) -> void:
+	cubuk_son_gun = gun
+
+
+# Çubuğa blok ekler: çarpan ve rekor ikramiyesi uygulanır, dolan çubuklar mavi ok verir.
+# Görev sayacına (mavi_ok) dokunmaz; yalnızca harcanabilir bakiyeyi artırır.
+func cubuk_ekle(blok: int, yeni_rekor: bool, carpan: int = 1) -> Dictionary:
+	var eklenen: int = maxi(blok, 0) * maxi(carpan, 1) + (Odul.REKOR_IKRAMIYESI if yeni_rekor else 0)
+	var onceki_dolum: int = cubuk_dolum
+	var onceki_hedef: int = Odul.hedef(cubuk_sayisi)
+	var hesap: Dictionary = Odul.hesapla(cubuk_dolum, cubuk_sayisi, eklenen)
+	cubuk_dolum = int(hesap["dolum"])
+	cubuk_sayisi = int(hesap["sayi"])
+	mavi_ok += int(hesap["kazanilan"])
+	kaydet()
+	hesap["eklenen"] = eklenen
+	hesap["gunun_ilki"] = carpan > 1
+	hesap["rekor_ikramiyesi"] = yeni_rekor
+	hesap["onceki_dolum"] = onceki_dolum
+	hesap["onceki_hedef"] = onceki_hedef
+	return hesap
+
+
+# Menüdeki ince çubuk için durum.
+func cubuk_durumu() -> Dictionary:
+	return {"dolum": cubuk_dolum, "sayi": cubuk_sayisi, "hedef": Odul.hedef(cubuk_sayisi)}
+
+
 # --- Mağaza eşyaları (PLAN.md §43) ---
 
 func esya_sayisi(id: String) -> int:
@@ -451,6 +566,7 @@ func esya_al(id: String) -> bool:
 		return false
 	mavi_ok -= fiyat
 	esya_stok[id] = esya_sayisi(id) + 1
+	sayac_ekle("satin_alma", 1, false)  # Gerçek alım çaylak "mağazadan bir şey al" görevini sayar.
 	kaydet()
 	return true
 
@@ -528,6 +644,10 @@ func toplanacak_var() -> bool:
 	return false
 
 
+# Biten bütün görevler kendiliğinden toplanmaz (2026-12-12): oyuncu ödülleri Görevler ekranında
+# "Topla" ile kendisi alır. Bu yüzden toplu toplama yardımcısı yoktur.
+
+
 # boss_<AD> sayacı dolunca Kimmiş Patron sayacı (boss_hepsi) yeniden hesaplanır.
 func _boss_hepsini_guncelle(ad: String) -> void:
 	if not ad.begins_with("boss_") or ad == "boss_hepsi":
@@ -566,10 +686,24 @@ func _yeni_bitenler(eski: Dictionary) -> Array[String]:
 	return yeni
 
 
+# Görülen farklı saldırı sayısı: saldiri_cesit görevi ve geriye dönük tamamlama bunu kullanır.
+func gorulen_saldiri_sayisi() -> int:
+	var sayi := 0
+	for tanim in Saldirilar.LISTE:
+		var ad := String(tanim.get("ad", ""))
+		if ad != "" and int(gorulen.get(ad, 0)) >= 1:
+			sayi += 1
+	return sayi
+
+
 # Eski kayıtta görev bölümü yok: rekor ve yenilmiş boss'lar geriye dönük tamam sayılır (PLAN.md §41).
 func _gorevleri_geriye_donuk_tamamla() -> void:
 	if rekor > sayac("skor_tek"):
 		gorev_sayaclari["skor_tek"] = rekor
+	# Görülen saldırılar "kaç farklı saldırıyla karşılaştın" görevini geriye dönük doldurur (PLAN.md §44).
+	var saldiri := gorulen_saldiri_sayisi()
+	if saldiri > sayac("saldiri_cesit"):
+		gorev_sayaclari["saldiri_cesit"] = saldiri
 	for ad in bolum_ilerleme:
 		if typeof(ad) == TYPE_STRING and boss_yenildi_mi(String(ad)):
 			if sayac("boss_" + String(ad)) < 1:

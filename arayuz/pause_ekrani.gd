@@ -182,7 +182,7 @@ func _gorev_satiri(id: String, taban: float) -> Control:
 	var simdiki: int = Gorevler.ilerleme(id, Kayit.gorev_sayaclari)
 	var hedef: int = maxi(int(tanim["hedef"]), 1)
 	cubuk.oran = float(simdiki) / float(hedef)
-	var kademeler: Array[String] = Gorevler.grup_kademeleri(String(tanim["sayac"]))
+	var kademeler: Array[String] = Gorevler.grup_kademeleri(Gorevler.grup_anahtari(tanim), String(tanim["tur"]))
 	cubuk.kademe_sayisi = kademeler.size()
 	cubuk.biten = maxi(kademeler.find(id), 0)
 	alt.add_child(cubuk)

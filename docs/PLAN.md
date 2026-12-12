@@ -2032,3 +2032,156 @@ dokunulmazsa kaybolur ve stokta kalır. Ayna kalkanı artık yalnızca Kıskaç'
 6. **Kıskaç**'ta çift dokunuş yine ayna kalkanını açar; Kıskaç dışında ayna açılmaz (Kalkan Savurması varsa o kullanılır).
    Sol alttaki ayna/halka ikonları yok; halka ve ayna arenada görünüyor.
 7. **Bölümler**'de eşya düğmesi, başlangıç penceresi ve savurma yoktur.
+
+## 44. Ödül döngüsü — ilk 5 dakika ve oyun içi tatmin (tasarım, 2026-12-12)
+
+### 44.1 Amaç ve neden
+Oyun eğlenceli ama "bir şey eksik" hissi var (kullanıcı). Teşhis: **kötü geçen oyun hiçbir şey
+kazandırmıyor.** Tek gelir nadir mavi ok (1. kademede %0,5), en ucuz skin 25 mavi ok, ilk skor görevi
+250 blok istiyor. Yeni oyuncu ilk yarım saatte mağazaya yaklaşamıyor. Oyunlardaki iki kural:
+- **İlk 5 dakika:** oyuncu eğlenmekle kalmamalı, *ilerlediğini hissetmeli*.
+- **İlk hafta:** yarın tekrar açmak için bir sebep olmalı.
+
+İlke (kullanıcı: "ucuz dopamin oyuncuya haz verir"): **hazzı ödülün büyüklüğü değil, sıklığı ve
+gürültüsü verir.** Ama ödül hep kazanılmış olmalı (bloklarla dolar, bedava dağıtılmaz).
+
+### 44.2 Kararlar (kullanıcı)
+**Paket 1 — ilk 5 dakika**
+- **Mavi Ok Çubuğu:** yalnızca **bloklanan oklarla** dolar (süre katkı vermez). Doldurulan kısım oyunlar
+  arasında kalır; dolunca +1 mavi ok, çubuk sıfırlanır. İlk çubuklar çok kısa (~20 blok; yeni oyuncu ilk
+  oyununda ilk mavi okunu alır), her doluşta uzar, bir yerde sabitlenir (~100). Gerçek mavi ok aynen kalır.
+  İkramiyeler: yeni rekor, günün ilk oyunu ×2. Kesin sayılar simülasyonla bulunur.
+- **Bitiş ekranı anı:** çubuk tık tık dolar, her tıkta kalkan notası **bir öncekinden tiz** çalar; dolunca
+  mavi ok parlayıp kopar, sayaca uçar, "hak" sesi, sayaç zıplar (iyi oyunda art arda). Dolmazsa
+  "Sonraki mavi oka N ok"; az kaldıysa parlar. Oyun sırasında çubuk görünmez; ana menüde ince çubuk.
+- **Çaylak görevleri:** mevcut görev sistemine (§41) yeni grup; ilk 10–15 dakikada biten 8–10 kısa görev,
+  aynı anda 3'ü görünür, biri bitince yenisi gelir; ödüller 1–3 mavi ok. Taslak liste: ilk 10 oku blokla,
+  dört yönden blokla, bir oyunda 30 skor, 3 oyun oyna, ilk saldırıyla karşılaş, koruma halkası kazan,
+  mağazadan bir şey al, 2. hız kademesine ulaş, tam kalkan kazan, bir oyunda 75 skor, Bölümler'de 1. seviyeyi geç
+  (mavi ok yakalama görevi bilinçli olarak yok: 1. kademede şansı %0,5, yeni oyuncuyu bekletirdi).
+  (2026-12-12: ayrı sekme kalktı, Görevler'de kademeli; ana oyun ölümünde biten görevler kendiliğinden toplanır).
+  (2026-12-12 akşamı: bu karar geri alındı — ölümde hiçbir ödül toplanmaz, biten görevler bitiş ekranının sol
+  üstündeki "Görev Tamam" kuyruğunda gösterilir; ödülü oyuncu Görevler'den elle toplar. Bkz. §44.4.)
+- **Başlangıç rafı (A + B karışık):** fiyat merdiveni **5** (yeni, sade skinler — ör. klasiklerin renk
+  varyasyonları) → **10–15** (mevcut birkaç skin ucuzlar — ör. Alev/Kristal oku, Alev kalkanı) → **25–60**
+  (geri kalanı aynen). Ana menüde "Alabileceğin bir şey var" işareti.
+- **Satın alma gösterisi:** skin alınınca ekran kararır, skin ortada döner, kendi blok efekti ve sesi bir
+  kez oynar, "Takıldı".
+
+**Paket 2 — her oyunun içi**
+- **Kıl payı:** son an kurtarışında (§7) çok kısa donma + parlama + "Kıl payı!" yazısı.
+- **Seri nabzı:** art arda bloklarda her 25'te skor kutusu kısa nabız atar.
+- **Hızlı tekrar:** bitiş ekranında Tekrar tuşu ölümden hemen sonra basılabilir; sinematik arkada sürer.
+- **Önceki kademeden başla:** ana oyunda ölünce bitiş ekranında ek tuş; öldüğün hız kademesinin bir
+  öncekinin başından başlatır (ör. 3. kademede öldün → 2. kademenin başı). **Skor 0'dan**, rekora
+  sayılır (kolay bloklar kaçtığı için avantaj sağlamaz). 1. veya 2. kademede ölünce tuş yok (normal Tekrar ile aynı).
+  **Not:** §43'teki Hızlı Başlangıç eşyası (3 mavi ok, 2. kademeden başlar) buna benziyor; Paket 2 planlanırken
+  ikisinin ilişkisi kullanıcıyla netleşecek.
+- **Font seçimi (2026-12-13):** şu an her yerde Archivo Black (kalın ama neon havasına göre düz/ağır).
+  OFL adaylar: **Russo One** (köşeli arcade; başlık/skor), **Chakra Petch** (bilim kurgu; başlık+metin),
+  **Exo 2** (fütüristik, çok kalınlık), **Lilita One** (yuvarlak, sevimli). Claude'un önerisi: Russo One (başlık
+  ve sayılar) + Chakra Petch (görev adları, sözler, düğmeler). Önce indirme izni → "OYUN BİTTİ / Yeni rekor! /
+  128 / Gelişen Refleksler" karşılaştırma görseli → kullanıcı seçer; Türkçe harfler (İ, ş, ğ) denetlenir.
+  Font değişince sığdırma testleri (görev kutuları, bitiş ekranı, eşya düğmeleri) yeniden koşulur.
+- **Bitiş ekranı tablet düzeni (isteğe bağlı, düşük öncelik):** dikey tablette her şey ortada yığılı; telefon
+  öncelikli olduğu için ertelendi.
+
+**Paket 3 — ilk hafta (yayına hazırlık aşamasında)**
+- Günlük 3 kolay görev + 7 günlük seri takvimi (7. gün özel skin); günlük 2 ödüllü videoyla (§42) aynı yerde.
+  "Görevlerin yenilendi" yerel bildirimi yayına yakın düşünülür.
+
+### 44.3 Hedefler olmayanlar, anti-hedefler
+- Rastgele sandık / loot box yok (mağaza kuralları ve §42'deki "tuzak yok" çizgisi).
+- İyi oyuncu tek oyunda servet kazanmamalı; ödüllü video (2–3 ok) değerini korumalı.
+- Devam bedelinin katlanması (1 → 2 → 4…) ve gerçek mavi okun nadirliği değişmez.
+- Oyun sırasında okları kapatan veya dikkati dağıtan büyük yazılar yok.
+
+### 44.4 İlerleme
+- [x] Tasarım konuşuldu, kararlar yazıldı (2026-12-12).
+- [x] Paket 1 uygulama planı: [plans/2026-12-12-odul-dongusu.md](superpowers/plans/2026-12-12-odul-dongusu.md)
+  (7 görev; DeepSeek istemi: `plans/deepseek-prompt-odul-dongusu.md`). Sayılar simülasyonla: çubuk 20 → +5 → 100,
+  rekor +10, günün ilki ×2; çaylak görevleri toplam 22 mavi ok. Tahmin: yeni oyuncu ~1,5 dk'da 5 ok (ilk ucuz skin),
+  ~7–8 dk'da 25 ok; iyi oyuncu tavanda oyun başına birkaç ok.
+- [x] Paket 1 uygulama (DeepSeek, 2026-12-12): `Odul` (20→+5→100, rekor +10, günün ilki ×2, `[cubuk]` kalıcı),
+  bitiş ekranında tık tık dolan çubuk + uçan mavi ok + çaylak satırları (`arayuz/odul_cubugu.gd`), 10 çaylak görevi
+  (`CAYLAK_*`, aynı anda 3'ü görünür; ölümde kendiliğinden toplanır), başlangıç rafı (İnci/Tel/İğne 5; Alev oku 10,
+  Kristal oku 12, Alev kalkanı 12, Kalp çekirdeği 15), mağaza noktası ve satın alma gösterisi
+  (`arayuz/satin_alma_gosterisi.gd`). Çaylak ödüllerinin tablo toplamı 21 mavi ok (planda "22" yazıyordu; satır
+  değerleri uygulandı). `TUMU GECTI (523 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI` (2026-12-12).
+- [ ] Claude kontrolü → tablette deneme. **Not:** Bu oturumda `adb devices` boş döndü; yükleme atlandı
+  (APK `build/theshield-debug.apk` hazır).
+- [x] Claude kontrolü (2026-12-12): çaylak görevleri Görevler sekmesinde kademeli satır oldu (ayrı sekme kalktı;
+  32 yeni kademe, grup anahtarı `skor_kolay`; eski `CAYLAK_*` toplananları yeni ilk kademelere taşınır). Ana oyun
+  ölümünde biten **tüm** görevler kendiliğinden toplanır (başarımlar hariç). Ölçüm: `saldiri_cesit` (görülen farklı
+  saldırı), `halka_kazan` artık toplam, `bolum_seviye` geçilen seviye sayısı. Ödül çubuğu 4'ten fazla ödülde tek
+  özet satırı yazar (`GOREV_ODULLERI`). `TUMU GECTI (526 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI` (2026-12-12).
+- [x] Bitiş ekranı sadeleşti (2026-12-12, plan `plans/2026-12-12-bitis-ekrani-sade.md`): **sıradaki görev kartı
+  kalktı**, sol üstte **Görev Tamam** kuyruğu (`arayuz/gorev_kuyrugu.gd`), mavi ok çubuğu **büyük yatay mavi ok**
+  (`MaviOkCizim.yatay_ok_ciz`, "9/35" sayacı), rekor "Rekor" kelimesi yerine kupa ikonu + sayı, söz vurgu renginde ve
+  1,4 katı. Ödüller yine Görevler'den **elle** toplanır (uçan mavi oklar + bakiye hapı, `arayuz/toplama_gosterisi.gd`);
+  ölümde hiçbir ödül kendiliğinden toplanmaz, biten görevler yalnız kuyrukta gösterilir.
+  `TUMU GECTI (532 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI` (2026-12-12).
+- [ ] Claude kontrolü → tablette deneme (2026-12-12 akşamı; yatay ve dikey ekran görüntüleriyle denetlendi).
+- [ ] APK derlemesi ve tablette deneme — **kullanıcıya bırakıldı** (bu oturumda APK derlenmedi).
+- [ ] Paket 2: plan → uygulama → tablette deneme.
+- [ ] Paket 3: yayına hazırlık aşamasında.
+
+**Tablette nasıl denenir**
+1. Ayarlar'dan rekoru sıfırlamak yetmez; temiz deneme için uygulama verisini sil (ya da `ayarlar.cfg`'yi kaldır).
+2. İlk oyunu oyna, ~20 blokta öl: bitiş ekranında büyük yatay mavi ok tık tık yükselen notalarla dolar, sağındaki
+   sayaç artar, dolunca mavi ok uçup alttaki stok sayacına girer; "Günün ilk oyunu ×2" rozeti okun üstünde durur.
+   Ölümde biten görevler sol üstteki **Görev Tamam** kuyruğunda sırayla belirir (ödül toplanmaz; Görevler'den
+   elle alınır). Boş yere dokununca animasyon atlar; Tekrar her an basılabilir.
+3. 2–3 oyun sonra ana menüde Mağaza noktası yanar; Mağaza'da 5'lik İnci/Tel/İğne'den birini basılı tutarak al:
+   gösteri oynar, "Takıldı". Görevler ekranında yalnız iki sekme vardır (Başarımlar / Görevler); Görevler
+   sekmesinde çaylak görevleri en üstte kademeli satırlar olarak durur.
+4. Oyun sırasında görev bitince üstte "Görev tamamlandı" şeridi çıkar.
+
+## 45. Çekirdek müzikleri yenileme ve İnci düzeltmeleri (fikir, 2026-12-12)
+
+- **Neden (kullanıcının arkadaşları):** müziklerin hepsi chill; her çekirdeğin müziği farklı karakterde olmalı
+  (agresif, bilim kurgu, retro, doğu…), ama bugünkü sadelikte (blokta nota + arka müzik + hız kademesiyle sertleşme).
+- Müzik zaten çekirdekten seçiliyor (`sesler/cekirdek/<çekirdek>/arka_1..4.ogg`); çekirdek müzikleri yeniden üretilecek.
+  Önce web'de dinlenebilir örnekler (stil başına 2), kullanıcı seçince çekirdeklere eşlenip `araclar/ses_uret.py` ile üretilir.
+- **İnci'nin kendi müziği yok** (şu an `SES_KAYNAGI` ile Kristal'inkini kullanıyor) → İnci'ye kendi müziği yapılacak.
+- **İnci'nin ölüm animasyonu:** ortadan çatlama değil **kararma** olacak (inci sönüp kararır; geri sarınca aydınlanır).
+  (`cekirdek_cizim.gd` İnci ölümü/tamiri.)
+- **Kural (kullanıcı, web denemesi):** arka müzikte okun kalkana çarpma sesine benzeyen kısa, tınlayan notalar
+  (tel/çan arpejleri) olmaz; arka müzik pad, bas, davul ve uzun tınılardan kurulur. Tüm müzikler La minörde
+  (okların sabit melodisiyle uyum). Ok sesleri müzikten bağımsız, oktan gelir.
+- Web denemesi: https://claude.ai/artifact/DLQmbnuwasHQL5Z85DvHCe (`docs/muzik-deneme/index.html`). Elenen: Boss Odası, Fısıltı.
+  Beğenilen: Sinyal.
+- **Oyunda deneme (2026-12-12, geri alınabilir):** web motoruyla üretilip `sesler/cekirdek/<çekirdek>/arka_1..4.ogg`'ye yazıldı:
+  Kristal=Yörünge, İnci=Chill (kendi klasörü `sesler/cekirdek/inci/`), Kalp=Gece Otoyolu, Alev=Demir, Reaktör=Sinyal,
+  Nova=Kalkan Duvarı, Hilal=Kum Fırtınası. Kademeler aynı tempoda, hizalı; uzunluk tempoya göre 13–23 sn (test 8–32 sn ve eşit uzunluk ister).
+  `Ses.cekirdek_arka_yolu`: kendi klasörü olan çekirdek onu kullanır. **Geri alma:** `git checkout -- sesler/cekirdek` +
+  `sesler/cekirdek/inci/` klasörünü sil (İnci yine Kristal'inkine düşer). Üretim: scratchpad `muzik/render.html` + `cevir.py`.
+- [ ] Web müzik örnekleri → [ ] stil–çekirdek eşlemesi → [ ] üretim → [ ] İnci kararma animasyonu
+
+## 46. Cila turu ve Kalkan Savurması dolum yeteneği (2026-12-13)
+Tablet denemesinden gelen istekler; plan [plans/2026-12-13-cila-ve-savurma.md](superpowers/plans/2026-12-13-cila-ve-savurma.md)
+(DeepSeek kredisi bittiği için Claude uyguladı).
+
+### 46.1 İlerleme
+- [x] Alev müziği sessizdi: Demir stilinin bozucu (distortion) bası büyük DC kayması üretiyordu. Bozucudan sonra
+  30 Hz yüksek geçiren eklendi (web deneme sayfası + render), alev arka_1..4 yeniden üretildi.
+- [x] Uzun mavi okun kuyruğu: iki çizgi yerine iki çift geriye yatık dolu tüy kanadı + damar + yuvarlak gez
+  (`MaviOkCizim.kuyruk_cokgenleri`); dolum 0'da soluk.
+- [x] Bitiş ekranı Görev Tamam kutuları küçüldü (en 0,36 → 0,30 kısa kenar, yazılar orantılı). Ortak
+  `GorevKuyrugu.sigdir`: sığmayan yazı en çok %65'e küçülür, yine sığmazsa "…" ile kırpılır.
+- [x] Oyun içi görev bildirimi: tek satır şerit yerine bitiş kutusunun küçüğü (aynı zemin `GorevKuyrugu.kutu_stili`,
+  tik ikonu, "Görev Tamam"/"Başarım Açıldı" başlığı, görev adı, sağda "+N" + mavi ok); yazılar sığdırılır.
+- [x] Toplama sesleri: ayrı ödül ailesi `sesler/arayuz/topla_*.ogg` (`araclar/topla_sesleri.py`; ses_uret.py'den
+  bağımsız). Basınca pop + vuuş, varışlarda La minör pentatonik yükselen çan (A5…D7), son varışta La majör akor.
+- [x] Eşya adı "2x Mavi Ok" (kısa "2x Mavi").
+- [x] Kalkan Savurması artık dolum yeteneği: stokta varsa sol altta yuvarlak düğme (`SavurmaDugmesi`, dolum halkası,
+  doluyken nabız). Koşu dolu başlar; koşudaki ilk kullanım stoktan 1 düşer, sonra her `Esyalar.SAVURMA_DOLUM` = 100
+  blokta yeniden dolar ve bedava kullanılır. Çift dokunuş artık savurmaz (yalnız Kıskaç'ta ayna). Kıskaç'ta, bölümde,
+  öğreticide ve test modunda kullanılamaz; devam dolumu korur. Oyun başı 2 eşya sınırına ilk kullanımda sayılır.
+- [x] Satın alma gösterisinde kalkan dönüş tıkları kaldırıldı (dönüş görüntüsü kaldı).
+- [x] İlk oyunda (eski rekor 0) puan alınca bitiş başlığı "Yeni rekor!" (müzik/söz seçimi aynı kaldı).
+- [x] Bitiş ekranı: başlık sığdırmada öncelikli (en az %80); yer varsa yazılar %20'ye kadar büyür, yığın boş
+  alanda ortanın biraz üstüne çıkar (alt hizalı değil). Yazı neonu tek ince haleye indi (28 kopya bulanıktı).
+- [x] Oyun içi görev kutusu içeriği kadar geniş (en az 0,30 kısa kenar).
+- [x] Web sürümü güncellendi (2026-12-13).
+- [x] Tam koşu `TUMU GECTI (543 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.

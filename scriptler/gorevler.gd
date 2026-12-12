@@ -1,11 +1,48 @@
 class_name Gorevler
 extends RefCounted
 
-# Görev ve başarım tanımları (PLAN.md §41). Tek kaynak: ekran, sayaçlar ve bildirimler bu tablodan
+# Görev ve başarım tanımları (PLAN.md §41, §44). Tek kaynak: ekran, sayaçlar ve bildirimler bu tablodan
 # okur. Sıra = ekranda gösterim sırası. Ödüller mavi ok; "skin" alanı doluysa onun yerine o kalkan
 # skini açılır (patron kalkanı yalnızca başarımla açılır).
+#
+# Kademeli görevler aynı "grup" anahtarını paylaşır (yoksa anahtar sayaç adıdır). Aynı sayacı iki grup
+# paylaşabilir: kolay skor grubu (skor_kolay) ile eski skor grubu (skor_tek) ayrı satır kalır.
 
 const LISTE: Array = [
+	# --- Kademeli görevler: ilk 10-15 dakikada biten kısa görevler (PLAN.md §44) ---
+	{"id": "GOREV_ADIM_1", "tur": "gorev", "sayac": "blok_toplam", "hedef": 10, "odul": 1},
+	{"id": "GOREV_ADIM_2", "tur": "gorev", "sayac": "blok_toplam", "hedef": 20, "odul": 1},
+	{"id": "GOREV_ADIM_3", "tur": "gorev", "sayac": "blok_toplam", "hedef": 50, "odul": 2},
+	{"id": "GOREV_ADIM_4", "tur": "gorev", "sayac": "blok_toplam", "hedef": 100, "odul": 3},
+	{"id": "GOREV_YON", "tur": "gorev", "sayac": "dort_yon", "hedef": 4, "odul": 1},
+	{"id": "GOREV_KOSU_1", "tur": "gorev", "sayac": "kosu", "hedef": 3, "odul": 2},
+	{"id": "GOREV_KOSU_2", "tur": "gorev", "sayac": "kosu", "hedef": 10, "odul": 2},
+	{"id": "GOREV_KOSU_3", "tur": "gorev", "sayac": "kosu", "hedef": 25, "odul": 3},
+	{"id": "GOREV_KOSU_4", "tur": "gorev", "sayac": "kosu", "hedef": 50, "odul": 5},
+	# "Ayak Uydur" skoru kendi kademelerini taşır; eski skor grubuyla aynı sayacı paylaşır ama ayrı satırdır.
+	{"id": "GOREV_SKORK_1", "tur": "gorev", "sayac": "skor_tek", "grup": "skor_kolay", "hedef": 30, "odul": 2},
+	{"id": "GOREV_SKORK_2", "tur": "gorev", "sayac": "skor_tek", "grup": "skor_kolay", "hedef": 75, "odul": 3},
+	{"id": "GOREV_SKORK_3", "tur": "gorev", "sayac": "skor_tek", "grup": "skor_kolay", "hedef": 125, "odul": 3},
+	{"id": "GOREV_SKORK_4", "tur": "gorev", "sayac": "skor_tek", "grup": "skor_kolay", "hedef": 200, "odul": 4},
+	{"id": "GOREV_SALDIRI_1", "tur": "gorev", "sayac": "saldiri_cesit", "hedef": 1, "odul": 2},
+	{"id": "GOREV_SALDIRI_2", "tur": "gorev", "sayac": "saldiri_cesit", "hedef": 3, "odul": 2},
+	{"id": "GOREV_SALDIRI_3", "tur": "gorev", "sayac": "saldiri_cesit", "hedef": 5, "odul": 3},
+	{"id": "GOREV_SALDIRI_4", "tur": "gorev", "sayac": "saldiri_cesit", "hedef": 7, "odul": 4},
+	{"id": "GOREV_SATIN_1", "tur": "gorev", "sayac": "satin_alma", "hedef": 1, "odul": 2},
+	{"id": "GOREV_SATIN_2", "tur": "gorev", "sayac": "satin_alma", "hedef": 3, "odul": 2},
+	{"id": "GOREV_SATIN_3", "tur": "gorev", "sayac": "satin_alma", "hedef": 6, "odul": 3},
+	{"id": "GOREV_SATIN_4", "tur": "gorev", "sayac": "satin_alma", "hedef": 10, "odul": 5},
+	{"id": "GOREV_KADEME_1", "tur": "gorev", "sayac": "kademe_en", "hedef": 2, "odul": 3},
+	{"id": "GOREV_KADEME_2", "tur": "gorev", "sayac": "kademe_en", "hedef": 3, "odul": 4},
+	{"id": "GOREV_KADEME_3", "tur": "gorev", "sayac": "kademe_en", "hedef": 4, "odul": 6},
+	{"id": "GOREV_HALKA_1", "tur": "gorev", "sayac": "halka_kazan", "hedef": 1, "odul": 2},
+	{"id": "GOREV_HALKA_2", "tur": "gorev", "sayac": "halka_kazan", "hedef": 5, "odul": 2},
+	{"id": "GOREV_HALKA_3", "tur": "gorev", "sayac": "halka_kazan", "hedef": 15, "odul": 3},
+	{"id": "GOREV_HALKA_4", "tur": "gorev", "sayac": "halka_kazan", "hedef": 30, "odul": 5},
+	{"id": "GOREV_BOLUM_1", "tur": "gorev", "sayac": "bolum_seviye", "hedef": 1, "odul": 3},
+	{"id": "GOREV_BOLUM_2", "tur": "gorev", "sayac": "bolum_seviye", "hedef": 5, "odul": 3},
+	{"id": "GOREV_BOLUM_3", "tur": "gorev", "sayac": "bolum_seviye", "hedef": 15, "odul": 4},
+	{"id": "GOREV_BOLUM_4", "tur": "gorev", "sayac": "bolum_seviye", "hedef": 30, "odul": 6},
 	# --- Başarımlar: her saldırının boss'unu ilk kez yen ---
 	{"id": "BASARIM_YAGMUR", "tur": "basarim", "sayac": "boss_YAGMUR", "hedef": 1, "odul": 15, "saldiri": "YAGMUR"},
 	{"id": "BASARIM_FIRTINA", "tur": "basarim", "sayac": "boss_FIRTINA", "hedef": 1, "odul": 18, "saldiri": "FIRTINA"},
@@ -53,6 +90,12 @@ static func bul(id: String) -> Dictionary:
 	return {}
 
 
+# Görevin grup anahtarı: tanımdaki "grup" varsa o, yoksa sayaç adı. Kademeli satırlar bu anahtarla
+# gruplanır; aynı sayacı paylaşan iki grup (skor_kolay / skor_tek) karışmaz.
+static func grup_anahtari(tanim: Dictionary) -> String:
+	return String(tanim.get("grup", tanim["sayac"]))
+
+
 # Sayacın hedefe kırpılmış değeri (ilerleme çubuğu ve satır metni bunu kullanır).
 static func ilerleme(id: String, sayaclar: Dictionary) -> int:
 	var tanim := bul(id)
@@ -80,22 +123,22 @@ static func tamamlananlar(sayaclar: Dictionary) -> Array[String]:
 	return sonuc
 
 
-# Bitmeye en yakın görevler: gizli olmayan görevler arasından, her grupta (aynı sayaç) yalnızca en
+# Bitmeye en yakın görevler: gizli olmayan görevler arasından, her grupta (grup anahtarı) yalnızca en
 # küçük hedefli bitmemiş görev aday olur. İlerleme oranına göre azalan; eşitlikte LISTE sırası.
 static func en_yakin(sayaclar: Dictionary, adet: int) -> Array[String]:
-	var grup: Dictionary = {}  # sayaç adı → gruptaki aday görev id'si
+	var grup: Dictionary = {}  # grup anahtarı → gruptaki aday görev id'si
 	for tanim: Dictionary in LISTE:
 		if String(tanim["tur"]) != "gorev" or bool(tanim.get("gizli", false)):
 			continue
 		var id := String(tanim["id"])
 		if tamam_mi(id, sayaclar):
 			continue
-		var sayac := String(tanim["sayac"])
-		if not grup.has(sayac) or int(tanim["hedef"]) < int(bul(String(grup[sayac]))["hedef"]):
-			grup[sayac] = id
+		var anahtar := grup_anahtari(tanim)
+		if not grup.has(anahtar) or int(tanim["hedef"]) < int(bul(String(grup[anahtar]))["hedef"]):
+			grup[anahtar] = id
 	var adaylar: Array[String] = []
 	for tanim: Dictionary in LISTE:
-		if String(tanim["tur"]) == "gorev" and String(grup.get(String(tanim["sayac"]), "")) == String(tanim["id"]):
+		if String(tanim["tur"]) == "gorev" and String(grup.get(grup_anahtari(tanim), "")) == String(tanim["id"]):
 			adaylar.append(String(tanim["id"]))
 	var sira: Dictionary = {}
 	for i in LISTE.size():
@@ -113,29 +156,29 @@ static func en_yakin(sayaclar: Dictionary, adet: int) -> Array[String]:
 	return sonuc
 
 
-# Kademeli görevler: aynı sayacı paylaşan görevler bir grup, hedefe göre sıralı kademelerdir.
+# Kademeli görevler: aynı grup anahtarını paylaşan görevler bir grup, hedefe göre sıralı kademelerdir.
 # Görevler ekranı her grubu tek satırda gösterir; sonraki kademe öncekisi bitene kadar gizli kalır.
 static func gruplar(tur: String) -> Array[String]:
 	var sonuc: Array[String] = []
 	for tanim: Dictionary in LISTE:
-		var sayac := String(tanim["sayac"])
-		if String(tanim["tur"]) == tur and not sonuc.has(sayac):
-			sonuc.append(sayac)
+		var anahtar := grup_anahtari(tanim)
+		if String(tanim["tur"]) == tur and not sonuc.has(anahtar):
+			sonuc.append(anahtar)
 	return sonuc
 
 
-static func grup_kademeleri(sayac: String) -> Array[String]:
+static func grup_kademeleri(anahtar: String, tur: String = "gorev") -> Array[String]:
 	var sonuc: Array[String] = []
 	for tanim: Dictionary in LISTE:
-		if String(tanim["sayac"]) == sayac:
+		if grup_anahtari(tanim) == anahtar and String(tanim["tur"]) == tur:
 			sonuc.append(String(tanim["id"]))
 	sonuc.sort_custom(func(a: String, b: String) -> bool: return int(bul(a)["hedef"]) < int(bul(b)["hedef"]))
 	return sonuc
 
 
 # Grubun şu anki kademesi: bitmemiş ilk kademe; hepsi bittiyse sonuncusu.
-static func grup_simdiki(sayac: String, sayaclar: Dictionary) -> String:
-	var kademeler := grup_kademeleri(sayac)
+static func grup_simdiki(anahtar: String, sayaclar: Dictionary, tur: String = "gorev") -> String:
+	var kademeler := grup_kademeleri(anahtar, tur)
 	for id: String in kademeler:
 		if not tamam_mi(id, sayaclar):
 			return id

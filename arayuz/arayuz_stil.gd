@@ -3,6 +3,7 @@ class_name ArayuzStil
 # Arayüz öğelerine ortak, sade görünüm verir. Renkler Tema'dan gelir.
 
 const BASLIK_FONTU := preload("res://Fonts/ArchivoBlack-Regular.ttf")
+const CARPI := "✓"  # Tamamlanmış görev/ödül işareti (görevler ekranı ve ödül çubuğu ortak kullanır).
 const TEPKI_SURESI := 0.16
 const TEPKI_OLCEK := 1.05
 const TEPKI_PARLAMA := 1.22

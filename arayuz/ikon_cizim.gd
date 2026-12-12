@@ -3,7 +3,7 @@ class_name IkonCizim
 # Menü tuşlarının ve eşya kartlarının kodla çizilen ikonları (PNG yok). Hepsi `boy` kenarlı bir
 # kutuya sığar.
 
-const VARLIKLAR: Array[String] = ["oyna", "liste", "elmas", "cark", "tik", "hizli", "mavi_sans", "savurma"]
+const VARLIKLAR: Array[String] = ["oyna", "liste", "elmas", "cark", "tik", "hizli", "mavi_sans", "savurma", "kupa"]
 const CARK_DIS_SAYISI := 8
 const CIZGI_ORANI := 0.12   # Çizgi kalınlığı / boy.
 const YAZI_FONTU := preload("res://Fonts/ArchivoBlack-Regular.ttf")
@@ -66,3 +66,23 @@ static func ciz(hedef: CanvasItem, ad: String, merkez: Vector2, boy: float, renk
 				hedef.draw_arc(merkez, yay_yaricap, a - 0.62, a + 0.62, 16, renk, kalin, true)
 				var uc := merkez + Vector2.from_angle(a) * (yay_yaricap + kalin * 0.4)
 				hedef.draw_line(uc, uc + Vector2.from_angle(a) * yari * 0.24, renk, kalin * 0.85, true)
+		"kupa":
+			# Kupa silueti (bitiş ekranındaki rekor sayısının solunda): kase, iki kulp, sap ve taban.
+			var kase_ust: float = merkez.y - yari * 0.72
+			var kase_alt: float = merkez.y + yari * 0.05
+			var kase_en: float = yari * 0.58
+			hedef.draw_colored_polygon(PackedVector2Array([
+				Vector2(merkez.x - kase_en, kase_ust),
+				Vector2(merkez.x + kase_en, kase_ust),
+				Vector2(merkez.x + kase_en * 0.62, kase_alt),
+				Vector2(merkez.x - kase_en * 0.62, kase_alt),
+			]), renk)
+			var kulp_r: float = yari * 0.26
+			hedef.draw_arc(Vector2(merkez.x - kase_en + kalin * 0.2, kase_ust + kulp_r * 0.8),
+				kulp_r, PI * 0.45, PI * 1.55, 12, renk, kalin, true)
+			hedef.draw_arc(Vector2(merkez.x + kase_en - kalin * 0.2, kase_ust + kulp_r * 0.8),
+				kulp_r, -PI * 0.55, PI * 0.55, 12, renk, kalin, true)
+			hedef.draw_line(Vector2(merkez.x, kase_alt), Vector2(merkez.x, merkez.y + yari * 0.42),
+				renk, kalin * 1.1, true)
+			hedef.draw_line(Vector2(merkez.x - yari * 0.44, merkez.y + yari * 0.5),
+				Vector2(merkez.x + yari * 0.44, merkez.y + yari * 0.5), renk, kalin * 1.3, true)

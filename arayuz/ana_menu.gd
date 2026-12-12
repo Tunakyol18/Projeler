@@ -37,6 +37,7 @@ var mavi_rozet: Control
 var magaza_butonu: Button
 var gorevler_butonu: Button
 var gorev_noktasi: Control  # Toplanacak ödül varsa düğmenin sağında pembe nokta (PLAN.md §41).
+var magaza_noktasi: Control  # Alınabilecek skin varsa Mağaza düğmesinde pembe nokta (PLAN.md §44).
 var _dikey_alt_satir: HBoxContainer
 
 var _en_yuksek: int = 0
@@ -75,6 +76,12 @@ func _ready() -> void:
 	magaza_butonu.focus_mode = Control.FOCUS_NONE
 	magaza_butonu.pressed.connect(magaza_istendi.emit)
 	icerik.add_child(magaza_butonu)
+	magaza_noktasi = Control.new()
+	magaza_noktasi.name = "MagazaNoktasi"
+	magaza_noktasi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	magaza_noktasi.visible = false
+	magaza_noktasi.draw.connect(_magaza_noktasi_ciz)
+	magaza_butonu.add_child(magaza_noktasi)
 	gorevler_butonu = Button.new()
 	gorevler_butonu.name = "GorevlerButonu"
 	gorevler_butonu.focus_mode = Control.FOCUS_NONE
@@ -151,34 +158,57 @@ func etkilesim(acik: bool) -> void:
 			dugme.disabled = not acik
 
 
-# Toplanacak ödül varsa Görevler düğmesinin sağında pembe nokta (PLAN.md §41).
+# Toplanacak ödül varsa Görevler düğmesinde, alınabilecek skin varsa Mağaza düğmesinde pembe nokta
+# (PLAN.md §41, §44). Mağaza noktası, mağaza görüldükten sonra bakiye artmadan sönük kalır.
 func nokta_guncelle() -> void:
-	if gorev_noktasi == null:
-		return
-	var var_mi: bool = Kayit.toplanacak_var()
-	gorev_noktasi.visible = var_mi
-	if var_mi:
-		gorev_noktasi.queue_redraw()
+	if gorev_noktasi != null:
+		var gorev_var: bool = Kayit.toplanacak_var()
+		gorev_noktasi.visible = gorev_var
+		if gorev_var:
+			gorev_noktasi.queue_redraw()
+	if magaza_noktasi != null:
+		var magaza_var: bool = Kayit.alinabilir_var() and Kayit.mavi_ok > Kayit.magaza_gorulen_bakiye
+		magaza_noktasi.visible = magaza_var
+		if magaza_var:
+			magaza_noktasi.queue_redraw()
 
 
 func _gorev_noktasi_yerlestir(taban: float) -> void:
-	if gorev_noktasi == null or gorevler_butonu == null:
+	_nokta_yerlestir(gorev_noktasi, gorevler_butonu, taban)
+
+
+func _magaza_noktasi_yerlestir(taban: float) -> void:
+	_nokta_yerlestir(magaza_noktasi, magaza_butonu, taban)
+
+
+# Pembe nokta düğmenin sağ üst köşesine bağlanır: konteyner yerleşimi değişse de yerinde kalır.
+func _nokta_yerlestir(nokta: Control, dugme: Button, taban: float) -> void:
+	if nokta == null or dugme == null:
 		return
 	var boy := maxf(taban * 0.024, 10.0)
 	var pay := maxf(taban * 0.010, 4.0)
-	# Düğmenin sağ üst köşesine bağlanır: konteyner yerleşimi değişse de yerinde kalır.
-	gorev_noktasi.anchor_left = 1.0
-	gorev_noktasi.anchor_right = 1.0
-	gorev_noktasi.anchor_top = 0.0
-	gorev_noktasi.anchor_bottom = 0.0
-	gorev_noktasi.offset_left = -boy - pay
-	gorev_noktasi.offset_right = -pay
-	gorev_noktasi.offset_top = pay
-	gorev_noktasi.offset_bottom = pay + boy
+	nokta.anchor_left = 1.0
+	nokta.anchor_right = 1.0
+	nokta.anchor_top = 0.0
+	nokta.anchor_bottom = 0.0
+	nokta.offset_left = -boy - pay
+	nokta.offset_right = -pay
+	nokta.offset_top = pay
+	nokta.offset_bottom = pay + boy
 
 
 func _gorev_noktasi_ciz() -> void:
-	var boyut: Vector2 = gorev_noktasi.size
+	_nokta_ciz(gorev_noktasi)
+
+
+func _magaza_noktasi_ciz() -> void:
+	_nokta_ciz(magaza_noktasi)
+
+
+func _nokta_ciz(nokta: Control) -> void:
+	if nokta == null or not nokta.visible:
+		return
+	var boyut: Vector2 = nokta.size
 	if boyut.x <= 0.0 or boyut.y <= 0.0:
 		return
 	var merkez := boyut * 0.5
@@ -188,8 +218,8 @@ func _gorev_noktasi_ciz() -> void:
 	if isima > 0.0:
 		var hale := renk
 		hale.a = 0.4 * isima
-		Isima.parilti(gorev_noktasi, merkez, yaricap * 3.0, hale)
-	gorev_noktasi.draw_circle(merkez, yaricap, renk, true, -1.0, true)
+		Isima.parilti(nokta, merkez, yaricap * 3.0, hale)
+	nokta.draw_circle(merkez, yaricap, renk, true, -1.0, true)
 
 
 # Ekran boyutuna göre sütunu (yatay) ya da dikey düzeni ve tüm boyutları hesaplar.
@@ -393,6 +423,7 @@ func _stil_uygula() -> void:
 	ArayuzStil.ikon_ekle(magaza_butonu, "elmas")
 	ArayuzStil.ikon_ekle(gorevler_butonu, "tik")
 	_gorev_noktasi_yerlestir(taban)
+	_magaza_noktasi_yerlestir(taban)
 	ArayuzStil.ikon_tusu(ayarlar_butonu, "cark", taban * AYAR_TUS)
 	ayarlar_butonu.tooltip_text = tr("AYARLAR")
 	ipucu.visible = false

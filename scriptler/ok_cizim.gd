@@ -7,16 +7,18 @@ class_name OkCizim
 const VARSAYILAN: String = "kalp"
 const ZIT_OKLAR: Array[String] = ["su", "sonik", "glitch", "karadelik", "gunes", "diken"]
 const SIRA: Array[String] = [
-	"kalp",
+	"kalp", "igne",
 	"su", "sonik", "glitch", "karadelik", "gunes", "diken",
 	"alev", "kristal", "reaktor", "nova", "hilal",
 ]
 const FIYATLAR: Dictionary = {
-	"kalp": 0,
+	"kalp": 0, "igne": 5,
 	"su": 30, "sonik": 30, "glitch": 40, "karadelik": 40, "gunes": 40, "diken": 30,
-	"alev": 25, "kristal": 25, "reaktor": 30, "nova": 30, "hilal": 30,
+	"alev": 10, "kristal": 12, "reaktor": 30, "nova": 30, "hilal": 30,
 }
 const ISIMA_KATMANI: float = 2.6
+# Yeni ok skinlerinin ses kaynağı (PLAN.md §44): eşlenen ad mevcut bir ses dünyasını kullanır.
+const SES_KAYNAGI: Dictionary = {"igne": "kalp"}
 
 
 static func gecerli_mi(ad: String) -> bool:
@@ -52,6 +54,8 @@ static func ciz(tuval: CanvasItem, stil: String, uzunluk: float, kalinlik: float
 			Isima.parilti(tuval, Vector2(-uc * 0.7, 0.0), uc * 2.4, hale)
 
 	match stil:
+		"igne":
+			_igne_ciz(tuval, uzunluk, kalinlik, uc, renk)
 		"su":
 			_su_ciz(tuval, uzunluk, kalinlik, uc, renk, zaman)
 		"sonik":
@@ -86,6 +90,23 @@ static func _klasik_ciz(tuval: CanvasItem, uzunluk: float, kalinlik: float, uc: 
 	tuval.draw_colored_polygon(bas, renk)
 	tuval.draw_line(Vector2(-uzunluk * 0.85, 0.0), Vector2(-uc * 0.4, 0.0),
 		Color(1.0, 1.0, 1.0, 0.65), maxf(kalinlik * 0.34, 1.0), true)
+
+
+# İğne: ince uzun gövde, dar sivri uç ve kuyrukta küçük halka (PLAN.md §44). Renk kademeden gelir.
+static func _igne_ciz(tuval: CanvasItem, uzunluk: float, kalinlik: float, uc: float, renk: Color) -> void:
+	var incelik: float = maxf(kalinlik * 0.45, 1.0)
+	# Gövde: kuyruktan uca doğru ince hat.
+	tuval.draw_line(Vector2(-uzunluk, 0.0), Vector2(-uc * 1.35, 0.0), renk, incelik, true)
+	# Dar sivri uç.
+	tuval.draw_colored_polygon(PackedVector2Array([
+		Vector2.ZERO, Vector2(-uc * 1.70, -uc * 0.30), Vector2(-uc * 1.70, uc * 0.30),
+	]), renk)
+	# Kuyrukta küçük halka.
+	tuval.draw_arc(Vector2(-uzunluk * 0.97, 0.0), maxf(incelik * 2.0, 2.0), 0.0, TAU, 16,
+		renk, maxf(incelik * 0.62, 1.0), true)
+	# İnce parlak iç çizgi.
+	tuval.draw_line(Vector2(-uzunluk * 0.90, 0.0), Vector2(-uc * 1.50, 0.0),
+		Color(1.0, 1.0, 1.0, 0.55), maxf(incelik * 0.38, 0.8), true)
 
 
 # --- 6 Zıt (Nemesis) Ok ---

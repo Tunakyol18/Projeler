@@ -19,9 +19,9 @@ func test_skin_listesi_ve_gecerlilik() -> void:
 		dogrula(false, "Script bulunamadı: " + CEKIRDEK_YOL)
 		return
 	var c: Script = load(CEKIRDEK_YOL)
-	var beklenen: Array[String] = ["kristal", "kalp", "alev", "reaktor", "nova", "hilal"]
+	var beklenen: Array[String] = ["kristal", "inci", "kalp", "alev", "reaktor", "nova", "hilal"]
 	dogrula(c.VARSAYILAN == "kristal", "CekirdekCizim.VARSAYILAN 'kristal' olmalı: %s" % c.VARSAYILAN)
-	dogrula(c.SIRA == beklenen, "CekirdekCizim.SIRA 6 skini içermeli: %s" % [c.SIRA])
+	dogrula(c.SIRA == beklenen, "CekirdekCizim.SIRA yedi skini içermeli: %s" % [c.SIRA])
 	for ad: String in beklenen:
 		dogrula(c.gecerli_mi(ad), "%s geçerli skin olmalı" % ad)
 		dogrula(c.ceviri_anahtari(ad) == "SKIN_" + ad.to_upper(), "%s çeviri anahtarı hatalı" % ad)
@@ -35,15 +35,15 @@ func test_kalkan_ve_ok_listeleri_ve_fiyatlari() -> void:
 	var kc: Script = load(KALKAN_CIZIM_YOL)
 	var oc: Script = load(OK_CIZIM_YOL)
 	var cc: Script = load(CEKIRDEK_YOL)
-	dogrula(kc.SIRA.size() == 7 and kc.SIRA[0] == "kalp" and kc.SIRA[6] == "patron",
-		"7 kalkan skini olmalı (sonuncusu görev ödülü 'patron') ve ilki 'kalp': %s" % [kc.SIRA])
-	dogrula(oc.SIRA.size() == 12 and oc.SIRA[0] == "kalp", "12 ok skini olmalı ve ilki 'kalp': %s" % [oc.SIRA])
+	dogrula(kc.SIRA.size() == 8 and kc.SIRA[0] == "kalp" and kc.SIRA[7] == "patron",
+		"8 kalkan skini olmalı (sonuncusu görev ödülü 'patron') ve ilki 'kalp': %s" % [kc.SIRA])
+	dogrula(oc.SIRA.size() == 13 and oc.SIRA[0] == "kalp", "13 ok skini olmalı ve ilki 'kalp': %s" % [oc.SIRA])
 	for nem: String in ["su", "sonik", "glitch", "karadelik", "gunes", "diken"]:
 		dogrula(oc.gecerli_mi(nem), "zıt ok '%s' tanımlı olmalı" % nem)
 		dogrula(oc.fiyat(nem) > 0, "zıt ok '%s' mavi ok fiyatına sahip olmalı" % nem)
 	dogrula(cc.fiyat("kristal") == 0 and kc.fiyat("kalp") == 0 and oc.fiyat("kalp") == 0,
 		"başlangıç skinleri (çekirdek kristal, kalkan/ok kalp) 0 fiyatlı (ücretsiz) olmalı")
-	dogrula(cc.fiyat("kalp") == 35, "kalp çekirdeği 35 mavi ok olmalı, %d" % cc.fiyat("kalp"))
+	dogrula(cc.fiyat("kalp") == 15, "kalp çekirdeği 15 mavi ok olmalı, %d" % cc.fiyat("kalp"))
 	for ad: String in cc.SIRA:
 		if ad != "kristal":
 			dogrula(cc.fiyat(ad) > 0, "çekirdek '%s' ücretli olmalı" % ad)
@@ -54,6 +54,49 @@ func test_kalkan_ve_ok_listeleri_ve_fiyatlari() -> void:
 	for ad: String in oc.SIRA:
 		if ad != "kalp":
 			dogrula(oc.fiyat(ad) > 0, "ok '%s' ücretli olmalı" % ad)
+
+
+# Başlangıç rafı (PLAN.md §44): 5'lik yeni skinler ucuz fiyat merdiveninin başında.
+func test_baslangic_rafi_fiyatlari_ve_yeni_skinler() -> void:
+	var cc: Script = load(CEKIRDEK_YOL)
+	var kc: Script = load(KALKAN_CIZIM_YOL)
+	var oc: Script = load(OK_CIZIM_YOL)
+	dogrula(cc.gecerli_mi("inci") and cc.SIRA[1] == "inci", "inci varsayılanın hemen ardında olmalı: %s" % [cc.SIRA])
+	dogrula(kc.gecerli_mi("tel") and kc.SIRA[1] == "tel", "tel varsayılanın hemen ardında olmalı: %s" % [kc.SIRA])
+	dogrula(oc.gecerli_mi("igne") and oc.SIRA[1] == "igne", "iğne varsayılanın hemen ardında olmalı: %s" % [oc.SIRA])
+	dogrula(cc.fiyat("inci") == 5, "inci 5 mavi ok olmalı, %d" % cc.fiyat("inci"))
+	dogrula(kc.fiyat("tel") == 5, "tel 5 mavi ok olmalı, %d" % kc.fiyat("tel"))
+	dogrula(oc.fiyat("igne") == 5, "iğne 5 mavi ok olmalı, %d" % oc.fiyat("igne"))
+	dogrula(oc.fiyat("alev") == 10 and oc.fiyat("kristal") == 12,
+		"ok alev 10, kristal 12 olmalı: %d, %d" % [oc.fiyat("alev"), oc.fiyat("kristal")])
+	dogrula(kc.fiyat("alev") == 12, "kalkan alev 12 olmalı, %d" % kc.fiyat("alev"))
+	dogrula(cc.fiyat("kalp") == 15, "çekirdek kalp 15 olmalı, %d" % cc.fiyat("kalp"))
+	dogrula(CekirdekCizim.ceviri_anahtari("inci") == "SKIN_INCI"
+		and KalkanCizim.ceviri_anahtari("tel") == "KALKAN_TEL"
+		and OkCizim.ceviri_anahtari("igne") == "OK_IGNE", "yeni skin çeviri anahtarları kalıba uymalı")
+	dogrula(tr("SKIN_INCI") != "SKIN_INCI" and tr("KALKAN_TEL") != "KALKAN_TEL" and tr("OK_IGNE") != "OK_IGNE",
+		"yeni skin adlarının çevirisi olmalı")
+
+
+# Eski kayıtta yeni skinler kilitli; satın alınınca açılıp takılır.
+func test_yeni_skinler_eski_kayitta_kilitli() -> void:
+	_sil_kayit()
+	var k = ornek_olustur("res://autoload/kayit.gd")
+	if k == null:
+		return
+	k.dosya_yolu = TEST_KAYIT_YOLU
+	dogrula(not k.skin_acik("cekirdek", "inci"), "inci eski kayıtta kilitli olmalı")
+	dogrula(not k.skin_acik("kalkan", "tel"), "tel eski kayıtta kilitli olmalı")
+	dogrula(not k.skin_acik("ok", "igne"), "iğne eski kayıtta kilitli olmalı")
+	k.mavi_ok = 15
+	dogrula(k.skin_satin_al("cekirdek", "inci", 5), "inci 5 okla alınabilmeli")
+	dogrula(k.skin_satin_al("kalkan", "tel", 5), "tel 5 okla alınabilmeli")
+	dogrula(k.skin_satin_al("ok", "igne", 5), "iğne 5 okla alınabilmeli")
+	dogrula(k.mavi_ok == 0, "üç alım 15 ok harcamalı, %d" % k.mavi_ok)
+	dogrula(k.skin == "inci" and k.kalkan_skin == "tel" and k.ok_skin == "igne",
+		"yeni skinler alınınca takılmalı: %s, %s, %s" % [k.skin, k.kalkan_skin, k.ok_skin])
+	k.free()
+	_sil_kayit()
 
 
 func test_yumusak_kalp_simetrik_ve_ucgenlenebilir() -> void:
@@ -206,9 +249,9 @@ func test_skinler_ekrani_uc_sekme_ve_basili_tutarak_satin_alma() -> void:
 	dogrula(Kayit.mavi_ok == 15 and Kayit.ok_skin == "su",
 		"su oku (30 ok) açılıp takılmalı (mavi=%d, ok_skin=%s)" % [Kayit.mavi_ok, Kayit.ok_skin])
 
-	# 3. Kalkan sekmesi: kalan 15 okla 'alev' (30 ok) alınamaz.
+	# 3. Kalkan sekmesi: kalan 15 okla 'hilal' (50 ok) alınamaz ('alev' 12'ye ucuzladı; PLAN.md §44).
 	ekran.sekme_sec("kalkan")
-	ekran.dokunus_basladi("alev")
+	ekran.dokunus_basladi("hilal")
 	_tut(ekran, 2.0)
 	ekran.dokunus_bitti()
 	dogrula(Kayit.mavi_ok == 15 and Kayit.kalkan_skin == "kalp",

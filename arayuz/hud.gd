@@ -45,16 +45,19 @@ const MAVI_BELIRME: float = 0.25
 const MAVI_DURUS: float = 1.40
 const MAVI_SOLMA: float = 0.75
 const MAVI_TOPLAM: float = MAVI_BELIRME + MAVI_DURUS + MAVI_SOLMA
-# Görev bildirimi: skor kutusunun hemen altında ince şerit (PLAN.md §41). Yatayda arenanın solunda
-# kalacak kadar dar, dikeyde çemberin üstünde kalacak kadar geniş.
+# Görev bildirimi: skor kutusunun hemen altında küçük "Görev Tamam" kutusu (PLAN.md §41, 2026-12-13: bitiş
+# ekranı kutusunun aynısı). Yatayda arenanın solunda kalacak kadar dar, dikeyde çemberin üstünde kalır.
 const GOREV_BILDIRIM_SURE := 2.0
 const GOREV_BILDIRIM_GECIS := 0.2
 const GOREV_SERIT_EN := 0.35
 const GOREV_SERIT_EN_DIKEY := 0.72
-const GOREV_SERIT_BOY := 0.062
 const GOREV_SERIT_ARA := 0.018
-const GOREV_SERIT_YAZI := 0.032
-const GOREV_SERIT_PAY := 0.012
+const GOREV_SERIT_PAY := 0.011
+const GOREV_BASLIK_YAZI := 0.019  # "Görev Tamam" / kısa kenar.
+const GOREV_AD_YAZI := 0.025      # Görev adı / kısa kenar.
+const GOREV_IKON := 0.036         # Tik ikonu / kısa kenar.
+const GOREV_KUTU_EN_AZ := 0.30  # Görev kutusunun en dar hâli / kısa kenar.
+const SAVURMA_DUGME_YARICAP := 0.055  # Savurma düğmesi yarıçapı / kısa kenar.
 
 @onready var skor_kutusu: SkorKutusu = $SkorKutusu
 @onready var duraklat_butonu: Button = $DuraklatButonu
@@ -85,13 +88,15 @@ var _mavi_bildirim_adet: int = 0
 var _mavi_bildirim_sure: float = 0.0
 var _mavi_bildirim_t: float = 0.0
 var gorev_bildirim: Control            # Görev tamamlandı şeridi (kodla kurulur).
-var gorev_metni: String = ""           # Şeritte yazan metin (test ve çizim için).
+var gorev_metni: String = ""           # Kutunun tüm metni tek satırda (test için).
+var _gorev_parcalar: Dictionary = {}   # Kutuda çizilen parçalar: baslik, ad, odul, skin.
 var gorev_gosterilen: String = ""      # O an gösterilen görev id'si; boşsa şerit kapalı.
 var gorev_kuyrugu: Array[String] = []  # Sırada bekleyen görev id'leri.
 var _gorev_tween: Tween
 var _son_hud_ekran: Vector2 = Vector2.ZERO
 var _son_hud: Dictionary = {}
 var esya_cubugu: EsyaCubugu            # Oyun başı eşya düğmeleri (kodla eklenir, §43).
+var savurma_dugmesi: SavurmaDugmesi    # Sol alttaki Kalkan savurması yetenek düğmesi (2026-12-13).
 var _esya_idleri: Array[String] = []   # Çubukta gösterilen eşyalar (yerleşim yenilenince tekrar çizilir).
 
 
@@ -128,6 +133,9 @@ func _ready() -> void:
 	esya_cubugu = EsyaCubugu.new()
 	esya_cubugu.name = "EsyaCubugu"
 	add_child(esya_cubugu)
+	savurma_dugmesi = SavurmaDugmesi.new()
+	savurma_dugmesi.name = "SavurmaDugmesi"
+	add_child(savurma_dugmesi)
 	set_process(false)
 	duraklat_butonu.pressed.connect(duraklat_istendi.emit)
 	resized.connect(func(): yerlesimi_uygula(size))
@@ -212,6 +220,7 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	sira_sende.pivot_offset = sira_sende.size * 0.5
 	_mavi_bildirim_yerlestir()
 	_gorev_bildirim_yerlestir()
+	_savurma_dugmesi_yerlestir(ekran, kutu.position.x, s)
 	_gec_yerlestir()
 	# Eşya çubuğu görünürse yeni boyuta göre yeniden yerleşir.
 	if esya_cubugu != null and not _esya_idleri.is_empty():
@@ -692,6 +701,7 @@ func gorev_bildirimlerini_temizle() -> void:
 	gorev_kuyrugu.clear()
 	gorev_gosterilen = ""
 	gorev_metni = ""
+	_gorev_parcalar = {}
 	if gorev_bildirim != null:
 		gorev_bildirim.visible = false
 		gorev_bildirim.modulate.a = 1.0
@@ -708,8 +718,12 @@ func _gorev_sonraki() -> void:
 	gorev_gosterilen = gorev_kuyrugu.pop_front()
 	var tanim := Gorevler.bul(gorev_gosterilen)
 	var odul: int = int(tanim.get("odul", 0))
-	var ek: String = tr("ODUL_SKIN") if String(tanim.get("skin", "")) != "" else "+%d" % odul
-	gorev_metni = "%s · %s · %s" % [tr("GOREV_TAMAM"), tr(gorev_gosterilen), ek]
+	var skin_mi: bool = String(tanim.get("skin", "")) != ""
+	var ek: String = tr("ODUL_SKIN") if skin_mi else "+%d" % odul
+	var baslik: String = tr(GorevKuyrugu.baslik_anahtari(gorev_gosterilen))
+	var ad: String = tr(Gorevler.ceviri_ad(gorev_gosterilen))
+	_gorev_parcalar = {"baslik": baslik, "ad": ad, "odul": ek, "skin": skin_mi}
+	gorev_metni = "%s · %s · %s" % [baslik, ad, ek]
 	gorev_bildirim.visible = true
 	gorev_bildirim.modulate.a = 0.0
 	_gorev_bildirim_yerlestir()
@@ -737,30 +751,87 @@ func _gorev_bildirim_yerlestir() -> void:
 		en = minf(en, maxf(daire_sol - kutu.position.x - ara, 0.12 * s))
 	else:
 		en = minf(GOREV_SERIT_EN_DIKEY * s, ekran.x - 2.0 * kutu.position.x)
-	var boy: float = maxf(GOREV_SERIT_BOY * s, 26.0)
+	var font: Font = ArayuzStil.BASLIK_FONTU
+	var pay: float = maxf(GOREV_SERIT_PAY * s, 5.0)
+	# Kutu içeriği kadar geniş (2026-12-13: sabit genişlik dikeyde gereksiz uzundu); üst sınır yukarıdaki en.
+	en = clampf(_gorev_icerik_eni(s), minf(GOREV_KUTU_EN_AZ * s, en), en)
+	var boy: float = pay * 2.0 + font.get_height(_gorev_yazi_boyu(GOREV_BASLIK_YAZI, s)) \
+		+ font.get_height(_gorev_yazi_boyu(GOREV_AD_YAZI, s))
+	boy = maxf(boy, maxf(GOREV_IKON * s, 14.0) + pay * 2.0)
 	gorev_bildirim.position = Vector2(kutu.position.x, kutu.end.y + ara)
 	gorev_bildirim.size = Vector2(en, boy)
 
 
+# Savurma düğmesi sol alt köşede, skor kutusuyla aynı kenar boşluğunda (güvenli alan içinde).
+func _savurma_dugmesi_yerlestir(ekran: Vector2, kenar: float, s: float) -> void:
+	if savurma_dugmesi == null:
+		return
+	var r: float = SAVURMA_DUGME_YARICAP * s
+	savurma_dugmesi.position = Vector2.ZERO
+	savurma_dugmesi.size = ekran
+	savurma_dugmesi.yerlestir(Vector2(kenar + r, ekran.y - kenar - r), r)
+
+
+# Başlık/ad (geniş olanı), tik ikonu ve ödülün tam boy sığdığı kutu eni.
+func _gorev_icerik_eni(s: float) -> float:
+	if _gorev_parcalar.is_empty():
+		return 0.0
+	var font: Font = ArayuzStil.BASLIK_FONTU
+	var pay: float = maxf(GOREV_SERIT_PAY * s, 5.0)
+	var ikon: float = maxf(GOREV_IKON * s, 14.0)
+	var ad_boy: int = _gorev_yazi_boyu(GOREV_AD_YAZI, s)
+	var metin_en: float = maxf(
+		font.get_string_size(String(_gorev_parcalar["baslik"]), HORIZONTAL_ALIGNMENT_LEFT, -1,
+			_gorev_yazi_boyu(GOREV_BASLIK_YAZI, s)).x,
+		font.get_string_size(String(_gorev_parcalar["ad"]), HORIZONTAL_ALIGNMENT_LEFT, -1, ad_boy).x)
+	var odul_en: float = font.get_string_size(String(_gorev_parcalar["odul"]), HORIZONTAL_ALIGNMENT_LEFT, -1,
+		ad_boy).x
+	if not bool(_gorev_parcalar.get("skin", false)):
+		odul_en += font.get_height(ad_boy) * 0.9 + pay * 0.3
+	return pay + ikon + pay * 0.8 + metin_en + pay * 0.8 + odul_en + pay
+
+
+static func _gorev_yazi_boyu(oran: float, s: float) -> int:
+	return maxi(roundi(oran * s), 9)
+
+
+# Bitiş ekranındaki Görev Tamam kutusunun küçüğü: zemin + tik ikonu + başlık/ad + sağda ödül.
 func _gorev_bildirim_ciz() -> void:
-	if gorev_bildirim == null or not gorev_bildirim.visible or gorev_metni.is_empty():
+	if gorev_bildirim == null or not gorev_bildirim.visible or _gorev_parcalar.is_empty():
 		return
 	var s: float = minf(_son_hud_ekran.x, _son_hud_ekran.y) if _son_hud_ekran.x > 0.0 else 720.0
 	var boyut: Vector2 = gorev_bildirim.size
-	var zemin := Color(Tema.renk("arka_plan"), 0.62)
-	var kenar := Tema.renk("dugme")
-	kenar.a = 0.85
-	gorev_bildirim.draw_rect(Rect2(Vector2.ZERO, boyut), zemin, true)
-	gorev_bildirim.draw_rect(Rect2(Vector2.ZERO, boyut), kenar, false, maxf(1.0, 0.002 * s))
-	var pay: float = maxf(GOREV_SERIT_PAY * s, 5.0)
+	gorev_bildirim.draw_style_box(GorevKuyrugu.kutu_stili(s), Rect2(Vector2.ZERO, boyut))
 	var font: Font = ArayuzStil.BASLIK_FONTU
-	var boy: int = maxi(roundi(GOREV_SERIT_YAZI * s), 10)
-	# Şerit dar: yazı sığana kadar küçülür (en az 10 px).
-	var sinir: float = maxf(boyut.x - pay * 2.0, 1.0)
-	var olcu: float = font.get_string_size(gorev_metni, HORIZONTAL_ALIGNMENT_LEFT, -1, boy).x
-	if olcu > sinir and olcu > 0.0:
-		boy = maxi(int(float(boy) * sinir / olcu), 10)
-	var yazi := Tema.renk("rekor")
-	var baseline: float = boyut.y * 0.5 + font.get_ascent(boy) * 0.36
-	gorev_bildirim.draw_string(font, Vector2(pay, baseline), gorev_metni,
-		HORIZONTAL_ALIGNMENT_LEFT, -1, boy, yazi)
+	var pay: float = maxf(GOREV_SERIT_PAY * s, 5.0)
+	var tamam: Color = Tema.renk(GorevKuyrugu.TAMAM_RENK_ANAHTARI)
+	var ikon: float = maxf(GOREV_IKON * s, 14.0)
+	IkonCizim.ciz(gorev_bildirim, "tik", Vector2(pay + ikon * 0.5, boyut.y * 0.5), ikon * 0.9, tamam)
+	# Sağda ödül: "+N" ve küçük mavi ok (skin ödülünde yalnız yazı).
+	var odul_boy: int = _gorev_yazi_boyu(GOREV_AD_YAZI, s)
+	var odul: String = String(_gorev_parcalar.get("odul", ""))
+	var skin_mi: bool = bool(_gorev_parcalar.get("skin", false))
+	var ok_boy: float = 0.0 if skin_mi else font.get_height(odul_boy) * 0.9
+	var odul_en: float = font.get_string_size(odul, HORIZONTAL_ALIGNMENT_LEFT, -1, odul_boy).x
+	var odul_sag: float = boyut.x - pay
+	if ok_boy > 0.0:
+		MaviOkCizim.ikon_ciz(gorev_bildirim, Vector2(odul_sag - ok_boy * 0.5, boyut.y * 0.5), ok_boy, 0.0)
+		odul_sag -= ok_boy + pay * 0.3
+	var odul_x: float = odul_sag - odul_en
+	gorev_bildirim.draw_string(font, Vector2(odul_x, boyut.y * 0.5 + font.get_ascent(odul_boy) * 0.36), odul,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, odul_boy, Tema.renk("rekor"))
+	# Ortada başlık ve ad: kalan ene sığdırılır (küçült → "…").
+	var x: float = pay + ikon + pay * 0.8
+	var en: float = maxf(odul_x - pay * 0.8 - x, 1.0)
+	var bs: Dictionary = GorevKuyrugu.sigdir(String(_gorev_parcalar["baslik"]), font,
+		_gorev_yazi_boyu(GOREV_BASLIK_YAZI, s), en)
+	var ads: Dictionary = GorevKuyrugu.sigdir(String(_gorev_parcalar["ad"]), font,
+		_gorev_yazi_boyu(GOREV_AD_YAZI, s), en)
+	var baslik_boy: int = int(bs["boy"])
+	var ad_boy: int = int(ads["boy"])
+	var y: float = pay + font.get_ascent(baslik_boy)
+	gorev_bildirim.draw_string(font, Vector2(x, y), String(bs["metin"]), HORIZONTAL_ALIGNMENT_LEFT, -1,
+		baslik_boy, tamam)
+	y += font.get_descent(baslik_boy) + font.get_ascent(ad_boy)
+	gorev_bildirim.draw_string(font, Vector2(x, y), String(ads["metin"]), HORIZONTAL_ALIGNMENT_LEFT, -1,
+		ad_boy, Tema.renk("yazi"))

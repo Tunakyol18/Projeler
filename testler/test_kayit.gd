@@ -573,6 +573,9 @@ func test_gorev_topla_bir_kez() -> void:
 	dogrula(not kayit.gorev_toplanabilir("GOREV_SKOR_3"), "bitmemiş görev toplanabilir olmamalı")
 	dogrula(kayit.toplanacak_var(), "GOREV_SKOR_1 hâlâ toplanabilir olmalı")
 	kayit.gorev_topla("GOREV_SKOR_1")
+	# Aynı sayacı (skor_tek) paylaşan kolay skor grubu da doldu: hepsi toplanınca toplanacak kalmaz.
+	for id: String in ["GOREV_SKORK_1", "GOREV_SKORK_2", "GOREV_SKORK_3", "GOREV_SKORK_4"]:
+		dogrula(kayit.gorev_topla(id), "%s da toplanabilmeli" % id)
 	dogrula(not kayit.toplanacak_var(), "toplanacak kalmayınca false dönmeli")
 	kayit.free()
 	_dosyayi_sil()
@@ -666,13 +669,17 @@ func test_gorevler_kaydet_yukle() -> void:
 # Ekonomi (PLAN.md §41): yeni fiyatlar ve yalnızca başarımla açılan "patron" kalkanı.
 func test_fiyatlar_ve_patron_skini() -> void:
 	dogrula(CekirdekCizim.fiyat("nova") == 60, "çekirdek nova 60 olmalı, %d" % CekirdekCizim.fiyat("nova"))
-	dogrula(CekirdekCizim.fiyat("kalp") == 35, "çekirdek kalp 35 olmalı, %d" % CekirdekCizim.fiyat("kalp"))
+	dogrula(CekirdekCizim.fiyat("kalp") == 15, "çekirdek kalp 15 olmalı, %d" % CekirdekCizim.fiyat("kalp"))
 	dogrula(CekirdekCizim.fiyat("reaktor") == 45, "çekirdek reaktör 45 olmalı, %d" % CekirdekCizim.fiyat("reaktor"))
-	dogrula(KalkanCizim.fiyat("alev") == 30, "kalkan alev 30 olmalı, %d" % KalkanCizim.fiyat("alev"))
+	dogrula(CekirdekCizim.fiyat("inci") == 5, "çekirdek inci 5 olmalı, %d" % CekirdekCizim.fiyat("inci"))
+	dogrula(KalkanCizim.fiyat("alev") == 12, "kalkan alev 12 olmalı, %d" % KalkanCizim.fiyat("alev"))
 	dogrula(KalkanCizim.fiyat("hilal") == 50, "kalkan hilal 50 olmalı, %d" % KalkanCizim.fiyat("hilal"))
+	dogrula(KalkanCizim.fiyat("tel") == 5, "kalkan tel 5 olmalı, %d" % KalkanCizim.fiyat("tel"))
 	dogrula(OkCizim.fiyat("glitch") == 40, "ok glitch 40 olmalı, %d" % OkCizim.fiyat("glitch"))
-	dogrula(OkCizim.fiyat("alev") == 25, "ok alev 25 olmalı, %d" % OkCizim.fiyat("alev"))
+	dogrula(OkCizim.fiyat("alev") == 10, "ok alev 10 olmalı, %d" % OkCizim.fiyat("alev"))
+	dogrula(OkCizim.fiyat("kristal") == 12, "ok kristal 12 olmalı, %d" % OkCizim.fiyat("kristal"))
 	dogrula(OkCizim.fiyat("diken") == 30, "ok diken 30 olmalı, %d" % OkCizim.fiyat("diken"))
+	dogrula(OkCizim.fiyat("igne") == 5, "ok iğne 5 olmalı, %d" % OkCizim.fiyat("igne"))
 	dogrula("patron" in KalkanCizim.SIRA, "patron kalkanı SIRA'da olmalı")
 	dogrula(KalkanCizim.fiyat("patron") < 0, "patron kalkanı satılmaz (fiyat negatif), %d" % KalkanCizim.fiyat("patron"))
 
@@ -767,4 +774,275 @@ func test_esya_stok_kaydedilir() -> void:
 	dogrula(bozuk.esya_sayisi("SAVURMA") == 4, "ge�erli stok korunmal�, %d" % bozuk.esya_sayisi("SAVURMA"))
 	bozuk.free()
 	yeni.free()
+	_dosyayi_sil()
+
+
+# --- Ödül çubuğu (PLAN.md §44) ---
+
+func test_cubuk_ekle_carpan_ve_mavi_ok() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	if not kayit.has_method("cubuk_ekle"):
+		dogrula(false, "Kayit.cubuk_ekle() yok")
+		kayit.free()
+		_dosyayi_sil()
+		return
+	var h: Dictionary = kayit.cubuk_ekle(30, false, 2)
+	dogrula(int(h["eklenen"]) == 60, "çarpanlı eklenen 60 olmalı, %d" % int(h["eklenen"]))
+	dogrula(kayit.mavi_ok == 2, "20+25 dolunca 2 mavi ok gelmeli, %d" % kayit.mavi_ok)
+	dogrula(kayit.cubuk_dolum == 15 and kayit.cubuk_sayisi == 2,
+		"15 blok / 3. çubuk olmalı: %d, %d" % [kayit.cubuk_dolum, kayit.cubuk_sayisi])
+	dogrula(bool(h["gunun_ilki"]), "çarpan > 1 ise günün ilki bayrağı açık olmalı")
+	dogrula(not bool(h["rekor_ikramiyesi"]), "rekor ikramiyesi bayrağı kapalı olmalı")
+	dogrula(int(h["onceki_dolum"]) == 0 and int(h["onceki_hedef"]) == 20,
+		"önceki durum 0/20 olmalı: %d, %d" % [int(h["onceki_dolum"]), int(h["onceki_hedef"])])
+	dogrula(kayit.sayac("mavi_ok") == 0, "çubuktan gelen ok görev sayacını artırmamalı, %d" % kayit.sayac("mavi_ok"))
+	kayit.free()
+	_dosyayi_sil()
+
+
+func test_gunun_ilki_isaretlenir_ve_kalici() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	if not kayit.has_method("gunun_ilki_mi") or not kayit.has_method("gunu_isaretle"):
+		dogrula(false, "Kayit.gunun_ilki_mi / gunu_isaretle yok")
+		kayit.free()
+		_dosyayi_sil()
+		return
+	dogrula(kayit.gunun_ilki_mi("2026-12-12"), "ilk gün true olmalı")
+	kayit.gunu_isaretle("2026-12-12")
+	dogrula(not kayit.gunun_ilki_mi("2026-12-12"), "işaretlenen gün false olmalı")
+	dogrula(kayit.gunun_ilki_mi("2026-12-13"), "başka gün true olmalı")
+	kayit.kaydet()
+	kayit.free()
+
+	var yeni = _yeni_kayit()
+	yeni.yukle()
+	dogrula(not yeni.gunun_ilki_mi("2026-12-12"), "gün işareti kalıcı olmalı")
+	yeni.free()
+	_dosyayi_sil()
+
+
+func test_rekor_ikramiyesi_eklenir() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	if not kayit.has_method("cubuk_ekle"):
+		dogrula(false, "Kayit.cubuk_ekle() yok")
+		kayit.free()
+		_dosyayi_sil()
+		return
+	var h: Dictionary = kayit.cubuk_ekle(0, true)
+	dogrula(int(h["eklenen"]) == 10, "rekor ikramiyesi 10 blok eklemeli, %d" % int(h["eklenen"]))
+	dogrula(kayit.cubuk_dolum == 10, "çubuk 10 dolmalı, %d" % kayit.cubuk_dolum)
+	dogrula(bool(h["rekor_ikramiyesi"]), "rekor ikramiyesi bayrağı true olmalı")
+	dogrula(kayit.mavi_ok == 0, "dolmayan çubuk mavi ok vermemeli, %d" % kayit.mavi_ok)
+	kayit.free()
+	_dosyayi_sil()
+
+
+func test_cubuk_kaydedilip_yuklenir() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	if not kayit.has_method("cubuk_ekle"):
+		dogrula(false, "Kayit.cubuk_ekle() yok")
+		kayit.free()
+		_dosyayi_sil()
+		return
+	kayit.cubuk_ekle(10, false)
+	kayit.gunu_isaretle("2026-12-12")
+	kayit.magaza_gorulen_bakiye = 7
+	kayit.kaydet()
+	kayit.free()
+
+	var yeni = _yeni_kayit()
+	yeni.yukle()
+	dogrula(yeni.cubuk_dolum == 10, "dolum kalıcı olmalı, %d" % yeni.cubuk_dolum)
+	dogrula(yeni.cubuk_sayisi == 0, "sayı kalıcı olmalı, %d" % yeni.cubuk_sayisi)
+	dogrula(yeni.cubuk_son_gun == "2026-12-12", "gün kalıcı olmalı, '%s'" % yeni.cubuk_son_gun)
+	dogrula(yeni.magaza_gorulen_bakiye == 7, "görülen bakiye kalıcı olmalı, %d" % yeni.magaza_gorulen_bakiye)
+	var durum: Dictionary = yeni.cubuk_durumu()
+	dogrula(int(durum["dolum"]) == 10 and int(durum["sayi"]) == 0 and int(durum["hedef"]) == 20,
+		"çubuk durumu 10/20 dönmeli: %s" % [durum])
+	yeni.free()
+
+	# Bozuk türler varsayılana döner; taşan dolum hedefin bir eksiğine kırpılır.
+	var dosya := ConfigFile.new()
+	dosya.set_value("cubuk", "dolum", "x")
+	dosya.set_value("cubuk", "sayi", -5)
+	dosya.set_value("cubuk", "son_gun", 3)
+	dosya.set_value("magaza", "gorulen_bakiye", -2)
+	dosya.save(TEST_YOLU)
+	var bozuk = _yeni_kayit()
+	bozuk.yukle()
+	dogrula(bozuk.cubuk_dolum == 0 and bozuk.cubuk_sayisi == 0 and bozuk.cubuk_son_gun == ""
+		and bozuk.magaza_gorulen_bakiye == 0, "bozuk çubuk değerleri varsayılana dönmeli: %d, %d, '%s', %d"
+		% [bozuk.cubuk_dolum, bozuk.cubuk_sayisi, bozuk.cubuk_son_gun, bozuk.magaza_gorulen_bakiye])
+	dosya = ConfigFile.new()
+	dosya.set_value("cubuk", "dolum", 999)
+	dosya.set_value("cubuk", "sayi", 1)
+	dosya.save(TEST_YOLU)
+	bozuk.yukle()
+	dogrula(bozuk.cubuk_dolum == 24, "taşan dolum hedef-1 (24) olmalı, %d" % bozuk.cubuk_dolum)
+	bozuk.free()
+	_dosyayi_sil()
+
+
+func test_rekoru_sifirla_cubuga_dokunmaz() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	if not kayit.has_method("cubuk_ekle"):
+		dogrula(false, "Kayit.cubuk_ekle() yok")
+		kayit.free()
+		_dosyayi_sil()
+		return
+	kayit.cubuk_ekle(10, false)
+	kayit.rekor = 100
+	kayit.rekoru_sifirla()
+	dogrula(kayit.cubuk_dolum == 10 and kayit.cubuk_sayisi == 0,
+		"rekoru_sifirla çubuğa dokunmamalı: %d, %d" % [kayit.cubuk_dolum, kayit.cubuk_sayisi])
+	kayit.free()
+	_dosyayi_sil()
+
+
+# --- Mağaza noktası ve satın alma gösterisi (PLAN.md §44) ---
+
+func test_alinabilir_var_uc_kategoride() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	if not kayit.has_method("alinabilir_var"):
+		dogrula(false, "Kayit.alinabilir_var() yok")
+		kayit.free()
+		_dosyayi_sil()
+		return
+	kayit.mavi_ok = 0
+	dogrula(not kayit.alinabilir_var(), "0 bakiyede alınabilir skin olmamalı")
+	kayit.mavi_ok = 5
+	dogrula(kayit.alinabilir_var(), "5 okla inci/tel/iğne alınabilir")
+	kayit.mavi_ok = 3
+	dogrula(not kayit.alinabilir_var(), "3 ok en ucuz skinlere yetmez")
+	kayit.mavi_ok = 11
+	dogrula(kayit.alinabilir_var(), "11 okla 10'luk alev oku alınabilir")
+	# Her şey açıksa (patron hariç) nokta yanmaz; fiyatı negatif patron sayılmaz.
+	kayit.mavi_ok = 1000
+	kayit.acik_skinler.assign(["kristal", "inci", "kalp", "alev", "reaktor", "nova", "hilal"])
+	kayit.acik_oklar.assign(["kalp", "igne", "su", "sonik", "glitch", "karadelik", "gunes", "diken",
+		"alev", "kristal", "reaktor", "nova", "hilal"])
+	kayit.acik_kalkanlar.assign(["kalp", "tel", "alev", "kristal", "reaktor", "nova", "hilal"])
+	dogrula(not kayit.alinabilir_var(), "yalnız patron kalınca nokta yanmamalı")
+	kayit.free()
+	_dosyayi_sil()
+
+
+func test_magaza_goruldu_noktayi_sondurur() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	if not kayit.has_method("magaza_goruldu"):
+		dogrula(false, "Kayit.magaza_goruldu() yok")
+		kayit.free()
+		_dosyayi_sil()
+		return
+	kayit.mavi_ok = 5
+	kayit.magaza_gorulen_bakiye = 0
+	dogrula(kayit.mavi_ok > kayit.magaza_gorulen_bakiye, "mağaza görülmeden nokta koşulu doğru olmalı")
+	kayit.magaza_goruldu()
+	dogrula(kayit.magaza_gorulen_bakiye == 5, "görülen bakiye 5'e eşitlenmeli, %d" % kayit.magaza_gorulen_bakiye)
+	dogrula(not (kayit.mavi_ok > kayit.magaza_gorulen_bakiye), "mağaza görülünce nokta sönmeli")
+	kayit.mavi_ok = 6
+	dogrula(kayit.mavi_ok > kayit.magaza_gorulen_bakiye, "bakiye artınca nokta yeniden yanmalı")
+	kayit.kaydet()
+	kayit.free()
+	var yeni = _yeni_kayit()
+	yeni.yukle()
+	dogrula(yeni.magaza_gorulen_bakiye == 5, "görülen bakiye kalıcı olmalı, %d" % yeni.magaza_gorulen_bakiye)
+	yeni.free()
+	_dosyayi_sil()
+
+
+# Eski kayıttaki çaylak id'leri yeni ilk kademe id'lerine taşınır; ödül ikinci kez alınamaz.
+func test_eski_caylak_toplananlari_tasinir() -> void:
+	_dosyayi_sil()
+	var dosya := ConfigFile.new()
+	dosya.set_value("gorevler", "toplanan", ["CAYLAK_BLOK", "GOREV_ADIM_1", "CAYLAK_YON", "CAYLAK_SKOR_75"])
+	dosya.set_value("oyun", "rekor", 80)
+	dosya.save(TEST_YOLU)
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	kayit.mavi_ok = 0
+	kayit.yukle()
+	dogrula(kayit.toplanan_gorevler.has("GOREV_ADIM_1"), "CAYLAK_BLOK GOREV_ADIM_1'e taşınmalı: %s" % [kayit.toplanan_gorevler])
+	dogrula(kayit.toplanan_gorevler.has("GOREV_YON"), "CAYLAK_YON GOREV_YON'a taşınmalı")
+	dogrula(kayit.toplanan_gorevler.has("GOREV_SKORK_2"), "CAYLAK_SKOR_75 GOREV_SKORK_2'ye taşınmalı")
+	dogrula(not kayit.toplanan_gorevler.has("CAYLAK_BLOK"), "eski id listede kalmamalı: %s" % [kayit.toplanan_gorevler])
+	dogrula(kayit.toplanan_gorevler.count("GOREV_ADIM_1") == 1, "taşınan id yinelenmemeli: %s" % [kayit.toplanan_gorevler])
+	dogrula(not kayit.gorev_topla("GOREV_ADIM_1"), "taşınan görevin ödülü ikinci kez alınamamalı")
+	dogrula(kayit.mavi_ok == 0, "ikinci toplama bakiyeyi değiştirmemeli, %d" % kayit.mavi_ok)
+	kayit.free()
+	_dosyayi_sil()
+
+
+# Satın alma sayacı yalnızca gerçek alımda artar (açık skini yeniden takmak sayılmaz).
+func test_satin_alma_sayaci_gercek_alimda_artar() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	kayit.mavi_ok = 100
+	kayit.gorev_sayaclari = {"satin_alma": 1}
+	dogrula(kayit.skin_satin_al("ok", "su", 30), "kilitli ok satın alınabilmeli")
+	dogrula(kayit.sayac("satin_alma") == 2, "gerçek alım sayacı 2 yapmalı, %d" % kayit.sayac("satin_alma"))
+	dogrula(kayit.skin_satin_al("ok", "su", 30), "açık skini seçmek true dönmeli")
+	dogrula(kayit.sayac("satin_alma") == 2, "takmak sayılmamalı, %d" % kayit.sayac("satin_alma"))
+	dogrula(kayit.esya_al("HIZLI"), "eşya alınabilmeli")
+	dogrula(kayit.sayac("satin_alma") == 3, "eşya alımı da sayılmalı, %d" % kayit.sayac("satin_alma"))
+	kayit.free()
+	_dosyayi_sil()
+
+
+# Eski kayıtta rekor ≥ 75 ise kolay skor görevleri toplanabilir görünür (geriye dönük).
+func test_eski_kayitta_kolay_skor_gorunur() -> void:
+	_dosyayi_sil()
+	var dosya := ConfigFile.new()
+	dosya.set_value("oyun", "rekor", 80)
+	dosya.save(TEST_YOLU)
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	kayit.yukle()
+	dogrula(Gorevler.tamam_mi("GOREV_SKORK_1", kayit.gorev_sayaclari), "rekor 80 ile 30 hedefi tamam olmalı")
+	dogrula(Gorevler.tamam_mi("GOREV_SKORK_2", kayit.gorev_sayaclari), "rekor 80 ile 75 hedefi tamam olmalı")
+	dogrula(kayit.gorev_toplanabilir("GOREV_SKORK_1"), "kolay skor ödülü toplanabilir görünmeli")
+	kayit.free()
+	_dosyayi_sil()
+
+
+# Eski kayıtta görülen saldırılar saldiri_cesit sayacına geriye dönük yazılır (PLAN.md §44).
+func test_eski_kayitta_saldiri_cesit_geriye_donuk() -> void:
+	_dosyayi_sil()
+	var dosya := ConfigFile.new()
+	dosya.set_value("bolumler", "gorulen", {"YAGMUR": 1, "KISKAC": 2, "PINGPONG": 1})
+	dosya.save(TEST_YOLU)
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	kayit.yukle()
+	dogrula(kayit.gorulen_saldiri_sayisi() == 3, "görülen saldırı sayısı 3 olmalı, %d" % kayit.gorulen_saldiri_sayisi())
+	dogrula(kayit.sayac("saldiri_cesit") == 3, "saldiri_cesit geriye dönük 3 olmalı, %d" % kayit.sayac("saldiri_cesit"))
+	dogrula(Gorevler.tamam_mi("GOREV_SALDIRI_2", kayit.gorev_sayaclari), "3 saldırıyla GOREV_SALDIRI_2 tamam olmalı")
+	dogrula(not Gorevler.tamam_mi("GOREV_SALDIRI_3", kayit.gorev_sayaclari), "3 saldırıyla GOREV_SALDIRI_3 bitmemeli")
+	kayit.free()
 	_dosyayi_sil()

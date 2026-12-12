@@ -39,7 +39,7 @@ OYNA,Play,Oyna
 YAKINDA,Coming soon,Pek yakında
 KILITLI_IPUCU,Unlocks when you meet it in the game,Oyunda karşılaşınca açılır
 KADEME_IPUCU,Locked speeds unlock when you meet them at that speed,Kilitli hızlar oyunda o hızda karşılaşınca açılır
-KILIT_NOTU,"The next speed unlocks when\nyou meet it in the main game","Sonraki hız, ana oyunda\no hızla karşılaşınca açılır"
+KILIT_NOTU,The next speed unlocks when\nyou meet it in the main game,"Sonraki hız, ana oyunda\no hızla karşılaşınca açılır"
 OGRETICI_SIRA_SENDE,Your turn!,Sıra sende!
 TEMEL_1_BASLIK,Protect the Core,Çekirdeği Koru
 TEMEL_1_METIN,"Arrows come at the core from four sides. If one hits it, the game ends.",Oklar dört yönden çekirdeğe gelir. Bir ok çekirdeğe değerse oyun biter.
@@ -55,7 +55,7 @@ ACIKLAMA_FIRTINA,Arrows come in short groups. Each group comes from a new side.,
 ACIKLAMA_PINGPONG,The lights show the order. Arrows follow the same order.,Işıklar sırayı gösterir. Oklar aynı sırayla gelir.
 ACIKLAMA_GIRDAP,Arrows spiral in. Watch the side where they land.,Oklar dönerek yaklaşır. Çekirdeğe vardıkları yöne odaklan.
 ACIKLAMA_ALDATMACA,The colored arrow is a decoy. The fast white arrows hit first.,Renkli ok seni yanıltır. Önce hızlı beyaz oklar çarpar.
-ACIKLAMA_KISKAC,"Two arrows come from opposite sides at once. Double-tap; the mirror shield guards your back.","İki ok, zıt yönlerden aynı anda gelir. Ekrana çift dokun; ayna kalkanı arkanı korur."
+ACIKLAMA_KISKAC,Two arrows come from opposite sides at once. Double-tap; the mirror shield guards your back.,"İki ok, zıt yönlerden aynı anda gelir. Ekrana çift dokun; ayna kalkanı arkanı korur."
 ACIKLAMA_KUSATMA,Arrows are slow but come from every side. Block them one by one.,Oklar yavaş ama her yönden gelir. Hepsini sırayla karşıla.
 ACIKLAMA_HALKA,It stops one arrow that reaches the core. Then it breaks.,Çekirdeğe değen bir oku senin yerine durdurur. Sonra kırılır.
 OGRETICILER,Tutorials,Öğreticiler
@@ -87,7 +87,7 @@ DIL,Language,Dil
 DIL_ADI,English,Türkçe
 EMIN_MISIN,Sure?,Emin misin?
 MAVI_OK_ADI,Blue Arrow,Mavi Ok
-ACIKLAMA_MAVI_OK,"Don't block the blue arrow; let it reach the core. Blue arrows buy continues and skins.","Mavi oku karşılama, çekirdeğe ulaşsın. Mavi oklarla devam edebilir ve skin alabilirsin."
+ACIKLAMA_MAVI_OK,Don't block the blue arrow; let it reach the core. Blue arrows buy continues and skins.,"Mavi oku karşılama, çekirdeğe ulaşsın. Mavi oklarla devam edebilir ve skin alabilirsin."
 SKINLER,Skins,Skinler
 MAGAZA,Shop,MAĞAZA
 SKIN_KALP,Glass Heart,Cam Kalp
@@ -198,20 +198,88 @@ ODUL_SKIN,special shield,özel kalkan
 BU_OYUNDA,This run,Bu oyunda
 TUM_GOREVLER,All quests,Tüm görevler
 GOREV_HEPSI_BITTI,All quests done!,Tüm görevler bitti!
-SIRADAKI,Next,Sıradaki
-SIRADAKI_GOREV,Next quest,Sıradaki görev
-KALAN,%d to go,%d kaldı
-BASARIM_ACILDI,Achievement unlocked,Başarım açıldı
+GOREV_ADIM_1,First Step,İlk Adım
+GOREV_ADIM_1_ACIKLAMA,Block 10 arrows in total,Toplam 10 ok blokla
+GOREV_ADIM_2,Find the Rhythm,Ritmi Yakala
+GOREV_ADIM_2_ACIKLAMA,Block 20 arrows in total,Toplam 20 ok blokla
+GOREV_ADIM_3,Getting Used to It,Alıştın Bile
+GOREV_ADIM_3_ACIKLAMA,Block 50 arrows in total,Toplam 50 ok blokla
+GOREV_ADIM_4,Century,Yüzlük
+GOREV_ADIM_4_ACIKLAMA,Block 100 arrows in total,Toplam 100 ok blokla
+GOREV_YON,All Sides,Dört Bir Yan
+GOREV_YON_ACIKLAMA,Block arrows from all four sides in one game,Bir oyunda dört yönden de ok blokla
+GOREV_KOSU_1,Warm-Up,Isınma Turu
+GOREV_KOSU_1_ACIKLAMA,Play 3 games,Toplam 3 oyun oyna
+GOREV_KOSU_2,One More Round,Bir El Daha
+GOREV_KOSU_2_ACIKLAMA,Play 10 games,Toplam 10 oyun oyna
+GOREV_KOSU_3,Regular,Müdavim
+GOREV_KOSU_3_ACIKLAMA,Play 25 games,Toplam 25 oyun oyna
+GOREV_KOSU_4,Can't Stop,Bırakamıyorum
+GOREV_KOSU_4_ACIKLAMA,Play 50 games,Toplam 50 oyun oyna
+GOREV_SKORK_1,Keeping Up,Ayak Uydur
+GOREV_SKORK_1_ACIKLAMA,Score 30 in one game,Tek oyunda 30 puan yap
+GOREV_SKORK_2,Heating Up,Isınıyorsun
+GOREV_SKORK_2_ACIKLAMA,Score 75 in one game,Tek oyunda 75 puan yap
+GOREV_SKORK_3,Speeding Up,Hızlanıyorsun
+GOREV_SKORK_3_ACIKLAMA,Score 125 in one game,Tek oyunda 125 puan yap
+GOREV_SKORK_4,On the Edge,Eşikte
+GOREV_SKORK_4_ACIKLAMA,Score 200 in one game,Tek oyunda 200 puan yap
+GOREV_SALDIRI_1,First Attack,İlk Saldırı
+GOREV_SALDIRI_1_ACIKLAMA,Face an attack,Bir saldırıyla karşılaş
+GOREV_SALDIRI_2,Introductions,Tanışma
+GOREV_SALDIRI_2_ACIKLAMA,Face 3 different attacks,3 farklı saldırıyla karşılaş
+GOREV_SALDIRI_3,Collector,Koleksiyoncu
+GOREV_SALDIRI_3_ACIKLAMA,Face 5 different attacks,5 farklı saldırıyla karşılaş
+GOREV_SALDIRI_4,Seen Them All,Hepsini Gördüm
+GOREV_SALDIRI_4_ACIKLAMA,Face 7 different attacks,7 farklı saldırıyla karşılaş
+GOREV_SATIN_1,New Look,Yeni Görünüm
+GOREV_SATIN_1_ACIKLAMA,Buy something in the shop,Mağazadan bir şey al
+GOREV_SATIN_2,Wardrobe,Gardırop
+GOREV_SATIN_2_ACIKLAMA,Buy 3 things in the shop,Mağazadan toplam 3 şey al
+GOREV_SATIN_3,Shopping Spree,Alışveriş Turu
+GOREV_SATIN_3_ACIKLAMA,Buy 6 things in the shop,Mağazadan toplam 6 şey al
+GOREV_SATIN_4,Collection,Koleksiyon
+GOREV_SATIN_4_ACIKLAMA,Buy 10 things in the shop,Mağazadan toplam 10 şey al
+GOREV_KADEME_1,Shift Up,Vites Yükselt
+GOREV_KADEME_1_ACIKLAMA,Reach speed level 2 in one game,Bir oyunda 2. hız kademesine ulaş
+GOREV_KADEME_2,Floor It,Gaza Bas
+GOREV_KADEME_2_ACIKLAMA,Reach speed level 3 in one game,Bir oyunda 3. hız kademesine ulaş
+GOREV_KADEME_3,Top Gear,Son Vites
+GOREV_KADEME_3_ACIKLAMA,Reach speed level 4 in one game,Bir oyunda 4. hız kademesine ulaş
+GOREV_HALKA_1,Extra Guard,Ek Koruma
+GOREV_HALKA_1_ACIKLAMA,Earn a full shield,Tam kalkan kazan
+GOREV_HALKA_2,Armored,Zırhlı
+GOREV_HALKA_2_ACIKLAMA,Earn a full shield 5 times,Toplam 5 kez tam kalkan kazan
+GOREV_HALKA_3,Fortress,Kale
+GOREV_HALKA_3_ACIKLAMA,Earn a full shield 15 times,Toplam 15 kez tam kalkan kazan
+GOREV_HALKA_4,Unbreakable,Yıkılmaz
+GOREV_HALKA_4_ACIKLAMA,Earn a full shield 30 times,Toplam 30 kez tam kalkan kazan
+GOREV_BOLUM_1,Level Up,Bölüm Başı
+GOREV_BOLUM_1_ACIKLAMA,Clear a level in Levels,Bölümler'de bir seviye geç
+GOREV_BOLUM_2,Step by Step,Basamak Basamak
+GOREV_BOLUM_2_ACIKLAMA,Clear 5 levels in Levels,Bölümler'de toplam 5 seviye geç
+GOREV_BOLUM_3,The Climb,Tırmanış
+GOREV_BOLUM_3_ACIKLAMA,Clear 15 levels in Levels,Bölümler'de toplam 15 seviye geç
+GOREV_BOLUM_4,Toward the Top,Zirveye Doğru
+GOREV_BOLUM_4_ACIKLAMA,Clear 30 levels in Levels,Bölümler'de toplam 30 seviye geç
+BASARIM_TAMAM,Achievement Unlocked,Başarım Açıldı
+GOREV_TAMAM,Mission Complete,Görev Tamam
 SKIN_GOREV_KILIDI,Unlocked by Who's the Boss?,Kimmiş Patron? başarımıyla açılır
 KALKAN_PATRON,Boss,Patron
 ESYALAR_SEKME,Items,Eşyalar
 ESYA_HIZLI,Head Start,Hızlı Başlangıç
 ESYA_HIZLI_ACIKLAMA,Start the run at speed level 2.,Oyuna 2. hız kademesinden başla.
-ESYA_MAVI_SANS,Blue Arrow Chance ×2,Mavi Ok Şansı ×2
+ESYA_MAVI_SANS,2x Blue Arrows,2x Mavi Ok
 ESYA_MAVI_SANS_ACIKLAMA,Blue arrows come twice as often this run.,Bu oyunda mavi ok iki kat sık gelir.
 ESYA_SAVURMA,Shield Burst,Kalkan Savurması
-ESYA_SAVURMA_ACIKLAMA,"Double-tap: burst shields 3 ways.","Çift dokun: 3 yöne kalkan savur."
+ESYA_SAVURMA_ACIKLAMA,Bottom-left button; refills every 100 blocks.,Sol alttaki tuş; her 100 blokta dolar.
 ESYA_STOK,x%d,x%d
 ESYA_HIZLI_KISA,Fast,Hızlı
-ESYA_MAVI_SANS_KISA,Blue ×2,Mavi ×2
+ESYA_MAVI_SANS_KISA,2x Blue,2x Mavi
 ESYA_SAVURMA_KISA,Burst,Savurma
+CUBUK_GUNUN_ILKI,First game of the day ×2,Günün ilk oyunu ×2
+CUBUK_REKOR,New best +%d,Yeni rekor +%d
+SKIN_INCI,Pearl,İnci
+KALKAN_TEL,Wire,Tel
+OK_IGNE,Needle,İğne
+TAKILDI,Equipped,Takıldı
