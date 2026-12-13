@@ -58,10 +58,6 @@ func boss_mu() -> bool:
 	return boss_var() and seviye >= seviye_sayisi()
 
 
-func boss_dalga_sayisi() -> int:
-	return _dalgalar.size()
-
-
 func hiz_saniyesi() -> float:
 	if boss_mu():
 		return float(_tablo["boss"]["hiz"])

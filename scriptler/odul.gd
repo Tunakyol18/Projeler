@@ -8,7 +8,6 @@ const CUBUK_ARTIS := 5         # Her doluşta çubuk bu kadar uzar...
 const CUBUK_TAVAN := 100       # ...ve bu boyda sabitlenir.
 const REKOR_IKRAMIYESI := 10   # Yeni rekorlu koşuya ek blok (koşu başına bir kez).
 const GUNUN_ILKI_CARPANI := 2  # Günün ilk (blok > 0) koşusu.
-const AZ_KALDI_ORANI := 0.25   # Kalan / hedef bu oranın altındaysa "az kaldı" parlaması.
 
 
 # Toplam `sayi` kez dolmuş çubuğun şimdiki hedefi.

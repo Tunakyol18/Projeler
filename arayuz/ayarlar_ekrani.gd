@@ -5,6 +5,7 @@ extends Control
 # bir katmandır; oyunun durumunu değiştirmez. Her değişiklik hemen uygulanır ve Kayit'a yazılır.
 
 signal geri_istendi
+signal beta_degisti  # BeatShield beta anahtarı değişti: ana menü düğmesi yenilenir.
 
 const TUTAMAK_CAPI := 32
 const KAYDIRMA_ESIGI_ORANI := 0.02  # Kısa kenarın oranı: tuş üstünden başlayan sürükleme de kaydırır.
@@ -26,6 +27,7 @@ var _parlama_butonlari := {} # true/false → Button
 var _ses_butonlari := {}     # true/false → Button
 var _tini_butonlari := {}    # true/false → Button (arka tını)
 var _fps_butonlari := {}     # true/false → Button
+var _beta_butonlari := {}    # true/false → Button (BeatShield beta; yalnız şarkı dosyaları varsa)
 var _ogretici_sifirla_butonu: Button
 var _rekor_sifirla_butonu: Button
 var _rekor_onay_bekliyor: bool = false
@@ -81,6 +83,10 @@ func fps_butonu(acik: bool) -> Button:
 	return _fps_butonlari.get(acik)
 
 
+func beta_butonu(acik: bool) -> Button:
+	return _beta_butonlari.get(acik)
+
+
 func ogretici_sifirla_butonu() -> Button:
 	return _ogretici_sifirla_butonu
 
@@ -124,6 +130,10 @@ func _kur() -> void:
 	for acik in [true, false]:
 		_fps_butonlari[acik] = _secenek(fps_satiri, _fps_ac.bind(acik))
 	_baslik_satiri("AYAR_OYUN")
+	if RushECalar.hazir_mi():  # Şarkı dosyaları yalnız geliştirici bilgisayarında üretilir (gitignore).
+		var beta_satiri := _satir("BEATSHIELD_BETA")
+		for acik in [true, false]:
+			_beta_butonlari[acik] = _secenek(beta_satiri, _beta_ac.bind(acik))
 	var ogretici_satiri := _satir("OGRETICILER")
 	_ogretici_sifirla_butonu = Button.new()
 	_ogretici_sifirla_butonu.focus_mode = Control.FOCUS_NONE
@@ -207,6 +217,8 @@ func _stil_uygula() -> void:
 	_secenek_stili(_tini_butonlari[false], "KAPALI", dugme_boy, dugme_min)
 	_secenek_stili(_fps_butonlari[true], "ACIK", dugme_boy, dugme_min)
 	_secenek_stili(_fps_butonlari[false], "KAPALI", dugme_boy, dugme_min)
+	for acik in _beta_butonlari:
+		_secenek_stili(_beta_butonlari[acik], "ACIK" if acik else "KAPALI", dugme_boy, dugme_min)
 	_ogretici_sifirla_butonu.custom_minimum_size = Vector2(duzme_genisligi(dugme_min), dugme_min.y)
 	ArayuzStil.buton(_ogretici_sifirla_butonu, dugme_boy)
 	_ogretici_sifirla_butonu.text = tr("SIFIRLANDI") if _ogretici_sifirla_butonu.disabled else tr("SIFIRLA")
@@ -272,6 +284,8 @@ func _secimleri_goster() -> void:
 		_tini_butonlari[acik].set_pressed_no_signal(acik == Ses.arka_tini)
 	for acik in _fps_butonlari:
 		_fps_butonlari[acik].set_pressed_no_signal(acik == Kayit.fps_goster)
+	for acik in _beta_butonlari:
+		_beta_butonlari[acik].set_pressed_no_signal(acik == Kayit.beatshield_beta)
 	duzey_kaydirici.set_value_no_signal(roundf(Ses.duzey * 100.0))
 
 
@@ -311,6 +325,13 @@ func _fps_ac(acik: bool) -> void:
 	Kayit.fps_goster = acik
 	Kayit.kaydet()
 	_secimleri_goster()
+
+
+func _beta_ac(acik: bool) -> void:
+	Kayit.beatshield_beta = acik
+	Kayit.kaydet()
+	_secimleri_goster()
+	beta_degisti.emit()
 
 
 func _ogreticileri_sifirla() -> void:

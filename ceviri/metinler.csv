@@ -216,6 +216,20 @@ GOREV_KOSU_3,Regular,Müdavim
 GOREV_KOSU_3_ACIKLAMA,Play 25 games,Toplam 25 oyun oyna
 GOREV_KOSU_4,Can't Stop,Bırakamıyorum
 GOREV_KOSU_4_ACIKLAMA,Play 50 games,Toplam 50 oyun oyna
+GOREV_SERI_1,Chain Reaction,Zincirleme
+GOREV_SERI_1_ACIKLAMA,Reach a 20 streak in one game,Tek oyunda 20 seri yap
+GOREV_SERI_2,Unbroken,Kesintisiz
+GOREV_SERI_2_ACIKLAMA,Reach a 40 streak in one game,Tek oyunda 40 seri yap
+GOREV_SERI_3,Like a Wall,Duvar Gibi
+GOREV_SERI_3_ACIKLAMA,Reach a 70 streak in one game,Tek oyunda 70 seri yap
+GOREV_SERI_4,Impenetrable,Geçilmez
+GOREV_SERI_4_ACIKLAMA,Reach a 100 streak in one game,Tek oyunda 100 seri yap
+GOREV_SERI_5,Untouchable,Dokunulmaz
+GOREV_SERI_5_ACIKLAMA,Reach a 200 streak in one game,Tek oyunda 200 seri yap
+GOREV_SERI_6,Living Legend,Yaşayan Efsane
+GOREV_SERI_6_ACIKLAMA,Reach a 500 streak in one game,Tek oyunda 500 seri yap
+GOREV_SERI_7,Impossible,İmkânsız
+GOREV_SERI_7_ACIKLAMA,Reach a 1000 streak in one game,Tek oyunda 1000 seri yap
 GOREV_SKORK_1,Keeping Up,Ayak Uydur
 GOREV_SKORK_1_ACIKLAMA,Score 30 in one game,Tek oyunda 30 puan yap
 GOREV_SKORK_2,Heating Up,Isınıyorsun
@@ -264,7 +278,9 @@ GOREV_BOLUM_4,Toward the Top,Zirveye Doğru
 GOREV_BOLUM_4_ACIKLAMA,Clear 30 levels in Levels,Bölümler'de toplam 30 seviye geç
 BASARIM_TAMAM,Achievement Unlocked,Başarım Açıldı
 GOREV_TAMAM,Mission Complete,Görev Tamam
-SKIN_GOREV_KILIDI,Unlocked by Who's the Boss?,Kimmiş Patron? başarımıyla açılır
+SKIN_GOREV_KILIDI_PATRON,Unlocked by Who's the Boss?,Kimmiş Patron? başarımıyla açılır
+SKIN_GOREV_KILIDI_KATANA,Unlocked by a 1000 streak,1000 seri göreviyle açılır
+KALKAN_KATANA,Katana,Katana
 KALKAN_PATRON,Boss,Patron
 ESYALAR_SEKME,Items,Eşyalar
 ESYA_MAVI_SANS,2x Blue Arrows,2x Mavi Ok
@@ -282,3 +298,10 @@ OK_IGNE,Needle,İğne
 TAKILDI,Equipped,Takıldı
 SERI_SAYAC,%d,%d
 SERI,STREAK,SERİ
+RUSH_E,Rush E,Rush E
+BEATSHIELD,BeatShield,BeatShield
+BEATSHIELD_BETA,BeatShield (beta),BeatShield (beta)
+SALDIRI_RUSH_E_TEK,Single Notes,Tek Notalar
+SALDIRI_RUSH_E_CIFT,Double Time,Çift Tempo
+SALDIRI_RUSH_E_FINAL,Finale,Final
+RUSH_E_ISABET,Notes hit,Vurulan nota

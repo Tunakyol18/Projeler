@@ -35,8 +35,8 @@ func test_kalkan_ve_ok_listeleri_ve_fiyatlari() -> void:
 	var kc: Script = load(KALKAN_CIZIM_YOL)
 	var oc: Script = load(OK_CIZIM_YOL)
 	var cc: Script = load(CEKIRDEK_YOL)
-	dogrula(kc.SIRA.size() == 8 and kc.SIRA[0] == "kalp" and kc.SIRA[7] == "patron",
-		"8 kalkan skini olmalı (sonuncusu görev ödülü 'patron') ve ilki 'kalp': %s" % [kc.SIRA])
+	dogrula(kc.SIRA.size() == 9 and kc.SIRA[0] == "kalp" and kc.SIRA[7] == "patron" and kc.SIRA[8] == "katana",
+		"9 kalkan skini olmalı (son ikisi görev ödülü 'patron', 'katana') ve ilki 'kalp': %s" % [kc.SIRA])
 	dogrula(oc.SIRA.size() == 13 and oc.SIRA[0] == "kalp", "13 ok skini olmalı ve ilki 'kalp': %s" % [oc.SIRA])
 	for nem: String in ["su", "sonik", "glitch", "karadelik", "gunes", "diken"]:
 		dogrula(oc.gecerli_mi(nem), "zıt ok '%s' tanımlı olmalı" % nem)

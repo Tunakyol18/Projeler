@@ -1031,7 +1031,7 @@ func _kart_ciz(ad: String) -> void:
 			if bedel < 0:
 				# Görev/başarım ödülü: fiyat ve "basılı tut" yerine nasıl açıldığı yazar (PLAN.md §41).
 				var k_boy: int = maxi(int(clampf(kisa * 0.06, 9.0, 13.0)), 8)
-				var k_metin: String = tr("SKIN_GOREV_KILIDI")
+				var k_metin: String = tr("SKIN_GOREV_KILIDI_" + ad.to_upper())
 				var k_sinir: float = maxf(boy.x - pad * 2.0, 1.0)
 				var k_olcu: Vector2 = font.get_string_size(k_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, k_boy)
 				if k_olcu.x > k_sinir and k_olcu.x > 0.0:

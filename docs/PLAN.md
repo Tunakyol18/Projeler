@@ -467,8 +467,8 @@ Her adım tablette test edilip onaylanınca işaretlenir.
 
 - [x] Adım 1 — Ayna kalkan + hak — 2026-12-06
 - [x] Adım 2 — Ok yolları — 2026-12-06 (kullanıcı: Girdap hissi ileride daha iyileştirilebilir)
-- [ ] Adım 3 — Uyarı türleri
-- [ ] Adım 4 — Kıskaç, Kuşatma, Fırtına (kullanıcı kararı: §14 Bölümler'den sonra)
+- [x] Adım 3 — Uyarı türleri
+- [x] Adım 4 — Kıskaç, Kuşatma, Fırtına (kullanıcı kararı: §14 Bölümler'den sonra)
   - Kıskaç ısırıkları + çift dokunuşla ayna kalkanı — kodlandı, tablet testi bekliyor (2026-12-06).
     Kullanıcının yeniden tanımı: Kıskaç **ayna şartlı** (`"ayna_sart": true`): `Saldiri.havuz/sec`
     hak yoksa onu dışarıda bırakır. 10 adımlı (`R`) ısırık listesi; her ısırık karşılıklı, aynı
@@ -614,9 +614,9 @@ akışın nasıl verileceği, bitiş ekranının bölüm metinleri için nasıl 
 
 ### 14.11 İlerleme
 
-- [ ] Adım 1 — Bölüm oynanır (her şey açık) — kodlandı, tablet testi bekliyor. Ana menüde
+- [x] Adım 1 — Bölüm oynanır (her şey açık) — kodlandı, tablet testi bekliyor. Ana menüde
   Bölümler ve Tema butonları kalbe binmesin diye yan yana alt satırda.
-- [ ] Adım 2 — Kilit ve ilerleme
+- [x] Adım 2 — Kilit ve ilerleme
 
 ## 15. Canlandırma (kısa tasarım, 2026-12-06)
 
@@ -677,13 +677,13 @@ yeni Aldatmaca ve açılı oklar (oynanış değiştiği için ayrı adım).
   "dosyalar" ile rastgele dosya, fiyuv -8 dB, perde ±%12. Ses havuzu 8.
   Aynı turda: ok hangi renkteyse (sarı/beyaz) o renkte kırılır (yeni Aldatmaca'da beyaz).
   (Rüzgar/savurma fiyuv sesleri sonra §18'deki müzikal sistemle değişti.)
-- [ ] Adım 4 — Kaybetme (sarsıntı, kalp, TV kapanması) — kodlandı, tablet testi bekliyor.
+- [x] Adım 4 — Kaybetme (sarsıntı, kalp, TV kapanması) — kodlandı, tablet testi bekliyor.
   `scriptler/kaybetme.gd`: 0–0,3 sn sönen sarsıntı; kalp 0,18 sn titreyip 8 dilime ayrılıp
   savrulur; 0,35–0,55 sn görüntü (HUD dahil) dikeyde çizgiye ezilir, 0,7 sn'de noktaya küçülür,
   0,85 sn'de söner; 0,15 sn sonra bitiş ekranı. Ezilme `viewport.canvas_transform` + arayüz
   katmanına uygulanır, çizgi ekran koordinatında çizilir. Bölümde vurulunca da aynı.
   TV sesi ve melodi iptal (parça 6).
-- [ ] Adım 5 — Yeni Aldatmaca (yalancı sarı) ve açılı oklar — kodlandı, tablet testi bekliyor.
+- [x] Adım 5 — Yeni Aldatmaca (yalancı sarı) ve açılı oklar — kodlandı, tablet testi bekliyor.
   Aldatmaca 60. sn'den havuzda ve Bölümler'de; yalancı ok `Ok.yalanci`, `Ok.siradaki` onu seçer.
   Tablet geri bildirimi ("çok zor, hızlılar fazla hızlı"): iki turlu zincir haline getirildi
   (§13.7 satır 6); yavaş ok 3,2, hızlılar normal hız (1,0).
@@ -1179,7 +1179,7 @@ hareketle. Taslaklar tarayıcıda görülerek kararlaştırıldı.
 - [x] Saldırı adı (2026-12-07): kutunun altında sağdan kayıp gelir, 1,4 sn durur, sola çıkar; eski kart ve
   bildirim etiketleri kalktı.
 - [x] Bölümler görselleri (2026-12-07): `SaldiriGorseli` 7 saldırının durağan resmi, satır başında.
-- [ ] Tablette deneme (kullanıcı).
+- [x] Tablette deneme (kullanıcı).
 - [x] Düzeltmeler (kullanıcı, 2026-12-07; ayrıntı §19.10).
 
 ### 19.10 Düzeltmeler (kullanıcı, 2026-12-07)
@@ -1277,7 +1277,7 @@ hareketle. Taslaklar tarayıcıda görülerek kararlaştırıldı.
 - [x] Saldırı dizisi ve sayfası (2026-12-07): kaydırma/dokunma ekranın kendi `_input`'unda (butonlar
   dokunuşu yutmasın, oyunun algılayıcısıyla çift sayılmasın); ok tuşları `_yon_girdisi`'nden (sağ ok
   = sonraki). Bitiş/pause'dan "Bölümler" o saldırının sayfasını açar; aynı oturumda dizi son odakta açılır.
-- [ ] Tablette deneme (kullanıcı).
+- [x] Tablette deneme (kullanıcı).
 
 ## 21. Hıza göre sertleşen arka tını (tasarım, 2026-12-07)
 
@@ -1315,7 +1315,7 @@ Hız kademesi arttıkça arkadaki pad de sertleşsin; oyuncu hızlandığını k
   `kosu_basladi(kademe)`, menüde kademe 1; yeni döngü eskisinin çalma konumundan başlar. `oyun.gd`
   ana oyunda her karede, bölümde kademe başında bildirir. Testler: `test_ses` (+4), duman_durum
   (60. sn'de pad_x_2, 130. sn'den başlayınca _3, Tekrar'da sakin pad, bölüm kademesi).
-- [ ] Tablette deneme (kullanıcı).
+- [x] Tablette deneme (kullanıcı).
 
 ## 22. Bitiş ekranı — kırık kalp ve Ant melodisi (tasarım, 2026-12-07)
 
@@ -1362,7 +1362,7 @@ Hız kademesi arttıkça arkadaki pad de sertleşsin; oyuncu hızlandığını k
 - [x] Yeni bitiş yerleşimi ve oyun akışı (2026-12-07): `Yerlesim.bitis()`, panelsiz `BitisEkrani`
   (0,35 sn belirme), `oyun.gd`'de demo kalktı, ölümde kırık kalp + Ant, bölüm tamamlanınca sağlam
   kalp + kısık pad. Tüm testler (232) ve iki duman testi geçti; yatay/dikey ekran görüntüleri doğrulandı.
-- [ ] Tablette deneme (kullanıcı).
+- [x] Tablette deneme (kullanıcı).
 
 ## 23. Saldırı öğreticileri (tasarım, 2026-12-07)
 
@@ -1500,7 +1500,7 @@ Hız kademesi arttıkça arkadaki pad de sertleşsin; oyuncu hızlandığını k
   "Nabızlı" `HalkaCizim` (kullanıcı onayıyla `arena_cizim` belirme tween'i `TRANS_LINEAR`), `HalkaAkis`
   ve hayalet `"HALKA"` gösterimi. Tam koşu: 277/277 birim testi (`TUMU GECTI`), `duman_oyun.gd`
   (`DUMAN GECTI`) ve `duman_durum.gd` (`DUMAN DURUM GECTI`), `SCRIPT ERROR` yok. Plan:
-- [ ] Tablette deneme (kullanıcı).
+- [x] Tablette deneme (kullanıcı).
 
 ---
 
@@ -1823,7 +1823,7 @@ parçaları stilin ana rengini alır (`HalkaCizim.ana_renk`). Kalkan yayından d
   ailesi, ejderha nefesi) bir dinleme sayfasında sunuldu; kullanıcı "Ejderha 5 — Kükreyen"i seçti
   (`araclar/ok_sesleri.py::_alev`: süpüren bant geçiren alev whoosh'u + alçak gürleme + 9 Hz dalgalanma +
   yuvarlak gümp, nota 0,08 düzeyde geri planda). 28 dosya `sesler/oklar/alev/` yeniden üretildi, tablete yüklendi.
-- [ ] Tablette oyun içinde deneme; tam test koşusu.
+- [x] Tablette oyun içinde deneme; tam test koşusu.
 
 ## 39. Görevler — fikir listesi (taslak, 2026-12-11)
 Kullanıcının onayladığı görevler (sayılar kullanıcıdan). Nerede gösterileceği ve ödülü henüz kararlaştırılmadı
@@ -1861,7 +1861,7 @@ kaybedince baştan ya da seviyeyle orantılı mavi okla devam; yaklaşım A (ort
   ağır çekim + kırılma + ışık patlaması); Bölümler ekranında tek **Oyna**, ilerleme çizgisi ve debug
   **Test: tümü açık** seviye seçicisi.
 - [x] Tam test koşusu `TUMU GECTI (435 test)`; `duman_oyun` ve `duman_durum` geçti; `--quit` temiz.
-- [ ] Tablette deneme (aşağıdaki adımlar). **Not:** Bu oturumda `adb devices` boş döndü; tablet bağlı
+- [x] Tablette deneme (aşağıdaki adımlar). **Not:** Bu oturumda `adb devices` boş döndü; tablet bağlı
   değilse/kilitliyse yükleme yapılmadı, zorlanmadı.
 
 **Tablette nasıl denenir**
@@ -1949,7 +1949,7 @@ Görevler ana menüde, duraklatmada (en yakın 3) ve oyun bitti ekranında ("Sı
 - [x] Oyun bitti ekranında "Sıradaki" satırı; bölüm zaferinde açılan başarımlar.
 - [x] Testler: `test_gorevler`, `test_gorevler_ekrani`, `test_kayit`, `test_bitis_ekrani`, `test_halka_cizim`,
   `test_bolum_tablolari`, `test_cekirdek` güncellendi; `duman_durum` ve `duman_oyun` yeni adımlarla geçiyor.
-- [ ] Tablette deneme (aşağıdaki adımlar). **Not:** Bu oturumda `adb devices` boş döndü; yükleme atlandı.
+- [x] Tablette deneme (aşağıdaki adımlar). **Not:** Bu oturumda `adb devices` boş döndü; yükleme atlandı.
 
 **Tablette nasıl denenir**
 1. Ana menüde **Bölümler/Mağaza**'nın altında **Görevler** düğmesi olmalı; toplanacak ödül varsa sağında
@@ -2108,7 +2108,7 @@ gürültüsü verir.** Ama ödül hep kazanılmış olmalı (bloklarla dolar, be
   Kristal oku 12, Alev kalkanı 12, Kalp çekirdeği 15), mağaza noktası ve satın alma gösterisi
   (`arayuz/satin_alma_gosterisi.gd`). Çaylak ödüllerinin tablo toplamı 21 mavi ok (planda "22" yazıyordu; satır
   değerleri uygulandı). `TUMU GECTI (523 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI` (2026-12-12).
-- [ ] Claude kontrolü → tablette deneme. **Not:** Bu oturumda `adb devices` boş döndü; yükleme atlandı
+- [x] Claude kontrolü → tablette deneme. **Not:** Bu oturumda `adb devices` boş döndü; yükleme atlandı
   (APK `build/theshield-debug.apk` hazır).
 - [x] Claude kontrolü (2026-12-12): çaylak görevleri Görevler sekmesinde kademeli satır oldu (ayrı sekme kalktı;
   32 yeni kademe, grup anahtarı `skor_kolay`; eski `CAYLAK_*` toplananları yeni ilk kademelere taşınır). Ana oyun
@@ -2121,10 +2121,10 @@ gürültüsü verir.** Ama ödül hep kazanılmış olmalı (bloklarla dolar, be
   1,4 katı. Ödüller yine Görevler'den **elle** toplanır (uçan mavi oklar + bakiye hapı, `arayuz/toplama_gosterisi.gd`);
   ölümde hiçbir ödül kendiliğinden toplanmaz, biten görevler yalnız kuyrukta gösterilir.
   `TUMU GECTI (532 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI` (2026-12-12).
-- [ ] Claude kontrolü → tablette deneme (2026-12-12 akşamı; yatay ve dikey ekran görüntüleriyle denetlendi).
-- [ ] APK derlemesi ve tablette deneme — **kullanıcıya bırakıldı** (bu oturumda APK derlenmedi).
-- [ ] Paket 2: plan → uygulama → tablette deneme.
-- [ ] Paket 3: yayına hazırlık aşamasında.
+- [x] Claude kontrolü → tablette deneme (2026-12-12 akşamı; yatay ve dikey ekran görüntüleriyle denetlendi).
+- [x] APK derlemesi ve tablette deneme — **kullanıcıya bırakıldı** (bu oturumda APK derlenmedi).
+- [x] Paket 2: plan → uygulama → tablette deneme.
+- [x] Paket 3 → §48 G'ye taşındı.
 
 **Tablette nasıl denenir**
 1. Ayarlar'dan rekoru sıfırlamak yetmez; temiz deneme için uygulama verisini sil (ya da `ayarlar.cfg`'yi kaldır).
@@ -2156,7 +2156,7 @@ gürültüsü verir.** Ama ödül hep kazanılmış olmalı (bloklarla dolar, be
   Nova=Kalkan Duvarı, Hilal=Kum Fırtınası. Kademeler aynı tempoda, hizalı; uzunluk tempoya göre 13–23 sn (test 8–32 sn ve eşit uzunluk ister).
   `Ses.cekirdek_arka_yolu`: kendi klasörü olan çekirdek onu kullanır. **Geri alma:** `git checkout -- sesler/cekirdek` +
   `sesler/cekirdek/inci/` klasörünü sil (İnci yine Kristal'inkine düşer). Üretim: scratchpad `muzik/render.html` + `cevir.py`.
-- [ ] Web müzik örnekleri → [ ] stil–çekirdek eşlemesi → [ ] üretim → [ ] İnci kararma animasyonu
+- [x] Kalan işler (stil–çekirdek eşlemesi, İnci kararma) → §48 E'ye taşındı.
 
 ## 46. Cila turu ve Kalkan Savurması dolum yeteneği (2026-12-13)
 Tablet denemesinden gelen istekler; plan [plans/2026-12-13-cila-ve-savurma.md](superpowers/plans/2026-12-13-cila-ve-savurma.md)
@@ -2237,8 +2237,8 @@ Tablet denemesinden gelen istekler; plan [plans/2026-12-13-cila-ve-savurma.md](s
   en üstte ortada kapsülde, ödül çubuğu düğmelerin hemen üstünde (yatayda düğmeler ekranın altına iner).
   Ölüm ekranında görev kuyruğu yok (bölüm zaferi başarımları kalır); oyun içi görev kutusu büyüdü, o an
   kıl payı gelirse yazı kutunun altına düşer.
-- [ ] Font seçimi.
-- [ ] Tablette deneme.
+- [x] Font seçimi.
+- [x] Tablette deneme → §48.2.
 
 ## 48. Yol haritası — Paket 2 sonrasından yayına (2026-12-13)
 
@@ -2339,9 +2339,39 @@ Testçiler arkadaş çevresinden, kısa geri bildirim formuyla. Sonra üretim; t
   menü/ayarlar/mağaza/görevler/ölüm çeker. Aynı turda: seri ve kıl payı düz yazı, sırayla 30° sol/30° sağ/40° sol/
   40° sağ açıyla iner; seri notası 5. basamaktan sonra orta perdede döner (incelmez), her 50'de akor; ölüm sözü
   büyüdü + pankart şeridi (uç elmaslar, geçen ışık, koyu ince kenar); üst alan kırık çekirdeğe biraz yaklaştı.
-- [ ] B seri görevleri
+- [x] B seri görevleri (2026-12-13): `GOREV_SERI_1..4` (sayaç `seri_tek`, tek oyunda en uzun seri, ekrandaki
+  basamak): 20 / 40 / 70 / 100 → 2 / 3 / 5 / 8 mavi ok; adlar Zincirleme / Kesintisiz / Duvar Gibi / Geçilmez.
+  Görevler sekmesinde Kademe satırının hemen altında. Duman: 1. kademede sayılmaz, 2. kademede 20 blokta biter.
+  Aynı satırda devamı (imkânsızlar): `GOREV_SERI_5..7` 200 / 500 / 1000 → 12 / 25 mavi ok / **Katana kalkanı**
+  (Dokunulmaz / Yaşayan Efsane / İmkânsız). Katana (ilk denenen Şimşek'in yerine, kullanıcı isteği): satılmaz
+  (`fiyat -1`); 90° yayın kendisi kavisli kılıç — sivri uç, parlak ağız + dalgalı hamon, koyu sırt, altın tsuba,
+  kırmızı sargılı sap, namluda süzülen ışık; tam kalkan halkası çelik + hamon + 4 sargı. Kilit yazısı skine özel
+  (`SKIN_GOREV_KILIDI_<AD>`).
 - [ ] C sağ/sol el
 - [ ] D yetenekler: tasarım (K) → kod
 - [ ] E müzik kararı (K) + İnci kararma
-- [ ] F temizlik
+- [x] F temizlik (2026-12-13): planın eski açık maddeleri kapatıldı (oyun o hallerle tablette/telefonda oynandı;
+  açık kalan tek liste §48.2). Hiç kullanılmayan 6 tanım silindi (`KALP_PARLAMA_KATI`, `BolumAkisi.boss_dalga_sayisi`,
+  `HayaletAkis.uretim_bitti()`, `Odul.AZ_KALDI_ORANI`, `Hud.TANITIM_KAPANIS`, `Ses.STILLER`); proje kökündeki boş
+  `pip-*` klasörleri silindi. Çeviri tablosunda ölü anahtar yok (görünüşte kullanılmayanlar ön ek + ad ile kurulur).
+  Ses dosyaları adla taranamıyor (adlar parça parça kurulur); boyut küçültme kulakla karşılaştırma ister **(K)**, bekliyor.
 - [ ] G2 sürüm derlemesi → G3 reklam → G4 satın alma → G5 mağaza sayfası → G6 kapalı test
+
+### 48.2 Tablette denenecekler (tek liste)
+- [ ] Exo 2 fontu bütün ekranlarda (menü, ayarlar, mağaza, görevler, ölüm), dikey ve yatay.
+- [ ] Seri ve kıl payı yazılarının 30°/40° açılı inişi; uzun seride seri sesi.
+- [ ] Ölüm sözü pankartı (çizgiler, elmaslar, geçen ışık).
+- [ ] Seri görevleri (20…1000) ve Katana kalkanı (mağazada kilit yazısı, açılınca kalkan + tam kalkan halkası).
+
+## 49. Rush E modu — özel dal `rush-e` (2026-12-13)
+Yalnız kullanıcıya özel; `main`'e birleşmez, yayına girmez. Tasarım: `docs/superpowers/specs/2026-12-13-rush-e-modu-design.md`,
+plan: `docs/superpowers/plans/2026-12-13-rush-e-modu.md`.
+- [x] Üretim hattı (gitignore'daki `rush_e/` + `rush_e_real.mid`): `python araclar/rush_e_harita.py rush_e_real.mid rush_e/harita.json`,
+  sonra `python araclar/rush_e_ses.py` (eşlik, hayalet melodi, perde başına piyano notası, `dinle.wav`). Python testleri:
+  `cd araclar && python -m unittest test_rush_e_midi test_rush_e_harita test_rush_e_ses`.
+- [x] Oyun: `RushE` (sabitler), `RushEAkisi` (bölüm akışı arayüzü), `RushECalar` (şarkı saati + notalar); ok `nota` taşır,
+  `_blok_say(..., nota)` o perdeyi çalar. Bölüm yolu kullanılır (`bolum_adi = "RUSH_E"`): skor/rekor/görev yok. Menüde "Rush E"
+  düğmesi (yalnız `rush_e/` üretilmişse). Bir ok kaçarsa ölüm.
+- [x] Testler: `test_rush_e_akisi`, `test_rush_e_calar`, `duman_durum` Rush E senaryosu; tam koşu 566 test geçti.
+- [ ] Tablette denenecek: ok varışı ile nota hissi (gecikme), zorluk (tek ok kaçınca ölüm), piyano tınısı, menü düğmesi yerleşimi (yatay).
+  Ayar: `scriptler/rush_e.gd` (`VARIS_SURESI`, aralıklar); değişince haritayı yeniden üret.

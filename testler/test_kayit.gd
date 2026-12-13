@@ -1045,3 +1045,20 @@ func test_eski_kayitta_saldiri_cesit_geriye_donuk() -> void:
 	dogrula(not Gorevler.tamam_mi("GOREV_SALDIRI_3", kayit.gorev_sayaclari), "3 saldırıyla GOREV_SALDIRI_3 bitmemeli")
 	kayit.free()
 	_dosyayi_sil()
+
+
+# 1000 seri görevi (GOREV_SERI_7) toplanınca Katana kalkanı açılır; mağazada satılmaz (§48 B).
+func test_katana_bin_seride_acilir() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	dogrula(KalkanCizim.gorev_skini_mi("katana"), "katana kalkanı satılmamalı")
+	kayit.gorev_sayaclari["seri_tek"] = 999
+	dogrula(not kayit.gorev_toplanabilir("GOREV_SERI_7"), "999 seride İmkânsız bitmemeli")
+	kayit.gorev_sayaclari["seri_tek"] = 1000
+	dogrula(not kayit.skin_acik("kalkan", "katana"), "toplanmadan katana açık olmamalı")
+	dogrula(kayit.gorev_topla("GOREV_SERI_7"), "İmkânsız toplanabilmeli")
+	dogrula(kayit.skin_acik("kalkan", "katana"), "toplanınca katana kalkanı açık olmalı")
+	kayit.free()
+	_dosyayi_sil()

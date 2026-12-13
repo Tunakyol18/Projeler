@@ -35,6 +35,15 @@ const LISTE: Array = [
 	{"id": "GOREV_KADEME_1", "tur": "gorev", "sayac": "kademe_en", "hedef": 2, "odul": 3},
 	{"id": "GOREV_KADEME_2", "tur": "gorev", "sayac": "kademe_en", "hedef": 3, "odul": 4},
 	{"id": "GOREV_KADEME_3", "tur": "gorev", "sayac": "kademe_en", "hedef": 4, "odul": 6},
+	# Tek oyunda en uzun seri (PLAN.md §48 B): seri sayacının gösterdiği basamak (2. kademeden sayar).
+	{"id": "GOREV_SERI_1", "tur": "gorev", "sayac": "seri_tek", "hedef": 20, "odul": 2},
+	{"id": "GOREV_SERI_2", "tur": "gorev", "sayac": "seri_tek", "hedef": 40, "odul": 3},
+	{"id": "GOREV_SERI_3", "tur": "gorev", "sayac": "seri_tek", "hedef": 70, "odul": 5},
+	{"id": "GOREV_SERI_4", "tur": "gorev", "sayac": "seri_tek", "hedef": 100, "odul": 8},
+	# İmkânsız seri kademeleri: kolay dördü bitince aynı satırda sırayla gelir; sonuncusu Katana kalkanını açar.
+	{"id": "GOREV_SERI_5", "tur": "gorev", "sayac": "seri_tek", "hedef": 200, "odul": 12},
+	{"id": "GOREV_SERI_6", "tur": "gorev", "sayac": "seri_tek", "hedef": 500, "odul": 25},
+	{"id": "GOREV_SERI_7", "tur": "gorev", "sayac": "seri_tek", "hedef": 1000, "odul": 0, "skin": "katana"},
 	{"id": "GOREV_HALKA_1", "tur": "gorev", "sayac": "halka_kazan", "hedef": 1, "odul": 2},
 	{"id": "GOREV_HALKA_2", "tur": "gorev", "sayac": "halka_kazan", "hedef": 5, "odul": 2},
 	{"id": "GOREV_HALKA_3", "tur": "gorev", "sayac": "halka_kazan", "hedef": 15, "odul": 3},

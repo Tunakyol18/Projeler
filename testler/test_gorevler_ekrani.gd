@@ -36,11 +36,12 @@ func test_sekmeler() -> void:
 		dogrula(basarimlar[7] == "BASARIM_PATRON", "son başarım BASARIM_PATRON olmalı, '%s'" % basarimlar[7])
 	ekran.sekme_sec("gorev")
 	var gorevler: Array[String] = ekran.satir_idleri()
-	dogrula(gorevler.size() == 15, "Görevler sekmesinde kademe grubu başına 1, toplam 15 satır olmalı, %d" % gorevler.size())
-	if gorevler.size() == 15:
+	dogrula(gorevler.size() == 16, "Görevler sekmesinde kademe grubu başına 1, toplam 16 satır olmalı, %d" % gorevler.size())
+	if gorevler.size() == 16:
 		dogrula(gorevler[0] == "GOREV_ADIM_1", "ilk satır GOREV_ADIM_1 olmalı, '%s'" % gorevler[0])
 		dogrula(gorevler[1] == "GOREV_YON", "ikinci satır GOREV_YON olmalı, '%s'" % gorevler[1])
-		dogrula(gorevler[8] == "GOREV_BOLUM_1", "dokuzuncu satır GOREV_BOLUM_1 olmalı, '%s'" % gorevler[8])
+		dogrula(gorevler[7] == "GOREV_SERI_1", "sekizinci satır GOREV_SERI_1 olmalı, '%s'" % gorevler[7])
+		dogrula(gorevler[9] == "GOREV_BOLUM_1", "onuncu satır GOREV_BOLUM_1 olmalı, '%s'" % gorevler[9])
 	ekran.free()
 
 

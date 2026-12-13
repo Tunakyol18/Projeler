@@ -6,7 +6,6 @@ const KALP_NOKTA_SAYISI := 48
 const UNLEM_ARA_ORANI := 0.045       # Kıskaç ünleminin kalkan üst çeperinden uzaklığı (kısa kenar oranı).
 const UNLEM_BOY_ORANI := 0.075       # Ünlemin toplam yüksekliği.
 const UNLEM_KALINLIK_ORANI := 0.017  # Ünlem çizgisi kalınlığı.
-const KALP_PARLAMA_KATI := 2.4       # Kıskaç uyarısında kalp ardındaki parıltı yarıçapı (kalp yarıçapı katı).
 const KALKAN_KALINLIK_ORANI := 0.022  # Savurma yayının kalınlığı / kısa kenar (oyunun kalkanıyla aynı).
 
 var arena: Arena

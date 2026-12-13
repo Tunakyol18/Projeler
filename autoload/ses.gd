@@ -13,7 +13,6 @@ extends Node
 
 signal calindi(ad: String)  # Çalınan her dosyanın kısa adı (ör. "nota_64", "pad_f").
 
-const STILLER: Array[String] = ["fiziksel", "neon"]
 const NOTA_HAVUZU := 16
 const PAD_GECIS := 1.2      # Akor/stil değişiminde eski pad'in sönmesi (sn).
 const PAD_ACILIS := 1.5     # Yeni pad'in açılması (sn).

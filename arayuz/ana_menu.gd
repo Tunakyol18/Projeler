@@ -10,6 +10,7 @@ signal bolumler_istendi
 signal magaza_istendi
 signal ayarlar_istendi
 signal gorevler_istendi
+signal rush_e_istendi  # Özel dal `rush-e`: yalnız ses dosyaları üretilmişse görünür.
 
 const SUTUN_OPAKLIK := 0.86
 const SUTUN_CIZGI := 2
@@ -36,6 +37,7 @@ var rekor_baslik: Label
 var mavi_rozet: Control
 var magaza_butonu: Button
 var gorevler_butonu: Button
+var rush_butonu: Button
 var gorev_noktasi: Control  # Toplanacak ödül varsa düğmenin sağında pembe nokta (PLAN.md §41).
 var magaza_noktasi: Control  # Alınabilecek skin varsa Mağaza düğmesinde pembe nokta (PLAN.md §44).
 var _dikey_alt_satir: HBoxContainer
@@ -93,6 +95,12 @@ func _ready() -> void:
 	gorev_noktasi.visible = false
 	gorev_noktasi.draw.connect(_gorev_noktasi_ciz)
 	gorevler_butonu.add_child(gorev_noktasi)
+	rush_butonu = Button.new()
+	rush_butonu.name = "RushEButonu"
+	rush_butonu.focus_mode = Control.FOCUS_NONE
+	rush_butonu.visible = _rush_gorunur()
+	rush_butonu.pressed.connect(rush_e_istendi.emit)
+	icerik.add_child(rush_butonu)
 	_dikey_alt_satir = HBoxContainer.new()
 	_dikey_alt_satir.name = "AltSatir"
 	_dikey_alt_satir.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -105,11 +113,21 @@ func _ready() -> void:
 	set_process(false)
 
 
+# BeatShield (Rush E) yalnız şarkı dosyaları varsa ve ayarlardaki beta anahtarı açıksa görünür.
+func _rush_gorunur() -> bool:
+	return Kayit.beatshield_beta and RushECalar.hazir_mi()
+
+
+func rush_gorunurlugunu_yenile() -> void:
+	rush_butonu.visible = _rush_gorunur()
+
+
 func goster(en_yuksek: int, mavi_ok_sayisi: int = 0, mavi_rozet_goster: bool = false) -> void:
 	_en_yuksek = en_yuksek
 	_mavi_ok_sayisi = maxi(mavi_ok_sayisi, 0)
 	_mavi_rozet_goster = mavi_rozet_goster
 	etkilesim(true)
+	rush_butonu.visible = _rush_gorunur()
 	gecis_uygula(1.0, Vector2.ZERO)
 	_stil_uygula()
 	if not _yatay:
@@ -153,7 +171,7 @@ func dugmeleri_gizle(gizli: bool) -> void:
 
 
 func etkilesim(acik: bool) -> void:
-	for dugme in [oyna_butonu, bolumler_butonu, magaza_butonu, gorevler_butonu, ayarlar_butonu]:
+	for dugme in [oyna_butonu, bolumler_butonu, magaza_butonu, gorevler_butonu, rush_butonu, ayarlar_butonu]:
 		if dugme != null:
 			dugme.disabled = not acik
 
@@ -238,7 +256,7 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	if _yatay:
 		_dikey_alt_satir.visible = false
 		var sira: Array[Control] = [rekor_baslik, rekor, mavi_rozet, bosluk, oyna_butonu, bolumler_butonu,
-			magaza_butonu, gorevler_butonu]
+			magaza_butonu, gorevler_butonu, rush_butonu]
 		for i in sira.size():
 			_tasi(sira[i], icerik, i)
 	else:
@@ -251,6 +269,7 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 		_tasi(bolumler_butonu, _dikey_alt_satir, 0)
 		_tasi(magaza_butonu, _dikey_alt_satir, 1)
 		_tasi(gorevler_butonu, kose, 2)
+		_tasi(rush_butonu, kose, 3)
 	_tasi(ayarlar_butonu, self, get_child_count())  # Ayarlar sütundan bağımsız, sağ üst köşede.
 	var taban := Yerlesim.ui_taban(ekran)
 	var pay := taban * 0.03
@@ -388,6 +407,8 @@ func _stil_uygula() -> void:
 	bolumler_butonu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	magaza_butonu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gorevler_butonu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rush_butonu.custom_minimum_size = Vector2(kose_en, kose_boy)
+	rush_butonu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_dikey_alt_satir.add_theme_constant_override("separation", satir_ara)
 	_dikey_alt_satir.custom_minimum_size = Vector2(kose_en, kose_boy)
 	kose.add_theme_constant_override("separation", int(olcu * 0.032) if _yatay else dikey_ara)
@@ -422,11 +443,13 @@ func _stil_uygula() -> void:
 	ArayuzStil.buton(bolumler_butonu, dugme_boy)
 	ArayuzStil.buton(magaza_butonu, alt_dugme_boy)
 	ArayuzStil.buton(gorevler_butonu, alt_dugme_boy)
+	ArayuzStil.buton(rush_butonu, alt_dugme_boy)
 
 	oyna_butonu.text = tr("OYNA")
 	bolumler_butonu.text = tr("BOLUMLER")
 	magaza_butonu.text = tr("MAGAZA")
 	gorevler_butonu.text = tr("GOREVLER")
+	rush_butonu.text = tr("BEATSHIELD")
 	ArayuzStil.ikon_ekle(oyna_butonu, "oyna")
 	ArayuzStil.ikon_ekle(bolumler_butonu, "liste")
 	ArayuzStil.ikon_ekle(magaza_butonu, "elmas")

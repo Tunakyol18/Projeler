@@ -250,6 +250,7 @@ func _kayan_listeye_dokunus_takmaz() -> void:
 	await _menude_demo_nota_calar()
 	_stil_degisince_pad_yeni_tiniya_gecer()
 	_girdap_okunda_ses()
+	await _rush_e_modu()
 	_kalan_anlar_calar()
 	await _sayimda_notalar()
 	await _yeni_rekorda_ses()
@@ -302,6 +303,7 @@ func _kayan_listeye_dokunus_takmaz() -> void:
 	# Görevler ve başarımlar (PLAN.md §41).
 	if kayit != null and kayit.has_method("sayac"):
 		await _gorev_skor_sayaci()
+		await _gorev_seri_sayaci()
 		await _gorev_boss_sayaci()
 		await _gorev_ilk_okta_olum()
 		await _gorev_test_modu_ana_oyunu_etkilemez()
@@ -3224,6 +3226,21 @@ func _gorev_skor_sayaci() -> void:
 	sahne.ana_menuye_don()
 
 
+# Seri görevi (§48 B): 2. kademede kaçırmadan 20 blok → GOREV_SERI_1 biter; 1. kademede seri sayılmaz.
+func _gorev_seri_sayaci() -> void:
+	_gorev_sayaclarini_sifirla()
+	sahne.oyunu_baslat()
+	for i in 25:
+		sahne._blok_say()
+	_dogrula(kayit.sayac("seri_tek") == 0, "1. kademede seri sayılmamalı, %d" % kayit.sayac("seri_tek"))
+	sahne.oyunu_baslat(40.0)  # 2. kademenin başı (HizOku.KADEME_SINIRLARI[1]).
+	for i in 20:
+		sahne._blok_say()
+	_dogrula(kayit.sayac("seri_tek") == 20, "20 blokta seri_tek 20 olmalı, %d" % kayit.sayac("seri_tek"))
+	_dogrula(sahne._kosuda_bitenler.has("GOREV_SERI_1"), "GOREV_SERI_1 bitmeli: %s" % [sahne._kosuda_bitenler])
+	sahne.ana_menuye_don()
+
+
 # Test modunda bölüm zaferi başarım saymaz; normal zafer 1 yapar ve eski +5 ödül kalkmıştır.
 func _gorev_boss_sayaci() -> void:
 	_gorev_sayaclarini_sifirla()
@@ -3363,7 +3380,7 @@ func _gorevler_ekrani_menu() -> void:
 	_dogrula(sahne.gorevler_ekrani.satir_idleri().size() == 8, "Başarımlar sekmesi (8 satır) olmalı")
 	sahne.gorevler_ekrani.sekme_sec("gorev")
 	await process_frame
-	_dogrula(sahne.gorevler_ekrani.satir_idleri().size() == 15, "görev sekmesinde kademe grubu başına 1, toplam 15 satır olmalı")
+	_dogrula(sahne.gorevler_ekrani.satir_idleri().size() == 16, "görev sekmesinde kademe grubu başına 1, toplam 16 satır olmalı")
 	sahne._geri_tusu()
 	await process_frame
 	_dogrula(not sahne.gorevler_ekrani.visible and sahne.durum == Durum.MENU and menu.sutun.visible,
@@ -3411,3 +3428,44 @@ func _bitis_ekrani_gorev_satiri() -> void:
 	_dogrula(sahne._kosuda_bitenler.has("GOREV_SKOR_1"), "koşuda biten görev kaydedilmeli")
 	_dogrula(not sahne.bitis_ekrani.gorev_kuyrugu.aktif(), "ölüm ekranında görev kuyruğu olmamalı")
 	sahne.ana_menuye_don()
+
+
+# Rush E (özel dal): oklar harita notasını taşır, blok o perdeyi çalar (melodi listesi değil),
+# duraklatma saati dondurur, ölüm müziği keser, Tekrar baştan başlatır, rekor/skor kirlenmez.
+func _rush_e_modu() -> void:
+	if not RushECalar.hazir_mi():
+		return  # Ses/harita dosyaları üretilmemiş (python araclar/rush_e_ses.py).
+	var rekor_once: int = kayit.rekor
+	kayit.beatshield_beta = true
+	sahne.ana_menu.rush_gorunurlugunu_yenile()
+	_dogrula(sahne.ana_menu.rush_butonu.visible, "beta açıkken BeatShield düğmesi görünmeli")
+	kayit.beatshield_beta = false
+	sahne.ana_menu.rush_gorunurlugunu_yenile()
+	_dogrula(not sahne.ana_menu.rush_butonu.visible, "beta kapalıyken BeatShield düğmesi gizli olmalı")
+	sahne.rush_e_baslat()
+	_dogrula(sahne.durum == Durum.OYUN and sahne.bolum_adi == "RUSH_E", "Rush E başlamalı (durum %d)" % sahne.durum)
+	_dogrula(is_equal_approx(sahne.rush_calar.saat(), -RushE.ON_BOSLUK), "şarkı saati ön boşlukla başlamalı")
+	sahne.rush_calar._saat = -0.8  # İlk ok (zaman 0) için uyarı eşiği geçildi.
+	await create_timer(0.7).timeout
+	var ilk = null  # Tipsiz: `Ok` tipi bu betiği Tema otomatik yüklemesinden önce derletir.
+	for ok in sahne.oklar.get_children():
+		ilk = ok
+		break
+	_dogrula(ilk != null and ilk.nota > 0, "ilk Rush E oku nota taşımalı")
+	var ses_say := sesler.size()
+	sahne._blok_say("", Yon.YOK, 1, 64)
+	_dogrula(sahne.rush_calar.son_nota == 64, "blok okun perdesini çalmalı")
+	_dogrula(sesler.size() == ses_say, "Rush E'de eski melodi notası çalmamalı, %s" % [sesler.slice(ses_say)])
+	_dogrula(sahne.skor == 0 and kayit.rekor == rekor_once, "Rush E skor/rekoru değiştirmemeli")
+	sahne.duraklat()
+	var donuk: float = sahne.rush_calar.saat()
+	for i in 3:
+		await process_frame
+	_dogrula(sahne.rush_calar.saat() == donuk, "duraklatmada şarkı saati donmalı")
+	sahne._bolum_bitir(false)
+	sahne.rush_calar.ilerle(1.0)
+	_dogrula(sahne.rush_calar.saat() == donuk, "ölümde müzik durmalı (saat ilerlememeli)")
+	sahne._tekrar()
+	_dogrula(is_equal_approx(sahne.rush_calar.saat(), -RushE.ON_BOSLUK) and sahne.bolum_adi == "RUSH_E", "Tekrar şarkıyı baştan başlatmalı")
+	sahne.ana_menuye_don()
+	_dogrula(sahne.bolum_adi == "", "menüye dönünce mod sıfırlanmalı")

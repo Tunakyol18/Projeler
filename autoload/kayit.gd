@@ -7,7 +7,7 @@ const VARSAYILAN_CEKIRDEK: String = "kristal"
 const VARSAYILAN_KALKAN: String = "kalp"
 const VARSAYILAN_OK: String = "kalp"
 const SKINLER: Array[String] = ["kristal", "inci", "kalp", "alev", "reaktor", "nova", "hilal"]
-const KALKAN_SKINLERI: Array[String] = ["kalp", "tel", "alev", "kristal", "reaktor", "nova", "hilal", "patron"]
+const KALKAN_SKINLERI: Array[String] = ["kalp", "tel", "alev", "kristal", "reaktor", "nova", "hilal", "patron", "katana"]
 const OK_SKINLERI: Array[String] = [
 	"kalp", "igne", "su", "sonik", "glitch", "karadelik", "gunes", "diken",
 	"alev", "kristal", "reaktor", "nova", "hilal",
@@ -45,6 +45,7 @@ var ses_acik := true
 var ses_duzeyi := 1.0  # 0–1
 var arka_tini := true  # Arkadaki pad (PLAN.md §18).
 var fps_goster := false  # FPS sayacı (PLAN.md §17.4).
+var beatshield_beta := false  # BeatShield (Rush E) modu beta anahtarı; şarkı dosyaları yoksa hiç görünmez.
 var parlama := true      # Işıma efekti açık/kapalı (PLAN.md §17.4).
 var tema: String = "neon"  # Seçili renk teması; geçerli adlar Tema.SIRA'da.
 # Saldırı adı → ana oyunda ya da bölümde görülen en yüksek hız kademesi (1–4) (PLAN.md §20).
@@ -222,6 +223,7 @@ func yukle() -> void:
 	ses_duzeyi = 1.0
 	arka_tini = true
 	fps_goster = false
+	beatshield_beta = false
 	parlama = true
 	tema = "neon"
 	gorulen = {}
@@ -270,6 +272,9 @@ func yukle() -> void:
 	var okunan_fps = dosya.get_value("ayarlar", "fps_goster", false)
 	if typeof(okunan_fps) == TYPE_BOOL:
 		fps_goster = okunan_fps
+	var okunan_beta = dosya.get_value("ayarlar", "beatshield_beta", false)
+	if typeof(okunan_beta) == TYPE_BOOL:
+		beatshield_beta = okunan_beta
 	var okunan_parlama = dosya.get_value("ayarlar", "parlama", true)
 	if typeof(okunan_parlama) == TYPE_BOOL:
 		parlama = okunan_parlama
@@ -365,6 +370,7 @@ func kaydet() -> void:
 	dosya.set_value("ayarlar", "ses_duzeyi", ses_duzeyi)
 	dosya.set_value("ayarlar", "arka_tini", arka_tini)
 	dosya.set_value("ayarlar", "fps_goster", fps_goster)
+	dosya.set_value("ayarlar", "beatshield_beta", beatshield_beta)
 	dosya.set_value("ayarlar", "parlama", parlama)
 	dosya.set_value("ayarlar", "tema", tema)
 	dosya.set_value("bolumler", "gorulen", gorulen)

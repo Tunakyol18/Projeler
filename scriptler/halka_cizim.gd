@@ -49,6 +49,8 @@ static func ana_renk(stil: String) -> Color:
 			return Tema.renk("mavi_ok").lerp(Tema.renk("mavi_ok_parilti"), 0.28)
 		"patron":
 			return Color(KalkanCizim.PATRON_GOVDE)  # Görev ödülü altın halka (PLAN.md §41).
+		"katana":
+			return Color(KalkanCizim.KATANA_CELIK)  # 1000 seri ödülü (§48 B).
 		_:
 			return Tema.renk("halka")
 
@@ -84,6 +86,8 @@ static func ciz(ci: CanvasItem, merkez: Vector2, r: float, zaman: float, belirme
 				_hilal_ciz(ci, merkez, yaricap, r, kalinlik, zaman, e)
 			"patron":
 				_patron_ciz(ci, merkez, yaricap, r, kalinlik, zaman, e)
+			"katana":
+				_katana_ciz(ci, merkez, yaricap, kalinlik, zaman, e)
 			_:
 				_klasik_ciz(ci, merkez, yaricap, r, kalinlik, zaman, e)
 	else:
@@ -105,6 +109,35 @@ static func ciz(ci: CanvasItem, merkez: Vector2, r: float, zaman: float, belirme
 				hale.a = ISIMA_ALFA * isima * kalan
 				Isima.yay(ci, merkez + ofset, yaricap, bas, son, PARCA_NOKTA, hale, ISIMA_KATI * parca_kalinlik)
 			ci.draw_arc(merkez + ofset, yaricap, bas, son, PARCA_NOKTA, pc, parca_kalinlik, true)
+
+
+# Katana: çelik halka; dışta parlak ağız, içte koyu sırt, aradaki dalgalı hamon çizgisi, dört yanda kırmızı
+# sargı baklavası ve halka boyunca dönen tek ışık (§48 B).
+static func _katana_ciz(ci: CanvasItem, merkez: Vector2, yaricap: float, kalinlik: float,
+		zaman: float, e: float) -> void:
+	var celik := Color(KalkanCizim.KATANA_CELIK, e)
+	var agiz := Color(KalkanCizim.KATANA_AGIZ, e)
+	var sirt := Color(KalkanCizim.KATANA_SIRT, e)
+	var ito := Color(KalkanCizim.KATANA_ITO, e)
+	var genislik: float = kalinlik * 0.62
+	ci.draw_arc(merkez, yaricap, 0.0, TAU, HALKA_NOKTA, celik, genislik, true)
+	ci.draw_arc(merkez, yaricap + genislik * 0.5, 0.0, TAU, HALKA_NOKTA, agiz, maxf(kalinlik * 0.09, 1.0), true)
+	ci.draw_arc(merkez, yaricap - genislik * 0.5, 0.0, TAU, HALKA_NOKTA, sirt, maxf(kalinlik * 0.08, 1.0), true)
+	var hamon := PackedVector2Array()
+	for i in HALKA_NOKTA * 2 + 1:
+		var a: float = TAU * float(i) / float(HALKA_NOKTA * 2)
+		hamon.append(merkez + Vector2.from_angle(a) * (yaricap + genislik * (0.12 + 0.1 * sin(a * 24.0))))
+	ci.draw_polyline(hamon, Color(agiz, 0.7 * e), maxf(kalinlik * 0.06, 1.0), true)
+	for i in 4:
+		var a: float = TAU * (float(i) + 0.5) / 4.0
+		var m := merkez + Vector2.from_angle(a) * yaricap
+		var yon := Vector2.from_angle(a + PI * 0.5)
+		var dik := Vector2.from_angle(a)
+		var b: float = kalinlik * 0.26
+		ci.draw_colored_polygon(PackedVector2Array([m + yon * b, m + dik * b, m - yon * b, m - dik * b]), ito)
+	var isik_a: float = zaman * ISIK_HIZ
+	MaviOkCizim.yildiz_ciz(ci, merkez + Vector2.from_angle(isik_a) * (yaricap + genislik * 0.3), kalinlik * 0.5,
+		Color(agiz, 0.9 * e))
 
 
 # Patron: altın bant, dışa bakan 8 taç dişi ve yavaş dönen parıltı (PLAN.md §41).

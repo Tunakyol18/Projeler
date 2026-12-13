@@ -22,7 +22,6 @@ const TANITIM_ACIKLAMA_YAZI_YATAY := 0.04  # Yatayda açıklama yazı boyu (kıs
 const TANITIM_ACIKLAMA_YAZI_DIKEY := 0.05  # Dikeyde açıklama yazı boyu (kısa kenar oranı).
 const TANITIM_ARA := 0.25               # Başlık–açıklama arası (başlık boyunun oranı).
 const TANITIM_ACILIS := 0.25            # Belirme süresi (sn).
-const TANITIM_KAPANIS := 0.3            # Kaybolma süresi (sn).
 const KART_ZEMIN_ALFA := 0.85           # Kartın arkasındaki koyu zeminin opaklığı.
 const KART_ZEMIN_PAYI := 0.35           # Zeminin metin bloğundan taşma payı (başlık boyu oranı).
 const KART_ZEMIN_KOSE := 0.05           # Zemin köşe yarıçapı (kısa kenar oranı).

@@ -3,7 +3,7 @@ extends TestTemel
 # Görev tablosu (Gorevler): tanımlar, ilerleme, tamamlanma ve "sıradaki görev" seçimi.
 
 const BASARIM_SAYISI := 8
-const GOREV_SAYISI := 53
+const GOREV_SAYISI := 60
 # Kademeli görev tablosunun listenin başındaki bölümü (PLAN.md §44): id, sayaç, grup, hedef, ödül —
 # sıra görünme sırasıdır. Grup boşsa grup anahtarı sayaç adıdır.
 const GOREV_TABLOSU := [
@@ -31,6 +31,13 @@ const GOREV_TABLOSU := [
 	["GOREV_KADEME_1", "kademe_en", "", 2, 3],
 	["GOREV_KADEME_2", "kademe_en", "", 3, 4],
 	["GOREV_KADEME_3", "kademe_en", "", 4, 6],
+	["GOREV_SERI_1", "seri_tek", "", 20, 2],
+	["GOREV_SERI_2", "seri_tek", "", 40, 3],
+	["GOREV_SERI_3", "seri_tek", "", 70, 5],
+	["GOREV_SERI_4", "seri_tek", "", 100, 8],
+	["GOREV_SERI_5", "seri_tek", "", 200, 12],
+	["GOREV_SERI_6", "seri_tek", "", 500, 25],
+	["GOREV_SERI_7", "seri_tek", "", 1000, 0],
 	["GOREV_HALKA_1", "halka_kazan", "", 1, 2],
 	["GOREV_HALKA_2", "halka_kazan", "", 5, 2],
 	["GOREV_HALKA_3", "halka_kazan", "", 15, 3],
@@ -104,20 +111,20 @@ func test_grup_anahtari_skor_gruplarini_ayirir() -> void:
 # Görevler sekmesinin satır sırası: yeni gruplar başta ve LISTE sırasıyla.
 func test_gruplar_yeni_gruplari_basta_verir() -> void:
 	var g := Gorevler.gruplar("gorev")
-	dogrula(g.size() == 15, "15 görev grubu olmalı, %d geldi: %s" % [g.size(), g])
+	dogrula(g.size() == 16, "16 görev grubu olmalı, %d geldi: %s" % [g.size(), g])
 	var beklenen: Array[String] = [
 		"blok_toplam", "dort_yon", "kosu", "skor_kolay", "saldiri_cesit", "satin_alma",
-		"kademe_en", "halka_kazan", "bolum_seviye", "skor_tek", "tam_kalkan", "mavi_ok",
+		"kademe_en", "seri_tek", "halka_kazan", "bolum_seviye", "skor_tek", "tam_kalkan", "mavi_ok",
 		"olum_KISKAC", "olum_KUSATMA", "ilk_ok_olum",
 	]
 	dogrula(g == beklenen, "gruplar başta yeni gruplar olacak şekilde sıralı olmalı: %s" % [g])
 	var satirlar: Array[String] = []
 	for anahtar: String in g:
 		satirlar.append(Gorevler.grup_simdiki(anahtar, {}))
-	dogrula(satirlar.slice(0, 9) == [
+	dogrula(satirlar.slice(0, 10) == [
 		"GOREV_ADIM_1", "GOREV_YON", "GOREV_KOSU_1", "GOREV_SKORK_1", "GOREV_SALDIRI_1",
-		"GOREV_SATIN_1", "GOREV_KADEME_1", "GOREV_HALKA_1", "GOREV_BOLUM_1",
-	], "ilk dokuz satır yeni grupların ilk kademeleri olmalı: %s" % [satirlar])
+		"GOREV_SATIN_1", "GOREV_KADEME_1", "GOREV_SERI_1", "GOREV_HALKA_1", "GOREV_BOLUM_1",
+	], "ilk on satır yeni grupların ilk kademeleri olmalı: %s" % [satirlar])
 
 
 func test_ilerleme_ve_tamam() -> void:
@@ -149,15 +156,15 @@ func test_en_yakin_grup_basi_ve_siralama() -> void:
 		dogrula(String(tanim["tur"]) == "gorev", "başarımlar aday olmamalı: " + id)
 		dogrula(not bool(tanim.get("gizli", false)), "gizli görev aday olmamalı: " + id)
 	var hepsi := Gorevler.en_yakin({}, 30)
-	dogrula(hepsi.size() == 14, "boş sayaçlarda 14 grup adayı olmalı, %d geldi" % hepsi.size())
-	if hepsi.size() == 14:
-		dogrula(hepsi[0] == "GOREV_ADIM_1" and hepsi[13] == "GOREV_KUSATMA_1",
+	dogrula(hepsi.size() == 15, "boş sayaçlarda 15 grup adayı olmalı, %d geldi" % hepsi.size())
+	if hepsi.size() == 15:
+		dogrula(hepsi[0] == "GOREV_ADIM_1" and hepsi[14] == "GOREV_KUSATMA_1",
 			"eşit oranda LISTE sırası korunmalı: %s" % [hepsi])
-	# skor_kolay da 2000 puanla doldu: yalnız yeni gruplardan 8 aday kalır (gizli görev aday değil).
-	dogrula(Gorevler.en_yakin({"skor_tek": 2000, "tam_kalkan": 500, "mavi_ok": 100, "olum_KISKAC": 100, "olum_KUSATMA": 100}, 30).size() == 8,
+	# skor_kolay da 2000 puanla doldu: yalnız yeni gruplardan 9 aday kalır (gizli görev aday değil).
+	dogrula(Gorevler.en_yakin({"skor_tek": 2000, "tam_kalkan": 500, "mavi_ok": 100, "olum_KISKAC": 100, "olum_KUSATMA": 100}, 30).size() == 9,
 		"dolu sayaçlarda yalnız yeni gruplar aday kalmalı")
 	dogrula(Gorevler.en_yakin({"blok_toplam": 100, "dort_yon": 4, "kosu": 50, "skor_tek": 2000,
-		"saldiri_cesit": 7, "satin_alma": 10, "kademe_en": 4, "halka_kazan": 30, "bolum_seviye": 30,
+		"saldiri_cesit": 7, "satin_alma": 10, "kademe_en": 4, "seri_tek": 1000, "halka_kazan": 30, "bolum_seviye": 30,
 		"tam_kalkan": 500, "mavi_ok": 100, "olum_KISKAC": 100, "olum_KUSATMA": 100}, 30).is_empty(),
 		"tüm görevler bitince aday kalmamalı")
 

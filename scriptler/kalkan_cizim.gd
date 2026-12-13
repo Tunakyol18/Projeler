@@ -4,10 +4,11 @@ class_name KalkanCizim
 # ayna kalkanı (karşı yay) da aynı stilin yarı saydam/incelmiş halini çizer.
 
 const VARSAYILAN: String = "kalp"
-const SIRA: Array[String] = ["kalp", "tel", "alev", "kristal", "reaktor", "nova", "hilal", "patron"]
+const SIRA: Array[String] = ["kalp", "tel", "alev", "kristal", "reaktor", "nova", "hilal", "patron", "katana"]
 const FIYATLAR: Dictionary = {
 	"kalp": 0, "tel": 5, "alev": 12, "kristal": 30, "reaktor": 40, "nova": 50, "hilal": 50,
 	"patron": -1,  # Satılmaz: yalnızca "Kimmiş Patron?" başarımı toplanınca açılır (PLAN.md §41).
+	"katana": -1,  # Satılmaz: tek oyunda 1000 seri görevi (GOREV_SERI_7) toplanınca açılır (§48 B).
 }
 # Tel kalkanının kendi kimlik rengi (CLAUDE.md deri istisnası): tek ince neon tel.
 const TEL_RENK: String = "#B388FF"
@@ -17,6 +18,15 @@ const PATRON_GOVDE: String = "#FFC94D"
 const PATRON_KOYU: String = "#B8862B"
 const PATRON_ISIK: String = "#FFF1B8"
 const PATRON_TAS: String = "#E8344E"
+# Katana kalkanının kendi kimlik renkleri (CLAUDE.md deri istisnası): çelik namlu, parlak ağız, koyu sırt,
+# altın tsuba, koyu sap ve kırmızı sargı.
+const KATANA_CELIK: String = "#C3CEDB"
+const KATANA_AGIZ: String = "#F6FAFF"
+const KATANA_SIRT: String = "#66727F"
+const KATANA_TSUBA: String = "#C9A24A"
+const KATANA_SAP: String = "#1C1A22"
+const KATANA_ITO: String = "#C8323C"
+const KATANA_NAMLU_ORANI := 0.74  # Yayın namlu kısmı; kalanı tsuba + sap.
 const YAY_GENISLIGI: float = PI * 0.5
 const NOKTA_SAYISI: int = 32
 
@@ -58,6 +68,8 @@ static func ciz(tuval: CanvasItem, stil: String, merkez: Vector2, yaricap: float
 			_hilal_ciz(tuval, merkez, yaricap, aci, kalinlik, parlama, guc, isima)
 		"patron":
 			_patron_ciz(tuval, merkez, yaricap, aci, kalinlik, parlama, zaman, guc, isima)
+		"katana":
+			_katana_ciz(tuval, merkez, yaricap, aci, kalinlik, parlama, zaman, guc, isima)
 		_:
 			_klasik_ciz(tuval, merkez, yaricap, aci, kalinlik, parlama, guc, isima)
 
@@ -355,6 +367,75 @@ static func _patron_ciz(tuval: CanvasItem, merkez: Vector2, r: float, aci: float
 	# Yayın üstünde hafifçe gezen parıltı.
 	var p := merkez + Vector2.from_angle(aci + sin(zaman * 1.8) * half * 0.75) * r
 	MaviOkCizim.yildiz_ciz(tuval, p, kalinlik * (0.7 + 0.2 * parlama), Color(isik, 0.92 * guc))
+
+
+# Katana: yayın kendisi kavisli bir samuray kılıcı (§48 B, 1000 seri ödülü). Bir uçta sivri kissaki, dış
+# kenarda parlak ağız ve dalgalı hamon çizgisi, içte koyu sırt; diğer uçta altın tsuba ve kırmızı sargılı sap.
+# Namlu boyunca ara ara ışık süzülür. Kılıç tam 90° yaya sığar (çarpışma yayı değişmez).
+static func _katana_ciz(tuval: CanvasItem, merkez: Vector2, r: float, aci: float,
+		kalinlik: float, parlama: float, zaman: float, guc: float, isima: float) -> void:
+	var half: float = YAY_GENISLIGI * 0.5
+	var bas: float = aci - half
+	var celik := Color(KATANA_CELIK, guc)
+	var agiz := Color(KATANA_AGIZ, guc)
+	var sirt := Color(KATANA_SIRT, guc)
+	var tsuba := Color(KATANA_TSUBA, guc)
+	var sap := Color(KATANA_SAP, guc)
+	var ito := Color(KATANA_ITO, guc)
+	var namlu_son: float = bas + YAY_GENISLIGI * KATANA_NAMLU_ORANI
+	if isima > 0.0:
+		var hale := Color(KATANA_AGIZ, (0.22 + 0.35 * parlama) * isima * guc)
+		Isima.yay(tuval, merkez, r, bas, namlu_son, NOKTA_SAYISI, hale, kalinlik * (2.6 + 1.2 * parlama))
+	# Namlu: dış kenar ağız (oklara bakan taraf), iç kenar sırt; kissaki ucunda incelir.
+	var genislik: float = kalinlik * 0.78
+	var dis := PackedVector2Array()
+	var ic := PackedVector2Array()
+	var hamon := PackedVector2Array()
+	var n := NOKTA_SAYISI
+	for i in n + 1:
+		var u: float = float(i) / float(n)
+		var a: float = bas + u * (namlu_son - bas)
+		var uc: float = clampf(u / 0.22, 0.0, 1.0)
+		var dis_r: float = r + genislik * (0.5 * pow(uc, 0.6) - 0.15 * (1.0 - uc))
+		var ic_r: float = r - genislik * (0.5 * pow(uc, 1.6) + 0.15 * (1.0 - uc))
+		dis.append(merkez + Vector2.from_angle(a) * dis_r)
+		ic.append(merkez + Vector2.from_angle(a) * ic_r)
+		var dalga: float = 0.08 * sin(u * 46.0) + 0.04 * sin(u * 97.0)
+		hamon.append(merkez + Vector2.from_angle(a) * (r + genislik * (0.12 + dalga) * uc))
+	var govde := dis.duplicate()
+	var ters := ic.duplicate()
+	ters.reverse()
+	govde.append_array(ters)
+	tuval.draw_colored_polygon(govde, celik)
+	tuval.draw_polyline(hamon, Color(agiz, 0.75 * guc), maxf(kalinlik * 0.07, 1.0), true)
+	tuval.draw_polyline(dis, agiz, maxf(kalinlik * 0.12, 1.0), true)
+	tuval.draw_polyline(ic, sirt, maxf(kalinlik * 0.1, 1.0), true)
+	# Tsuba: namlu ile sap arasında altın disk.
+	var tsuba_aci: float = namlu_son + YAY_GENISLIGI * 0.025
+	var tsuba_m := merkez + Vector2.from_angle(tsuba_aci) * r
+	var tsuba_r: float = kalinlik * 0.62
+	tuval.draw_circle(tsuba_m, tsuba_r, tsuba, true, -1.0, true)
+	tuval.draw_arc(tsuba_m, tsuba_r, 0.0, TAU, 20, Color(sirt, 0.9 * guc), maxf(kalinlik * 0.08, 1.0), true)
+	tuval.draw_circle(tsuba_m, tsuba_r * 0.32, sap, true, -1.0, true)
+	# Sap: koyu gövde, üstünde çapraz kırmızı sargı baklavaları, ucunda küçük altın kapak.
+	var sap_bas: float = tsuba_aci + YAY_GENISLIGI * 0.035
+	var sap_son: float = aci + half
+	tuval.draw_arc(merkez, r, sap_bas, sap_son, 12, sap, kalinlik * 0.5, true)
+	var sargi := 4
+	for i in sargi:
+		var a: float = lerpf(sap_bas, sap_son, (float(i) + 0.5) / float(sargi))
+		var m := merkez + Vector2.from_angle(a) * r
+		var yon := Vector2.from_angle(a + PI * 0.5)
+		var dik := Vector2.from_angle(a)
+		var b: float = kalinlik * 0.2
+		tuval.draw_colored_polygon(PackedVector2Array([m + yon * b, m + dik * b, m - yon * b, m - dik * b]), ito)
+	tuval.draw_circle(merkez + Vector2.from_angle(sap_son) * r, kalinlik * 0.24, tsuba, true, -1.0, true)
+	# Namlu boyunca süzülen ışık (her 2,2 sn'de bir geçer).
+	var gecis: float = fmod(zaman, 2.2) / 1.1
+	if gecis < 1.0:
+		var a: float = lerpf(bas, namlu_son, gecis)
+		var p := merkez + Vector2.from_angle(a) * (r + genislik * 0.3)
+		MaviOkCizim.yildiz_ciz(tuval, p, kalinlik * (0.55 + 0.3 * parlama) * sin(gecis * PI), Color(agiz, 0.95 * guc))
 
 
 static func _kapali_kenar(tuval: CanvasItem, noktalar: PackedVector2Array, renk: Color, kalinlik: float) -> void:
