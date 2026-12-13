@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://davweqb7owv88"
-path="res://.godot/imported/ArchivoBlack-Regular.ttf-a5dd119a6d1867aae8b385b0f750ec2f.fontdata"
+uid="uid://qec4pxxtgv2l"
+path="res://.godot/imported/Exo2-Variable.ttf-bda203de63e990d7eb1a9b990d5c8d2d.fontdata"
 
 [deps]
 
-source_file="res://Fonts/ArchivoBlack-Regular.ttf"
-dest_files=["res://.godot/imported/ArchivoBlack-Regular.ttf-a5dd119a6d1867aae8b385b0f750ec2f.fontdata"]
+source_file="res://Fonts/Exo2-Variable.ttf"
+dest_files=["res://.godot/imported/Exo2-Variable.ttf-bda203de63e990d7eb1a9b990d5c8d2d.fontdata"]
 
 [params]
 
@@ -22,8 +22,8 @@ msdf_size=48
 allow_system_fallback=true
 force_autohinter=false
 modulate_color_glyphs=false
-hinting=1
-subpixel_positioning=1
+hinting=3
+subpixel_positioning=4
 keep_rounding_remainders=true
 oversampling=0.0
 Fallbacks=null

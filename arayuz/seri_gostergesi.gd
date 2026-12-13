@@ -36,10 +36,15 @@ const KIL_KAYMA_SURESI := 0.15
 const KIL_DURUS := 0.7
 const KIL_SOLMA := 0.3
 const KIL_ALT := 0.35              # Kıl payı çarptıktan sonra bu kadar aşağı kayıp solar (kutu boyu oranı).
-const EGIM_ACI := -0.14            # Yazılar çapraz: sağa doğru yükselir (radyan).
-const EGIM_KAYMA := -0.2           # İtalik eğim (Transform2D skew).
+# Yazılar düz (italik değil) ama yere açılı iner: sırayla 30° sola, 30° sağa, 40° sola, 40° sağa (2026-12-13).
+const INIS_ACILARI: Array[float] = [-30.0, 30.0, -40.0, 40.0]
+const DUSUS_DONUS := 1.6           # Düşerken açının bu katından iner (son anda yerine oturur).
 
 var deger := 0                 # Gösterilen basamak (0 = gizli).
+var _seri_aci := 0.0             # Sayının (ve "SERİ" başlığının) iniş açısı, radyan.
+var _kil_aci := 0.0
+var _seri_sira := 0
+var _kil_sira := 1                 # Kıl payı sayaçla aynı anda gelirse ters yöne eğilsin diye 1'den.
 var kil_merkezi := Vector2(-200.0, 60.0)  # Kıl payı yazısının yeri (yerel; HUD sayacın simetriğine koyar).
 var _sayi_dusus := -1.0        # 0..1 düşüyor; <0 yok.
 var _kil_dusus := -1.0
@@ -60,13 +65,21 @@ func _init() -> void:
 	set_process(false)
 
 
+static func inis_acisi(sira: int) -> float:
+	return deg_to_rad(INIS_ACILARI[posmod(sira, INIS_ACILARI.size())])
+
+
 func basamak_goster(yeni: int) -> void:
 	deger = yeni
+	_seri_aci = inis_acisi(_seri_sira)
+	_seri_sira += 1
 	_sayi_dusus = 0.0
 	_baslat()
 
 
 func kil_payi() -> void:
+	_kil_aci = inis_acisi(_kil_sira)
+	_kil_sira += 1
 	_kil_dusus = 0.0
 	_kil_t = -1.0
 	_baslat()
@@ -236,13 +249,14 @@ func _harfleri_dok() -> void:
 		var en: float = font.get_string_size(harf, HORIZONTAL_ALIGNMENT_LEFT, -1, bboy).x
 		harfler.append([harf, Vector2(bsol + x + en * 0.5, h * BASLIK_ORANI * 0.6), bboy])
 		x += en
+	var orta: Vector2 = _sayi_merkezi()
 	for parca: Array in harfler:
 		_harfler.append({
 			"harf": parca[0],
-			"konum": parca[1],
+			"konum": orta + ((parca[1] as Vector2) - orta).rotated(_seri_aci),
 			"boy": parca[2] if parca.size() > 2 else boy,
 			"hiz": Vector2(_rng.randf_range(-0.5, 0.5), _rng.randf_range(-1.2, -0.3)) * h,
-			"aci": 0.0,
+			"aci": _seri_aci,
 			"donus": _rng.randf_range(-3.0, 3.0),
 			"omur": DAGILMA_SURESI,
 		})
@@ -334,18 +348,19 @@ func _draw() -> void:
 			var r: Color = seri_r.lerp(Color.WHITE, 0.4)
 			r.a = lerpf(0.5, 1.0, p)
 			_yazi_ciz(metin, boy, merkez + Vector2(0.0, lerpf(-h * DUSUS_YUKSEKLIK, 0.0, p)),
-				lerpf(DUSUS_OLCEK, 1.0, p), r, golge, 0.0)
+				lerpf(DUSUS_OLCEK, 1.0, p), r, golge, 0.0, _seri_aci * lerpf(DUSUS_DONUS, 1.0, p))
 		else:
 			var olcek: float = 1.0 + ATIS_GUCU * atis + CARPMA_GUCU * _carpma_olcegi()
 			var renk: Color = seri_r.lerp(Color.WHITE, 0.55 * _flas + 0.12 * atis)
-			_yazi_ciz(metin, boy, merkez, olcek, renk, golge, isima)
-		# Başlık.
+			_yazi_ciz(metin, boy, merkez, olcek, renk, golge, isima, _seri_aci)
+		# Başlık: sayıyla birlikte aynı açıyla döner (sayının merkezi etrafında).
 		var baslik: String = tr("SERI")
 		var bboy: int = _baslik_boyu()
 		var b_r: Color = seri_r.lerp(Color.WHITE, 0.25)
 		b_r.a = 0.9
-		_yazi_ciz(baslik, bboy, Vector2(size.x * 0.5, h * BASLIK_ORANI * 0.6) + sarsinti * 0.5,
-			1.0, b_r, golge, isima * 0.6)
+		var orta: Vector2 = _sayi_merkezi()
+		var b_konum: Vector2 = orta + (Vector2(size.x * 0.5, h * BASLIK_ORANI * 0.6) - orta).rotated(_seri_aci)
+		_yazi_ciz(baslik, bboy, b_konum + sarsinti * 0.5, 1.0, b_r, golge, isima * 0.6, _seri_aci)
 	for harf: Dictionary in _harfler:
 		var a: float = clampf(float(harf["omur"]) / DAGILMA_SURESI, 0.0, 1.0)
 		var r: Color = seri_r
@@ -382,20 +397,19 @@ func _kil_payi_ciz(h: float, renk: Color, golge: Color, isima: float) -> void:
 	var metin: String = tr("KIL_PAYI")
 	var boy: int = _kil_boyu()
 	var merkez: Vector2 = kil_merkezi
-	var ayna: float = -2.0 * EGIM_ACI  # Sayacın simetriği: ters yöne eğik.
 	if _kil_dusus >= 0.0:
 		var p: float = _kil_dusus * _kil_dusus * _kil_dusus
 		var r: Color = renk.lerp(Color.WHITE, 0.4)
 		r.a = lerpf(0.5, 1.0, p)
 		_yazi_ciz(metin, boy, merkez + Vector2(0.0, lerpf(-h * DUSUS_YUKSEKLIK, 0.0, p)),
-			lerpf(DUSUS_OLCEK, 1.0, p), r, golge, 0.0, ayna)
+			lerpf(DUSUS_OLCEK, 1.0, p), r, golge, 0.0, _kil_aci * lerpf(DUSUS_DONUS, 1.0, p))
 		return
 	var kayma: float = clampf(_kil_t / KIL_KAYMA_SURESI, 0.0, 1.0)
 	kayma = 1.0 - (1.0 - kayma) * (1.0 - kayma)
 	var a: float = 1.0 - clampf((_kil_t - KIL_KAYMA_SURESI - KIL_DURUS) / KIL_SOLMA, 0.0, 1.0)
 	var r: Color = renk
 	r.a = a
-	_yazi_ciz(metin, boy, merkez + Vector2(0.0, h * KIL_ALT * kayma), 1.0, r, Color(golge, a * 0.8), isima * a, ayna)
+	_yazi_ciz(metin, boy, merkez + Vector2(0.0, h * KIL_ALT * kayma), 1.0, r, Color(golge, a * 0.8), isima * a, _kil_aci)
 
 
 # Yazıyı merkezine göre ölçekleyip (ve döndürüp) koyu kenar, ışıma ve ince neon kenarla çizer.
@@ -407,7 +421,7 @@ func _yazi_ciz(metin: String, boy: int, merkez: Vector2, olcek: float, renk: Col
 	if isima > 0.0:
 		Isima.parilti(self, merkez, maxf(olcu.x, yukselik) * 0.8 * olcek,
 			Color(renk.r, renk.g, renk.b, 0.35 * isima * renk.a))
-	draw_set_transform_matrix(Transform2D(aci + EGIM_ACI, Vector2.ONE * olcek, EGIM_KAYMA, merkez))
+	draw_set_transform(merkez, aci, Vector2.ONE * olcek)
 	var konum := Vector2(-olcu.x * 0.5, yukselik * 0.5)
 	draw_string_outline(font, konum, metin, HORIZONTAL_ALIGNMENT_LEFT, -1, boy,
 		maxi(roundi(boy * 0.18), 2), Color(golge, golge.a * 0.85))

@@ -38,8 +38,8 @@ const SERI_ARA := 0.02
 const SEVIYE_CIZGI_KALINLIK := 0.011
 
 # Panelsiz bitiş ekranı (PLAN.md §22): kırık kalbin üstünde başlık/skor, altında butonlar.
-const BITIS_UST_YATAY := 0.16
-const BITIS_UST_DIKEY := 0.20
+const BITIS_UST_YATAY := 0.12  # 2026-12-13: söz şeridine yer (kırık çekirdek parçaları bu payın altında kalır).
+const BITIS_UST_DIKEY := 0.13
 const BITIS_ALT_YATAY := 0.18
 const BITIS_ALT_DIKEY := 0.24
 const BITIS_DUGME_YATAY := Vector2(0.30, 0.10)

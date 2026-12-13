@@ -554,8 +554,7 @@ func saldiri_adi_goster(metin: String) -> void:
 func _egik_baslik_stili(etiket: Label, boy: int) -> void:
 	var b := maxi(boy, 1)
 	ArayuzStil.yazi(etiket, b, true)
-	var yazi_tipi := FontVariation.new()
-	yazi_tipi.base_font = ArayuzStil.BASLIK_FONTU
+	var yazi_tipi := ArayuzStil.baslik_varyasyonu()
 	yazi_tipi.spacing_glyph = roundi(b * AD_HARF_ARALIGI)
 	yazi_tipi.variation_transform = Transform2D(Vector2(1.0, AD_EGIM), Vector2(0.0, 1.0), Vector2.ZERO)  # Godot bunu devrik uygular: x yataylığı y ile kayar.
 	etiket.add_theme_font_override("font", yazi_tipi)

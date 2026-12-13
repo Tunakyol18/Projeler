@@ -275,6 +275,15 @@ func _dikey_yerlestir(ekran: Vector2, taban: float, pay: float) -> void:
 	var ara_baslik: float = pay * 0.15 if _en_yuksek > 0 else 0.0
 	var ara_rozet: float = pay * 0.55 if (_en_yuksek > 0 and _mavi_rozet_goster) else 0.0
 	var toplam_ust: float = baslik_h + ara_baslik + rekor_h + ara_rozet + rozet_h
+	# Yer dar ve fontun satır yüksekliği büyükse (Exo 2, §48 A) önce aralar daralır; blok arenaya taşmaz.
+	var fazla: float = toplam_ust - ((arena_ust - pay * 0.2) - ust_sinir)
+	if fazla > 0.0:
+		var kisma: float = minf(fazla, ara_rozet * 0.7)
+		ara_rozet -= kisma
+		fazla -= kisma
+		var kisma2: float = minf(fazla, ara_baslik)
+		ara_baslik -= kisma2
+		toplam_ust = baslik_h + ara_baslik + rekor_h + ara_rozet + rozet_h
 	var ust_alan: float = maxf((arena_ust - pay * 0.4) - ust_sinir, toplam_ust)
 	var ust_y: float = ust_sinir + maxf((ust_alan - toplam_ust) * 0.45, 0.0)
 	if ust_y + toplam_ust > arena_ust - pay * 0.2:

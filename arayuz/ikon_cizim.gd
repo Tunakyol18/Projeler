@@ -6,7 +6,7 @@ class_name IkonCizim
 const VARLIKLAR: Array[String] = ["oyna", "liste", "elmas", "cark", "tik", "mavi_sans", "savurma", "kupa"]
 const CARK_DIS_SAYISI := 8
 const CIZGI_ORANI := 0.12   # Çizgi kalınlığı / boy.
-const YAZI_FONTU := preload("res://Fonts/ArchivoBlack-Regular.ttf")
+static var YAZI_FONTU: Font = preload("res://Fonts/baslik.tres")
 
 
 # `hedef` çizim aşamasında (örn. bir `draw` sinyalinde) olmalıdır. Bilinmeyen ad hiçbir şey çizmez.

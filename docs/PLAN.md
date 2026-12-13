@@ -2239,3 +2239,109 @@ Tablet denemesinden gelen istekler; plan [plans/2026-12-13-cila-ve-savurma.md](s
   kıl payı gelirse yazı kutunun altına düşer.
 - [ ] Font seçimi.
 - [ ] Tablette deneme.
+
+## 48. Yol haritası — Paket 2 sonrasından yayına (2026-12-13)
+
+Sıra: **A font → B seri görevleri → C sağ/sol el → D yetenekler → E müzik/İnci → F temizlik → G Paket 3 (yayın)**.
+G1 (paket adı) kararı erken verilmeli; kod gerektirmez, diğerlerini beklemez. Her adım sonunda ilgili testler +
+tam koşu + `DUMAN GECTI` + `DUMAN DURUM GECTI`, APK tablete, web sürümü telefona. Commit/push kullanıcı isteyince.
+**(K)** = kullanıcı kararı gerekir; karar gelmeden o adımın kodu yazılmaz.
+
+### A. Font (yarım gün)
+1. Adaylar Google Fonts'tan (OFL lisans), geçici klasöre: gösterişli için Russo One, Chakra Petch, Exo 2 (Black),
+   Audiowide; okuma için Exo 2, Saira, Rajdhani. Türkçe denetimi: İ ı Ş ş Ğ ğ Ç ç Ö ö Ü ü glifleri var mı, kesilmiyor mu.
+2. Karşılaştırma görseli (`araclar/font_karsilastir.gd`): "Oyun Bitti", "Yeni rekor!", "128", "SERİ 20",
+   "Kıl Payı!", "Tekrar", bir ölüm sözü, bir görev açıklaması; koyu zeminde tema renkleriyle. **(K)** seçim.
+3. Uygulama: `Fonts/` altına yalnız seçilenler + `OFL.txt`. `ArayuzStil.BASLIK_FONTU` ve `IkonCizim.YAZI_FONTU`
+   tek yerden; okuma fontu için `ArayuzStil.GOVDE_FONTU` + proje varsayılan teması (`gui/theme/custom_font`):
+   söz, açıklamalar, ayarlar, öğretici kendiliğinden değişir.
+4. Sığma: `test_arayuz_stil`, `test_bitis_ekrani`, `test_gorev_kuyrugu`, `test_skinler_ekrani`, `test_yerlesim`;
+   gerekirse yazı oranları düzeltilir. Menü, ölüm, mağaza, görevler, ayarlar dikey + yatay ekran görüntüsüyle kontrol.
+- Bitti: tüm ekranlar yeni fontla, taşma yok, web + tablette bakıldı.
+
+### B. Seri görevleri (yarım gün)
+1. `Gorevler`'e kademeli satır "tek oyunda en uzun seri": **(K)** hedefler — öneri 20 / 40 / 70 / 100; ödül öneri
+   2 / 3 / 5 / 8 mavi ok (diğer kademelerle aynı ölçek).
+2. Ölçüm: `SeriSayaci` koşudaki en yükseği tutar; ölümde `Kayit.sayac_en_az("seri_tek", n)`. Devamla dirilince
+   seri sıfırdan başlar, koşunun en yükseği korunur.
+3. Bildirim mevcut oyun içi görev kutusuyla, o an. Çeviri `GOREV_SERI_*` TR + EN.
+4. Testler: `test_seri_sayaci` (en yüksek), `test_gorevler` (kademe/ödül), duman: 20 seri → görev biter.
+- İsteğe bağlı **(K)**: ölüm ekranında küçük "En uzun seri 34" satırı.
+
+### C. Sağ el / sol el ayarı (yarım gün)
+1. Ayarlar'a "Kontroller: Sağ el / Sol el" (`Kayit.sol_el`, varsayılan sağ el).
+2. `Yerlesim.hud()` alt köşe düğmelerinin (Savurma, D'deki yetenekler) tarafını tercihe göre verir; skor kutusu,
+   duraklat ve seri yerinde kalır.
+3. `test_yerlesim`: iki tercihte düğmeler ekran içinde, ok koridorlarına ve birbirine binmiyor.
+
+### D. Yetenekler (tasarım + 1–2 gün)
+Bugünkü kararlar: oyundan önce seçilir, bir oyunda en çok 2, düğmeler alt köşede (C'ye göre), Kalkan Savurması
+bu sisteme taşınır.
+1. Tasarım konuşması **(K)**:
+   - Liste: Savurma (var), 3'lü kalkan dalgası, yavaşlatma; başka aday: kısa süreli geniş kalkan, tek ok silme.
+   - Dolum: Savurma gibi blokla mı, oyun başına sabit hak mı.
+   - Açılma: mavi okla mı, görevle mi; başlangıçta hangisi açık.
+   - Seçim yeri: Oyna'ya basınca küçük seçim şeridi mi, menüde kalıcı seçim mi.
+   - Bölümler'de olacak mı (öneri: hayır; bölüm zorluğu korunur).
+2. İskelet: `scriptler/yetenekler.gd` (tanımlar ve sayılar tek yerde), `arayuz/yetenek_dugmesi.gd` (Savurma
+   düğmesinden genelleştirilir), seçim arayüzü, `Kayit` alanları, çeviriler.
+3. Her yetenek ayrı küçük adım: mantık + `_draw` çizimi + ses + `test_yetenekler` + duman.
+- Bitti: 2 düğme alt köşede, seçim kalıcı, sol elde yer değiştirir, öğretici bir kez anlatır.
+
+### E. Müzik ve İnci (§45'in kalanı, yarım gün)
+1. Çekirdek müzikleri oyunda deneme olarak duruyor → **(K)** hangisi kalıcı, hangisi değişecek.
+2. İnci ölümü: çatlama yerine kararma, geri sarınca aydınlanma (`cekirdek_cizim.gd`) + test.
+
+### F. Temizlik (1–2 saat)
+- PLAN.md'deki eski "tablette deneme" maddeleri: oynanmış olanlar kapatılır, açık kalanlar tek listede.
+- Kullanılmayan kod ve çeviri anahtarı taraması.
+- Ses boyutu: ok notaları 6,4 MB; ogg kalitesi düşürülürse indirme küçülür (kulakla karşılaştırma, **(K)**).
+
+### G. Paket 3 — yayına hazırlık
+**G1. Paket adı ve oyun adı (K, hemen):** şu an `com.example.$genname`; Play kabul etmez ve yayından sonra
+değişmez. Biçim önerisi `com.<ad-ya-da-stüdyo>.theshield`. Mağaza adı Undertale/Undyne çağrışımı taşımamalı.
+Android'de paket değişince cihazdaki kayıt sıfırlanır (yayından önce sorun değil).
+
+**G2. Sürüm derlemesi:**
+- Yükleme anahtarı (keystore) oluşturulur, **repo dışında** saklanır, kullanıcıda yedeği olur; Play App Signing açılır.
+  Şifreler koda ve commit'e girmez.
+- Export: paket adı, `version/code` her yüklemede +1, `version/name` 1.0.0, hedef SDK Play'in o günkü şartına göre,
+  arm64 (+ armeabi-v7a eski telefonlar için **(K)**), Gradle build ile **AAB**.
+- `internet` izni reklam için açılır; başka izin yok.
+- Ölçüm: indirme boyutu, açılış süresi, orta seviye telefonda FPS.
+
+**G3. Reklam (AdMob, yalnız ödüllü, §42):**
+- Godot 4 AdMob eklentisi (Gradle build gerekir), geliştirmede test reklam kimlikleri.
+- Yerler: ölünce "Videoyla devam" (ana oyunda oyun başına 1, mavi okla devamın yanında; Bölümler'de yok) ve
+  günde 2 video → mavi ok **(K: video başına 2 mi 3 mü)**. Reklam yüklenmemişse düğme görünmez.
+- Rıza penceresi (Google UMP) AB/TR için; kişiselleştirilmemiş reklam seçeneği.
+- Web sürümünde reklam yok.
+
+**G4. Satın alma:** tek seferlik "Geliştiriciyi destekle" (özel skin): Google Play Billing eklentisi, satın almayı
+geri yükleme, test hesabıyla deneme. **(K)** fiyat ve verilecek skin.
+
+**G5. Mağaza sayfası ve yasal:**
+- 512 px ikon (`ikon.svg`'den), 1024×500 öne çıkan görsel, telefon + tablet ekran görüntüleri (araçla),
+  kısa/uzun açıklama TR + EN.
+- Gizlilik politikası sayfası (reklam kimliği; GitHub Pages'te), veri güvenliği formu, içerik derecelendirme,
+  hedef yaş 13+.
+- Gelir başlamadan mali müşavir görüşmesi (§42).
+
+**G6. Kapalı test ve yayın:** Play Console bireysel hesap (25 $). Yeni bireysel hesaplarda üretime çıkmadan önce
+kapalı test şartı var (tester sayısı ve süre o gün Console'dan kontrol edilir; bilinen ~12 kişi, 14 gün).
+Testçiler arkadaş çevresinden, kısa geri bildirim formuyla. Sonra üretim; tutunma iyiyse App Store (§42).
+
+### 48.1 İlerleme
+- [ ] G1 paket adı + oyun adı (K)
+- [x] A font (2026-12-13): Exo 2 seçildi (`Fonts/Exo2-Variable.ttf` + `Exo2-OFL.txt`); başlık/sayı/tuş
+  `Fonts/baslik.tres` (ağırlık 800), okuma fontu proje teması `Fonts/govde.tres` (500), ölüm sözü 700. Archivo Black
+  silindi. Karşılaştırma: `araclar/font_karsilastir.gd`, görseller `docs/font-secimi/`; `olum_goruntu.gd` aday fontla
+  menü/ayarlar/mağaza/görevler/ölüm çeker. Aynı turda: seri ve kıl payı düz yazı, sırayla 30° sol/30° sağ/40° sol/
+  40° sağ açıyla iner; seri notası 5. basamaktan sonra orta perdede döner (incelmez), her 50'de akor; ölüm sözü
+  büyüdü + pankart şeridi (uç elmaslar, geçen ışık, koyu ince kenar); üst alan kırık çekirdeğe biraz yaklaştı.
+- [ ] B seri görevleri
+- [ ] C sağ/sol el
+- [ ] D yetenekler: tasarım (K) → kod
+- [ ] E müzik kararı (K) + İnci kararma
+- [ ] F temizlik
+- [ ] G2 sürüm derlemesi → G3 reklam → G4 satın alma → G5 mağaza sayfası → G6 kapalı test

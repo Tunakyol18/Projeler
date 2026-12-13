@@ -181,7 +181,10 @@ func test_ust_kutu_kompakt_ekranda_kalbe_tasmaz() -> void:
 func test_neon_yazi_sert_kontursuz_ve_temiz() -> void:
 	var e := _kur()
 	e.goster(50, 100, false, { "tur": "normal", "soz_metni": "İyi direndin." })
-	for etiket: Label in [e.baslik, e.skor_degeri, e.rekor, e.soz]:
+	# Söz bilerek ince koyu kenarlı (şeridin ışığı üstünde keskin okunsun, 2026-12-13).
+	dogrula(e.soz.label_settings.outline_size > 0 and e.soz.label_settings.shadow_size == 0,
+		"söz koyu ince kenarlı, gölgesiz olmalı")
+	for etiket: Label in [e.baslik, e.skor_degeri, e.rekor]:
 		dogrula(etiket.label_settings != null, "etikette LabelSettings olmalı")
 		dogrula(etiket.label_settings.outline_size == 0 and etiket.label_settings.shadow_size == 0,
 			"sert kontur/gölge olmamalı (yumuşak aynı-renkli parıltı _draw'da çizilir)")

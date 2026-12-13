@@ -151,10 +151,23 @@ func topla_firlat() -> void:
 	_arayuz_cal("topla_firlat")
 
 
-# Seri sayacı (PLAN.md §47): her basamak bir öncekinden tiz nota + çarpma patlaması; kıl payı parlak akor.
+# Seri sayacı (PLAN.md §47): basamak notası + çarpma patlaması; kıl payı parlak akor.
 func seri_basamak(basamak_no: int) -> void:
-	_arayuz_cal(topla_adi(basamak_no))
+	_arayuz_cal(topla_adi(seri_notasi(basamak_no)))
 	_arayuz_cal("topla_patla")
+	if basamak_no > 0 and basamak_no % 5 == 0:
+		_arayuz_cal("topla_son")  # Her 50'de dolgun akor.
+
+
+# Seri notası: 1–5. basamak yükselir, sonra orta perdede (3-4-5) döner; tiz notalara çıkıp incelmez
+# (2026-12-13: uzun seride ses çok inceliyordu).
+const SERI_NOTA_TAVANI := 5
+
+
+static func seri_notasi(basamak_no: int) -> int:
+	if basamak_no <= SERI_NOTA_TAVANI:
+		return maxi(basamak_no, 1)
+	return 3 + (basamak_no - SERI_NOTA_TAVANI - 1) % 3
 
 
 func kil_payi() -> void:

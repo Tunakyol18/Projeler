@@ -20,7 +20,10 @@ const BAM_FLAS_SURESI: float = 0.24
 const BAM_PARCACIK_SAYISI: int = 18
 const DAMLA_SAYISI: int = 5
 const DAMLA_DONGU: float = 1.35
-const SOZ_BUYUTME: float = 1.4   # Söz yazısı eskisinin bu katı (2026-12-12).
+const SOZ_BUYUTME: float = 2.1   # Söz yazısı eskisinin bu katı (2026-12-12; 2026-12-13 öne çıksın diye büyüdü).
+const SOZ_AGIRLIK: int = 700     # Söz kalın Exo 2 ile yazılır (okuma fontunun kalını).
+const SOZ_PARLAMA_ARALIGI: float = 2.8  # sn: söz şeridinin üstünden ışık geçişi arası.
+const SOZ_PARLAMA_SURESI: float = 0.9
 const SOZ_SATIR_SINIRI: int = 2  # Söz en fazla bu kadar satır.
 const BUYUME_EN_COK: float = 1.2       # Yer varsa ölüm ekranı yazılarının büyüyebileceği en çok oran.
 const YIGIN_DIKEY_KONUM: float = 0.35  # Boş alanda yığının yeri: 0 en üst, 1 alt hizalı.
@@ -561,6 +564,9 @@ func _ust_sirala(ust: Rect2, ayirim: int, ust_pay: float = -1.0) -> float:
 		o.size.x = ust.size.x
 		gorunenler.append(o)
 	var toplam: float = float(ayirim) * float(maxi(gorunenler.size() - 1, 0))
+	# Sözün şeridi (çizgi + ışık) için üstünde ek boşluk.
+	var soz_payi: float = float(ayirim) * 1.5 if soz in gorunenler and gorunenler[0] != soz else 0.0
+	toplam += soz_payi
 	for o: Control in gorunenler:
 		toplam += _asgari(o).y
 	# Yığın üst kutunun içinde alt hizalı durur (konumlar üst kutuya göre yereldir). ust_pay verilirse
@@ -572,6 +578,8 @@ func _ust_sirala(ust: Rect2, ayirim: int, ust_pay: float = -1.0) -> float:
 			y = ust_pay + bos * YIGIN_DIKEY_KONUM
 	for o: Control in gorunenler:
 		var h: float = _asgari(o).y
+		if o == soz:
+			y += soz_payi
 		o.position = Vector2(0.0, y)
 		o.size = Vector2(ust.size.x, h)
 		y += h + float(ayirim)
@@ -644,7 +652,7 @@ func _process(delta: float) -> void:
 		if _mavi_kalan <= 0.0:
 			_mavi_sondur()
 	var cubuk_aksiyor: bool = odul_cubugu != null and odul_cubugu.visible and not odul_cubugu.bitti
-	var yeniden_ciz: bool = _aglayan_rekor or _bam_dusuyor or _mavi_devam_maliyet > 0 or cubuk_aksiyor or (_soz_tween != null and _soz_tween.is_running()) or (_bam_tween != null and _bam_tween.is_running())
+	var yeniden_ciz: bool = _aglayan_rekor or _bam_dusuyor or _mavi_devam_maliyet > 0 or cubuk_aksiyor or (_soz_tween != null and _soz_tween.is_running()) or soz.visible or (_bam_tween != null and _bam_tween.is_running())
 	if _bam_flas > 0.0:
 		_bam_flas = maxf(0.0, _bam_flas - delta / BAM_FLAS_SURESI)
 		yeniden_ciz = true
@@ -981,8 +989,7 @@ func _baslik_metni(tur: String) -> String:
 
 
 func _baslik_stili_uygula(boyut: int, renk_anahtari: String) -> void:
-	var yazi_tipi := FontVariation.new()
-	yazi_tipi.base_font = ArayuzStil.BASLIK_FONTU
+	var yazi_tipi := ArayuzStil.baslik_varyasyonu()
 	yazi_tipi.spacing_glyph = roundi(float(boyut) * BASLIK_HARF_ARALIGI)
 	yazi_tipi.variation_transform = Transform2D(Vector2(1.0, BASLIK_EGIM), Vector2(0.0, 1.0), Vector2.ZERO)
 	_neon_etiket(baslik, yazi_tipi, boyut, Tema.renk(renk_anahtari))
@@ -1006,9 +1013,22 @@ func _ust_yazi_stillerini_uygula(baslik_boy: int, skor_boy: int, kucuk_boy: int,
 		rekor_ikon.custom_minimum_size = Vector2(ikon_boy, ikon_boy)
 		rekor_ikon.queue_redraw()
 	_neon_etiket(yeni_rekor, ArayuzStil.BASLIK_FONTU, kucuk_boy, durum_c)
-	_neon_etiket(soz, null, soz_boy, Tema.renk("vurgu"))
+	_neon_etiket(soz, _soz_fontu(), soz_boy, Tema.renk("vurgu"))
+	# Koyu ince kenar: söz zemin ışığının üstünde keskin okunur.
+	soz.label_settings.outline_size = maxi(roundi(float(soz_boy) * 0.14), 2)
+	soz.label_settings.outline_color = Color(Tema.renk("arka_plan"), 0.9)
 	if _soz_tween == null or not _soz_tween.is_running():
 		soz.modulate = Color(1.0, 1.0, 1.0, 0.92)
+
+
+# Söz fontu: okuma fontunun (Exo 2) kalını; proje fontu değişken değilse olduğu gibi.
+func _soz_fontu() -> Font:
+	var govde: Font = get_theme_default_font()
+	if govde is FontVariation:
+		var v: FontVariation = (govde as FontVariation).duplicate()
+		v.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): SOZ_AGIRLIK}
+		return v
+	return govde
 
 
 # Etiketler keskin ve temiz kalır; yumuşak aynı-renkli neon parıltı _draw() içinde arkalarına çizilir.
@@ -1175,10 +1195,67 @@ func _yazi_pariltisi_ciz(s: float, isima: float) -> void:
 			baslik_merkez,
 			baslik_merkez + Vector2(baslik_en, 0.0),
 		]), PackedColorArray([b_kenar, b_orta, b_kenar]), maxf(baslik.size.y * 1.45, s * 0.08))
+	_soz_seridi_ciz(s, isima)
 	if skor_degeri.visible and skor_degeri.label_settings != null and skor_degeri.size.y > 0.0:
 		var sc: Color = skor_degeri.label_settings.font_color
 		Isima.parilti(self, _skor_merkezi(), maxf(float(_skor_yazi_boyu) * 1.25, s * 0.12),
 			Color(sc.r, sc.g, sc.b, 0.14 * isima))
+
+
+# Söz şeridi (2026-12-13): yazının arkasında uçlara doğru sönen ince bir pankart — üst/alt çizgi, uçlarda
+# elmas süs, hafif zemin ve birkaç saniyede bir soldan sağa geçen ışık. Bulanık hale yok, yazı keskin.
+func _soz_seridi_ciz(s: float, isima: float) -> void:
+	if not soz.visible or soz.text.is_empty() or soz.label_settings == null or soz.size.y <= 0.0:
+		return
+	var ls: LabelSettings = soz.label_settings
+	var a: float = soz.modulate.a
+	if a <= 0.01:
+		return
+	var renk: Color = ls.font_color
+	var yazi_en: float = minf(ls.font.get_string_size(soz.text, HORIZONTAL_ALIGNMENT_LEFT, -1, ls.font_size).x,
+		soz.size.x)
+	var merkez: Vector2 = ust_kutu.position + soz.position + soz.size * 0.5
+	var pay: float = maxf(float(ls.font_size) * 1.2, s * 0.04)
+	var yari_en: float = minf(yazi_en * 0.5 + pay, ust_kutu.size.x * 0.5)
+	var yari_boy: float = soz.size.y * 0.5 + float(ls.font_size) * 0.18
+	var kenar := Color(renk, 0.0)
+	var orta := Color(renk, 0.13 * a)
+	# Zemin: ortası hafif dolu, uçlara doğru sönen bant.
+	var sol := merkez.x - yari_en
+	var sag := merkez.x + yari_en
+	var ust := merkez.y - yari_boy
+	var alt := merkez.y + yari_boy
+	draw_polygon(PackedVector2Array([Vector2(sol, ust), Vector2(merkez.x, ust), Vector2(merkez.x, alt), Vector2(sol, alt)]),
+		PackedColorArray([kenar, orta, orta, kenar]))
+	draw_polygon(PackedVector2Array([Vector2(merkez.x, ust), Vector2(sag, ust), Vector2(sag, alt), Vector2(merkez.x, alt)]),
+		PackedColorArray([orta, kenar, kenar, orta]))
+	# Üst ve alt ince çizgi (ortada parlak).
+	var cizgi := Color(renk, 0.85 * a)
+	var kalin: float = maxf(s * 0.0035, 1.5)
+	for y: float in [ust, alt]:
+		draw_polyline_colors(PackedVector2Array([Vector2(sol, y), Vector2(merkez.x, y), Vector2(sag, y)]),
+			PackedColorArray([kenar, cizgi, kenar]), kalin, true)
+	# Uçlarda küçük elmaslar.
+	var e: float = maxf(float(ls.font_size) * 0.22, 3.0)
+	for x: float in [sol + pay * 0.35, sag - pay * 0.35]:
+		var c := Vector2(x, merkez.y)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -e), c + Vector2(e * 0.7, 0), c + Vector2(0, e),
+			c + Vector2(-e * 0.7, 0)]), Color(renk, 0.75 * a))
+	# Geçen ışık: eğik parlak bant soldan sağa süzülür.
+	var t: float = fmod(_anim_t, SOZ_PARLAMA_ARALIGI)
+	if t < SOZ_PARLAMA_SURESI and isima > 0.0:
+		var f: float = t / SOZ_PARLAMA_SURESI
+		var bx: float = lerpf(sol - pay, sag + pay, f)
+		var bant: float = pay * 0.9
+		var egim: float = yari_boy * 0.8
+		var isik := Color(Color.WHITE, 0.28 * a * isima * sin(f * PI))
+		var bos := Color(Color.WHITE, 0.0)
+		draw_polygon(PackedVector2Array([
+			Vector2(bx - bant + egim, ust), Vector2(bx + egim, ust), Vector2(bx - egim, alt), Vector2(bx - bant - egim, alt),
+		]), PackedColorArray([bos, isik, isik, bos]))
+		draw_polygon(PackedVector2Array([
+			Vector2(bx + egim, ust), Vector2(bx + bant + egim, ust), Vector2(bx + bant - egim, alt), Vector2(bx - egim, alt),
+		]), PackedColorArray([isik, bos, bos, isik]))
 
 
 func _serit_ciz(s: float, renk: Color, isima: float) -> void:

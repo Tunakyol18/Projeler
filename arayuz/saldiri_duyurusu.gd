@@ -77,8 +77,7 @@ func yerlesimi_uygula(ekran: Vector2, h: Dictionary) -> void:
 func stil_uygula() -> void:
 	var b: int = maxi(_yazi_boyu, 1)
 	ArayuzStil.yazi(etiket, b, true)
-	var yazi_tipi := FontVariation.new()
-	yazi_tipi.base_font = ArayuzStil.BASLIK_FONTU
+	var yazi_tipi := ArayuzStil.baslik_varyasyonu()
 	yazi_tipi.spacing_glyph = roundi(b * HARF_ARALIGI)
 	yazi_tipi.variation_transform = Transform2D(Vector2(1.0, EGIM), Vector2(0.0, 1.0), Vector2.ZERO)
 	etiket.add_theme_font_override("font", yazi_tipi)
