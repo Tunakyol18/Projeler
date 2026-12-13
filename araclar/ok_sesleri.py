@@ -1,6 +1,6 @@
 # 11 özel ok skinine özgü 4 hız kademeli blok sesi sentezleyicileri.
 # Standart "kalp" oku mevcut sesler/neon/nota_<midi>[_<kademe>].ogg dosyalarını korur;
-# bu modül diğer 11 ok için aynı 7 MIDI notasını (57..69) bambaşka enstrüman/hislerle üretir.
+# bu modül diğer 11 ok için La minör (57..79) notalarını bambaşka enstrüman/hislerle üretir.
 import numpy as np
 
 from araclar import ses_uret as su
@@ -11,6 +11,8 @@ OZEL_OKLAR = [
     "alev", "kristal", "reaktor", "nova", "hilal",
 ]
 OK_KADEMELERI = [1, 2, 3, 4]
+# MELODI + MELODI_B + armoni_notasi() için tüm La minör notaları (57..79).
+OK_NOTALARI = [57, 59, 60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79]
 
 # Kademe 1..4 hedef algılanan gövde RMS'i (ANA_KAZANC uygulanmadan önceki ölçek).
 # Mevcut Neon synth notalarıyla uyumlu ses yüksekliği ve kademe büyüdükçe net güçlenme sağlar.

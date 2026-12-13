@@ -697,8 +697,18 @@ func guvenli_alan_uygula(sol: float, ust: float, sag: float, alt: float) -> void
 
 # --- Seri sayacı ve kıl payı (PLAN.md §47) ---
 
-func seri_basamak(basamak: int) -> void:
-	seri_gostergesi.basamak_goster(basamak)
+func seri_basamak(basamak: int, katman_esigi: bool = false) -> void:
+	seri_gostergesi.basamak_goster(basamak, katman_esigi)
+
+
+func seri_ilerleme(sayi: int) -> void:
+	if seri_gostergesi != null:
+		seri_gostergesi.ilerleme_goster(sayi)
+
+
+func seri_katman_soku() -> void:
+	if seri_gostergesi != null:
+		seri_gostergesi.katman_soku()
 
 
 func seri_sifirla(animasyonlu: bool = true) -> void:

@@ -54,3 +54,29 @@ func test_sifirla() -> void:
 		s.blok(2)
 	dogrula(s.sifirla() == true, "görünen basamak varken sıfırlama true dönmeli")
 	dogrula(s.basamak() == 0, "sıfırlanınca görünen değer 0 olmalı")
+
+
+func test_katman_bul_ve_katman() -> void:
+	var betik: Script = load(BETIK)
+	dogrula(betik.katman_bul(0) == 0, "0 seri → katman 0 olmalı")
+	dogrula(betik.katman_bul(9) == 0, "9 seri → katman 0 olmalı")
+	dogrula(betik.katman_bul(10) == 1, "10 seri → katman 1 olmalı")
+	dogrula(betik.katman_bul(24) == 1, "24 seri → katman 1 olmalı")
+	dogrula(betik.katman_bul(25) == 2, "25 seri → katman 2 olmalı")
+	dogrula(betik.katman_bul(50) == 3, "50 seri → katman 3 olmalı")
+	dogrula(betik.katman_bul(500) == 3, "500 seri → katman 3 olmalı")
+	var s = _sayac()
+	if s == null:
+		return
+	dogrula(s.katman() == 0, "başta katman 0 olmalı")
+	for i in 10:
+		s.blok(2)
+	dogrula(s.katman() == 1, "10 blokta katman 1 olmalı")
+	for i in 15:
+		s.blok(2)
+	dogrula(s.katman() == 2, "25 blokta katman 2 olmalı")
+	for i in 25:
+		s.blok(2)
+	dogrula(s.katman() == 3, "50 blokta katman 3 olmalı")
+	s.sifirla()
+	dogrula(s.katman() == 0, "sıfırlanınca katman 0 olmalı")

@@ -599,3 +599,175 @@ func test_topla_sesleri() -> void:
 	ses.topla_son()
 	dogrula(calinanlar.is_empty(), "ses kapalıyken toplama sesi çalmamalı: %s" % [calinanlar])
 	ses.free()
+
+
+# Tatmin paketi Adım B: arka tını (pad) kazancı ve Master bus sınırlayıcı.
+func test_arka_kazanc_uygulanir() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	if not "ARKA_KAZANC_DB" in ses:
+		dogrula(false, "Ses.ARKA_KAZANC_DB yok")
+		ses.free()
+		return
+	dogrula(ses.ARKA_KAZANC_DB > 0.0, "ARKA_KAZANC_DB pozitif olmalı: %.2f" % ses.ARKA_KAZANC_DB)
+	ses.kosu_basladi()
+	ses._pad_zarf[ses._pad_etkin] = 1.0
+	ses._pad_seviye = 1.0
+	ses._pad_sesi_guncelle()
+	var oyun_db: float = ses._pad[ses._pad_etkin].volume_db
+	dogrula(absf(oyun_db - ses.ARKA_KAZANC_DB) < 0.05,
+		"oyun pad düzeyi %.1f dB olmalı, %.2f geldi" % [ses.ARKA_KAZANC_DB, oyun_db])
+	ses.menu_modu(true)
+	ses._pad_seviye = ses.pad_seviyesi()
+	ses._pad_sesi_guncelle()
+	var menu_db: float = ses._pad[ses._pad_etkin].volume_db
+	dogrula(absf((menu_db - oyun_db) - ses.MENU_PAD_DB) < 0.05,
+		"menü kısıklığı korunmalı: fark %.2f dB" % (menu_db - oyun_db))
+	ses.menu_modu(false)
+	ses.cekirdek_sec("kalp")
+	ses._pad_zarf[ses._pad_etkin] = 1.0
+	ses._pad_seviye = 1.0
+	ses._pad_sesi_guncelle()
+	var kalp_db: float = ses._pad[ses._pad_etkin].volume_db
+	dogrula(absf(kalp_db - (ses.ARKA_KAZANC_DB + 9.0)) < 0.05,
+		"kalp çekirdeği +9 dB düzeltme almalı: %.2f geldi" % kalp_db)
+	ses.free()
+
+
+func test_ana_kanalda_sinirlayici() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	ses._ready()
+	var sinirlayici_sayisi := 0
+	var esik_ok := false
+	for i in AudioServer.get_bus_effect_count(0):
+		var etki := AudioServer.get_bus_effect(0, i)
+		if etki is AudioEffectHardLimiter or etki is AudioEffectLimiter:
+			sinirlayici_sayisi += 1
+			if is_equal_approx(etki.ceiling_db, -1.0):
+				esik_ok = true
+	dogrula(sinirlayici_sayisi == 1, "Master kanalında 1 sınırlayıcı olmalı, %d bulundu" % sinirlayici_sayisi)
+	dogrula(esik_ok, "sınırlayıcı eşiği -1.0 dB olmalı")
+	var ses2 = _agacta_ses()
+	ses2._ready()
+	var sinirlayici_sayisi_2 := 0
+	for i in AudioServer.get_bus_effect_count(0):
+		var etki := AudioServer.get_bus_effect(0, i)
+		if etki is AudioEffectHardLimiter or etki is AudioEffectLimiter:
+			sinirlayici_sayisi_2 += 1
+	dogrula(sinirlayici_sayisi_2 == 1, "ikinci _ready sınırlayıcıyı çoğaltmamalı, %d oldu" % sinirlayici_sayisi_2)
+	ses2.free()
+	ses.free()
+
+
+# Tatmin paketi 5.3: seri katmanları, blok katmanlı çalma, kırılma ve dosyalar.
+func test_tatmin_armoni_melodi_b_ve_katman_dosyalari() -> void:
+	var muzik_betik: Script = load("res://scriptler/muzik.gd")
+	dogrula(muzik_betik.armoni_notasi(64) == 67, "armoni_notasi(64) == 67 olmalı")
+	dogrula(muzik_betik.armoni_notasi(72) == 76, "armoni_notasi(72) == 76 olmalı")
+	var m = muzik_betik.new()
+	m.katman = 3
+	dogrula(m.blok_notasi() == m.MELODI_B[0], "katman 3'te blok_notasi() MELODI_B[0] döndürmeli")
+	var dosyalar: Array[String] = [
+		"bas_45", "bas_41", "bas_48", "bas_43",
+		"parilti", "kirilma",
+		"katman_1", "katman_2", "katman_3",
+		"seri_basamak_1", "seri_basamak_2", "seri_basamak_3", "seri_basamak_4", "seri_basamak_5",
+		"kil_payi",
+	]
+	for ad in dosyalar:
+		var yol := "res://sesler/katman/%s.ogg" % ad
+		dogrula(ResourceLoader.exists(yol), "katman ses dosyası eksik: " + yol)
+
+
+func test_seri_katmani_ve_blok_katmanlari() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	if not ses.has_method("seri_katmani"):
+		dogrula(false, "Ses.seri_katmani() yok")
+		ses.free()
+		return
+	ses.kosu_basladi()
+	var calinanlar := _dinle(ses)
+	ses.seri_katmani(1)
+	dogrula(calinanlar == ["katman_1"], "0→1 katman_1 çalmalı: %s" % [calinanlar])
+	calinanlar.clear()
+	ses.blok()
+	dogrula(calinanlar == ["nota_64", "bas_45"], "katman 1 blok melodi + bas çalmalı: %s" % [calinanlar])
+	calinanlar.clear()
+	ses.seri_katmani(2)
+	dogrula(calinanlar == ["katman_2"], "1→2 katman_2 çalmalı: %s" % [calinanlar])
+	calinanlar.clear()
+	ses.blok()
+	dogrula(calinanlar == ["nota_62", "bas_45", "nota_65"], "katman 2 blok melodi + bas + armoni çalmalı: %s" % [calinanlar])
+	calinanlar.clear()
+	ses.seri_katmani(3)
+	dogrula(calinanlar == ["katman_3"], "2→3 katman_3 çalmalı: %s" % [calinanlar])
+	calinanlar.clear()
+	# _nota şu an 2; MELODI_B[2] = 72, armonisi 76.
+	ses.blok()
+	dogrula(calinanlar == ["nota_72", "bas_45", "nota_76", "parilti"],
+		"katman 3 blok MELODI_B + bas + armoni + parıltı çalmalı: %s" % [calinanlar])
+	calinanlar.clear()
+	ses.seri_katmani(0)
+	dogrula(calinanlar.is_empty() and ses.seri_katman == 0 and ses.muzik.katman == 0,
+		"katman düşüşü sessiz olmalı: %s" % [calinanlar])
+	ses.free()
+
+
+func test_seri_kirildi_ve_menu_izolasyonu() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	if not ses.has_method("seri_kirildi"):
+		dogrula(false, "Ses.seri_kirildi() yok")
+		ses.free()
+		return
+	ses.kosu_basladi()
+	ses.seri_katmani(2)
+	var calinanlar := _dinle(ses)
+	ses.seri_kirildi()
+	dogrula(calinanlar == ["kirilma"], "seri_kirildi kirilma.ogg çalmalı: %s" % [calinanlar])
+	dogrula(ses.seri_katman == 0 and ses.muzik.katman == 0, "kırılmadan sonra katman 0 olmalı")
+	calinanlar.clear()
+	ses.seri_katmani(3)
+	calinanlar.clear()
+	ses.menu_modu(true)
+	dogrula(ses.seri_katman == 0, "menü modunda katman 0'a çekilmeli")
+	ses.blok()
+	dogrula(calinanlar.size() == 1, "menü demosu katmansız tek nota çalmalı: %s" % [calinanlar])
+	calinanlar.clear()
+	ses.ok_onizle("su", 64, 1)
+	dogrula(calinanlar == ["ok_su_64_1"], "mağaza ok önizlemesi katmansız tek nota çalmalı: %s" % [calinanlar])
+	ses.free()
+
+
+func test_kil_payi_yeni_ses_calar() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	var calinanlar := _dinle(ses)
+	ses.kil_payi()
+	dogrula(calinanlar == ["kil_payi"], "kil_payi() kil_payi.ogg çalmalı, %s geldi" % [calinanlar])
+	dogrula(ses.son_dosya() == "res://sesler/katman/kil_payi.ogg", "dosya katman/kil_payi.ogg olmalı: " + ses.son_dosya())
+	ses.free()
+
+
+func test_seri_basamak_yeni_ses_calar() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	var calinanlar := _dinle(ses)
+	ses.seri_basamak(1)
+	dogrula(calinanlar == ["seri_basamak_1"], "1. basamak seri_basamak_1 çalmalı, %s geldi" % [calinanlar])
+	dogrula(ses.son_dosya() == "res://sesler/katman/seri_basamak_1.ogg", "yol katman klasörü olmalı: " + ses.son_dosya())
+	calinanlar.clear()
+	ses.seri_basamak(5)
+	dogrula(calinanlar == ["seri_basamak_5"], "5. basamak seri_basamak_5 çalmalı, %s geldi" % [calinanlar])
+	calinanlar.clear()
+	ses.seri_basamak(6)
+	dogrula(calinanlar == ["seri_basamak_3"], "6. basamak 3-4-5 döngüsünde seri_basamak_3 çalmalı, %s geldi" % [calinanlar])
+	ses.free()

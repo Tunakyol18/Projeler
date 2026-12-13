@@ -27,6 +27,7 @@ var _parlama_butonlari := {} # true/false → Button
 var _ses_butonlari := {}     # true/false → Button
 var _tini_butonlari := {}    # true/false → Button (arka tını)
 var _fps_butonlari := {}     # true/false → Button
+var _titresim_butonlari := {} # true/false → Button
 var _beta_butonlari := {}    # true/false → Button (BeatShield beta; yalnız şarkı dosyaları varsa)
 var _ogretici_sifirla_butonu: Button
 var _rekor_sifirla_butonu: Button
@@ -83,6 +84,10 @@ func fps_butonu(acik: bool) -> Button:
 	return _fps_butonlari.get(acik)
 
 
+func titresim_butonu(acik: bool) -> Button:
+	return _titresim_butonlari.get(acik)
+
+
 func beta_butonu(acik: bool) -> Button:
 	return _beta_butonlari.get(acik)
 
@@ -130,6 +135,9 @@ func _kur() -> void:
 	for acik in [true, false]:
 		_fps_butonlari[acik] = _secenek(fps_satiri, _fps_ac.bind(acik))
 	_baslik_satiri("AYAR_OYUN")
+	var titresim_satiri := _satir("TITRESIM")
+	for acik in [true, false]:
+		_titresim_butonlari[acik] = _secenek(titresim_satiri, _titresim_ac.bind(acik))
 	if RushECalar.hazir_mi():  # Şarkı dosyaları yalnız geliştirici bilgisayarında üretilir (gitignore).
 		var beta_satiri := _satir("BEATSHIELD_BETA")
 		for acik in [true, false]:
@@ -217,6 +225,8 @@ func _stil_uygula() -> void:
 	_secenek_stili(_tini_butonlari[false], "KAPALI", dugme_boy, dugme_min)
 	_secenek_stili(_fps_butonlari[true], "ACIK", dugme_boy, dugme_min)
 	_secenek_stili(_fps_butonlari[false], "KAPALI", dugme_boy, dugme_min)
+	_secenek_stili(_titresim_butonlari[true], "ACIK", dugme_boy, dugme_min)
+	_secenek_stili(_titresim_butonlari[false], "KAPALI", dugme_boy, dugme_min)
 	for acik in _beta_butonlari:
 		_secenek_stili(_beta_butonlari[acik], "ACIK" if acik else "KAPALI", dugme_boy, dugme_min)
 	_ogretici_sifirla_butonu.custom_minimum_size = Vector2(duzme_genisligi(dugme_min), dugme_min.y)
@@ -284,6 +294,8 @@ func _secimleri_goster() -> void:
 		_tini_butonlari[acik].set_pressed_no_signal(acik == Ses.arka_tini)
 	for acik in _fps_butonlari:
 		_fps_butonlari[acik].set_pressed_no_signal(acik == Kayit.fps_goster)
+	for acik in _titresim_butonlari:
+		_titresim_butonlari[acik].set_pressed_no_signal(acik == Kayit.titresim)
 	for acik in _beta_butonlari:
 		_beta_butonlari[acik].set_pressed_no_signal(acik == Kayit.beatshield_beta)
 	duzey_kaydirici.set_value_no_signal(roundf(Ses.duzey * 100.0))
@@ -323,6 +335,12 @@ func _arka_tini_ac(acik: bool) -> void:
 
 func _fps_ac(acik: bool) -> void:
 	Kayit.fps_goster = acik
+	Kayit.kaydet()
+	_secimleri_goster()
+
+
+func _titresim_ac(acik: bool) -> void:
+	Kayit.titresim = acik
 	Kayit.kaydet()
 	_secimleri_goster()
 

@@ -125,3 +125,21 @@ func test_zit_tepkiler_ekstra_katman_ekler() -> void:
 	e.blok(Vector2(100, 0), 0.0, 10, 720.0, "siradaki_ok_1", "diken", "kalp")
 	dogrula(e.kivilcimlar.size() >= 12, "diken × kalp yoğun sektirme kıvılcımları üretmeli")
 	e.free()
+
+
+func test_kil_payi_buyuk_halka_vinyet_ve_merkez_yazi() -> void:
+	var e = ornek_olustur(BETIK)
+	if e == null:
+		return
+	e.kil_payi(Vector2(360, 360), 720.0)
+	dogrula(e.kivilcimlar.size() == 28, "kıl payı 28 kıvılcım üretmeli, %d geldi" % e.kivilcimlar.size())
+	dogrula(e.halkalar.size() == 1 and is_equal_approx(float(e.halkalar[0]["omur"]), 0.55),
+		"kıl payı halkası 0.55 sn sürmeli")
+	dogrula(absf(float(e.halkalar[0]["son_r"]) - 720.0 * 0.26 * 1.6) < 0.5,
+		"kıl payı halkası 1.6 kat büyük olmalı")
+	dogrula("_vinyet_kalan" in e and e._vinyet_kalan > 0.3, "kenar vinyeti başlamalı")
+	dogrula("_merkez_yazi_kalan" in e and e._merkez_yazi_kalan >= 0.49, "çekirdek üstü kıl payı yazısı başlamalı")
+	for i in 8:
+		e.ilerle(0.1)
+	dogrula(e._bos_mu(), "0.8 sn sonunda tüm kıl payı efektleri bitmeli")
+	e.free()

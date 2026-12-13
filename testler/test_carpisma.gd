@@ -126,3 +126,18 @@ func test_kil_payi_bolgesi() -> void:
 	var arena := Arena.new(Vector2(1000, 1000))
 	dogrula(Carpisma.kil_payi_mi(arena.kalp_yaricapi + 1.0, arena), "kalbin dibinde kıl payı olmalı")
 	dogrula(not Carpisma.kil_payi_mi(arena.kalkan_yaricapi - 1.0, arena), "kalkan çizgisinde kıl payı olmamalı")
+
+
+func test_kil_payi_yavas_olcek() -> void:
+	var c = _carpisma()
+	if c == null:
+		return
+	if not c.has_method("kil_payi_olcek"):
+		dogrula(false, "Carpisma.kil_payi_olcek() yok")
+		return
+	dogrula(is_equal_approx(c.KIL_PAYI_DONMA, 0.06), "KIL_PAYI_DONMA 0.06 olmalı, %.3f" % c.KIL_PAYI_DONMA)
+	dogrula(is_equal_approx(c.KIL_PAYI_YAVAS, 0.25), "KIL_PAYI_YAVAS 0.25 olmalı")
+	dogrula(is_equal_approx(c.KIL_PAYI_YAVAS_SURE, 0.45), "KIL_PAYI_YAVAS_SURE 0.45 olmalı")
+	dogrula(is_equal_approx(c.kil_payi_olcek(0.0), 0.25), "t=0'da ölçek 0.25 olmalı")
+	dogrula(is_equal_approx(c.kil_payi_olcek(c.KIL_PAYI_YAVAS_SURE), 1.0), "süre sonunda ölçek 1.0 olmalı")
+	dogrula(c.kil_payi_olcek(c.KIL_PAYI_YAVAS_SURE * 0.5) > 0.625, "ease-out yarı yolda doğrusaldakinden büyük olmalı")

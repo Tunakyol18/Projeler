@@ -8,8 +8,23 @@ extends RefCounted
 const BASAMAK := 10
 const BASLANGIC_KADEMESI := 2
 const KIL_PAYI_PUANI := 2
+# Seri katmanları (tatmin paketi): seri bu eşikleri geçtikçe müzik ve arka halkalar büyür.
+const KATMAN_ESIKLERI: Array[int] = [10, 25, 50]
 
 var sayi := 0
+
+
+# 0 = çıplak melodi, 1 = bas, 2 = armoni, 3 = nakarat.
+static func katman_bul(sayi_: int) -> int:
+	var k := 0
+	for esik in KATMAN_ESIKLERI:
+		if sayi_ >= esik:
+			k += 1
+	return k
+
+
+func katman() -> int:
+	return katman_bul(sayi)
 
 
 # Blok sayar (kademe yeterliyse). Sayı bir BASAMAK katını geçtiyse yeni basamağı (10, 20…) döndürür,

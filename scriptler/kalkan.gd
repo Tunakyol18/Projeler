@@ -10,6 +10,7 @@ const NOKTA_SAYISI := 32
 const DONUS_SURESI := 0.08     # Görünen dönüş (oynanışı etkilemez).
 const PARLAMA_SURESI := 0.18   # Blok parlamasının sönme süresi.
 const PARLAMA_SISME := 0.35    # Parlarken kalınlık bu oranda artar.
+const KIL_PARLAMA_SURESI := 0.30  # Kıl payı ve seri basamağı renkli kalkan parlaması süresi (sn).
 
 var arena: Arena
 var skin: String = KalkanCizim.VARSAYILAN:
@@ -22,6 +23,8 @@ var yon: int = Yon.YUKARI
 var karsi_oran := 0.0  # 0 = karşı kalkan yok, 1 = tam
 var gorunen_aci := Yon.aci(Yon.YUKARI)
 var parlama := 0.0     # 1 = blok anı, 0 = söndü
+var kil_parlama := 0.0  # 1 = kıl payı / seri basamağı parlaması, 0 = söndü
+var _kil_parlama_renk := Color(0.0, 0.0, 0.0, 0.0)  # Boşsa Tema.renk("vurgu") kullanılır.
 
 var _zaman: float = 0.0
 var _donus_bas := gorunen_aci
@@ -57,6 +60,8 @@ func sifirla() -> void:
 	yon = Yon.YUKARI
 	karsi_oran = 0.0
 	parlama = 0.0
+	kil_parlama = 0.0
+	_kil_parlama_renk = Color(0.0, 0.0, 0.0, 0.0)
 	gorunen_aci = Yon.aci(Yon.YUKARI)
 	_donus_bas = gorunen_aci
 	_donus_hedef = gorunen_aci
@@ -73,6 +78,13 @@ func karsi_goster(oran: float) -> void:
 
 func parla() -> void:
 	parlama = 1.0
+	queue_redraw()
+
+
+# Kıl payı (varsayılan Tema.renk("vurgu")) veya seri basamağı (seri rengi) için renkli kalkan parlaması.
+func kil_parla(renk: Color = Color(0.0, 0.0, 0.0, 0.0)) -> void:
+	kil_parlama = 1.0
+	_kil_parlama_renk = renk
 	queue_redraw()
 
 
@@ -98,6 +110,9 @@ func gorunum_ilerle(delta: float) -> void:
 	if parlama > 0.0:
 		parlama = maxf(parlama - delta / PARLAMA_SURESI, 0.0)
 		degisti = true
+	if kil_parlama > 0.0:
+		kil_parlama = maxf(kil_parlama - delta / KIL_PARLAMA_SURESI, 0.0)
+		degisti = true
 	if degisti:
 		queue_redraw()
 
@@ -105,8 +120,20 @@ func gorunum_ilerle(delta: float) -> void:
 func _draw() -> void:
 	if arena == null:
 		return
-	var kalinlik := arena.kisa_kenar * KALINLIK_ORANI * (1.0 + PARLAMA_SISME * parlama)
+	var kalinlik := arena.kisa_kenar * KALINLIK_ORANI * (1.0 + PARLAMA_SISME * maxf(parlama, kil_parlama))
 	KalkanCizim.ciz(self, skin, arena.merkez, arena.kalkan_yaricapi, gorunen_aci, kalinlik, parlama, _zaman, 1.0)
+	if kil_parlama > 0.0:
+		var renk: Color = _kil_parlama_renk if _kil_parlama_renk.a > 0.0 else Tema.renk("vurgu")
+		var bas := gorunen_aci - YAY_GENISLIGI * 0.5
+		var son := gorunen_aci + YAY_GENISLIGI * 0.5
+		var isima := Tema.efekt("isima")
+		if isima > 0.0:
+			var hale := renk
+			hale.a = 0.65 * isima * kil_parlama
+			Isima.yay(self, arena.merkez, arena.kalkan_yaricapi, bas, son, NOKTA_SAYISI, hale, kalinlik * 3.4)
+		var ust := renk.lerp(Color.WHITE, 0.35 * kil_parlama)
+		ust.a = clampf(kil_parlama * 0.92, 0.0, 1.0)
+		draw_arc(arena.merkez, arena.kalkan_yaricapi, bas, son, NOKTA_SAYISI, ust, kalinlik * 1.15, true)
 	if karsi_oran > 0.0:
 		KalkanCizim.ciz(self, skin, arena.merkez, arena.kalkan_yaricapi, gorunen_aci + PI,
 			kalinlik * (0.5 + 0.5 * karsi_oran), parlama * 0.5, _zaman, 0.35 + 0.65 * karsi_oran)

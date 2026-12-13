@@ -26,6 +26,9 @@ const SARSINTI_SURESI := 0.25
 const SARSINTI_GENLIGI := 0.09     # Kutu boyu oranı.
 const SOK_SURESI := 0.4            # Şok halkası süresi.
 const SOK_YARICAP := 1.5           # Şok halkasının son yarıçapı (kutu boyu oranı).
+const YAY_YARICAP := 0.56          # Basamaklar arası dolum yayının yarıçapı (kutu boyu oranı).
+const YAY_KALINLIK := 0.045        # Dolum yayı kalınlığı (kutu boyu oranı).
+const YAY_ALFA := 0.5              # Dolum yayı saydamlığı.
 const PARCACIK_SAYISI := 28
 const PARCACIK_YERCEKIMI := 4.0    # Kutu boyu / sn².
 const ISILTI_ARALIGI := 0.16       # Sürekli ışıltı doğma aralığı (sn).
@@ -41,6 +44,10 @@ const INIS_ACILARI: Array[float] = [-30.0, 30.0, -40.0, 40.0]
 const DUSUS_DONUS := 1.6           # Düşerken açının bu katından iner (son anda yerine oturur).
 
 var deger := 0                 # Gösterilen basamak (0 = gizli).
+var _ilerleme_sayi := 0        # Gerçek seri sayısı: bir sonraki 10'luk basamağa dolum yayı için.
+var _sok_carpan := 1.0         # Katman eşiğinde (10/25/50) şok halkası 2x büyük çizilir.
+var _katman_esigi := false     # Katman eşiğinde seri_basamak sesi çalmasın (katman_<k> zaten çalar).
+var _sifirla_flas := 0.0       # Sıfırlanmada uyarı renginde kısa parlama (0..1).
 var _seri_aci := 0.0             # Sayının (ve "SERİ" başlığının) iniş açısı, radyan.
 var _kil_aci := 0.0
 var _seri_sira := 0
@@ -69,11 +76,29 @@ static func inis_acisi(sira: int) -> float:
 	return deg_to_rad(INIS_ACILARI[posmod(sira, INIS_ACILARI.size())])
 
 
-func basamak_goster(yeni: int) -> void:
+func basamak_goster(yeni: int, katman_esigi: bool = false) -> void:
 	deger = yeni
+	_katman_esigi = katman_esigi
+	_sok_carpan = 2.0 if katman_esigi else 1.0
 	_seri_aci = inis_acisi(_seri_sira)
 	_seri_sira += 1
 	_sayi_dusus = 0.0
+	_baslat()
+
+
+# Her blokta çağrılır: bir sonraki 10'luk basamağa kalan ilerlemeyi (sayi % 10) yayla gösterir.
+func ilerleme_goster(sayi_: int) -> void:
+	var k := maxi(sayi_, 0)
+	if k != _ilerleme_sayi:
+		_ilerleme_sayi = k
+		queue_redraw()
+
+
+# Basamak katı olmayan katman eşiğinde (ör. 25) iki kat büyük şok halkası patlatır.
+func katman_soku() -> void:
+	_sok_carpan = 2.0
+	_sok = 0.0
+	_flas = 1.0
 	_baslat()
 
 
@@ -88,10 +113,14 @@ func kil_payi() -> void:
 func sifirla(animasyonlu: bool = true) -> void:
 	if animasyonlu and deger > 0:
 		_harfleri_dok()
+		_sifirla_flas = 1.0
 		for p: Dictionary in _parcaciklar:
 			p["omur"] = float(p["omur"]) * 0.35
 		_baslat()
 	deger = 0
+	_ilerleme_sayi = 0
+	_katman_esigi = false
+	_sok_carpan = 1.0
 	_sayi_dusus = -1.0
 	_carpma = -1.0
 	_sok = -1.0
@@ -100,6 +129,10 @@ func sifirla(animasyonlu: bool = true) -> void:
 
 func temizle() -> void:
 	deger = 0
+	_ilerleme_sayi = 0
+	_katman_esigi = false
+	_sok_carpan = 1.0
+	_sifirla_flas = 0.0
 	_sayi_dusus = -1.0
 	_kil_dusus = -1.0
 	_kil_t = -1.0
@@ -116,7 +149,7 @@ func temizle() -> void:
 # Sayı görünürken atış ve ışıltılar hep sürer.
 func animasyon_var() -> bool:
 	return deger > 0 or _sayi_dusus >= 0.0 or _kil_dusus >= 0.0 or _kil_t >= 0.0 or _carpma >= 0.0 \
-		or _flas > 0.0 or not _parcaciklar.is_empty() or not _harfler.is_empty()
+		or _sok >= 0.0 or _flas > 0.0 or _sifirla_flas > 0.0 or not _parcaciklar.is_empty() or not _harfler.is_empty()
 
 
 func _baslat() -> void:
@@ -151,6 +184,7 @@ func _process(delta: float) -> void:
 		if _sok >= SOK_SURESI:
 			_sok = -1.0
 	_flas = maxf(_flas - delta * FLAS_SONME, 0.0)
+	_sifirla_flas = maxf(_sifirla_flas - delta * FLAS_SONME, 0.0)
 	_sarsinti = maxf(_sarsinti - delta, 0.0)
 	# Sürekli ışıltılar: sayı görünürken çevresinden yükselen küçük yıldızlar.
 	if deger > 0 and _sayi_dusus < 0.0:
@@ -189,11 +223,8 @@ func _carp(renk: Color, buyuk: bool, merkez: Vector2) -> void:
 		_sok = 0.0
 		_sarsinti = SARSINTI_SURESI
 	var ses: Node = get_node_or_null("/root/Ses") if is_inside_tree() else null
-	if ses != null:
-		if buyuk:
-			ses.seri_basamak(deger / 10)
-		else:
-			ses.kil_payi()
+	if ses != null and buyuk and not _katman_esigi:
+		ses.seri_basamak(deger / 10)
 	var h: float = maxf(size.y, 1.0)
 	var adet: int = PARCACIK_SAYISI if buyuk else PARCACIK_SAYISI / 2
 	for i in adet:
@@ -327,8 +358,24 @@ func _draw() -> void:
 		var f: float = _sok / SOK_SURESI
 		var r: Color = seri_r.lerp(Color.WHITE, 0.3)
 		r.a = (1.0 - f) * 0.9
-		var yari: float = h * SOK_YARICAP * (1.0 - (1.0 - f) * (1.0 - f))
+		var yari: float = h * SOK_YARICAP * _sok_carpan * (1.0 - (1.0 - f) * (1.0 - f))
 		draw_arc(_sayi_merkezi(), yari, 0.0, TAU, 48, r, maxf(h * 0.06 * (1.0 - f), 1.5), true)
+	if _sifirla_flas > 0.0:
+		var u: Color = Tema.renk("uyari")
+		u.a = _sifirla_flas * 0.75 * (1.0 if Tema.parlama else 0.5)
+		Isima.parilti(self, _sayi_merkezi(), h * lerpf(0.7, 1.5, 1.0 - _sifirla_flas), u)
+	if _ilerleme_sayi > 0:
+		var yay_r: float = h * YAY_YARICAP
+		var yay_kal: float = maxf(h * YAY_KALINLIK, 2.0)
+		var iz_r: Color = seri_r
+		iz_r.a = 0.14
+		draw_arc(_sayi_merkezi(), yay_r, 0.0, TAU, 40, iz_r, yay_kal * 0.75, true)
+		var kalan_adim: int = _ilerleme_sayi % 10
+		if kalan_adim > 0:
+			var dolum: float = float(kalan_adim) / 10.0
+			var yay_renk: Color = seri_r
+			yay_renk.a = YAY_ALFA
+			draw_arc(_sayi_merkezi(), yay_r, -PI * 0.5, -PI * 0.5 + TAU * dolum, 40, yay_renk, yay_kal, true)
 	if deger > 0:
 		var metin: String = _sayac_metni()
 		var boy: int = _sayac_boyu()

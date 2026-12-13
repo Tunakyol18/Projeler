@@ -6,10 +6,18 @@ class_name Carpisma
 
 enum Sonuc { DEVAM, BLOK, VURUS, KARSI_BLOK }
 
-# Kıl payı (PLAN.md §47): son an kurtarışı (ok kalkan yarıçapının içindeyken kalkan başka yöne bakıyordu)
-# ve ok kalbe yaklaşmışken blok. Ayarlar tablette ince ayar için burada (2026-12-13: bekleme kalktı).
-const KIL_PAYI_ORANI := 0.75     # Kalp → kalkan aralığında kalbe yakın bu kısım (0 = kalbe değerken).
-const KIL_PAYI_DONMA := 0.08     # sn: kıl payında oyunun kısa donması.
+# Kıl payı (PLAN.md §47, tatmin paketi §6): son an kurtarışı (ok kalkan yarıçapının içindeyken kalkan
+# başka yöne bakıyordu) ve ok kalbe yaklaşmışken blok. Ayarlar tablette ince ayar için burada.
+const KIL_PAYI_ORANI := 0.75      # Kalp → kalkan aralığında kalbe yakın bu kısım (0 = kalbe değerken).
+const KIL_PAYI_DONMA := 0.06      # sn: kıl payında oyunun kısa donması.
+const KIL_PAYI_YAVAS := 0.25      # Donma sonrası ağır çekim başlangıç zaman ölçeği.
+const KIL_PAYI_YAVAS_SURE := 0.45 # sn (gerçek zaman): ease-out ile 1.0'a dönüş süresi.
+
+
+static func kil_payi_olcek(gecen: float) -> float:
+	var p: float = clampf(gecen / KIL_PAYI_YAVAS_SURE, 0.0, 1.0)
+	var e: float = 1.0 - (1.0 - p) * (1.0 - p)
+	return lerpf(KIL_PAYI_YAVAS, 1.0, e)
 
 
 # karsi_acik: çifte kalkan açıksa kalkanın karşı tarafı da bloklar (KARSI_BLOK).

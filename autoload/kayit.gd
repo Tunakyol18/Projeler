@@ -47,6 +47,7 @@ var arka_tini := true  # Arkadaki pad (PLAN.md §18).
 var fps_goster := false  # FPS sayacı (PLAN.md §17.4).
 var beatshield_beta := false  # BeatShield (Rush E) modu beta anahtarı; şarkı dosyaları yoksa hiç görünmez.
 var parlama := true      # Işıma efekti açık/kapalı (PLAN.md §17.4).
+var titresim := true     # Kıl payı ve seri basamağı titreşimi açık/kapalı.
 var tema: String = "neon"  # Seçili renk teması; geçerli adlar Tema.SIRA'da.
 # Saldırı adı → ana oyunda ya da bölümde görülen en yüksek hız kademesi (1–4) (PLAN.md §20).
 var gorulen := {}
@@ -225,6 +226,7 @@ func yukle() -> void:
 	fps_goster = false
 	beatshield_beta = false
 	parlama = true
+	titresim = true
 	tema = "neon"
 	gorulen = {}
 	bolum_ilerleme = {}
@@ -278,6 +280,9 @@ func yukle() -> void:
 	var okunan_parlama = dosya.get_value("ayarlar", "parlama", true)
 	if typeof(okunan_parlama) == TYPE_BOOL:
 		parlama = okunan_parlama
+	var okunan_titresim = dosya.get_value("ayarlar", "titresim", true)
+	if typeof(okunan_titresim) == TYPE_BOOL:
+		titresim = okunan_titresim
 	var okunan_tema: Variant = dosya.get_value("ayarlar", "tema", "neon")
 	if typeof(okunan_tema) == TYPE_STRING:
 		var tema_adi: String = String(okunan_tema)
@@ -372,6 +377,7 @@ func kaydet() -> void:
 	dosya.set_value("ayarlar", "fps_goster", fps_goster)
 	dosya.set_value("ayarlar", "beatshield_beta", beatshield_beta)
 	dosya.set_value("ayarlar", "parlama", parlama)
+	dosya.set_value("ayarlar", "titresim", titresim)
 	dosya.set_value("ayarlar", "tema", tema)
 	dosya.set_value("bolumler", "gorulen", gorulen)
 	dosya.set_value("bolumler", "ilerleme", bolum_ilerleme)

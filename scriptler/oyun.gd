@@ -19,6 +19,8 @@ const GUVENLI_ALAN_KONTROL_ARALIGI := 0.5
 const GERI_TUSU_TEKRAR_MS := 250
 const GERCEK_SOLUK := 0.2          # Hayalet gösterimde gerçek ok/uyarı saydamlığı.
 const GERCEK_BELIRME := 0.3        # "Sıra sende!"de gerçek okların tekrar belirme süresi (sn).
+const TITRESIM_KIL_PAYI_MS := 35   # Kıl payı titreşimi (ms).
+const TITRESIM_SERI_MS := 20       # Seri basamağı titreşimi (ms).
 
 
 var arena: Arena
@@ -30,6 +32,8 @@ var cifte := CifteKalkan.new()
 var savurma := KalkanSavurmasi.new()  # Kalkan savurması eşyası (PLAN.md §43).
 var seri := SeriSayaci.new()  # Kaçırmadan blok serisi (PLAN.md §47); yalnız ana oyunda sayar.
 var _donma_kalan := 0.0       # Kıl payının kısa donması (sn).
+var _zaman_olcegi := 1.0      # Kıl payı ağır çekim ölçeği (yalnızca oklar ve üretici).
+var _yavas_gecen := -1.0      # >= 0 iken ağır çekimden 1.0'a çıkış sürüyor (gerçek zaman).
 var savurma_dolum: int = Esyalar.SAVURMA_DOLUM  # Savurma yeteneğinin dolumu (blok); koşu dolu başlar.
 var _savurma_odendi := false  # Bu koşuda savurma için stoktan 1 düştü mü (sonraki kullanımlar bedava).
 var ogretici := Ogretici.new()
@@ -218,14 +222,22 @@ func durum_degistir(yeni: int) -> void:
 	durum = yeni
 	hud.visible = durum == Durum.OYUN or durum == Durum.DURAKLADI
 	hud.duraklat_butonu_goster(durum == Durum.OYUN)
+	if izgara != null:
+		izgara.canli = bolum_adi == "" and (durum == Durum.OYUN or durum == Durum.DURAKLADI)
 
 
 # Her ekran geçişinin ortak hazırlığı: yarıda kalan koşu kaydedilir, bekleyen geri sayım ve
 # bitiş ekranı iptal olur, sahne ve tüm ekranlar temizlenir.
 func _ekranlari_kapat() -> void:
 	Engine.time_scale = 1.0
+	_donma_kalan = 0.0
+	_zaman_olcegi = 1.0
+	_yavas_gecen = -1.0
 	Zorluk.asiri = 0.0
 	_boss_efektlerini_sifirla()
+	Ses.seri_katmani(0)
+	if izgara != null:
+		izgara.sifirla()
 	_geciste = false
 	_gecis_suresi = 0.0
 	_gosterimi_temizle()
@@ -733,12 +745,25 @@ func _kalp_tamiriyle_devam_et() -> void:
 	bitis_ekrani.gizle()
 	Ses.kaybetme_sustur(0.25)
 	_savurmayi_durdur()
+	_donma_kalan = 0.0
+	_zaman_olcegi = 1.0
+	_yavas_gecen = -1.0
 	if cifte.acik:
 		cifte.kapat()
 	kalkan.sifirla()
 	_karsi_kalkani_guncelle()
 	_halkayi_goster()
+	var eski_katman: int = seri.katman()
 	seri.sifirla()  # Devam edince seri baştan (PLAN.md §47).
+	if eski_katman >= 1:
+		if Ses.seri_katman >= 1:
+			Ses.seri_kirildi()
+		if izgara != null and izgara.katman >= 1:
+			izgara.cokus_baslat()
+	else:
+		Ses.seri_katmani(0)
+		if izgara != null:
+			izgara.katman = 0
 	hud.seri_sifirla(false)
 	hud.skor_goster(skor)
 	hud.hiz_kademesi(HizOku.kademe_bul(gecen_sure), false)
@@ -816,6 +841,9 @@ func _cubuga_ekle() -> Dictionary:
 
 func oyunu_bitir() -> void:
 	_olum_say()
+	if izgara != null and seri.katman() >= 1:
+		izgara.cokus_baslat()
+	Ses.seri_katmani(0)
 	durum_degistir(Durum.BITTI)
 	_savurmayi_durdur()
 	_gosterimi_temizle()
@@ -855,6 +883,9 @@ func _bolum_bitir(tamam: bool) -> void:
 	Engine.time_scale = 1.0
 	rush_calar.durdur()
 	_boss_efektlerini_sifirla()
+	Ses.seri_katmani(0)
+	if izgara != null:
+		izgara.sifirla()
 	_geri_sayim_no += 1
 	durum_degistir(Durum.BITTI)
 	_savurmayi_durdur()
@@ -1218,6 +1249,8 @@ func _ekran_degisti() -> void:
 	arena_cizim.ayarla(arena)
 	kalkan.ayarla(arena)
 	uretici.arena = arena
+	if izgara != null:
+		izgara.ayarla(arena.merkez, arena.kalkan_yaricapi)
 	if isaretler != null:
 		isaretler.ayarla(arena)
 	if hayalet != null:
@@ -1393,14 +1426,22 @@ func _process(delta: float) -> void:
 	if _esya_penceresi_var:
 		_esya_penceresi_ilerle(delta)
 		return
-	# Kıl payının kısa donması (PLAN.md §47): oklar ve süre bir an durur.
+	# Kıl payının kısa donması (PLAN.md §47, tatmin paketi §6): oklar ve süre bir an durur,
+	# ardından ağır çekim gerçek zamanlı ease-out ile 1.0'a döner (arayüz etkilenmez).
 	if _donma_kalan > 0.0:
 		_donma_kalan -= delta
 		return
+	if _yavas_gecen >= 0.0:
+		_yavas_gecen += delta
+		if _yavas_gecen >= Carpisma.KIL_PAYI_YAVAS_SURE:
+			_yavas_gecen = -1.0
+			_zaman_olcegi = 1.0
+		else:
+			_zaman_olcegi = Carpisma.kil_payi_olcek(_yavas_gecen)
 	hayalet.dokunus_ilerle(delta)
 	kiskac_uyarisi.ilerle(delta)
 	arena_cizim.uyari = kiskac_uyarisi.parlaklik()
-	var od := delta * ogretici.hiz_carpani()
+	var od := delta * ogretici.hiz_carpani() * _zaman_olcegi
 	gecen_sure += od
 	var t := gecen_sure  # Zorluk saniyesi: ana oyunda geçen süre, bölümde kademenin saniyesi.
 	if bolum_adi == "":
@@ -1454,7 +1495,12 @@ func _process(delta: float) -> void:
 					if cifte.hakki_kullan():
 						arena_cizim.halka_kirildi()
 						Ses.an_cal("ayna_kir")
+						var eski_katman: int = seri.katman()
 						hud.seri_sifirla(seri.sifirla())  # Ok kaçtı: seri bozulur (PLAN.md §47).
+						if eski_katman >= 1:
+							Ses.seri_kirildi()
+							if izgara != null:
+								izgara.cokus_baslat()
 						if _gorev_sayilir():
 							_gorev_bitti(Kayit.sayac_ekle("tam_kalkan", 1, false))
 					elif bolum_adi == RUSH_E_ADI:
@@ -1527,9 +1573,19 @@ func _kil_payi_dene(ok: Ok, mesafe: float) -> int:
 	if not ok.son_an or not Carpisma.kil_payi_mi(mesafe, arena):
 		return 1
 	_donma_kalan = Carpisma.KIL_PAYI_DONMA
-	efektler.kil_payi(arena.merkez, arena.kisa_kenar)
+	_zaman_olcegi = Carpisma.KIL_PAYI_YAVAS
+	_yavas_gecen = 0.0
+	efektler.kil_payi(arena.merkez, arena.kisa_kenar, get_viewport_rect().size)
+	kalkan.kil_parla()
+	Ses.kil_payi()
+	_titrestir(TITRESIM_KIL_PAYI_MS)
 	hud.kil_payi()
 	return SeriSayaci.KIL_PAYI_PUANI
+
+
+func _titrestir(sure_ms: int) -> void:
+	if Kayit.titresim:
+		Input.vibrate_handheld(sure_ms)
 
 
 # Asıl kalkan bir ısırık okunu durdurdu: eşini artık yalnızca ayna durdurabilir.
@@ -1555,9 +1611,27 @@ func _blok_say(ses_anahtari: String = "", yon: int = Yon.YOK, seri_puani: int = 
 		return
 	skor += 1
 	hud.skor_goster(skor)
+	var eski_katman: int = seri.katman()
 	var yeni_basamak: int = seri.blok(HizOku.kademe_bul(gecen_sure), seri_puani)
+	var yeni_katman: int = seri.katman()
+	var katman_yukseldi: bool = yeni_katman > eski_katman
+	hud.seri_ilerleme(seri.sayi)
+	var dalga_gucu: float = 2.0 if seri_puani >= SeriSayaci.KIL_PAYI_PUANI else 1.0
+	if katman_yukseldi:
+		dalga_gucu = 2.5
+	elif yeni_basamak > 0:
+		dalga_gucu = maxf(dalga_gucu, 1.6)
+	if izgara != null:
+		izgara.dalga_baslat(dalga_gucu)
+	if yeni_katman != eski_katman:
+		_seri_katmani_degisti(yeni_katman)
 	if yeni_basamak > 0:
-		hud.seri_basamak(yeni_basamak)
+		hud.seri_basamak(yeni_basamak, katman_yukseldi)
+		kalkan.kil_parla(hud.seri_gostergesi.seri_rengi())
+		_titrestir(TITRESIM_SERI_MS)
+	elif katman_yukseldi:
+		hud.seri_katman_soku()
+		kalkan.kil_parla(hud.seri_gostergesi.seri_rengi())
 	if _gorev_sayilir():
 		_gorev_bitti(Kayit.sayac_en_az("skor_tek", skor, false))
 		if yeni_basamak > 0:  # Seri görevleri ekranda görünen basamağı sayar (§48 B).
@@ -1576,6 +1650,13 @@ func _blok_say(ses_anahtari: String = "", yon: int = Yon.YOK, seri_puani: int = 
 		# "Tam kalkan kazan" görevi her kazanımı toplar (PLAN.md §44).
 		if _gorev_sayilir() and (kazanc & CifteKalkan.KAZANC_HALKA) != 0:
 			_gorev_bitti(Kayit.sayac_ekle("halka_kazan", 1, false))
+
+
+# Seri katmanı değiştiğinde (tatmin paketi): arka halkalar ve müzik katmanı güncellenir.
+func _seri_katmani_degisti(yeni: int) -> void:
+	Ses.seri_katmani(yeni)
+	if izgara != null:
+		izgara.katman = yeni
 
 
 # --- Görevler ve başarımlar (PLAN.md §41) ---

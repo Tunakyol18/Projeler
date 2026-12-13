@@ -2375,3 +2375,41 @@ plan: `docs/superpowers/plans/2026-12-13-rush-e-modu.md`.
 - [x] Testler: `test_rush_e_akisi`, `test_rush_e_calar`, `duman_durum` Rush E senaryosu; tam koşu 566 test geçti.
 - [ ] Tablette denenecek: ok varışı ile nota hissi (gecikme), zorluk (tek ok kaçınca ölüm), piyano tınısı, menü düğmesi yerleşimi (yatay).
   Ayar: `scriptler/rush_e.gd` (`VARIS_SURESI`, aralıklar); değişince haritayı yeniden üret.
+
+## 50. Tatmin paketi — seri şarkıyı kurar (2026-12-13)
+
+Tanı: seri sayacı ve kıl payı köşede kalıyor ve kendi sesleri yok (görev "topla" seslerini
+kullanıyorlar). Müzik seriyle büyümüyor, arka tını çok kısık. Karar: seri 10/25/50'de bas, armoni ve
+nakarat katmanları eklenir; arena arkasında seriyle büyüyen dairesel halkalar olur (önizlemede beğenildi);
+seri kırılınca kaset durması sesi gelir ve halkalar çöker. Bütün yeni sesler tek bir "kalkan motifi"nden
+türer; oyunun ses kimliği bu motif olur. Ok skinleri melodinin solo enstrümanı olarak kalır.
+Ayrıntılı uygulama planı: `docs/superpowers/plans/2026-12-13-tatmin-paketi.md` (Gemini uyguladı).
+
+### 50.1 Mimari ve sabitlerin yerleri
+- **Seri katmanı (`scriptler/seri_sayaci.gd`):** `KATMAN_ESIKLERI = [10, 25, 50]`, `katman_bul()`, `katman()`.
+  0 = çıplak melodi, 1 = bas, 2 = armoni, 3 = nakarat (`MELODI_B`) + parıltı. Bölüm ve Rush E'de kapalı.
+- **Kalkan motifi ve müzik (`scriptler/muzik.gd`):** `KALKAN_MOTIFI = [64, 69, 71, 72]` (Mi–La–Si–Do),
+  `MELODI_B` (katman 3 nakaratı, `_nota` sayacını `MELODI` ile paylaşır), `LA_MINOR` (57..79),
+  `BAS_KOKLERI = {"am": 45, "f": 41, "c": 48, "g": 43}`, `armoni_notasi()`, `bas_notasi()`.
+- **Ses dosyaları (`araclar/katman_sesleri.py` → `sesler/katman/`):** 15 `.ogg` (`bas_45/41/48/43`,
+  `parilti`, `kirilma`, `katman_1..3`, `seri_basamak_1..5`, `kil_payi`). `MELODI_B` ve armoni için eksik
+  7 MIDI notası (`65, 71, 72, 74, 76, 77, 79`) `araclar/ok_sesleri.py` ve `araclar/ses_uret.py --eksik-notalar`
+  ile `neon` ve 11 özel ok skinine tamamlandı (eski `.ogg`'lere dokunulmadı). Ölçüm aracı: `araclar/ses_olc.py`.
+- **Arka halkalar ve blok dalgaları (`scriptler/izgara_arka_plan.gd`):** `HALKA_*`, `DALGA_*`, `COKUS_SURESI`,
+  `canli`, `katman`, `ayarla()`, `dalga_baslat()`, `cokus_baslat()`. Menüde kapalı (`canli = false`).
+- **Pad kazancı ve ses katmanları (`autoload/ses.gd`):** `ARKA_KAZANC_DB = 6.0`,
+  `CEKIRDEK_ARKA_DUZELTME_DB = {"kalp": 9.0}`, Master bus'a `AudioEffectHardLimiter` (`-1.0 dB`),
+  `NOTA_HAVUZU = 24`, `BAS_DB = -3.0`, `ARMONI_DB = -7.0`, `PARILTI_DB = -6.0`,
+  `KIRILMA_SUSMA_DB = -12.0` (`0.8 sn`), `KIL_PAYI_SUSMA_DB = -10.0` (`0.51 sn`).
+- **Kıl payı ve titreşim (`scriptler/carpisma.gd`, `scriptler/kalkan.gd`, `scriptler/efektler.gd`, `scriptler/oyun.gd`):**
+  `KIL_PAYI_DONMA = 0.06`, `KIL_PAYI_YAVAS = 0.25`, `KIL_PAYI_YAVAS_SURE = 0.45` (`_zaman_olcegi`, `Engine.time_scale`
+  kullanılmaz); 1.6× halka (`0.55 sn`), 28 kıvılcım, `0.35 sn` kenar vinyeti, çekirdek üstü `0.5 sn` küçük
+  `"Kıl payı!"`, renkli kalkan parlaması (`kil_parla()`, `0.3 sn`). `Kayit.titresim` (varsayılan açık, Ayarlar →
+  Titreşim, `TITRESIM` TR+EN, `export_presets.cfg` `permissions/vibrate=true`): kıl payı `35 ms`, seri basamağı `20 ms`.
+- **Seri sayacı (`arayuz/seri_gostergesi.gd`, `arayuz/hud.gd`):** `ilerleme_goster()` ile `sayi % 10` dolum yayı
+  (ilk 10'dan önce de görünür), basamakta merkez dalgası (`1.6`, katman eşiğinde `2.5`) + kalkan parlaması +
+  katman eşiğinde `2×` şok halkası, kendi sesi (`seri_basamak_<n>.ogg`, katman eşiğinde `katman_<k>.ogg` ile
+  çakışmaz), sıfırlanmada `uyari` parlaması.
+
+### 50.2 İlerleme
+- [x] Tatmin paketi (A Arka halkalar + blok dalgası · B Pad kazancı + kalp +9 dB + sınırlayıcı · C Ses katmanları + kırılma · D Kıl payı + titreşim ayarı · E Seri sayacı) — **Gemini uyguladı** (2026-12-13); `TUMU GECTI (589 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.

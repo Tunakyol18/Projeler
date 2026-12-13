@@ -1062,3 +1062,24 @@ func test_katana_bin_seride_acilir() -> void:
 	dogrula(kayit.skin_acik("kalkan", "katana"), "toplanınca katana kalkanı açık olmalı")
 	kayit.free()
 	_dosyayi_sil()
+
+
+func test_titresim_varsayilan_ve_kayit() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	if not "titresim" in kayit:
+		dogrula(false, "Kayit.titresim alanı yok")
+		kayit.free()
+		return
+	kayit.yukle()
+	dogrula(kayit.titresim == true, "titreşim varsayılan açık olmalı")
+	kayit.titresim = false
+	kayit.kaydet()
+	kayit.free()
+	var yeni = _yeni_kayit()
+	yeni.yukle()
+	dogrula(yeni.titresim == false, "titreşim kapalı kaydı korunmalı")
+	yeni.free()
+	_dosyayi_sil()
