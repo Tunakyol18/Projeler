@@ -267,14 +267,11 @@ GOREV_TAMAM,Mission Complete,Görev Tamam
 SKIN_GOREV_KILIDI,Unlocked by Who's the Boss?,Kimmiş Patron? başarımıyla açılır
 KALKAN_PATRON,Boss,Patron
 ESYALAR_SEKME,Items,Eşyalar
-ESYA_HIZLI,Head Start,Hızlı Başlangıç
-ESYA_HIZLI_ACIKLAMA,Start the run at speed level 2.,Oyuna 2. hız kademesinden başla.
 ESYA_MAVI_SANS,2x Blue Arrows,2x Mavi Ok
 ESYA_MAVI_SANS_ACIKLAMA,Blue arrows come twice as often this run.,Bu oyunda mavi ok iki kat sık gelir.
 ESYA_SAVURMA,Shield Burst,Kalkan Savurması
 ESYA_SAVURMA_ACIKLAMA,Bottom-left button; refills every 100 blocks.,Sol alttaki tuş; her 100 blokta dolar.
 ESYA_STOK,x%d,x%d
-ESYA_HIZLI_KISA,Fast,Hızlı
 ESYA_MAVI_SANS_KISA,2x Blue,2x Mavi
 ESYA_SAVURMA_KISA,Burst,Savurma
 CUBUK_GUNUN_ILKI,First game of the day ×2,Günün ilk oyunu ×2
@@ -283,3 +280,5 @@ SKIN_INCI,Pearl,İnci
 KALKAN_TEL,Wire,Tel
 OK_IGNE,Needle,İğne
 TAKILDI,Equipped,Takıldı
+SERI_SAYAC,%d,%d
+SERI,STREAK,SERİ

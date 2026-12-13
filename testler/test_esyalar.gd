@@ -17,7 +17,7 @@ func test_fiyatlar() -> void:
 	if e == null:
 		return
 	dogrula(int(e.bul("SAVURMA")["fiyat"]) == 6, "Kalkan savurması 6 mavi ok olmalı")
-	dogrula(int(e.bul("HIZLI")["fiyat"]) == 3, "Hızlı başlangıç 3 mavi ok olmalı")
+	dogrula(e.bul("HIZLI").is_empty(), "Hızlı başlangıç kalktı (§47)")
 	dogrula(int(e.bul("MAVI_SANS")["fiyat"]) == 5, "Mavi ok şansı ×2 5 mavi ok olmalı")
 	dogrula(e.bul("OLMAYAN").is_empty(), "bilinmeyen eşya boş sözlük dönmeli")
 
@@ -26,7 +26,7 @@ func test_baslangic_idleri() -> void:
 	var e = _betik()
 	if e == null:
 		return
-	var beklenen: Array[String] = ["HIZLI", "MAVI_SANS"]
+	var beklenen: Array[String] = ["MAVI_SANS"]
 	dogrula(e.baslangic_idleri() == beklenen, "başlangıç eşyaları %s olmalı, %s geldi" % [beklenen, e.baslangic_idleri()])
 
 
@@ -35,12 +35,12 @@ func test_liste_sirasi_ve_ikonlari() -> void:
 	var e = _betik()
 	if e == null:
 		return
-	dogrula(e.LISTE.size() == 3, "3 eşya olmalı, %d geldi" % e.LISTE.size())
+	dogrula(e.LISTE.size() == 2, "2 eşya olmalı, %d geldi" % e.LISTE.size())
 	var idler := []
 	for tanim: Dictionary in e.LISTE:
 		idler.append(String(tanim["id"]))
 		dogrula(String(tanim.get("ikon", "")) != "", "%s için ikon anahtarı olmalı" % tanim["id"])
-	dogrula(idler == ["HIZLI", "MAVI_SANS", "SAVURMA"], "sıra HIZLI, MAVI_SANS, SAVURMA olmalı: %s" % [idler])
+	dogrula(idler == ["MAVI_SANS", "SAVURMA"], "sıra MAVI_SANS, SAVURMA olmalı: %s" % [idler])
 
 
 func test_sabitler() -> void:
@@ -50,7 +50,6 @@ func test_sabitler() -> void:
 	dogrula(e.AZAMI_STOK == 9, "AZAMI_STOK 9 olmalı")
 	dogrula(e.OYUN_BASI_AZAMI == 2, "OYUN_BASI_AZAMI 2 olmalı")
 	dogrula(is_equal_approx(e.BASLANGIC_PENCERESI, 4.0), "BASLANGIC_PENCERESI 4 sn olmalı")
-	dogrula(is_equal_approx(e.HIZLI_BASLANGIC_SURESI, 40.0), "HIZLI_BASLANGIC_SURESI 40 sn olmalı")
 	dogrula(is_equal_approx(e.MAVI_SANS_CARPANI, 2.0), "MAVI_SANS_CARPANI 2 olmalı")
 	dogrula(is_equal_approx(e.SAVURMA_SURESI, 1.2), "SAVURMA_SURESI 1,2 sn olmalı")
 

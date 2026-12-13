@@ -30,6 +30,10 @@ const KUTU_ORAN := 0.30      # Kutu boyu / eni (hız oku gizli; sayılar tam yü
 const AD_ARALIGI := 0.065    # Saldırı adının satırı: kutunun altından (yatayda).
 const AD_UST_ASGARI := 0.12  # Dikeyde üst boşluk bu orandan darsa sol moda düşer.
 const DURAKLAT_BOY := 0.122
+const SERI_EN := 0.3          # Seri sayacı kutusu (PLAN.md §47): sağda, duraklatın altı hizasında.
+const SERI_BOY := 0.17
+const SERI_YATAY := 0.3       # Dikeyde sayacın merkezi ekran ortasının bu × kısa kenar sağında.
+const SERI_ARA := 0.02
 # Bölüm seviye çizgisi: üstte soldan duraklat düğmesine kadar uzanan ince şerit (kısa kenarın oranı).
 const SEVIYE_CIZGI_KALINLIK := 0.011
 
@@ -128,8 +132,20 @@ static func hud(ekran: Vector2) -> Dictionary:
 	var arena_ust: float = ekran.y * 0.5 - Arena.DOGMA_ORANI * s
 	var ad_ustte: bool = ekran.y > ekran.x and (arena_ust - ust_sinir) >= AD_UST_ASGARI * s
 	var ad_alani: Rect2 = Rect2(kenar, ust_sinir, ekran.x - 2.0 * kenar, arena_ust - ust_sinir) if ad_ustte else Rect2()
+	# Seri sayacı sağda, duraklat satırının altında ve ortaya doğru; kıl payı yazısı tam simetriğinde,
+	# solda (2026-12-13). Yatayda çemberin hemen dışında durur.
+	var seri_en: float = SERI_EN * s
+	var seri_boy: float = SERI_BOY * s
+	var seri_cx: float = ekran.x * 0.5 + SERI_YATAY * s
+	if ekran.x >= ekran.y:
+		seri_cx = ekran.x * 0.5 + Arena.DOGMA_ORANI * s + SERI_ARA * s + seri_en * 0.5
+	seri_cx = minf(seri_cx, ekran.x - kenar - seri_en * 0.5)
+	var seri := Rect2(seri_cx - seri_en * 0.5, ust + d + SERI_ARA * s, seri_en, seri_boy)
+	var kil_payi := Rect2(ekran.x - seri.end.x, seri.position.y, seri_en, seri_boy)
 	return {
 		"kutu": kutu,
+		"seri": seri,
+		"kil_payi": kil_payi,
 		"duraklat": Rect2(ekran.x - kenar - d, ust, d, d),
 		"seviye_cizgisi": Rect2(kenar, ust + d * 0.5 - SEVIYE_CIZGI_KALINLIK * s * 0.5,
 			maxf(ekran.x - 3.0 * kenar - d, 0.0), SEVIYE_CIZGI_KALINLIK * s),

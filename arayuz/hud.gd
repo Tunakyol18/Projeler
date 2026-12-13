@@ -52,11 +52,11 @@ const GOREV_BILDIRIM_GECIS := 0.2
 const GOREV_SERIT_EN := 0.35
 const GOREV_SERIT_EN_DIKEY := 0.72
 const GOREV_SERIT_ARA := 0.018
-const GOREV_SERIT_PAY := 0.011
-const GOREV_BASLIK_YAZI := 0.019  # "Görev Tamam" / kısa kenar.
-const GOREV_AD_YAZI := 0.025      # Görev adı / kısa kenar.
-const GOREV_IKON := 0.036         # Tik ikonu / kısa kenar.
-const GOREV_KUTU_EN_AZ := 0.30  # Görev kutusunun en dar hâli / kısa kenar.
+const GOREV_SERIT_PAY := 0.014
+const GOREV_BASLIK_YAZI := 0.025  # "Görev Tamam" / kısa kenar (2026-12-13: ölüm ekranındaki kuyruk kalktı, büyüdü).
+const GOREV_AD_YAZI := 0.033      # Görev adı / kısa kenar.
+const GOREV_IKON := 0.048         # Tik ikonu / kısa kenar.
+const GOREV_KUTU_EN_AZ := 0.36  # Görev kutusunun en dar hâli / kısa kenar.
 const SAVURMA_DUGME_YARICAP := 0.055  # Savurma düğmesi yarıçapı / kısa kenar.
 
 @onready var skor_kutusu: SkorKutusu = $SkorKutusu
@@ -97,6 +97,7 @@ var _son_hud_ekran: Vector2 = Vector2.ZERO
 var _son_hud: Dictionary = {}
 var esya_cubugu: EsyaCubugu            # Oyun başı eşya düğmeleri (kodla eklenir, §43).
 var savurma_dugmesi: SavurmaDugmesi    # Sol alttaki Kalkan savurması yetenek düğmesi (2026-12-13).
+var seri_gostergesi: SeriGostergesi    # Sağ üstte seri sayacı ve kıl payı yazısı (§47).
 var _esya_idleri: Array[String] = []   # Çubukta gösterilen eşyalar (yerleşim yenilenince tekrar çizilir).
 
 
@@ -136,6 +137,9 @@ func _ready() -> void:
 	savurma_dugmesi = SavurmaDugmesi.new()
 	savurma_dugmesi.name = "SavurmaDugmesi"
 	add_child(savurma_dugmesi)
+	seri_gostergesi = SeriGostergesi.new()
+	seri_gostergesi.name = "SeriGostergesi"
+	add_child(seri_gostergesi)
 	set_process(false)
 	duraklat_butonu.pressed.connect(duraklat_istendi.emit)
 	resized.connect(func(): yerlesimi_uygula(size))
@@ -157,6 +161,8 @@ func stil_uygula() -> void:
 		mavi_bildirim.queue_redraw()
 	if gorev_bildirim != null:
 		gorev_bildirim.queue_redraw()
+	if seri_gostergesi != null:
+		seri_gostergesi.queue_redraw()
 	if gec_butonu != null:
 		gec_butonu.text = tr("OGRETICI_GEC")
 		_gec_stili(_son_hud_ekran)
@@ -200,6 +206,12 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	var duraklat: Rect2 = h["duraklat"]
 	duraklat_butonu.position = duraklat.position
 	duraklat_butonu.size = duraklat.size
+	if seri_gostergesi != null:
+		var seri: Rect2 = h["seri"]
+		seri_gostergesi.position = seri.position
+		seri_gostergesi.size = seri.size
+		var kil: Rect2 = h["kil_payi"]
+		seri_gostergesi.kil_merkezi = kil.get_center() - seri.position
 	saldiri_duyurusu.yerlesimi_uygula(ekran, h)
 	var s := minf(ekran.x, ekran.y)
 	var yatay := ekran.x >= ekran.y
@@ -428,6 +440,8 @@ func temizle() -> void:
 	_mavi_bildirim_gizle()
 	gorev_bildirimlerini_temizle()
 	esya_cubugu_gizle()
+	if seri_gostergesi != null:
+		seri_gostergesi.temizle()
 
 
 # Mavi ok toplandığında skor kutusunun altında +1 ve çapraz büyülü mavi ok gösterir, sonra yavaşça solar.
@@ -681,6 +695,27 @@ func guvenli_alan_uygula(sol: float, ust: float, sag: float, alt: float) -> void
 	offset_top = ust
 	offset_right = -sag
 	offset_bottom = -alt
+
+
+# --- Seri sayacı ve kıl payı (PLAN.md §47) ---
+
+func seri_basamak(basamak: int) -> void:
+	seri_gostergesi.basamak_goster(basamak)
+
+
+func seri_sifirla(animasyonlu: bool = true) -> void:
+	seri_gostergesi.sifirla(animasyonlu)
+
+
+func kil_payi() -> void:
+	# Görev kutusu o an görünüyorsa kıl payı yazısı onun hemen altına düşer (üst üste binmez).
+	if _son_hud.has("kil_payi"):
+		var kil: Rect2 = _son_hud["kil_payi"]
+		var merkez: Vector2 = kil.get_center()
+		if gorev_bildirim != null and gorev_bildirim.visible:
+			merkez.y = maxf(merkez.y, gorev_bildirim.position.y + gorev_bildirim.size.y + kil.size.y * 0.35)
+		seri_gostergesi.kil_merkezi = merkez - seri_gostergesi.position
+	seri_gostergesi.kil_payi()
 
 
 # --- Görev bildirimi (PLAN.md §41) ---

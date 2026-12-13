@@ -151,6 +151,16 @@ func topla_firlat() -> void:
 	_arayuz_cal("topla_firlat")
 
 
+# Seri sayacı (PLAN.md §47): her basamak bir öncekinden tiz nota + çarpma patlaması; kıl payı parlak akor.
+func seri_basamak(basamak_no: int) -> void:
+	_arayuz_cal(topla_adi(basamak_no))
+	_arayuz_cal("topla_patla")
+
+
+func kil_payi() -> void:
+	_arayuz_cal("topla_son")
+
+
 func _arayuz_cal(ad: String) -> void:
 	_cal_yol(TOPLA_KLASORU + ad + ".ogg", ad, linear_to_db(_nota_seviye))
 

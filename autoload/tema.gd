@@ -32,6 +32,8 @@ const RENKLER := {
 	"mavi_ok": "#38B6FF",
 	"mavi_ok_parilti": "#7C4DFF",
 	"mavi_ok_cekirdek": "#D6F5FF",
+	# Seri sayacı (PLAN.md §47): basamak büyüdükçe ısınan 4 renk (10, 20, 30, 40+).
+	"seri_1": "#FFD166", "seri_2": "#FF8C24", "seri_3": "#FF3B6B", "seri_4": "#FF4DF0",
 }
 
 const SIRA: Array[String] = ["neon", "synthwave", "zumrut", "kehribar"]
@@ -44,18 +46,21 @@ const _FARKLAR := {
 		"kalkan": "#c86bff", "uyari": "#c86bff", "halka": "#c86bff", "dugme": "#c86bff",
 		"kalp": "#ff3d6e", "ok": "#f4e8ff", "yazi": "#f4e8ff", "rekor": "#ff9b3d",
 		"oyna": "#ff5fa8", "oyna_koyu": "#d6337f", "oyna_yazi": "#FFFFFF",
+		"seri_1": "#5ff6ff", "seri_2": "#ffd166", "seri_3": "#ff9b3d", "seri_4": "#ff3d6e",
 	},
 	"zumrut": {
 		"arka_plan": "#03110f", "arka_plan_ic": "#08332c", "kilavuz": "#0f3d34", "izgara": "#3dffb01a",
 		"kalkan": "#3dffb0", "uyari": "#3dffb0", "halka": "#3dffb0", "dugme": "#3dffb0",
 		"kalp": "#ff4f5e", "ok": "#eafff7", "yazi": "#eafff7", "rekor": "#e8ff5a",
 		"oyna": "#e8ff5a", "oyna_koyu": "#b5d12a", "oyna_yazi": "#03110f",
+		"seri_1": "#e8ff5a", "seri_2": "#FFD166", "seri_3": "#ff9b3d", "seri_4": "#ff4f5e",
 	},
 	"kehribar": {
 		"arka_plan": "#05070f", "arka_plan_ic": "#141c33", "kilavuz": "#1f2a4a", "izgara": "#4d8bff1a",
 		"kalkan": "#4d8bff", "uyari": "#4d8bff", "halka": "#4d8bff", "dugme": "#4d8bff",
 		"kalp": "#ff3d5a", "ok": "#e8eeff", "yazi": "#e8eeff", "rekor": "#ffb43d",
 		"oyna": "#ffb43d", "oyna_koyu": "#e88a12", "oyna_yazi": "#05070f",
+		"seri_1": "#7CE0FF", "seri_2": "#ffd166", "seri_3": "#ffb43d", "seri_4": "#ff3d5a",
 	},
 }
 

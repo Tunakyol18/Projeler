@@ -271,3 +271,26 @@ func test_hud_saldiri_ad_alani() -> void:
 	dogrula(yatay["ad_ustte"] == false, "yatay ekranda saldırı adı sol tarafta olmalı")
 	var kare_dikey: Dictionary = y.hud(Vector2(760, 800))
 	dogrula(kare_dikey["ad_ustte"] == false, "dar üst boşluklu dikey ekranda sol moda düşmeli")
+
+
+# Seri sayacı (PLAN.md §47): ekranda, skor kutusuna, duraklata ve ok yollarına binmez.
+func test_hud_seri_sayaci_yeri() -> void:
+	var y = _betik()
+	if y == null:
+		return
+	for ekran in [Vector2(1280, 800), Vector2(800, 1280), Vector2(2400, 1080), Vector2(1080, 2400), Vector2(720, 1600)]:
+		var h: Dictionary = y.hud(ekran)
+		var seri: Rect2 = h["seri"]
+		dogrula(Rect2(Vector2.ZERO, ekran).encloses(seri), "%s: seri ekran dışında, %s" % [ekran, seri])
+		dogrula(not seri.intersects(h["kutu"]), "%s: seri skor kutusuna biniyor" % ekran)
+		dogrula(not seri.intersects(h["duraklat"]), "%s: seri duraklata biniyor" % ekran)
+		var kil: Rect2 = h["kil_payi"]
+		dogrula(Rect2(Vector2.ZERO, ekran).encloses(kil), "%s: kıl payı ekran dışında, %s" % [ekran, kil])
+		dogrula(not kil.intersects(h["kutu"]), "%s: kıl payı skor kutusuna biniyor" % ekran)
+		dogrula(is_equal_approx(kil.get_center().x + seri.get_center().x, ekran.x), "%s: kıl payı sayacın simetriği olmalı" % ekran)
+		# Oklar yalnız dört yönden gelir: sayaç dikey ve yatay ok yollarına binmemeli (köşede kalabilir).
+		var merkez: Vector2 = ekran / 2.0
+		var yol: float = 0.1 * minf(ekran.x, ekran.y)
+		var dogma: float = 0.45 * minf(ekran.x, ekran.y)
+		dogrula(seri.position.x > merkez.x + yol or seri.end.y < merkez.y - dogma, "%s: seri dikey ok yoluna biniyor" % ekran)
+		dogrula(seri.end.y < merkez.y - yol or seri.position.x > merkez.x + dogma, "%s: seri yatay ok yoluna biniyor" % ekran)

@@ -7,7 +7,7 @@ const YOL := "res://arayuz/esya_cubugu.gd"
 
 
 func _idler_iki() -> Array[String]:
-	var idler: Array[String] = ["HIZLI", "MAVI_SANS"]
+	var idler: Array[String] = ["MAVI_SANS", "SAVURMA"]
 	return idler
 
 
@@ -39,7 +39,7 @@ func test_yerlesim_uc_ekran() -> void:
 		var daire := Rect2(ekran * 0.5 - Vector2.ONE * yaricap, Vector2.ONE * yaricap * 2.0)
 		dogrula(cubuk.yazi_boyu() >= 0.028 * taban - 0.5,
 			"%s: yazı boyu en az 0.028·taban olmalı, %d" % [ekran, cubuk.yazi_boyu()])
-		for id: String in ["HIZLI", "MAVI_SANS"]:
+		for id: String in ["MAVI_SANS", "SAVURMA"]:
 			var d: Button = cubuk.dugme(id)
 			dogrula(d != null, "%s: %s düğmesi yok" % [ekran, id])
 			if d == null:
@@ -59,14 +59,14 @@ func test_yerlesim_uc_ekran() -> void:
 			var olcu: Vector2 = ArayuzStil.BASLIK_FONTU.get_string_size(metin, HORIZONTAL_ALIGNMENT_LEFT, -1, cubuk.yazi_boyu())
 			dogrula(olcu.x <= cubuk.ad_alani(id) + 0.5,
 				"%s: %s adı kırpılmamalı (%.1f > %.1f)" % [ekran, id, olcu.x, cubuk.ad_alani(id)])
-		dogrula(not cubuk.dugme("HIZLI").get_global_rect().intersects(cubuk.dugme("MAVI_SANS").get_global_rect()),
+		dogrula(not cubuk.dugme("MAVI_SANS").get_global_rect().intersects(cubuk.dugme("SAVURMA").get_global_rect()),
 			"%s: düğmeler çakışmamalı" % ekran)
 	# Yatayda çemberin sağında (alt alta), dikeyde altında (yan yana) olmalı.
 	cubuk.goster(_idler_iki(), Vector2(1280, 800), Rect2(Vector2.ZERO, Vector2(1280, 800)))
-	dogrula(cubuk.dugme("HIZLI").position.y < cubuk.dugme("MAVI_SANS").position.y,
+	dogrula(cubuk.dugme("MAVI_SANS").position.y < cubuk.dugme("SAVURMA").position.y,
 		"yatayda düğmeler alt alta olmalı")
 	cubuk.goster(_idler_iki(), Vector2(800, 1280), Rect2(Vector2.ZERO, Vector2(800, 1280)))
-	dogrula(cubuk.dugme("HIZLI").position.x < cubuk.dugme("MAVI_SANS").position.x,
+	dogrula(cubuk.dugme("MAVI_SANS").position.x < cubuk.dugme("SAVURMA").position.x,
 		"dikeyde düğmeler yan yana olmalı")
 	cubuk.free()
 
@@ -81,12 +81,12 @@ func test_dokunus_secimi() -> void:
 	cubuk.goster(_idler_iki(), Vector2(1280, 800), Rect2(Vector2.ZERO, Vector2(1280, 800)))
 	var secilenler: Array[String] = []
 	cubuk.esya_secildi.connect(func(id: String): secilenler.append(id))
-	var hizli: Button = cubuk.dugme("HIZLI")
-	var mavi: Button = cubuk.dugme("MAVI_SANS")
+	var hizli: Button = cubuk.dugme("MAVI_SANS")
+	var mavi: Button = cubuk.dugme("SAVURMA")
 	var merkez: Vector2 = hizli.position + hizli.size * 0.5
 	cubuk._input(_dokunus(merkez, true))
 	cubuk._input(_dokunus(merkez, false))
-	dogrula(secilenler == ["HIZLI"], "düğmede bas-bırak bir kez 'HIZLI' seçmeli, %s" % [secilenler])
+	dogrula(secilenler == ["MAVI_SANS"], "düğmede bas-bırak bir kez 'MAVI_SANS' seçmeli, %s" % [secilenler])
 	# Düğme dışında bırakma seçmez.
 	secilenler.clear()
 	cubuk._input(_dokunus(merkez, true))
@@ -118,7 +118,7 @@ func test_gizle_ve_kalan_orani() -> void:
 	var cubuk = _cubuk()
 	if cubuk == null:
 		return
-	var tek: Array[String] = ["HIZLI"]
+	var tek: Array[String] = ["MAVI_SANS"]
 	cubuk.goster(tek, Vector2(800, 1280), Rect2(Vector2.ZERO, Vector2(800, 1280)))
 	dogrula(cubuk.visible, "goster sonrası çubuk görünmeli")
 	cubuk.kalan_orani(0.5)

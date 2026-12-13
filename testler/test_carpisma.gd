@@ -119,3 +119,10 @@ func test_normal_oka_es_kurali_islemez() -> void:
 	ok.esi_bloklandi = true
 	dogrula(c.ok_kontrol(ok, 50.0, Yon.SAG, arena) == c.Sonuc.BLOK, "normal ok son anda dönen kalkanla bloklanmalı")
 	ok.free()
+
+
+# Kıl payı bölgesi (PLAN.md §47): kalbe yakın kısım evet, kalkan çizgisi hayır.
+func test_kil_payi_bolgesi() -> void:
+	var arena := Arena.new(Vector2(1000, 1000))
+	dogrula(Carpisma.kil_payi_mi(arena.kalp_yaricapi + 1.0, arena), "kalbin dibinde kıl payı olmalı")
+	dogrula(not Carpisma.kil_payi_mi(arena.kalkan_yaricapi - 1.0, arena), "kalkan çizgisinde kıl payı olmamalı")

@@ -3,7 +3,7 @@ class_name IkonCizim
 # Menü tuşlarının ve eşya kartlarının kodla çizilen ikonları (PNG yok). Hepsi `boy` kenarlı bir
 # kutuya sığar.
 
-const VARLIKLAR: Array[String] = ["oyna", "liste", "elmas", "cark", "tik", "hizli", "mavi_sans", "savurma", "kupa"]
+const VARLIKLAR: Array[String] = ["oyna", "liste", "elmas", "cark", "tik", "mavi_sans", "savurma", "kupa"]
 const CARK_DIS_SAYISI := 8
 const CIZGI_ORANI := 0.12   # Çizgi kalınlığı / boy.
 const YAZI_FONTU := preload("res://Fonts/ArchivoBlack-Regular.ttf")
@@ -43,15 +43,6 @@ static func ciz(hedef: CanvasItem, ad: String, merkez: Vector2, boy: float, renk
 				merkez + Vector2(-yari * 0.2, yari * 0.72),
 				merkez + Vector2(yari, -yari * 0.75),
 			]), renk, kalin * 1.25, true)
-		"hizli":
-			# İleri bakan çift ok: "hızlı başlangıç" (eşya).
-			for i in 2:
-				var x := merkez.x + (float(i) * 0.44 - 0.22) * boy
-				hedef.draw_polyline(PackedVector2Array([
-					Vector2(x - yari * 0.28, merkez.y - yari * 0.62),
-					Vector2(x + yari * 0.28, merkez.y),
-					Vector2(x - yari * 0.28, merkez.y + yari * 0.62),
-				]), renk, kalin, true)
 		"mavi_sans":
 			# Mavi ok ikonu + sağ altta küçük "×2": "mavi ok şansı ×2" (eşya).
 			MaviOkCizim.ikon_ciz(hedef, merkez - Vector2(yari * 0.1, yari * 0.16), boy * 0.8, 0.0, 1.0)

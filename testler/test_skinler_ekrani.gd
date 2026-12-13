@@ -55,8 +55,8 @@ func test_esya_sekmesi_kartlari() -> void:
 	ekran.sekme_sec("esya")
 	dogrula(ekran._sekme == "esya", "sekme 'esya' olmalı, %s" % ekran._sekme)
 	var idler: Array = ekran._kartlar.keys()
-	var beklenen: Array = ["HIZLI", "MAVI_SANS", "SAVURMA"]
-	dogrula(idler == beklenen, "3 kart Esyalar.LISTE sırasıyla olmalı: %s" % [idler])
+	var beklenen: Array = ["MAVI_SANS", "SAVURMA"]
+	dogrula(idler == beklenen, "2 kart Esyalar.LISTE sırasıyla olmalı: %s" % [idler])
 	for ad: String in beklenen:
 		dogrula(ekran.kart_butonu(ad) != null, "%s kartı olmalı" % ad)
 	ekran.free()
@@ -72,18 +72,18 @@ func test_esya_basili_tutma_alir() -> void:
 		return
 	ekran.sekme_sec("esya")
 	# Kısa dokunuş (bas-bırak) satın almaz.
-	ekran.dokunus_basladi("HIZLI")
+	ekran.dokunus_basladi("MAVI_SANS")
 	ekran.dokunus_bitti()
-	dogrula(Kayit.esya_sayisi("HIZLI") == 0, "kısa dokunuş eşya almamalı, stok %d" % Kayit.esya_sayisi("HIZLI"))
+	dogrula(Kayit.esya_sayisi("MAVI_SANS") == 0, "kısa dokunuş eşya almamalı, stok %d" % Kayit.esya_sayisi("MAVI_SANS"))
 	dogrula(Kayit.mavi_ok == 10, "kısa dokunuş bakiye harcamamalı, %d" % Kayit.mavi_ok)
 	# Basılı tutma dolunca 1 adet alınır.
-	_tut(ekran, "HIZLI")
-	dogrula(Kayit.esya_sayisi("HIZLI") == 1, "tutma sonrası stok 1 olmalı, %d" % Kayit.esya_sayisi("HIZLI"))
-	dogrula(Kayit.mavi_ok == 7, "3 mavi ok harcanıp 7 kalmalı, %d" % Kayit.mavi_ok)
+	_tut(ekran, "MAVI_SANS")
+	dogrula(Kayit.esya_sayisi("MAVI_SANS") == 1, "tutma sonrası stok 1 olmalı, %d" % Kayit.esya_sayisi("MAVI_SANS"))
+	dogrula(Kayit.mavi_ok == 5, "5 mavi ok harcanıp 5 kalmalı, %d" % Kayit.mavi_ok)
 	# Tekrar tutmak bir adet daha alır (biriktirilebilir).
-	_tut(ekran, "HIZLI")
-	dogrula(Kayit.esya_sayisi("HIZLI") == 2, "ikinci tutma stoğu 2 yapmalı, %d" % Kayit.esya_sayisi("HIZLI"))
-	dogrula(Kayit.mavi_ok == 4, "toplam 6 harcanıp 4 kalmalı, %d" % Kayit.mavi_ok)
+	_tut(ekran, "MAVI_SANS")
+	dogrula(Kayit.esya_sayisi("MAVI_SANS") == 2, "ikinci tutma stoğu 2 yapmalı, %d" % Kayit.esya_sayisi("MAVI_SANS"))
+	dogrula(Kayit.mavi_ok == 0, "toplam 10 harcanıp 0 kalmalı, %d" % Kayit.mavi_ok)
 	ekran.free()
 	_stogu_geri_al(eski_mavi, eski_stok)
 
@@ -91,16 +91,16 @@ func test_esya_basili_tutma_alir() -> void:
 func test_esya_azami_stokta_tutma_baslamaz() -> void:
 	var eski_mavi: int = Kayit.mavi_ok
 	var eski_stok: Dictionary = Kayit.esya_stok.duplicate()
-	_stogu_kur(100, {"HIZLI": 9})
+	_stogu_kur(100, {"MAVI_SANS": 9})
 	var ekran = _ekran()
 	if ekran == null:
 		_stogu_geri_al(eski_mavi, eski_stok)
 		return
 	ekran.sekme_sec("esya")
-	_tut(ekran, "HIZLI")
-	dogrula(Kayit.esya_sayisi("HIZLI") == 9, "dolu stokta alım olmamalı, %d" % Kayit.esya_sayisi("HIZLI"))
+	_tut(ekran, "MAVI_SANS")
+	dogrula(Kayit.esya_sayisi("MAVI_SANS") == 9, "dolu stokta alım olmamalı, %d" % Kayit.esya_sayisi("MAVI_SANS"))
 	dogrula(Kayit.mavi_ok == 100, "dolu stokta bakiye değişmemeli, %d" % Kayit.mavi_ok)
-	dogrula(ekran.tutma_orani("HIZLI") == 0.0, "dolu stokta dolum çubuğu başlamamalı")
+	dogrula(ekran.tutma_orani("MAVI_SANS") == 0.0, "dolu stokta dolum çubuğu başlamamalı")
 	ekran.free()
 	_stogu_geri_al(eski_mavi, eski_stok)
 

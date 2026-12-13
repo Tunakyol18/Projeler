@@ -2185,3 +2185,57 @@ Tablet denemesinden gelen istekler; plan [plans/2026-12-13-cila-ve-savurma.md](s
 - [x] Oyun içi görev kutusu içeriği kadar geniş (en az 0,30 kısa kenar).
 - [x] Web sürümü güncellendi (2026-12-13).
 - [x] Tam koşu `TUMU GECTI (543 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.
+
+## 47. Paket 2 — oyun içi: seri sayacı, kıl payı, ölüm ekranı (2026-12-13)
+§44'teki Paket 2 kullanıcıyla yeniden konuşuldu; kararlar:
+- **Seri sayacı (sağ üst, skor satırında duraklat tuşunun solu):** skoru katlamaz; kaçırmadan bloklanan
+  okları sayar, her 10'da bir basamak: **10x, 20x, 30x…** Yalnız ana oyunda, **2. hız kademesinden** itibaren
+  sayar. BLOK ve KARSI_BLOK +1; savurmanın sildiği oklar sayılmaz; mavi ok toplamak kaçırma değildir.
+  Basamak atlayınca sayaç yukarıdan "bam" diye düşer, kalp gibi atar, parıldar. **Koruma halkası kırılınca
+  (ok kaçınca) sıfırlanır:** harfler aşağı düşerken saydamlaşır, parıltılar söner. Devam edilince de sıfırlanır.
+  Renk temadan gelir: her temanın kendi seri rengi (`seri` anahtarı; 4 temada 4 seçenek).
+  Basamak, sayı 10'un katını *geçince* atlar (kıl payı 9'dan 11'e sıçratabilir). Seri görevleri sonra.
+  §44'teki "seri nabzı" bunun yerine geçti.
+- **Kıl payı:** gerçek son an kurtarışı: ok kalkan yarıçapının içine girdiği karede kalkan başka yöne
+  bakıyordu (DEVAM), sonra kalkan dönünce BLOK oldu **ve** ok kalbe çok yaklaşmıştı. Kısa donma + parlama,
+  "Kıl payı!" yazısı sayacın üstüne aynı düşüş animasyonuyla çarpar; o ok seriye **+2** sayar. Bekleme süresi
+  var (Kuşatma'da art arda kıl payında her seferinde çıkmaz); bekleme sırasında +2 de yok (sayaç görünmeden
+  sıçramasın). Eşikler tek yerde, tablette ince ayar.
+- **Ölüm ekranı:** ek tuş yok.
+  - **Tekrar** ana oyunda öldüğün kademenin bir öncesinden başlatır, skor 0'dan, rekora sayılır:
+    4. kademede "Tekrar · 3. kademe", 3. kademede "Tekrar · 2. kademe", 1–2. kademede "Tekrar".
+    Duraklat ekranındaki Tekrar ve bölümler baştan başlar.
+  - **Hızlı tekrar:** Tekrar ölümden hemen sonra basılabilir; sinematik kesilir.
+  - **Mavi Devam** (mavi okla ödenen) tuşunun çevresinde ince halka: üst ortadan azalır, yeşilden kırmızıya
+    döner (5 sn); bitince tuş söner. Ücretsiz "İzin Vermiyorum" devamında halka yok.
+- **Hızlı Başlangıç eşyası kalktı** (Tekrar'ın kademe dönüşüyle çakışıyordu). Kayıtta kalan stok kullanılmaz.
+- **Font:** Russo One / Chakra Petch karşılaştırma görseli → kullanıcı seçer.
+- **İleride:** yetenekler oyun öncesi seçilir (en çok 2), sağ altta (sol el ayarıyla sola) düğme; alt şerit
+  onlara ayrılır. Ayrıca konuşulacak.
+
+### 47.1 İlerleme
+- [x] Hızlı Başlangıç eşyası kaldırıldı (`Esyalar.LISTE` 2 eşya; ikon ve çeviriler silindi).
+- [x] Seri sayacı: `SeriSayaci` (mantık, `scriptler/seri_sayaci.gd`) + `SeriGostergesi` (`arayuz/`), yeri
+  `Yerlesim.hud()["seri"]`; tema anahtarı `seri`.
+- [x] Kıl payı: `Ok.son_an` + `Carpisma.kil_payi_mi` (oran 0,5; bekleme 5 sn; donma 0,08 sn),
+  `Efektler.kil_payi` halka/kıvılcım. Ses yok (tablette bakılacak).
+- [x] Ölüm ekranı: `_bitis_tekrar` + `tekrar_kademesi()`; bitiş ekranı 0,3 sn'de açılır (müzik ve ağır atış
+  eski zamanda); mavi Devam halkası 5 sn, renkler tema kademe renkleri (`siradaki_ok_1..4`).
+- [x] Tam koşu `TUMU GECTI (555 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.
+- [x] Tablet geri bildirimi (2026-12-13): "10x" çarpan gibi okunuyordu → küçük "SERİ" başlığı + büyük sayı.
+  Sayaç duraklatın altına indi (`SERI_EN` 0,3 × `SERI_BOY` 0,17), sürekli kalp atışı (seri büyüdükçe hızlanır),
+  nefes alan hale, yükselen ışıltılar; basamakta şok halkası + sarsıntı + 28 kıvılcım. Ölüm ekranında uzun
+  Tekrar yazısı satırı sağa itiyordu → tuş enleri yazıya göre paylaşılır; sönen mavi Devam'ın "disabled"
+  stili soluk mavi (tamamen saydam oluyordu). Görüntü aracı: `araclar/olum_goruntu.gd`.
+- [x] Tablet geri bildirimi 2 (2026-12-13): rekor sayısı ve söz satırına ortam parıltısı; seri basamağında
+  `topla_N` (her basamak tizleşir) + `topla_patla`, kıl payında `topla_son` sesi. Dikey ölüm ekranında uzun
+  Tekrar satırı tüm bloğu sağa taşıyordu → blok yazılar kadar genişleyip ortalanır. Sayaç eğik (çapraz),
+  ortaya doğru (`SERI_YATAY` 0,3), renk basamakla ısınır (tema `seri_1..4`). Kıl payı yazısı sayacın
+  simetriğine (sola) düşer; eşik 0,75'e açıldı, bekleme kalktı (her kıl payı +2).
+- [x] Tablet/telefon geri bildirimi 3 (2026-12-13): kademe Tekrar'ı kalktı (Tekrar hep baştan). Ölüm ekranı:
+  yazı arkası kopya haleler kalktı (webde bulanıktı), skor ortada + altında küçük kupa/rekor, mavi ok bakiyesi
+  en üstte ortada kapsülde, ödül çubuğu düğmelerin hemen üstünde (yatayda düğmeler ekranın altına iner).
+  Ölüm ekranında görev kuyruğu yok (bölüm zaferi başarımları kalır); oyun içi görev kutusu büyüdü, o an
+  kıl payı gelirse yazı kutunun altına düşer.
+- [ ] Font seçimi.
+- [ ] Tablette deneme.

@@ -1,15 +1,13 @@
 class_name Esyalar
 
-# Mağaza eşyaları (PLAN.md §43): mavi okla alınan tek oyunluk yardımlar. Bölümlerde,
+# Mağaza eşyaları (PLAN.md §43; Hızlı Başlangıç §47'de kalktı): mavi okla alınan tek oyunluk yardımlar. Bölümlerde,
 # öğreticilerde ve Bölümler test modunda kullanılmaz. Tüm oyun ayarı sayıları burada.
 
 const SAVURMA := "SAVURMA"
-const HIZLI := "HIZLI"
 const MAVI_SANS := "MAVI_SANS"
 
 # Sıra = Mağaza kartlarının ve oyun içi düğmelerin sırası.
 const LISTE: Array = [
-	{ "id": "HIZLI", "fiyat": 3, "ikon": "hizli", "baslangic": true },
 	{ "id": "MAVI_SANS", "fiyat": 5, "ikon": "mavi_sans", "baslangic": true },
 	{ "id": "SAVURMA", "fiyat": 6, "ikon": "savurma", "baslangic": false },
 ]
@@ -17,7 +15,6 @@ const LISTE: Array = [
 const AZAMI_STOK := 9
 const OYUN_BASI_AZAMI := 2
 const BASLANGIC_PENCERESI := 4.0     # sn: oyun başında eşya seçme penceresi.
-const HIZLI_BASLANGIC_SURESI := 40.0 # oyun saniyesi (2. hız kademesi).
 const MAVI_SANS_CARPANI := 2.0
 const SAVURMA_SURESI := 1.2          # sn: kalkan yarıçapından arena kenarına.
 # Kalkan savurması dolum yeteneği (2026-12-13): stokta varsa sol altta düğme; koşu dolu başlar, her

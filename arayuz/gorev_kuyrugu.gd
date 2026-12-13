@@ -39,6 +39,7 @@ class KutuGorseli extends Control:
 
 
 var kisa_kenar: float = 1000.0
+var sagdan := false  # Dikey bitiş ekranında kutular sağdaki boşluğa sağdan kayarak girer (2026-12-13).
 
 var _bekleyen: Array[String] = []
 var _kutular: Array[Dictionary] = []
@@ -158,7 +159,7 @@ func _process(delta: float) -> void:
 			FAZ_GIRIS:
 				k["t"] = minf(float(k["t"]) + delta / KAYMA, 1.0)
 				var t: float = float(k["t"])
-				dugum.position.x = -_en * (1.0 - t)
+				dugum.position.x = (_en if sagdan else -_en) * (1.0 - t)
 				dugum.modulate.a = t
 				if t >= 1.0:
 					k["faz"] = FAZ_BEKLE
@@ -250,7 +251,7 @@ func _kutu_ekle() -> void:
 	ad.size = Vector2(metin.size.x, ad.get_minimum_size().y)
 	metin.add_child(ad)
 
-	panel.position = Vector2(-_en, _yuva_y(_kutular.size()))
+	panel.position = Vector2(_en if sagdan else -_en, _yuva_y(_kutular.size()))
 	panel.modulate.a = 0.0
 	_kutu_h = maxf(_kutu_h, panel.size.y)
 	_kutular.append({"dugum": panel, "id": id, "faz": FAZ_GIRIS, "t": 0.0})

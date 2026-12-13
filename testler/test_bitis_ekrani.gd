@@ -409,7 +409,7 @@ func test_bitis_yerlesimi_cakismaz() -> void:
 		var b: Dictionary = Yerlesim.bitis(ekran)
 		var ust: Rect2 = b["ust"]
 		var s: float = Yerlesim.ui_taban(ekran)
-		for ad: String in ["baslik", "skor", "rekor", "soz", "cubuk"]:
+		for ad: String in ["baslik", "skor", "rekor", "soz"]:
 			var r: Rect2 = _alan(e, ad, s)
 			dogrula(r.size.x > 0.0 and r.size.y > 0.0, "%s: %s ölçüsü olmalı: %s" % [ekran, ad, r])
 			dogrula(ust.grow(1.0).encloses(r), "%s: %s üst alanda kalmalı: %s (üst %s)" % [ekran, ad, r, ust])
@@ -447,33 +447,52 @@ func _alan(e: Control, ad: String, s: float) -> Rect2:
 	return Rect2()
 
 
-# Dikey ekranda sol üstteki "Görev Tamam" kuyruğu içeriğin üstüne binmez: üstte o kadar yer boş kalır.
-func test_dikeyde_kuyruk_ustte_kalir() -> void:
+# Ölüm ekranında görev kuyruğu yok (2026-12-13: biten görevler oyun içinde bildirilir); görev bitse de
+# bitmese de ekran aynı yerleşimde.
+func test_olumde_gorev_kuyrugu_yok() -> void:
 	var e := _kur()
-	if not ("gorev_kuyrugu" in e) or e.gorev_kuyrugu == null:
-		dogrula(false, "BitisEkrani.gorev_kuyrugu yok")
-		e.free()
-		return
 	var bitenler: Array[String] = ["GOREV_SKORK_1", "GOREV_YON"]
 	e.goster(120, 500, false, {
 		"tur": "normal", "eski_rekor": 500, "soz_metni": "İyi direndin.",
 		"cubuk": Odul.hesapla(0, 0, 30), "bakiye_once": 4, "biten_gorevler": bitenler,
 	})
 	e.yerlesimi_uygula(Vector2(1000, 1600))
-	var k: Control = e.gorev_kuyrugu
-	var gecen := 0.0
-	while gecen < k.BASLAMA_GECIKMESI + 0.8:
-		k._process(0.05)
-		gecen += 0.05
-	dogrula(k.gorunen_kutu_sayisi() == 2, "iki kutu görünmeli, %d" % k.gorunen_kutu_sayisi())
-	var kutu1: Control = k.get_node_or_null("Kutu1")
-	dogrula(kutu1 != null, "ikinci kutu düğümü olmalı")
-	if kutu1 != null:
-		var alt: float = kutu1.get_global_rect().end.y
-		var baslik_ust: float = e.baslik.get_global_rect().position.y
-		dogrula(alt <= baslik_ust + 0.5,
-			"kuyruk başlığın üstünde kalmalı: kuyruk altı %.1f, başlık üstü %.1f" % [alt, baslik_ust])
+	dogrula(not e.gorev_kuyrugu.aktif(), "ölüm ekranında görev kuyruğu başlamamalı")
+	var baslik_kuyruklu: Rect2 = e.baslik.get_global_rect()
+	e.goster(120, 500, false, {
+		"tur": "normal", "eski_rekor": 500, "soz_metni": "İyi direndin.",
+		"cubuk": Odul.hesapla(0, 0, 30), "bakiye_once": 4,
+	})
+	e.yerlesimi_uygula(Vector2(1000, 1600))
+	dogrula(e.baslik.get_global_rect().is_equal_approx(baslik_kuyruklu),
+		"görev bitince başlık yer değiştirmemeli: %s / %s" % [baslik_kuyruklu, e.baslik.get_global_rect()])
 	e.free()
+
+
+# Yeni düzen (2026-12-13): skor ortada, rekor altında küçük; mavi ok kapsülü en üstte ortada;
+# ödül çubuğu düğmelerin hemen üstünde.
+func test_yeni_olum_duzeni() -> void:
+	for ekran: Vector2 in [Vector2(1000, 1600), Vector2(1280, 720)]:
+		var e := _kur()
+		e.goster(60, 120, false, {
+			"tur": "normal", "eski_rekor": 120, "soz_metni": "İyi direndin.",
+			"cubuk": Odul.hesapla(0, 0, 30), "bakiye_once": 4, "mavi_devam_maliyet": 1, "mavi_ok_stok": 50,
+		})
+		e.yerlesimi_uygula(ekran)
+		var s: float = Yerlesim.ui_taban(ekran)
+		var skor: Rect2 = e.skor_degeri.get_global_rect()
+		var rekor: Rect2 = e.rekor.get_global_rect()
+		dogrula(absf(skor.get_center().x - ekran.x * 0.5) < 2.0, "%s: skor ortada olmalı, %s" % [ekran, skor])
+		dogrula(rekor.position.y > skor.get_center().y, "%s: rekor skorun altında olmalı" % ekran)
+		dogrula(rekor.size.y < skor.size.y, "%s: rekor skordan küçük olmalı" % ekran)
+		var stok: Rect2 = e._stok_alani(s)
+		dogrula(absf(stok.get_center().x - ekran.x * 0.5) < 2.0, "%s: mavi ok kapsülü ortada olmalı" % ekran)
+		dogrula(stok.end.y <= e.baslik.get_global_rect().position.y + 0.5, "%s: kapsül başlığın üstünde olmalı" % ekran)
+		var cubuk: Rect2 = e.odul_cubugu.get_global_rect()
+		var dugme: Rect2 = e.butonlar.get_global_rect()
+		dogrula(cubuk.end.y <= dugme.position.y + 0.5 and cubuk.end.y > dugme.position.y - s * 0.1,
+			"%s: çubuk düğmelerin hemen üstünde olmalı: %s / %s" % [ekran, cubuk, dugme])
+		e.free()
 
 
 # Rekor: "Rekor" kelimesi kalktı; skorun sağında kupa ikonu + sayı, yeni rekorda gizli.
@@ -488,9 +507,9 @@ func test_rekor_kupasi_ve_sayi() -> void:
 	dogrula(e.rekor.text == "500", "rekor etiketi yalnız sayıyı yazmalı, '%s'" % e.rekor.text)
 	dogrula(not e.rekor.text.contains(tr("REKOR")), "rekor etiketinde 'Rekor' kelimesi olmamalı")
 	var skor_boy: int = e.skor_degeri.label_settings.font_size
-	dogrula(e.rekor.label_settings.font_size >= int(float(skor_boy) * 0.4)
-			and e.rekor.label_settings.font_size <= int(float(skor_boy) * 0.6),
-		"rekor yazısı skorun ~yarısı olmalı: %d vs %d" % [e.rekor.label_settings.font_size, skor_boy])
+	dogrula(e.rekor.label_settings.font_size >= int(float(skor_boy) * 0.28)
+			and e.rekor.label_settings.font_size <= int(float(skor_boy) * 0.45),
+		"rekor yazısı skorun ~üçte biri olmalı: %d vs %d" % [e.rekor.label_settings.font_size, skor_boy])
 	e.goster(600, 500, true, { "tur": "rekor", "eski_rekor": 500 })
 	dogrula(not e.rekor.visible and not e.rekor_ikon.visible, "yeni rekorda rekor öğesi gizlenmeli")
 	e.free()
@@ -529,3 +548,32 @@ func test_dikey_tablette_baslik_buyuk_kalir() -> void:
 	var boy: int = e.baslik.label_settings.font_size
 	dogrula(boy >= int(temel * 0.8) - 1, "başlık en az temelin %%80'i olmalı: %d / %d" % [boy, temel])
 	e.free()
+
+
+# Mavi Devam halkası: süre dolunca tuş söner ve basılamaz; yeni ekranda yeniden dolu başlar.
+func test_mavi_devam_halkasi_soner() -> void:
+	var e := _kur()
+	e.goster(90, 100, false, { "tur": "normal", "eski_rekor": 100, "mavi_devam_maliyet": 1, "mavi_ok_stok": 3 })
+	dogrula(is_equal_approx(e.mavi_kalan_oran(), 1.0), "halka dolu başlamalı")
+	e._process(e.MAVI_DEVAM_SURESI * 0.5)
+	dogrula(e.mavi_kalan_oran() > 0.4 and e.mavi_kalan_oran() < 0.6, "yarı sürede halka yarım olmalı, %.2f" % e.mavi_kalan_oran())
+	dogrula(not e.mavi_devam_butonu.disabled, "süre bitmeden tuş basılabilir olmalı")
+	e._process(e.MAVI_DEVAM_SURESI)
+	dogrula(e.mavi_kalan_oran() == 0.0 and e.mavi_devam_butonu.disabled, "süre bitince tuş sönmeli")
+	e.goster(90, 100, false, { "tur": "normal", "eski_rekor": 100, "mavi_devam_maliyet": 1, "mavi_ok_stok": 3 })
+	dogrula(not e.mavi_devam_butonu.disabled and is_equal_approx(e.mavi_kalan_oran(), 1.0), "yeni ekranda halka yeniden dolmalı")
+	e.free()
+
+
+func test_mavi_halka_rengi_ve_kapsul_yolu() -> void:
+	var betik: Script = load("res://arayuz/bitis_ekrani.gd")
+	dogrula(betik.mavi_halka_rengi(1.0).is_equal_approx(Tema.renk("siradaki_ok_1")), "dolu halka yeşil olmalı")
+	dogrula(betik.mavi_halka_rengi(0.0).is_equal_approx(Tema.renk("siradaki_ok_4")), "biten halka kırmızı olmalı")
+	# 200×60 kapsül: yol üst ortadan başlar ve çevre sonunda yine üst ortaya döner.
+	var w := 200.0
+	var h := 60.0
+	var cevre: float = (w - h) * 2.0 + TAU * h * 0.5
+	dogrula(betik._kapsul_noktasi(0.0, 0.0, w, h, h * 0.5, w - h).is_equal_approx(Vector2(100, 0)), "başlangıç üst orta olmalı")
+	dogrula(betik._kapsul_noktasi(cevre, 0.0, w, h, h * 0.5, w - h).distance_to(Vector2(100, 0)) < 0.5, "tam tur üst ortada bitmeli")
+	var alt: Vector2 = betik._kapsul_noktasi(cevre * 0.5, 0.0, w, h, h * 0.5, w - h)
+	dogrula(alt.distance_to(Vector2(100, 60)) < 0.5, "yarım tur alt ortada olmalı: %s" % alt)

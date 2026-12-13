@@ -631,6 +631,35 @@ func mavi_topla(merkez: Vector2, kisa_kenar: float) -> void:
 	queue_redraw()
 
 
+# Kıl payı (PLAN.md §47): çekirdeğin çevresinde vurgu renginde hızlı açılan halka ve kıvılcımlar.
+func kil_payi(merkez: Vector2, kisa_kenar: float) -> void:
+	_kisa_kenar = kisa_kenar
+	halkalar.append({
+		"konum": merkez,
+		"yas": 0.0,
+		"omur": 0.4,
+		"bas_r": kisa_kenar * 0.05,
+		"son_r": kisa_kenar * 0.26,
+		"bas_aci": 0.0,
+		"son_aci": TAU,
+		"renk": "vurgu",
+		"hale_renk": "kalkan",
+		"kalinlik": 0.014,
+	})
+	var renkler: Array[String] = ["vurgu", "yazi", "kalkan"]
+	for i in 16:
+		var a: float = TAU * float(i) / 16.0 + _rng.randf_range(-0.15, 0.15)
+		kivilcimlar.append({
+			"konum": merkez,
+			"hiz": Vector2.from_angle(a) * kisa_kenar * _rng.randf_range(0.5, 1.15),
+			"yas": 0.0,
+			"omur": _rng.randf_range(0.25, 0.45),
+			"renk": renkler[i % renkler.size()],
+			"kalinlik": 1.0,
+		})
+	queue_redraw()
+
+
 func _bos_mu() -> bool:
 	return (kivilcimlar.is_empty() and parcalar.is_empty() and halkalar.is_empty()
 		and bulutlar.is_empty() and arklar.is_empty() and tutulmalar.is_empty())

@@ -12,6 +12,8 @@ const TUS_YONLERI := {
 }
 const BITIS_GECIKMESI := 0.5  # Bölüm tamamlanınca bitiş ekranına kadar.
 const KAYBETME_SONRASI := 0.15  # Kaybetme canlandırması bittikten sonra bitiş ekranına kadar.
+# Hızlı tekrar (PLAN.md §47): bitiş ekranı sarsıntı biter bitmez açılır, kalp arkada kırılmaya devam eder.
+const BITIS_ACILIS := Kaybetme.SARSINTI_SURESI
 const GERI_SAYIM_ADIMI := 0.6
 const GUVENLI_ALAN_KONTROL_ARALIGI := 0.5
 const GERI_TUSU_TEKRAR_MS := 250
@@ -26,6 +28,8 @@ var skor := 0
 var gecen_sure := 0.0  # Yalnızca OYUN durumunda artar; zorluk buna bağlı.
 var cifte := CifteKalkan.new()
 var savurma := KalkanSavurmasi.new()  # Kalkan savurması eşyası (PLAN.md §43).
+var seri := SeriSayaci.new()  # Kaçırmadan blok serisi (PLAN.md §47); yalnız ana oyunda sayar.
+var _donma_kalan := 0.0       # Kıl payının kısa donması (sn).
 var savurma_dolum: int = Esyalar.SAVURMA_DOLUM  # Savurma yeteneğinin dolumu (blok); koşu dolu başlar.
 var _savurma_odendi := false  # Bu koşuda savurma için stoktan 1 düştü mü (sonraki kullanımlar bedava).
 var ogretici := Ogretici.new()
@@ -55,11 +59,10 @@ var _son_geri_tusu_ms := -100000
 var _geciste := false
 var _gecis_suresi := 0.0
 # Mağaza eşyaları (PLAN.md §43): bu koşuda kullanılanlar (en çok OYUN_BASI_AZAMI), başlangıç
-# penceresinin kalan süresi, hızlı başlangıç ve mavi ok şansı bayrakları.
+# penceresinin kalan süresi ve mavi ok şansı bayrağı.
 var _kullanilan_esyalar: Array[String] = []
 var _esya_penceresi_var := false
 var _esya_penceresi_kalan := 0.0
-var _hizli_baslangic_uygulandi := false
 var _mavi_sans_etkin := false
 # Ödül döngüsü (PLAN.md §44): çubuğa sayılan skor, rekor ikramiyesi bayrağı, koşunun çarpanı
 # (0 = henüz belirlenmedi), bitiş ekranına verilecek sonuçlar.
@@ -388,11 +391,12 @@ func oyunu_baslat(baslangic := 0.0) -> void:
 	gecen_sure = baslangic
 	cifte = CifteKalkan.new()
 	savurma = KalkanSavurmasi.new()
+	seri = SeriSayaci.new()
+	_donma_kalan = 0.0
 	savurma_dolum = Esyalar.SAVURMA_DOLUM
 	_savurma_odendi = false
 	# Yeni koşu: eşya kullanımları sıfırlanır (Devam ederken korunur, PLAN.md §43).
 	_kullanilan_esyalar.clear()
-	_hizli_baslangic_uygulandi = false
 	_mavi_sans_etkin = false
 	_esya_penceresi_var = false
 	_esya_penceresi_kalan = 0.0
@@ -402,7 +406,8 @@ func oyunu_baslat(baslangic := 0.0) -> void:
 	_skinleri_uygula()
 	arena_cizim.hiz_kademesi = bas_kademe
 	hud.hiz_kademesi(bas_kademe, false)
-	_ana_oyun_akisini_kur()
+	# Kademeden başlayınca (bitiş Tekrar'ı) serbest aralık o saniyeye göre; baştan başlarken eskisi gibi.
+	_ana_oyun_akisini_kur(SaldiriAkisi.serbest_suresi(baslangic) if baslangic > 0.0 else SaldiriAkisi.ILK_SERBEST)
 	durum_degistir(Durum.OYUN)
 	Ses.kosu_basladi(HizOku.kademe_bul(baslangic))  # Pad hız kademesinde (PLAN.md §21).
 	# İlk ana oyunda, oklar başlamadan önce temel öğretici (tasarım §5.2).
@@ -437,9 +442,10 @@ func bolumu_baslat(ad: String, seviye: int) -> void:
 	gecen_sure = 0.0
 	cifte = CifteKalkan.new()
 	savurma = KalkanSavurmasi.new()
+	seri = SeriSayaci.new()
+	_donma_kalan = 0.0
 	# Bölümlerde eşya yoktur; yeni koşu sayılır (PLAN.md §43).
 	_kullanilan_esyalar.clear()
-	_hizli_baslangic_uygulandi = false
 	_mavi_sans_etkin = false
 	_esya_penceresi_var = false
 	_esya_penceresi_kalan = 0.0
@@ -652,6 +658,8 @@ func _kalp_tamiriyle_devam_et() -> void:
 	kalkan.sifirla()
 	_karsi_kalkani_guncelle()
 	_halkayi_goster()
+	seri.sifirla()  # Devam edince seri baştan (PLAN.md §47).
+	hud.seri_sifirla(false)
 	hud.skor_goster(skor)
 	hud.hiz_kademesi(HizOku.kademe_bul(gecen_sure), false)
 	_ana_oyun_akisini_kur(SaldiriAkisi.serbest_suresi(gecen_sure))
@@ -743,17 +751,21 @@ func oyunu_bitir() -> void:
 	# Biten görevler artık kendiliğinden toplanmaz: oyuncu ödülleri Görevler'den elle toplar; bitiş
 	# ekranı yalnızca bu koşuda bitenleri "Görev Tamam" kuyruğuyla gösterir (2026-12-12).
 	var no := _geri_sayim_no
-	await get_tree().create_timer(Kaybetme.TOPLAM + KAYBETME_SONRASI).timeout
+	await get_tree().create_timer(BITIS_ACILIS).timeout
+	if no != _geri_sayim_no or durum != Durum.BITTI:
+		return
+	var secenekler: Dictionary = _bitis_hazirla()
+	var etkin_tur: String = String(secenekler["tur"])
+	var yeni_rekor: bool = bool(secenekler["yeni_rekor"])
+	bitis_ekrani.goster(skor, Kayit.rekor, yeni_rekor, secenekler)
+	if yeni_rekor:
+		Ses.an_cal("rekor")
+	# Kalp arkada kırılmasını bitirince bitiş müziği ve ağır atış başlar (eski zamanlama).
+	await get_tree().create_timer(maxf(Kaybetme.TOPLAM + KAYBETME_SONRASI - BITIS_ACILIS, 0.0)).timeout
 	if no == _geri_sayim_no and durum == Durum.BITTI:
 		_donusum_uygula(Transform2D.IDENTITY)
-		var secenekler: Dictionary = _bitis_hazirla()
-		var etkin_tur: String = String(secenekler["tur"])
-		var yeni_rekor: bool = bool(secenekler["yeni_rekor"])
-		bitis_ekrani.goster(skor, Kayit.rekor, yeni_rekor, secenekler)
 		Ses.kaybetme_baslat(etkin_tur)
 		kaybetme.atmaya_basla(Muzik.bitis_temposu(etkin_tur), bitis_ekrani.durum_rengi(etkin_tur))
-		if yeni_rekor:
-			Ses.an_cal("rekor")
 
 
 # Bölüm sonu: vurulunca (tamam = false) ya da son kademe geçilince (tamam = true).
@@ -1290,6 +1302,10 @@ func _process(delta: float) -> void:
 	if _esya_penceresi_var:
 		_esya_penceresi_ilerle(delta)
 		return
+	# Kıl payının kısa donması (PLAN.md §47): oklar ve süre bir an durur.
+	if _donma_kalan > 0.0:
+		_donma_kalan -= delta
+		return
 	hayalet.dokunus_ilerle(delta)
 	kiskac_uyarisi.ilerle(delta)
 	arena_cizim.uyari = kiskac_uyarisi.parlaklik()
@@ -1302,7 +1318,7 @@ func _process(delta: float) -> void:
 		arena_cizim.hiz_kademesi = hiz_kademesi
 		hud.hiz_kademesi(hiz_kademesi, true)  # Yükselişte kademe sesi (PLAN.md §19).
 		Ses.hiz_kademesi(hiz_kademesi)  # Pad sertleşir (PLAN.md §21); aynı kademede iş yapmaz.
-		# Görev "2. hız kademesine ulaş" (PLAN.md §44); hızlı başlangıç ta sayılır.
+		# Görev "2. hız kademesine ulaş" (PLAN.md §44); kademeden Tekrar da sayılır.
 		if _gorev_sayilir():
 			_gorev_bitti(Kayit.sayac_en_az("kademe_en", hiz_kademesi, false))
 	else:
@@ -1325,11 +1341,12 @@ func _process(delta: float) -> void:
 				_blok_efekti(ok)
 				ok.queue_free()
 			continue
-		match Carpisma.ok_kontrol(ok, ok.mesafe(arena), kalkan.yon, arena, cifte.acik):
+		var mesafe: float = ok.mesafe(arena)
+		match Carpisma.ok_kontrol(ok, mesafe, kalkan.yon, arena, cifte.acik):
 			Carpisma.Sonuc.BLOK:
 				_blok_efekti(ok)
 				ok.queue_free()
-				_blok_say(ok.pingpong_ses, ok.yon)
+				_blok_say(ok.pingpong_ses, ok.yon, _kil_payi_dene(ok, mesafe))
 				if ok.isirik:
 					_esini_isaretle(ok)
 			Carpisma.Sonuc.KARSI_BLOK:
@@ -1337,7 +1354,7 @@ func _process(delta: float) -> void:
 				ok.queue_free()
 				cifte.karsi_blok()
 				_karsi_kalkani_guncelle()
-				_blok_say(ok.pingpong_ses, ok.yon)
+				_blok_say(ok.pingpong_ses, ok.yon, _kil_payi_dene(ok, mesafe))
 			Carpisma.Sonuc.VURUS:
 				if ok.mavi:
 					_mavi_ok_topla(ok)
@@ -1346,6 +1363,7 @@ func _process(delta: float) -> void:
 					if cifte.hakki_kullan():
 						arena_cizim.halka_kirildi()
 						Ses.an_cal("ayna_kir")
+						hud.seri_sifirla(seri.sifirla())  # Ok kaçtı: seri bozulur (PLAN.md §47).
 						if _gorev_sayilir():
 							_gorev_bitti(Kayit.sayac_ekle("tam_kalkan", 1, false))
 					elif bolum_adi != "":
@@ -1355,6 +1373,8 @@ func _process(delta: float) -> void:
 						oyunu_bitir()
 						return
 			_:
+				if mesafe <= arena.kalkan_yaricapi:
+					ok.son_an = true  # İçeri girdi ama kalkan bakmıyordu: dönerse kıl payı adayı.
 				ok.guncelle(arena)
 	uretici.varis_suresi = Zorluk.varis_suresi(t)
 	uretici.ilerle(od, t)
@@ -1401,6 +1421,20 @@ func _demo_ilerle(delta: float) -> void:
 	_siradaki_oku_isaretle(HizOku.kademe_bul(Demo.HIZ_SANIYESI))
 
 
+# Kıl payı (PLAN.md §47): yalnız ana oyunda, öğretici dışında. Tetiklenirse kısa
+# donma, çekirdek çevresinde parlama ve sayacın üstüne "Kıl payı!" düşer; ok seriye KIL_PAYI_PUANI sayar.
+# Döndürülen değer bloğun seri puanıdır.
+func _kil_payi_dene(ok: Ok, mesafe: float) -> int:
+	if bolum_adi != "" or ogretici.aktif():
+		return 1
+	if not ok.son_an or not Carpisma.kil_payi_mi(mesafe, arena):
+		return 1
+	_donma_kalan = Carpisma.KIL_PAYI_DONMA
+	efektler.kil_payi(arena.merkez, arena.kisa_kenar)
+	hud.kil_payi()
+	return SeriSayaci.KIL_PAYI_PUANI
+
+
 # Asıl kalkan bir ısırık okunu durdurdu: eşini artık yalnızca ayna durdurabilir.
 func _esini_isaretle(ok: Ok) -> void:
 	for diger: Ok in oklar.get_children():
@@ -1408,7 +1442,8 @@ func _esini_isaretle(ok: Ok) -> void:
 			diger.esi_bloklandi = true
 
 
-func _blok_say(ses_anahtari: String = "", yon: int = Yon.YOK) -> void:
+# seri_puani: seri sayacına eklenecek (kıl payı 2 sayar, PLAN.md §47).
+func _blok_say(ses_anahtari: String = "", yon: int = Yon.YOK, seri_puani: int = 1) -> void:
 	if ses_anahtari != "":
 		Ses.an_cal(ses_anahtari)
 	else:
@@ -1417,6 +1452,9 @@ func _blok_say(ses_anahtari: String = "", yon: int = Yon.YOK) -> void:
 		return
 	skor += 1
 	hud.skor_goster(skor)
+	var yeni_basamak: int = seri.blok(HizOku.kademe_bul(gecen_sure), seri_puani)
+	if yeni_basamak > 0:
+		hud.seri_basamak(yeni_basamak)
 	if _gorev_sayilir():
 		_gorev_bitti(Kayit.sayac_en_az("skor_tek", skor, false))
 		_gorev_bitti(Kayit.sayac_ekle("blok_toplam", 1, false))
@@ -1589,8 +1627,6 @@ func esya_kullan(id: String) -> bool:
 		return false
 	_kullanilan_esyalar.append(id)
 	match id:
-		Esyalar.HIZLI:
-			_hizli_baslangic_uygula()
 		Esyalar.MAVI_SANS:
 			_mavi_sans_etkin = true
 	return true
@@ -1648,7 +1684,7 @@ func _esya_penceresi_kapat() -> void:
 	_esya_penceresi_var = false
 	_esya_penceresi_kalan = 0.0
 	hud.esya_cubugu_gizle()
-	# Pencere kapanınca ok akışı kurulur (hızlı başlangıçta 40. saniyeden, devam yolundaki gibi).
+	# Pencere kapanınca ok akışı kurulur (kademeden başlanınca o saniyeye göre, devam yolundaki gibi).
 	_ana_oyun_akisini_kur(SaldiriAkisi.serbest_suresi(gecen_sure))
 
 
@@ -1658,16 +1694,6 @@ func _esya_secildi(id: String) -> void:
 	if not esya_kullan(id):
 		return
 	_esya_penceresi_guncelle()
-
-
-# Hızlı başlangıç: oyun 40. saniyeden (2. hız kademesi) başlar; skor 0'dan sayılır.
-func _hizli_baslangic_uygula() -> void:
-	_hizli_baslangic_uygulandi = true
-	gecen_sure = Esyalar.HIZLI_BASLANGIC_SURESI
-	var kademe: int = HizOku.kademe_bul(gecen_sure)
-	arena_cizim.hiz_kademesi = kademe
-	hud.hiz_kademesi(kademe, false)
-	Ses.hiz_kademesi(kademe)
 
 
 # Ayna kalkanının yayları ve halka çizimi; oyun sırasında her karede. Halka yalnız blokla değil

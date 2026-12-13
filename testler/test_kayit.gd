@@ -729,10 +729,10 @@ func test_esya_al_ve_harca() -> void:
 	dogrula(kayit.mavi_ok == 4, "6 harcan�p 4 kalmal�, %d" % kayit.mavi_ok)
 	dogrula(kayit.esya_sayisi("SAVURMA") == 1, "stok 1 olmal�, %d" % kayit.esya_sayisi("SAVURMA"))
 	# AZAMI_STOK (9) s�n�r�nda al�m yok.
-	kayit.esya_stok["HIZLI"] = 9
+	kayit.esya_stok["MAVI_SANS"] = 9
 	kayit.mavi_ok = 100
-	dogrula(not kayit.esya_al("HIZLI"), "stok 9 iken al�m olmamal�")
-	dogrula(kayit.esya_sayisi("HIZLI") == 9 and kayit.mavi_ok == 100, "s�n�rda bakiye ve stok de�i�memeli")
+	dogrula(not kayit.esya_al("MAVI_SANS"), "stok 9 iken al�m olmamal�")
+	dogrula(kayit.esya_sayisi("MAVI_SANS") == 9 and kayit.mavi_ok == 100, "s�n�rda bakiye ve stok de�i�memeli")
 	dogrula(not kayit.esya_al("OLMAYAN"), "bilinmeyen e�ya al�namamal�")
 	# Harcama: 1 -> 0 true, 0'da false.
 	dogrula(kayit.esya_harca("SAVURMA"), "stok varken harcama true d�nmeli")
@@ -753,24 +753,23 @@ func test_esya_stok_kaydedilir() -> void:
 		_dosyayi_sil()
 		return
 	kayit.mavi_ok = 20
-	kayit.esya_al("HIZLI")
+	kayit.esya_al("MAVI_SANS")
 	kayit.esya_al("MAVI_SANS")
 	kayit.kaydet()
 	kayit.free()
 
 	var yeni = _yeni_kayit()
 	yeni.yukle()
-	dogrula(yeni.esya_sayisi("HIZLI") == 1, "HIZLI sto�u kal�c� olmal�, %d" % yeni.esya_sayisi("HIZLI"))
-	dogrula(yeni.esya_sayisi("MAVI_SANS") == 1, "MAVI_SANS sto�u kal�c� olmal�, %d" % yeni.esya_sayisi("MAVI_SANS"))
+	dogrula(yeni.esya_sayisi("MAVI_SANS") == 2, "MAVI_SANS sto�u kal�c� olmal�, %d" % yeni.esya_sayisi("MAVI_SANS"))
 	dogrula(yeni.esya_sayisi("SAVURMA") == 0, "al�nmayan e�ya 0 olmal�")
 	# Bozuk de�erler 0 say�l�r; ge�erli olan korunur.
 	var dosya := ConfigFile.new()
-	dosya.set_value("esyalar", "stok", {"HIZLI": -3, "MAVI_SANS": "x", "SAVURMA": 4, 5: 2})
+	dosya.set_value("esyalar", "stok", {"MAVI_SANS": -3, "XYZ": "x", "SAVURMA": 4, 5: 2})
 	dosya.save(TEST_YOLU)
 	var bozuk = _yeni_kayit()
 	bozuk.yukle()
-	dogrula(bozuk.esya_sayisi("HIZLI") == 0, "negatif stok 0 say�lmal�, %d" % bozuk.esya_sayisi("HIZLI"))
-	dogrula(bozuk.esya_sayisi("MAVI_SANS") == 0, "metin stok 0 say�lmal�, %d" % bozuk.esya_sayisi("MAVI_SANS"))
+	dogrula(bozuk.esya_sayisi("MAVI_SANS") == 0, "negatif stok 0 say�lmal�, %d" % bozuk.esya_sayisi("MAVI_SANS"))
+	dogrula(bozuk.esya_sayisi("XYZ") == 0, "metin stok 0 say�lmal�, %d" % bozuk.esya_sayisi("XYZ"))
 	dogrula(bozuk.esya_sayisi("SAVURMA") == 4, "ge�erli stok korunmal�, %d" % bozuk.esya_sayisi("SAVURMA"))
 	bozuk.free()
 	yeni.free()
@@ -1007,7 +1006,7 @@ func test_satin_alma_sayaci_gercek_alimda_artar() -> void:
 	dogrula(kayit.sayac("satin_alma") == 2, "gerçek alım sayacı 2 yapmalı, %d" % kayit.sayac("satin_alma"))
 	dogrula(kayit.skin_satin_al("ok", "su", 30), "açık skini seçmek true dönmeli")
 	dogrula(kayit.sayac("satin_alma") == 2, "takmak sayılmamalı, %d" % kayit.sayac("satin_alma"))
-	dogrula(kayit.esya_al("HIZLI"), "eşya alınabilmeli")
+	dogrula(kayit.esya_al("MAVI_SANS"), "eşya alınabilmeli")
 	dogrula(kayit.sayac("satin_alma") == 3, "eşya alımı da sayılmalı, %d" % kayit.sayac("satin_alma"))
 	kayit.free()
 	_dosyayi_sil()

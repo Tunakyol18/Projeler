@@ -23,6 +23,7 @@ var aldatmaca := false    # Aldatmaca'nın oklarından biri (yalan yalnızca bun
 var isirik := false       # Kıskaç ısırığının oku (Carpisma.ok_kontrol).
 var cift := -1            # Isırığın numarası; eşi aynı numarayı taşır.
 var esi_bloklandi := false  # Eşini asıl kalkan durdurdu: bunu artık yalnızca ayna durdurur.
+var son_an := false        # Kalkan yarıçapının içindeyken kalkan başka yöne bakıyordu (kıl payı adayı, §47).
 var mavi: bool = false      # Nadir Mavi Ok: bilerek ıskalanıp kalple toplanır.
 var pingpong_ses: String = ""  # Ping-Pong oku ise "ping" veya "pong" (duyuru noktasıyla aynı ses).
 var skin: String = OkCizim.VARSAYILAN

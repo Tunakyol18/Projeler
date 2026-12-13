@@ -176,7 +176,7 @@ func _esya_karti_yerlesim() -> void:
 		var kisa: float = minf(boyut.x, boyut.y)
 		var taban: float = Yerlesim.ui_taban(boyut)
 		_dogrula(alan.encloses(pencere), "%s: mağaza penceresi ekran içinde olmalı, %s" % [boyut, pencere])
-		for id: String in ["HIZLI", "MAVI_SANS", "SAVURMA"]:
+		for id: String in ["MAVI_SANS", "SAVURMA"]:
 			var kart: Control = sahne.skinler_ekrani.kart_butonu(id)
 			_dogrula(kart != null, "%s: %s eşya kartı bulunamadı" % [boyut, id])
 			if kart == null:
@@ -1353,7 +1353,9 @@ func _kaybedince_kalp_yarilir_ve_ant_calar() -> void:
 	_dogrula(sahne.kaybetme.calisiyor, "kaybedince canlandırma başlamalı")
 	_dogrula(not sahne.arena_cizim.kalp_gorunur, "canlandırma kalbi devralmalı")
 	await create_timer(0.35).timeout
-	_dogrula(not sahne.bitis_ekrani.visible, "canlandırma sürerken bitiş ekranı görünmemeli")
+	# Hızlı tekrar (PLAN.md §47): bitiş ekranı sarsıntı biter bitmez açılır, kalp arkada kırılmayı sürdürür.
+	_dogrula(sahne.bitis_ekrani.visible, "sarsıntıdan sonra bitiş ekranı açılmalı (hızlı tekrar)")
+	_dogrula(not ses.kaybetme_caliyor(), "kalp kırılırken bitiş müziği henüz başlamamalı")
 	_dogrula(sahne.get_viewport().canvas_transform.get_scale().is_equal_approx(Vector2.ONE),
 		"görüntü ezilmemeli (ölçek 1)")
 	var kalan: float = sahne.kaybetme.TOPLAM + sahne.KAYBETME_SONRASI - 0.35 + 0.2
@@ -1385,6 +1387,22 @@ func _bitisten_tekrarda_temiz() -> void:
 	_dogrula(sahne.kalkan.visible, "Tekrar'da kalkan görünmeli")
 	_dogrula(sahne.arena_cizim.kalp_gorunur, "Tekrar'da sağlam kalp görünmeli")
 	_dogrula(sahne.get_viewport().canvas_transform == Transform2D.IDENTITY, "Tekrar birim dönüşümle başlamalı")
+	# Tekrar her zaman baştan (2026-12-13: kademe dönüşü kaldırıldı); duraklat Tekrar'ı da baştandır.
+	sahne.oyunu_baslat(170.0)
+	sahne.skor = 40
+	sahne.oyunu_bitir()
+	await create_timer(sahne.BITIS_ACILIS + 0.1).timeout
+	_dogrula(sahne.bitis_ekrani.tekrar_butonu.text == tr("YENIDEN"),
+		"Tekrar yazısı düz olmalı: '%s'" % sahne.bitis_ekrani.tekrar_butonu.text)
+	sahne.bitis_ekrani.tekrar_istendi.emit()
+	await process_frame
+	_dogrula(sahne.durum == Durum.OYUN and sahne.skor == 0 and sahne.gecen_sure < 1.0,
+		"Tekrar baştan başlamalı, %.2f sn" % sahne.gecen_sure)
+	_dogrula(not sahne.kaybetme.gorunur() and not ses.kaybetme_caliyor(), "kalp kırılırken Tekrar temiz başlamalı")
+	sahne.duraklat()
+	sahne.pause_ekrani.tekrar_istendi.emit()
+	await process_frame
+	_dogrula(sahne.gecen_sure < 1.0, "duraklat Tekrar'ı baştan başlatmalı, %.2f" % sahne.gecen_sure)
 	sahne.ana_menuye_don()
 
 
@@ -2441,7 +2459,8 @@ func _ucretsiz_devam_kalp_tamiri_ve_hayal_kirikligi() -> void:
 	_dogrula(sahne.bitis_ekrani.baslik.text == tr("OYUN_BITTI"),
 		"hayal kırıklığında başlık OYUN_BITTI olmalı, '%s'" % sahne.bitis_ekrani.baslik.text)
 	_dogrula(sahne.bitis_ekrani.tekrar_butonu.text == tr("YENIDEN"),
-		"hayal kırıklığında ikinci kez ücretsiz devam verilmemeli")
+		"hayal kırıklığında ikinci kez ücretsiz devam verilmemeli: '%s'"
+		% sahne.bitis_ekrani.tekrar_butonu.text)
 	_dogrula(sesler.has("kaybetme_dongusu"),
 		"hayal kırıklığında ciddi kaybetme_dongusu çalmalı: %s" % [sesler])
 	# Kalp tamiri yarıda duraklatılırsa kalp ve kalkan temiz geri yüklenmeli.
@@ -2953,12 +2972,12 @@ func _esya_ortami_kur(stok: Dictionary) -> void:
 
 
 # Başlangıç penceresi: stoklu eşyalar için açılır, ok gelmez, süre işlemez; düğme dokunuşları
-# eşyayı kullanır ama oyuna sızmaz (UI KURALI 7); iki eşyada pencere kapanır.
+# eşyayı kullanır ama oyuna sızmaz (UI KURALI 7); seçilecek eşya kalmayınca pencere kapanır.
 func _esya_penceresi() -> void:
 	var eski_stok: Dictionary = kayit.esya_stok.duplicate()
 	var eski_mavi: int = kayit.mavi_ok
 	var eski_ogretilen: Array[String] = kayit.ogretilen.duplicate()
-	_esya_ortami_kur({"HIZLI": 1, "MAVI_SANS": 1, "SAVURMA": 1})
+	_esya_ortami_kur({"MAVI_SANS": 1, "SAVURMA": 1})
 	sahne.oyunu_baslat()
 	_dogrula(sahne.esya_penceresi_acik(), "stoklu başlangıç eşyasıyla pencere açılmalı")
 	var cubuk = sahne.hud.esya_cubugu
@@ -2970,42 +2989,30 @@ func _esya_penceresi() -> void:
 	await create_timer(0.25).timeout
 	_dogrula(dogan[0] == 0, "pencerede ok doğmamalı, %d doğdu" % dogan[0])
 	_dogrula(is_equal_approx(sahne.gecen_sure, 0.0), "pencerede oyun süresi işlememeli, %.2f" % sahne.gecen_sure)
-	if cubuk == null or cubuk.dugme("HIZLI") == null:
-		_dogrula(false, "HIZLI eşya düğmesi yok")
+	if cubuk == null or cubuk.dugme("MAVI_SANS") == null:
+		_dogrula(false, "MAVI_SANS eşya düğmesi yok")
 		sahne.uretici.ok_dogdu.disconnect(say)
 		kayit.esya_stok = eski_stok
 		kayit.mavi_ok = eski_mavi
 		kayit.ogretilen.assign(eski_ogretilen)
 		sahne.ana_menuye_don()
 		return
-	# HIZLI düğmesine iki hızlı dokunuş (çift dokunuş sayılmamalı) + MAVI_SANS'a bir dokunuş.
-	var hizli: Button = cubuk.dugme("HIZLI")
-	var nokta_hizli: Vector2 = _pencere_konumu(hizli, hizli.size * 0.5)
-	await _gercek_dokun(nokta_hizli)
-	await create_timer(0.08).timeout
-	await _gercek_dokun(nokta_hizli)
-	await create_timer(0.08).timeout
+	# MAVI_SANS düğmesine iki hızlı dokunuş: çift dokunuş iki kez sayılmamalı.
 	var mavi: Button = cubuk.dugme("MAVI_SANS")
-	if mavi != null and mavi.visible:
-		await _gercek_dokun(_pencere_konumu(mavi, mavi.size * 0.5))
+	var nokta: Vector2 = _pencere_konumu(mavi, mavi.size * 0.5)
+	await _gercek_dokun(nokta)
+	await create_timer(0.08).timeout
+	await _gercek_dokun(nokta)
 	await create_timer(0.05).timeout
 	sahne.uretici.ok_dogdu.disconnect(say)
 	_dogrula(sahne.kalkan.yon == bas_yon, "eşya düğmesi kalkanı çevirmemeli (%d → %d)" % [bas_yon, sahne.kalkan.yon])
 	_dogrula(not sahne.cifte.acik, "eşya düğmesi aynayı açmamalı")
 	if "savurma" in sahne:
 		_dogrula(not sahne.savurma.aktif, "eşya düğmesi savurmayı başlatmamalı")
-	_dogrula(kayit.esya_sayisi("HIZLI") == 0, "HIZLI stoktan düşmeli, %d" % kayit.esya_sayisi("HIZLI"))
-	_dogrula(kayit.esya_sayisi("MAVI_SANS") == 0, "MAVI_SANS stoktan düşmeli, %d" % kayit.esya_sayisi("MAVI_SANS"))
-	_dogrula(not sahne.esya_penceresi_acik(), "iki eşya seçilince pencere kapanmalı")
-	# HizOku otomatik yüklenen (Ses) bir sınıf: bu betikte sınıf adıyla derlenmez; load ile çağrılır.
-	var hiz_oku: Script = load("res://arayuz/hiz_oku.gd")
-	_dogrula(hiz_oku.kademe_bul(sahne.gecen_sure) == 2,
-		"hızlı başlangıç 2. hız kademesinden başlamalı, %.2f" % sahne.gecen_sure)
-	_dogrula(sahne.hud.skor_kutusu.hiz_oku.kademe == 2,
-		"HUD hız oku 2. kademede olmalı, %d" % sahne.hud.skor_kutusu.hiz_oku.kademe)
+	_dogrula(kayit.esya_sayisi("MAVI_SANS") == 0, "MAVI_SANS stoktan bir kez düşmeli, %d" % kayit.esya_sayisi("MAVI_SANS"))
+	_dogrula(not sahne.esya_penceresi_acik(), "seçilebilir eşya kalmayınca pencere kapanmalı")
 	_dogrula(sahne.uretici.akis != null and is_equal_approx(sahne.uretici.akis.mavi_carpani, Esyalar.MAVI_SANS_CARPANI),
 		"mavi ok şansı ×2 etkin olmalı")
-	_dogrula(not sahne.esya_kullanilabilir("SAVURMA"), "bir oyunda en çok 2 eşya kullanılabilir")
 	kayit.esya_stok = eski_stok
 	kayit.mavi_ok = eski_mavi
 	kayit.ogretilen.assign(eski_ogretilen)
@@ -3050,7 +3057,7 @@ func _esya_penceresi_yoksa_acilmaz() -> void:
 	_dogrula(not sahne.esya_penceresi_acik(), "stok yokken pencere açılmamalı")
 	# Öğretici aktifken pencere açılmaz (stok olsa da).
 	kayit.ogretilen.assign([])
-	_esya_ortami_kur({"HIZLI": 1})
+	_esya_ortami_kur({"MAVI_SANS": 1})
 	kayit.ogretilen.assign([])
 	sahne.oyunu_baslat()
 	_dogrula(sahne.ogretici.aktif(), "TEMEL öğreticisi başlamalı")
@@ -3058,10 +3065,10 @@ func _esya_penceresi_yoksa_acilmaz() -> void:
 	sahne.ana_menuye_don()
 	await process_frame
 	# Bölümde stok olsa da pencere açılmaz ve eşya kullanılamaz.
-	_esya_ortami_kur({"HIZLI": 1, "MAVI_SANS": 1})
+	_esya_ortami_kur({"MAVI_SANS": 1, "SAVURMA": 1})
 	sahne.bolumu_baslat("GIRDAP", 0)
 	_dogrula(not sahne.esya_penceresi_acik(), "bölümde eşya penceresi açılmamalı")
-	_dogrula(not sahne.esya_kullanilabilir("HIZLI"), "bölümde eşya kullanılamamalı")
+	_dogrula(not sahne.esya_kullanilabilir("MAVI_SANS"), "bölümde eşya kullanılamamalı")
 	kayit.esya_stok = eski_stok
 	kayit.mavi_ok = eski_mavi
 	kayit.ogretilen.assign(eski_ogretilen)
@@ -3289,7 +3296,7 @@ func _gorev_bildirim_seridi() -> void:
 		var yaricap: float = Arena.DOGMA_ORANI * s
 		var daire := Rect2(ekran * 0.5 - Vector2.ONE * yaricap, Vector2.ONE * yaricap * 2.0)
 		_dogrula(serit.visible and kutu.size.y > 0.0, "%s: bildirim şeridi görünmeli, kutu %s" % [ekran, kutu])
-		_dogrula(kutu.size.y <= 0.09 * s, "%s: şerit ince olmalı (%.1f > %.1f)" % [ekran, kutu.size.y, 0.09 * s])
+		_dogrula(kutu.size.y <= 0.11 * s, "%s: şerit ince olmalı (%.1f > %.1f)" % [ekran, kutu.size.y, 0.11 * s])
 		_dogrula(Rect2(Vector2.ZERO, ekran).encloses(kutu), "%s: şerit ekran içinde olmalı, %s" % [ekran, kutu])
 		_dogrula(not kutu.intersects(daire), "%s: bildirim şeridi arena çemberine girmemeli: %s / %s" % [ekran, kutu, daire])
 		metin_gorundu = metin_gorundu or sahne.hud.gorev_metni.contains(tr("GOREV_SKOR_1"))
@@ -3400,16 +3407,7 @@ func _bitis_ekrani_gorev_satiri() -> void:
 	sahne.oyunu_bitir()
 	await create_timer(sahne.kaybetme.TOPLAM + sahne.KAYBETME_SONRASI + 0.2).timeout
 	_dogrula(sahne.bitis_ekrani.visible, "bitiş ekranı açılmalı")
-	# Sıradaki görev kartı kalktı (2026-12-12): biten görevler sol üstteki kuyrukta belirir.
-	_dogrula(sahne.bitis_ekrani.gorev_kuyrugu != null, "bitiş ekranında görev kuyruğu olmalı")
-	if sahne.bitis_ekrani.gorev_kuyrugu != null:
-		var kuyruk = sahne.bitis_ekrani.gorev_kuyrugu
-		_dogrula(kuyruk.aktif(), "koşuda biten görev kuyruğa verilmeli")
-		await create_timer(kuyruk.BASLAMA_GECIKMESI + 0.7).timeout
-		_dogrula(kuyruk.gorunen_kutu_sayisi() >= 1,
-			"kuyrukta en az bir kutu görünmeli, %d" % kuyruk.gorunen_kutu_sayisi())
-		var beklenen: String = tr(Gorevler.ceviri_ad(sahne._kosuda_bitenler[0]))
-		_dogrula(kuyruk.id_metni(0) == beklenen,
-			"ilk kutu biten görevi yazmalı, '%s' (beklenen '%s')" % [kuyruk.id_metni(0), beklenen])
-		_dogrula(kuyruk.baslik_metni(0) == tr("GOREV_TAMAM"), "üst yazı 'Görev Tamam' olmalı")
+	# Biten görevler yalnız oyun içinde bildirilir; ölüm ekranında kuyruk yok (2026-12-13).
+	_dogrula(sahne._kosuda_bitenler.has("GOREV_SKOR_1"), "koşuda biten görev kaydedilmeli")
+	_dogrula(not sahne.bitis_ekrani.gorev_kuyrugu.aktif(), "ölüm ekranında görev kuyruğu olmamalı")
 	sahne.ana_menuye_don()
