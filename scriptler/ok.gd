@@ -25,8 +25,6 @@ var cift := -1            # Isırığın numarası; eşi aynı numarayı taşır
 var esi_bloklandi := false  # Eşini asıl kalkan durdurdu: bunu artık yalnızca ayna durdurur.
 var son_an := false        # Kalkan yarıçapının içindeyken kalkan başka yöne bakıyordu (kıl payı adayı, §47).
 var mavi: bool = false      # Nadir Mavi Ok: bilerek ıskalanıp kalple toplanır.
-var nota := 0              # Rush E: bloklanınca çalacak perde (0 = yok).
-var dilim := 0.0           # Rush E dilim modu: bloklanınca şarkının açılacağı süre (sn; 0 = nota modu).
 var pingpong_ses: String = ""  # Ping-Pong oku ise "ping" veya "pong" (duyuru noktasıyla aynı ses).
 var skin: String = OkCizim.VARSAYILAN
 var siradaki_mi := false:  # Kalbe ilk varacak ok hız kademesine göre renkli çizilir.

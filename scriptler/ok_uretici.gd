@@ -110,8 +110,6 @@ func _ok_olustur(uyari: Dictionary, gecen_sure: float) -> void:
 	ok.cift = uyari["cift"]
 	ok.mavi = bool(uyari.get("mavi", false))
 	ok.pingpong_ses = String(uyari.get("pingpong_ses", ""))
-	ok.nota = int(uyari.get("nota", 0))
-	ok.dilim = float(uyari.get("dilim", 0.0))
 	ok.varis_suresi = uyari["varis"]
 	ok.ilerle(gecen_sure)
 	ok_dogdu.emit(ok)

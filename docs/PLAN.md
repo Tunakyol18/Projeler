@@ -2364,6 +2364,11 @@ Testçiler arkadaş çevresinden, kısa geri bildirim formuyla. Sonra üretim; t
 - [ ] Seri görevleri (20…1000) ve Katana kalkanı (mağazada kilit yazısı, açılınca kalkan + tam kalkan halkası).
 
 ## 49. Rush E modu — özel dal `rush-e` (2026-12-13)
+
+> **2026-12-13: TheShield'den çıkarıldı.** Kod, araçlar, şarkı verisi (`rush_e/`) ve MIDI'ler
+> `C:\Users\tunak\BeatShield\rush_e_tasinan\` klasörüne kopyalandı; oyuna bağlantı noktaları
+> `BAGLANTILAR.txt`'de. Ayarlardaki BeatShield beta anahtarı ve menü düğmesi kaldırıldı. (Not: `rush_e/`
+> klasörü export filtresinde dışlanmadığı için APK'ya giriyordu; artık yok.)
 Yalnız kullanıcıya özel; `main`'e birleşmez, yayına girmez. Tasarım: `docs/superpowers/specs/2026-12-13-rush-e-modu-design.md`,
 plan: `docs/superpowers/plans/2026-12-13-rush-e-modu.md`.
 - [x] Üretim hattı (gitignore'daki `rush_e/` + `rush_e_real.mid`): `python araclar/rush_e_harita.py rush_e_real.mid rush_e/harita.json`,

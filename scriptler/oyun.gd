@@ -43,15 +43,9 @@ var _ogretici_saldiri := ""  # Öğretici açıldığında kartın taşıdığı
 var _ogretici_kuyrugu: Array[String] = []  # Açık öğreticiden sonra art arda oynayacaklar (halka + saldırı).
 var _ogretici_asama: int = Ogretici.Asama.YOK  # Ekrana en son uygulanan öğretici adımı.
 var _ogretici_sayfa := 0
-const RUSH_E_ADI := "RUSH_E"  # bolum_adi: Rush E modu (özel dal).
 var bolum_adi := ""        # Boşsa ana oyun; doluysa o saldırının bölümü oynanıyor (PLAN.md §40).
 var bolum_seviye := 0      # Bölümde o an oynanan seviye (0 tabanlı; seviye sayısı = boss).
-var bolum_akisi  # BolumAkisi ya da RushEAkisi (aynı arayüz).
-var rush_e_secim: Control  # Şarkı seçim paneli (arayuz/rush_e_secim.gd).
-var rush_calar: RushECalar  # Rush E modu (özel dal `rush-e`): eşlik + blokta çalan notalar.
-var _rush_isabet := 0       # Rush E: bloklanan ok sayısı.
-var _rush_kacirilan := 0    # Rush E: kaçan ok sayısı (ölüm yok).
-var _rush_gecisi := false   # Menü geçişi bitince Rush E başlasın (OYNA yerine).
+var bolum_akisi: BolumAkisi
 var _bolum_rng := RandomNumberGenerator.new()
 var _bitis_sozleri: BitisSozleri = BitisSozleri.new()
 var _bitis_rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -203,16 +197,9 @@ func _ready() -> void:
 	skinler_ekrani.skin_degisti.connect(_skin_degisti)
 	gorevler_ekrani.geri_istendi.connect(gorevleri_kapat)
 	ana_menu.gorevler_istendi.connect(gorevleri_ac)
-	rush_calar = RushECalar.new()
-	add_child(rush_calar)
-	rush_e_secim = preload("res://arayuz/rush_e_secim.gd").new()
-	$Arayuz.add_child(rush_e_secim)
-	rush_e_secim.sarki_secildi.connect(_rush_e_sarki_secildi)
-	ana_menu.rush_e_istendi.connect(rush_e_gecisi)
 	pause_ekrani.ayarlar_istendi.connect(ayarlari_ac)
 	pause_ekrani.gorevler_istendi.connect(gorevleri_ac)
 	ayarlar_ekrani.geri_istendi.connect(ayarlari_kapat)
-	ayarlar_ekrani.beta_degisti.connect(ana_menu.rush_gorunurlugunu_yenile)
 	ana_menuye_don()
 
 
@@ -244,9 +231,6 @@ func _ekranlari_kapat() -> void:
 	_kiskac_uyarisi_sifirla()
 	Ses.kaybetme_sustur()
 	kaybetme.durdur()
-	rush_calar.durdur()
-	if rush_e_secim != null:
-		rush_e_secim.gizle()
 	kalkan.visible = true
 	_yarim_kosuyu_kaydet()
 	_geri_sayim_no += 1
@@ -490,72 +474,10 @@ func bolumu_baslat(ad: String, seviye: int) -> void:
 	Ses.kosu_basladi(hiz)
 
 
-# Rush E (özel dal): menüdeki düğme, OYNA ile aynı geçiş animasyonundan sonra başlar.
-func rush_e_gecisi() -> void:
-	var sarkilar := RushE.sarkilar()
-	if sarkilar.size() > 1:
-		rush_e_secim.goster(sarkilar)  # Seçim gelince _rush_e_sarki_secildi geçişi başlatır.
-		return
-	if sarkilar.size() == 1:
-		RushE.sarki = sarkilar[0]
-	_rush_e_gecisini_baslat()
-
-
-func _rush_e_sarki_secildi(ad: String) -> void:
-	RushE.sarki = ad
-	rush_e_secim.gizle()
-	_rush_e_gecisini_baslat()
-
-
-func _rush_e_gecisini_baslat() -> void:
-	gecisi_baslat()
-	_rush_gecisi = _geciste
-
-
-# Rush E: oklar şarkının haritasından gelir, bloklanan okun perdesi çalar. Bölüm yolunu kullanır
-# (skor/rekor/eşya yok); RushEAkisi BolumAkisi ile aynı arayüzü sunar.
-func rush_e_baslat() -> void:
-	if not rush_calar.yukle():
-		ana_menuye_don()
-		return
-	var harita = JSON.parse_string(FileAccess.get_file_as_string(RushE.klasor() + "harita.json"))
-	_ekranlari_kapat()
-	bolum_adi = RUSH_E_ADI
-	bolum_seviye = 0
-	_bolum_baslangic_seviye = 0
-	_ucretsiz_devam_kullanildi = false
-	_yeni_kosu_temizle()
-	skor = 0
-	gecen_sure = 0.0
-	cifte = CifteKalkan.new()
-	savurma = KalkanSavurmasi.new()
-	seri = SeriSayaci.new()
-	_donma_kalan = 0.0
-	_kullanilan_esyalar.clear()
-	_mavi_sans_etkin = false
-	_esya_penceresi_var = false
-	_esya_penceresi_kalan = 0.0
-	hud.esya_cubugu_gizle()
-	_rush_isabet = 0
-	_rush_kacirilan = 0
-	rush_calar.baslat(float(harita.get("giris", 0.0)))
-	bolum_akisi = RushEAkisi.new(harita, rush_calar.saat,
-		func() -> float: return RushE.VARIS_SURESI * (1.0 - Arena.KALKAN_VARIS_ORANI))
-	hud.bolumde_goster(bolum_akisi.seviye_sayisi(), false)
-	_skinleri_uygula()
-	arena_cizim.hiz_kademesi = 1
-	hud.hiz_kademesi(1, false)
-	uretici.baslat(bolum_akisi)
-	Ses.pad_sustur(0.2)  # Çekirdek arka planı susar: müzik Rush E'nin kendisi.
-	durum_degistir(Durum.OYUN)
-
-
 # Bitiş/pause ekranındaki Tekrar: bölüm her zaman baştan başlar.
 func _tekrar() -> void:
 	if bolum_adi == "":
 		oyunu_baslat()
-	elif bolum_adi == RUSH_E_ADI:
-		rush_e_baslat()
 	else:
 		bolumu_baslat(bolum_adi, 0)
 
@@ -563,7 +485,7 @@ func _tekrar() -> void:
 # Bitiş/pause ekranındaki Menü: bölümden o saldırının Bölümler sayfasına, ana oyundan ana menüye.
 func _menuye_don() -> void:
 	Kayit.kaydet()  # Yarıda kalan sayaçlar kaybolmasın (PLAN.md §41).
-	if bolum_adi == "" or bolum_adi == RUSH_E_ADI:
+	if bolum_adi == "":
 		ana_menuye_don()
 	else:
 		bolumler_ekranini_ac(bolum_adi)
@@ -625,7 +547,7 @@ func _boss_darbesi(dalga: int, toplam: int) -> void:
 # ödülü oyuncu görev ekranından "Topla" ile alır). Bitiş ekranı yeni başarımları yazar.
 func _zafer() -> void:
 	_zafer_basarimlari = []
-	if bolum_adi != RUSH_E_ADI and not _bolum_test_modu() and BolumTablolari.boss_var(bolum_adi):
+	if not _bolum_test_modu() and BolumTablolari.boss_var(bolum_adi):
 		Kayit.boss_yenildi_kaydet(bolum_adi)
 		_zafer_basarimlari = Kayit.sayac_en_az("boss_" + bolum_adi, 1)
 	_zafer_ani()
@@ -680,7 +602,6 @@ func duraklat() -> void:
 		kalkan.visible = true
 	hud.geri_sayim_gizle()
 	hud.tanitim_duraklat(true)
-	rush_calar.duraklat(true)
 	# Duraklatmada eşya düğmeleri gizlenir: dokunuşları pause ekranına geçsin (PLAN.md §43).
 	hud.esya_cubugu_gizle()
 	pause_ekrani.goster()
@@ -704,7 +625,6 @@ func devam_et() -> void:
 	hud.geri_sayim_gizle()
 	hud.tanitim_duraklat(false)
 	Ses.an_cal("sayim_son")
-	rush_calar.duraklat(false)
 	durum_degistir(Durum.OYUN)
 	# Eşya penceresi hâlâ açıksa çubuk kalan eşyalarla geri gelir.
 	_esya_penceresi_guncelle()
@@ -726,7 +646,7 @@ func _ucretsiz_devam_et() -> void:
 # Harcanabilir mavi oklarla devam: ana oyunda maliyet 1 -> 2 -> 4 -> ... katlanır; bölümde
 # seviyeye göre sabit bedeldir ve o seviyenin başından başlatır. Yetersizse hiçbir şey harcanmaz.
 func _mavi_okla_devam_et() -> void:
-	if durum != Durum.BITTI or bolum_adi == RUSH_E_ADI:
+	if durum != Durum.BITTI:
 		return
 	if bolum_adi != "":
 		var bedel := BolumTablolari.devam_bedeli(bolum_adi, bolum_seviye)
@@ -881,7 +801,6 @@ func _bolum_bitir(tamam: bool) -> void:
 	if not tamam:
 		_olum_say()
 	Engine.time_scale = 1.0
-	rush_calar.durdur()
 	_boss_efektlerini_sifirla()
 	Ses.seri_katmani(0)
 	if izgara != null:
@@ -907,14 +826,11 @@ func _bolum_bitir(tamam: bool) -> void:
 	await get_tree().create_timer(BITIS_GECIKMESI if tamam else Kaybetme.TOPLAM + KAYBETME_SONRASI).timeout
 	if no == _geri_sayim_no and durum == Durum.BITTI:
 		_donusum_uygula(Transform2D.IDENTITY)
-		bitis_ekrani.bolum_goster(RushE.sarki_adi(RushE.sarki) if bolum_adi == RUSH_E_ADI else tr("SALDIRI_" + bolum_adi), bolum_seviye,
+		bitis_ekrani.bolum_goster(tr("SALDIRI_" + bolum_adi), bolum_seviye,
 				bolum_akisi.seviye_sayisi(), tamam,
-				(1 << 30) if bolum_adi == RUSH_E_ADI else BolumTablolari.devam_bedeli(bolum_adi, bolum_seviye), Kayit.mavi_ok,
+				BolumTablolari.devam_bedeli(bolum_adi, bolum_seviye), Kayit.mavi_ok,
 				_zafer_basarimlari)
 		_zafer_basarimlari = []
-		if bolum_adi == RUSH_E_ADI:
-			bitis_ekrani.skor_basligi.text = tr("RUSH_E_ISABET")
-			bitis_ekrani.skor_degeri.text = "%d/%d" % [_rush_isabet, _rush_isabet + _rush_kacirilan]
 		if tamam:
 			_menu_muzigi()
 		else:
@@ -1356,9 +1272,6 @@ func _notification(bildirim: int) -> void:
 # sırasındaysa yeniden duraklatır); Game Over'da menüye döner; menüde uygulamadan çıkar.
 # Ayarlar açıksa önce yalnızca ayarları kapatır.
 func _geri_tusu() -> void:
-	if rush_e_secim != null and rush_e_secim.visible:
-		rush_e_secim.gizle()
-		return
 	if ayarlar_ekrani.visible:
 		ayarlari_kapat()
 		return
@@ -1411,11 +1324,7 @@ func _process(delta: float) -> void:
 		ana_menu.gecis_uygula(g["sutun_alfa"], g["sutun_kayma"])
 		if p >= 1.0:
 			_geciste = false
-			if _rush_gecisi:
-				_rush_gecisi = false
-				rush_e_baslat()
-			else:
-				oyunu_baslat()
+			oyunu_baslat()
 		return
 	if durum == Durum.MENU or durum == Durum.BOLUMLER:
 		_demo_ilerle(delta)
@@ -1478,7 +1387,7 @@ func _process(delta: float) -> void:
 			Carpisma.Sonuc.BLOK:
 				_blok_efekti(ok)
 				ok.queue_free()
-				_blok_say(ok.pingpong_ses, ok.yon, _kil_payi_dene(ok, mesafe), ok.nota, ok.dilim)
+				_blok_say(ok.pingpong_ses, ok.yon, _kil_payi_dene(ok, mesafe))
 				if ok.isirik:
 					_esini_isaretle(ok)
 			Carpisma.Sonuc.KARSI_BLOK:
@@ -1486,7 +1395,7 @@ func _process(delta: float) -> void:
 				ok.queue_free()
 				cifte.karsi_blok()
 				_karsi_kalkani_guncelle()
-				_blok_say(ok.pingpong_ses, ok.yon, _kil_payi_dene(ok, mesafe), ok.nota, ok.dilim)
+				_blok_say(ok.pingpong_ses, ok.yon, _kil_payi_dene(ok, mesafe))
 			Carpisma.Sonuc.VURUS:
 				if ok.mavi:
 					_mavi_ok_topla(ok)
@@ -1503,8 +1412,6 @@ func _process(delta: float) -> void:
 								izgara.cokus_baslat()
 						if _gorev_sayilir():
 							_gorev_bitti(Kayit.sayac_ekle("tam_kalkan", 1, false))
-					elif bolum_adi == RUSH_E_ADI:
-						_rush_kacirilan += 1  # Rush E: kaçan ok oyunu bitirmez, yalnız o nota duyulmaz.
 					elif bolum_adi != "":
 						_bolum_bitir(false)
 						return
@@ -1515,11 +1422,7 @@ func _process(delta: float) -> void:
 				if mesafe <= arena.kalkan_yaricapi:
 					ok.son_an = true  # İçeri girdi ama kalkan bakmıyordu: dönerse kıl payı adayı.
 				ok.guncelle(arena)
-	if bolum_adi == RUSH_E_ADI:
-		rush_calar.ilerle(od)
-		uretici.varis_suresi = RushE.VARIS_SURESI
-	else:
-		uretici.varis_suresi = Zorluk.varis_suresi(t)
+	uretici.varis_suresi = Zorluk.varis_suresi(t)
 	uretici.ilerle(od, t)
 	var aktif_kademe: int = HizOku.kademe_bul(gecen_sure) if bolum_adi == "" else HizOku.kademe_bul(bolum_akisi.hiz_saniyesi())
 	_siradaki_oku_isaretle(aktif_kademe)
@@ -1596,14 +1499,8 @@ func _esini_isaretle(ok: Ok) -> void:
 
 
 # seri_puani: seri sayacına eklenecek (kıl payı 2 sayar, PLAN.md §47).
-func _blok_say(ses_anahtari: String = "", yon: int = Yon.YOK, seri_puani: int = 1, nota: int = 0, dilim: float = 0.0) -> void:
-	if nota > 0:
-		_rush_isabet += 1
-		if dilim > 0.0:
-			rush_calar.dilim_ac(dilim)  # Karaoke: bloklanan okun gerçek melodi parçası açılır.
-		else:
-			rush_calar.nota_cal(nota)  # Rush E: bloklanan okun perdesi.
-	elif ses_anahtari != "":
+func _blok_say(ses_anahtari: String = "", yon: int = Yon.YOK, seri_puani: int = 1) -> void:
+	if ses_anahtari != "":
 		Ses.an_cal(ses_anahtari)
 	else:
 		Ses.blok()  # Her blok melodinin sıradaki notası (PLAN.md §18).
