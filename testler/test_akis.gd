@@ -62,7 +62,13 @@ func test_kart_sonra_saldiri() -> void:
 		uyari += _say(olaylar, "uyari")
 		t += ADIM
 		guvenlik += 1
-	dogrula(uyari == beklenen, "%s saldırısı %d ok üretmeli, %d üretti" % [akis.aktif_ad, beklenen, uyari])
+	var tanim: Dictionary = load("res://scriptler/saldirilar.gd").bul(akis.aktif_ad)
+	if tanim.has("saganak"):  # Fırtına (2026-12-13'ten beri ilk saldırı olabilir): ok sayısı rastgele.
+		var sg: Dictionary = tanim["saganak"]
+		dogrula(uyari >= int(sg["sayi"]) * int(sg["boyut"][0]) and uyari <= int(sg["sayi"]) * int(sg["boyut"][1]),
+			"%s saldırısı sağanak aralığında ok üretmeli, %d üretti" % [akis.aktif_ad, uyari])
+	else:
+		dogrula(uyari == beklenen, "%s saldırısı %d ok üretmeli, %d üretti" % [akis.aktif_ad, beklenen, uyari])
 
 
 func test_saldiridan_sonra_serbest() -> void:

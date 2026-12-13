@@ -20,7 +20,9 @@ const BAM_FLAS_SURESI: float = 0.24
 const BAM_PARCACIK_SAYISI: int = 18
 const DAMLA_SAYISI: int = 5
 const DAMLA_DONGU: float = 1.35
-const SOZ_BUYUTME: float = 2.1   # Söz yazısı eskisinin bu katı (2026-12-12; 2026-12-13 öne çıksın diye büyüdü).
+const SOZ_BUYUTME: float = 1.6   # Söz yazısı eskisinin bu katı (2,1 telefonda taşıyordu, 2026-12-13).
+const SOZ_EN_PAYI: float = 0.9   # En uzun kelime satır eninin en çok bu kadarını kaplar.
+const SOZ_SATIR_PAYI: float = 0.8  # Bütün söz SOZ_SATIR_SINIRI satırın bu kadarına sığmalı (kelime kaydırma payı).
 const SOZ_AGIRLIK: int = 700     # Söz kalın Exo 2 ile yazılır (okuma fontunun kalını).
 const SOZ_PARLAMA_ARALIGI: float = 2.8  # sn: söz şeridinin üstünden ışık geçişi arası.
 const SOZ_PARLAMA_SURESI: float = 0.9
@@ -423,7 +425,7 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 			maxi(int(float(temel_baslik_boy) * maxf(olcek, BASLIK_EN_AZ_OLCEK)), 16),
 			maxi(int(float(temel_skor_boy) * olcek), 22),
 			maxi(int(float(temel_kucuk_boy) * olcek), 12),
-			maxi(int(float(temel_soz_boy) * olcek), 12),
+			mini(maxi(int(float(temel_soz_boy) * olcek), 12), _soz_en_buyuk_boy(ust.size.x)),
 			renk_anahtari
 		)
 		_skor_satiri_sirala(ust.size.x, s)
@@ -1022,6 +1024,21 @@ func _ust_yazi_stillerini_uygula(baslik_boy: int, skor_boy: int, kucuk_boy: int,
 
 
 # Söz fontu: okuma fontunun (Exo 2) kalını; proje fontu değişken değilse olduğu gibi.
+# Söz genişliğe sığsın (2026-12-13, telefonda taşıyordu): en uzun kelime tek satıra, bütün metin
+# SOZ_SATIR_SINIRI satıra sığacak en büyük yazı boyu. Boy ile genişlik doğru orantılı.
+func _soz_en_buyuk_boy(en: float) -> int:
+	if soz.text.is_empty() or en <= 0.0:
+		return 1 << 20
+	var font: Font = _soz_fontu()
+	var olcu_boy := 100
+	var toplam: float = font.get_string_size(soz.text, HORIZONTAL_ALIGNMENT_LEFT, -1, olcu_boy).x
+	var en_uzun := 1.0
+	for kelime in soz.text.split(" ", false):
+		en_uzun = maxf(en_uzun, font.get_string_size(kelime, HORIZONTAL_ALIGNMENT_LEFT, -1, olcu_boy).x)
+	var oran: float = minf(en * SOZ_EN_PAYI / en_uzun, en * float(SOZ_SATIR_SINIRI) * SOZ_SATIR_PAYI / maxf(toplam, 1.0))
+	return maxi(int(float(olcu_boy) * oran), 12)
+
+
 func _soz_fontu() -> Font:
 	var govde: Font = get_theme_default_font()
 	if govde is FontVariation:

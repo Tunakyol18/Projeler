@@ -2418,3 +2418,7 @@ Ayrıntılı uygulama planı: `docs/superpowers/plans/2026-12-13-tatmin-paketi.m
 
 ### 50.2 İlerleme
 - [x] Tatmin paketi (A Arka halkalar + blok dalgası · B Pad kazancı + kalp +9 dB + sınırlayıcı · C Ses katmanları + kırılma · D Kıl payı + titreşim ayarı · E Seri sayacı) — **Gemini uyguladı** (2026-12-13); `TUMU GECTI (589 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.
+- 2026-12-13 (Claude): Ölüm ekranı sözü telefonda 2 satıra sığmayıp kesiliyordu → `SOZ_BUYUTME` 2,1 → 1,6 ve
+  söz boyu genişliğe göre sınırlanıyor (`_soz_en_buyuk_boy`; test `test_soz_telefonda_ekrana_sigar`).
+  Kıskaç hep 1. ya da 2. saldırıydı (başta havuzda yalnız Yağmur + Kıskaç) → Kıskaç `giris` 0 → 30 sn,
+  Fırtına 25 → 8 sn: ilk saldırı Yağmur/Fırtına rastgele.

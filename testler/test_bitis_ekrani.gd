@@ -580,3 +580,25 @@ func test_mavi_halka_rengi_ve_kapsul_yolu() -> void:
 	dogrula(betik._kapsul_noktasi(cevre, 0.0, w, h, h * 0.5, w - h).distance_to(Vector2(100, 0)) < 0.5, "tam tur üst ortada bitmeli")
 	var alt: Vector2 = betik._kapsul_noktasi(cevre * 0.5, 0.0, w, h, h * 0.5, w - h)
 	dogrula(alt.distance_to(Vector2(100, 60)) < 0.5, "yarım tur alt ortada olmalı: %s" % alt)
+
+
+# 2026-12-13: telefonda söz yazısı ekrana sığmıyordu (en çok SOZ_SATIR_SINIRI satır gösterilir, fazlası
+# kesiliyordu). Ekranlar oyunun mantıksal boyutu (720 taban, expand): dikey/yatay telefon ve kısa telefon.
+# Satır sayısı başsız testte güncellenmediği için ölçü fontla yapılır.
+func test_soz_telefonda_ekrana_sigar() -> void:
+	var e := _kur()
+	var metin := "2000+! Oyunu kırdın, sana diyecek sözüm kalmadı."
+	for ekran: Vector2 in [Vector2(720, 1559), Vector2(1559, 720), Vector2(720, 1280)]:
+		e.goster(40, 100, false, { "tur": "normal", "eski_rekor": 100, "soz_metni": metin })
+		e.yerlesimi_uygula(ekran)
+		var boy: int = e.soz.label_settings.font_size
+		var font: Font = e.soz.label_settings.font
+		var en: float = e.soz.size.x
+		var en_genis := 0.0
+		for kelime in metin.split(" ", false):
+			en_genis = maxf(en_genis, font.get_string_size(kelime, HORIZONTAL_ALIGNMENT_LEFT, -1, boy).x)
+		var toplam: float = font.get_string_size(metin, HORIZONTAL_ALIGNMENT_LEFT, -1, boy).x
+		dogrula(en_genis <= en, "%s: en uzun kelime (%.0f) satıra (%.0f) sığmalı" % [ekran, en_genis, en])
+		dogrula(toplam <= en * float(e.SOZ_SATIR_SINIRI) * 0.85,
+			"%s: söz (%.0f) %d satıra (%.0f) rahat sığmalı" % [ekran, toplam, e.SOZ_SATIR_SINIRI, en])
+	e.free()
