@@ -405,6 +405,9 @@ func oyunu_baslat(baslangic := 0.0) -> void:
 		if ogretici.basla("TEMEL"):
 			_ogretici_saldiri = ""
 			_ogretici_durumu_uygula()
+	if izgara != null:
+		izgara.sifirla()
+		izgara.sure_ayarla(0.0 if ogretici.aktif() else baslangic)
 
 
 func _ana_oyun_akisini_kur(ilk_serbest: float = SaldiriAkisi.ILK_SERBEST) -> void:
@@ -438,6 +441,8 @@ func bolumu_baslat(ad: String, seviye: int) -> void:
 	hud.hiz_kademesi(hiz, false)
 	uretici.baslat(bolum_akisi)
 	bolum_akisi.ayna_bagla(cifte)
+	if izgara != null:
+		izgara.sifirla()
 	durum_degistir(Durum.OYUN)
 	Ses.kosu_basladi(hiz)
 
@@ -726,6 +731,8 @@ func oyunu_bitir() -> void:
 	_olum_say()
 	if izgara != null and seri.katman() >= 1:
 		izgara.cokus_baslat()
+	if izgara != null:
+		izgara.sure_ayarla(0.0)
 	Ses.seri_katmani(0)
 	durum_degistir(Durum.BITTI)
 	_gosterimi_temizle()
@@ -1306,6 +1313,8 @@ func _process(delta: float) -> void:
 		Zorluk.asiri = 0.0
 		var hiz_kademesi := HizOku.kademe_bul(gecen_sure)
 		arena_cizim.hiz_kademesi = hiz_kademesi
+		if izgara != null:
+			izgara.sure_ayarla(0.0 if ogretici.aktif() else gecen_sure)
 		hud.hiz_kademesi(hiz_kademesi, true)  # Yükselişte kademe sesi (PLAN.md §19).
 		Ses.hiz_kademesi(hiz_kademesi)  # Pad sertleşir (PLAN.md §21); aynı kademede iş yapmaz.
 		# Görev "2. hız kademesine ulaş" (PLAN.md §44); kademeden Tekrar da sayılır.
