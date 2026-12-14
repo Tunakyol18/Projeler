@@ -41,12 +41,18 @@ static func varyant(tanim: Dictionary, t: float, rng: RandomNumberGenerator) -> 
 			var ara: float = snappedf(rng.randf_range(float(a["ara"][0]), float(a["ara"][1])), 0.01)
 			var yavas: float = snappedf(rng.randf_range(float(a["yavas"][0]), float(a["yavas"][1])), 0.05)
 			return tanim.merged(BolumTablolari._aldatmaca(tur, hizli, ara, yavas, rng), true)
+		"BUMERANG":
+			var bm: Dictionary = Saldirilar.BUMERANG_500
+			var hizli_sayi: int = rng.randi_range(int(bm["hizli"][0]), int(bm["hizli"][1]))
+			return tanim.merged({ "bumerang_kalip": { "hizli_sayi": hizli_sayi, "saat_yonu_sabit": false } }, true)
 	return tanim
 
 
 # Göreli yönleri A tarafı ve dönüş yönüne göre gerçek yönlere çevirir.
 # Yon değerleri saat yönünde sıralı olduğundan (üst, sağ, alt, sol) "bir sonraki" = +1.
 static func ac(tanim: Dictionary, a_tarafi: int, saat_yonu: bool, rng: RandomNumberGenerator) -> Array:
+	if tanim.has("bumerang_kalip"):
+		return _bumerang_adimlari(tanim["bumerang_kalip"], a_tarafi, saat_yonu, bool(tanim.get("yalanci_sari", true)))
 	var sonuc := []
 	var adimlar: Array = _saganaklar(tanim["saganak"], rng) if tanim.has("saganak") else tanim["adimlar"]
 	if tanim.has("adet"):
@@ -110,6 +116,32 @@ static func _saganaklar(saganak: Dictionary, rng: RandomNumberGenerator) -> Arra
 		for n in boyut:
 			adimlar.append([taraf, saganak["arasi"] if n == boyut - 1 else saganak["ici"]])
 	return adimlar
+
+
+# Bumerang saldırısı: 1. turda 4 kenardan rüzgarlı bumerang, 2. turda sırayla her kenardan
+# bumerangı sollayan hızlı düz oklar. 250–500'de saat yönü sabit ve 2 hızlı ok; 500+'da yön ve adet rastgele.
+static func _bumerang_adimlari(kalip: Dictionary, a_tarafi: int, saat_yonu: bool, yalanci_sari: bool) -> Array:
+	var yon_saat: bool = true if bool(kalip.get("saat_yonu_sabit", false)) else saat_yonu
+	var hizli_sayi: int = int(kalip.get("hizli_sayi", 2))
+	var sonuc: Array = []
+	var kenarlar: Array[int] = []
+	for i in 4:
+		var kayma: int = i if yon_saat else (4 - i) % 4
+		kenarlar.append((a_tarafi + kayma) % 4)
+	for i in 4:
+		sonuc.append({
+			"yon": kenarlar[i], "carpan": Bumerang.TUR1_ARA_CARPAN, "sure": 1.0,
+			"yol": OkYolu.DUZ, "sapma": 0.0, "yalanci": yalanci_sari, "aldatmaca": yalanci_sari,
+			"capa": null, "isirik": false, "bumerang": true, "bumerang_sira": i,
+		})
+	for i in 4:
+		for k in hizli_sayi:
+			sonuc.append({
+				"yon": kenarlar[i], "carpan": Bumerang.HIZLI_ARA_CARPAN, "sure": Bumerang.HIZLI_SURE_CARPANI,
+				"yol": OkYolu.DUZ, "sapma": 0.0, "yalanci": false, "aldatmaca": yalanci_sari,
+				"capa": null, "isirik": false, "bumerang": false, "bumerang_hizli": [i, k],
+			})
+	return sonuc
 
 
 # Yolu yazılmamış ok 0 ile ±ACILI_HAFIF arası rastgele açıyla gelir: aynı kenardan, farklı

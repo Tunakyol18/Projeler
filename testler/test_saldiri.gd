@@ -169,7 +169,7 @@ func test_yalanci_yalniz_aldatmacada() -> void:
 	if s == null:
 		return
 	for tanim in Saldirilar.LISTE:
-		if tanim["ad"] == "ALDATMACA":
+		if tanim["ad"] == "ALDATMACA" or tanim["ad"] == "BUMERANG":
 			continue
 		for adim in s.ac(tanim, Yon.YUKARI, true, _rng()):
 			dogrula(not adim.get("yalanci", false), "%s'ta yalancı ok olmamalı" % tanim["ad"])
@@ -445,6 +445,8 @@ func test_sira_her_saldiriyi_bir_kez_icerir() -> void:
 	dogrula(liste.SIRA == ["YAGMUR", "FIRTINA", "PINGPONG", "GIRDAP", "ALDATMACA", "KISKAC", "KUSATMA"],
 		"sıra kullanıcının verdiği gibi olmalı, %s" % [liste.get("SIRA")])
 	for tanim in liste.LISTE:
+		if tanim["ad"] == "BUMERANG":
+			continue  # Bumerang henüz Bölümler sırasına eklenmedi (uzun oyun 5d).
 		dogrula(liste.SIRA.count(tanim["ad"]) == 1, "%s sırada bir kez olmalı" % tanim["ad"])
 
 

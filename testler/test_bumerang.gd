@@ -678,3 +678,253 @@ func test_bumerang_ruzgar_rengi_tum_temalarda_var() -> void:
 			dogrula(c.a > 0.0, "%s temasında '%s' rengi geçerli olmalı" % [tema_adi, anahtar])
 
 
+# --- Görev 5d: BUMERANG saldırısı testleri ---
+
+func test_bumerang_havuzda_250_sonrasi() -> void:
+	var adlar_249: Array = Saldiri.havuz(249.9, true).map(func(t): return t["ad"])
+	var adlar_250: Array = Saldiri.havuz(250.0, true).map(func(t): return t["ad"])
+	dogrula(not adlar_249.has("BUMERANG"), "t < 250 iken BUMERANG havuzda olmamalı")
+	dogrula(adlar_250.has("BUMERANG"), "t >= 250 iken BUMERANG havuzda olmalı")
+	dogrula(not Saldirilar.SIRA.has("BUMERANG"), "BUMERANG Bölümler sırasına (SIRA) eklenmemeli")
+
+
+func test_bumerang_250_500_dort_kenar_saat_yonu_ve_rastgele_baslangic() -> void:
+	var tanim: Dictionary = Saldirilar.bul("BUMERANG")
+	if tanim.is_empty():
+		dogrula(false, "Saldirilar.bul('BUMERANG') boş")
+		return
+	var baslangiclar := {}
+	for tohum in range(1, 25):
+		var akis := SaldiriAkisi.new(_sabit_rng(tohum), 10.0)
+		akis.saldiri_kur(tanim, 260.0)
+		var bumerang_yonleri: Array[int] = []
+		var duz_sayisi := 0
+		var mavi_sayisi := 0
+		for i in 600:
+			for olay: Dictionary in akis.ilerle(0.02, 260.0):
+				if olay["tur"] == "uyari":
+					if bool(olay.get("mavi", false)):
+						mavi_sayisi += 1
+					if bool(olay.get("bumerang", false)):
+						bumerang_yonleri.append(int(olay["yon"]))
+					else:
+						duz_sayisi += 1
+			if akis.asama == SaldiriAkisi.Asama.SERBEST:
+				break
+		dogrula(bumerang_yonleri.size() == 4, "tohum %d: 4 bumerang doğmalı, %d" % [tohum, bumerang_yonleri.size()])
+		dogrula(duz_sayisi == 8, "tohum %d: 8 düz ok doğmalı, %d" % [tohum, duz_sayisi])
+		dogrula(mavi_sayisi == 0, "tohum %d: BUMERANG saldırısında mavi ok olmamalı" % tohum)
+		if bumerang_yonleri.size() == 4:
+			baslangiclar[bumerang_yonleri[0]] = true
+			for k in 3:
+				dogrula(bumerang_yonleri[k + 1] == (bumerang_yonleri[k] + 1) % 4,
+					"tohum %d: saat yönünde gitmeli: %s" % [tohum, str(bumerang_yonleri)])
+	dogrula(baslangiclar.size() >= 3, "başlangıç kenarı tohuma göre değişmeli, %d farklı kenar" % baslangiclar.size())
+
+
+func test_bumerang_donus_sirasi_ve_4_blok_bekleme() -> void:
+	var tanim: Dictionary = Saldirilar.bul("BUMERANG")
+	if tanim.is_empty():
+		dogrula(false, "Saldirilar.bul('BUMERANG') boş")
+		return
+	var akis := SaldiriAkisi.new(_sabit_rng(13), 10.0)
+	var t := 260.0
+	akis.saldiri_kur(tanim, t)
+	var saat := 0.0
+	var bumerang_kayitlar: Array[Dictionary] = []
+	var ok_varis: float = Zorluk.varis_suresi(t)
+	var serbeste_gecti_an := -1.0
+	for i in 800:
+		for olay: Dictionary in akis.ilerle(0.02, t):
+			if olay["tur"] == "uyari" and bool(olay.get("bumerang", false)):
+				var dogus: float = saat + SaldiriAkisi.UYARI_SURESI
+				var blok_an: float = dogus + ok_varis * (1.0 - Arena.KALKAN_VARIS_ORANI)
+				var gecikme: float = float(olay.get("donus_gecikmesi", Bumerang.DONUS_GECIKMESI))
+				bumerang_kayitlar.append({
+					"yon": int(olay["yon"]),
+					"blok_an": blok_an,
+					"donus_an": blok_an + gecikme,
+					"ikinci_varis": dogus + Bumerang.ikinci_varis_suresi(ok_varis, gecikme),
+				})
+		saat += 0.02
+		if serbeste_gecti_an < 0.0 and akis.asama == SaldiriAkisi.Asama.SERBEST:
+			serbeste_gecti_an = saat
+			break
+	dogrula(bumerang_kayitlar.size() == 4, "4 bumerang olmalı")
+	if bumerang_kayitlar.size() == 4:
+		var son_blok: float = bumerang_kayitlar[3]["blok_an"]
+		for idx in 4:
+			dogrula(bumerang_kayitlar[idx]["donus_an"] > son_blok + 0.1,
+				"%d. bumerang 4. blok bitmeden dönmemeli (%.3f vs %.3f)" % [idx, bumerang_kayitlar[idx]["donus_an"], son_blok])
+			if idx > 0:
+				dogrula(bumerang_kayitlar[idx]["donus_an"] > bumerang_kayitlar[idx - 1]["donus_an"],
+					"dönüş sırası 1. turun sırasıyla aynı olmalı")
+		var son_ikinci_varis: float = bumerang_kayitlar[3]["ikinci_varis"]
+		dogrula(serbeste_gecti_an >= son_ikinci_varis - 0.03,
+			"son bumerang dönene dek SERBEST'e geçilmemeli (%.3f vs %.3f)" % [serbeste_gecti_an, son_ikinci_varis])
+
+
+func test_bumerang_hizli_oklar_kesin_sollar_30_ve_60_fps() -> void:
+	var tanim: Dictionary = Saldirilar.bul("BUMERANG")
+	if tanim.is_empty():
+		dogrula(false, "Saldirilar.bul('BUMERANG') boş")
+		return
+	var arena := Arena.new(Vector2(1280, 800))
+	for dt in [1.0 / 60.0, 1.0 / 30.0]:
+		for tohum in [3, 19]:
+			var akis := SaldiriAkisi.new(_sabit_rng(tohum), 10.0)
+			var t := 260.0
+			akis.saldiri_kur(tanim, t)
+			var uretici: Node2D = load("res://scriptler/ok_uretici.gd").new()
+			uretici.arena = arena
+			uretici.baslat(akis)
+			uretici.varis_suresi = Zorluk.varis_suresi(t)
+			var aktif_oklar: Array[Ok] = []
+			uretici.ok_dogdu.connect(func(ok: Ok) -> void: aktif_oklar.append(ok))
+
+			# Her kenar için 2. turda kalkana ulaşan okların sırası: [false, false, true] (2 hızlı, sonra bumerang).
+			var tur2_blok_sirasi: Dictionary = {}
+			var saat := 0.0
+			var adim_sayisi := int(ceilf(10.0 / dt))
+			for step in adim_sayisi:
+				uretici.ilerle(dt, t)
+				for ok: Ok in aktif_oklar.duplicate():
+					ok.ilerle(dt)
+					if not ok.bumerang_carpisma_kapali_mi() and ok.mesafe(arena) <= arena.kalkan_yaricapi:
+						if ok.bumerang_ruzgarli_mi():
+							ok.sek()
+						else:
+							if not tur2_blok_sirasi.has(ok.yon):
+								tur2_blok_sirasi[ok.yon] = []
+							tur2_blok_sirasi[ok.yon].append(ok.bumerang)
+							aktif_oklar.erase(ok)
+							ok.free()
+				saat += dt
+				if akis.asama == SaldiriAkisi.Asama.SERBEST and aktif_oklar.is_empty():
+					break
+			for ok: Ok in aktif_oklar:
+				ok.free()
+			uretici.free()
+			dogrula(tur2_blok_sirasi.size() == 4, "dt=%.3f tohum=%d: 4 kenar bloklanmalı" % [dt, tohum])
+			for y in tur2_blok_sirasi:
+				dogrula(tur2_blok_sirasi[y] == [false, false, true],
+					"dt=%.3f tohum=%d yön %d: sıra [hızlı, hızlı, bumerang] olmalı, %s" % [dt, tohum, y, str(tur2_blok_sirasi[y])])
+
+
+func test_bumerang_500_sonrasi_rastgele_yon_ve_hizli_sayi() -> void:
+	var tanim: Dictionary = Saldirilar.bul("BUMERANG")
+	if tanim.is_empty():
+		dogrula(false, "Saldirilar.bul('BUMERANG') boş")
+		return
+	var saat_goruldu := false
+	var ters_goruldu := false
+	var hizli_sayilari := {}
+	var arena := Arena.new(Vector2(1280, 800))
+	for tohum in range(1, 35):
+		var akis := SaldiriAkisi.new(_sabit_rng(tohum), 10.0)
+		var t := 520.0
+		akis.saldiri_kur(tanim, t)
+		var uretici: Node2D = load("res://scriptler/ok_uretici.gd").new()
+		uretici.arena = arena
+		uretici.baslat(akis)
+		uretici.varis_suresi = Zorluk.varis_suresi(t)
+		var aktif_oklar: Array[Ok] = []
+		var bm_yonleri: Array[int] = []
+		uretici.ok_dogdu.connect(func(ok: Ok) -> void:
+			aktif_oklar.append(ok)
+			if ok.bumerang:
+				bm_yonleri.append(ok.yon)
+		)
+		var tur2_sirasi: Dictionary = {}
+		var dt := 1.0 / 60.0
+		for step in 700:
+			uretici.ilerle(dt, t)
+			for ok: Ok in aktif_oklar.duplicate():
+				ok.ilerle(dt)
+				if not ok.bumerang_carpisma_kapali_mi() and ok.mesafe(arena) <= arena.kalkan_yaricapi:
+					if ok.bumerang_ruzgarli_mi():
+						ok.sek()
+					else:
+						if not tur2_sirasi.has(ok.yon):
+							tur2_sirasi[ok.yon] = []
+						tur2_sirasi[ok.yon].append(ok.bumerang)
+						aktif_oklar.erase(ok)
+						ok.free()
+			if akis.asama == SaldiriAkisi.Asama.SERBEST and aktif_oklar.is_empty():
+				break
+		for ok: Ok in aktif_oklar:
+			ok.free()
+		uretici.free()
+		if bm_yonleri.size() == 4:
+			if bm_yonleri[1] == (bm_yonleri[0] + 1) % 4:
+				saat_goruldu = true
+			elif bm_yonleri[1] == (bm_yonleri[0] + 3) % 4:
+				ters_goruldu = true
+		for y in tur2_sirasi:
+			var sira: Array = tur2_sirasi[y]
+			var h_sayi: int = sira.size() - 1
+			hizli_sayilari[h_sayi] = true
+			dogrula(h_sayi >= 1 and h_sayi <= 3, "500+: hızlı ok sayısı 1..3 olmalı, %d" % h_sayi)
+			dogrula(sira[-1] == true, "500+: bumerang en son varmalı (tüm hızlılar sollamalı), %s" % str(sira))
+	dogrula(saat_goruldu and ters_goruldu, "500+: hem saat yönü hem ters yön görülmeli (saat=%s, ters=%s)" % [saat_goruldu, ters_goruldu])
+	dogrula(hizli_sayilari.has(1) and hizli_sayilari.has(2) and hizli_sayilari.has(3),
+		"500+: 1, 2 ve 3 hızlı ok halleri görülmeli: %s" % str(hizli_sayilari.keys()))
+
+
+func test_bumerang_saldirisi_kusursuz_bot_skor_16() -> void:
+	var tanim: Dictionary = Saldirilar.bul("BUMERANG")
+	if tanim.is_empty():
+		dogrula(false, "Saldirilar.bul('BUMERANG') boş")
+		return
+	var baglam := _oyun_sahnesi_kur()
+	var sahne: Node2D = baglam["sahne"]
+	var t := 260.0
+	sahne.gecen_sure = t
+	var akis := SaldiriAkisi.new(_sabit_rng(7), 10.0)
+	akis.saldiri_kur(tanim, t)
+	sahne.uretici.arena = sahne.arena
+	sahne.uretici.baslat(akis)
+	sahne.uretici.varis_suresi = Zorluk.varis_suresi(t)
+	sahne.uretici.ok_dogdu.connect(func(ok: Ok) -> void:
+		sahne.oklar.add_child(ok)
+		ok.guncelle(sahne.arena)
+	)
+	var bas_skor: int = sahne.skor
+	var dt := 1.0 / 60.0
+	for step in 700:
+		# Kusursuz bot: gerçek kalan_sure()'ye göre en yakın çarpışabilir oka döner.
+		var en_yakin: Ok = null
+		for ok: Ok in sahne.oklar.get_children():
+			if ok.is_queued_for_deletion() or ok.bumerang_carpisma_kapali_mi():
+				continue
+			if en_yakin == null or ok.kalan_sure() < en_yakin.kalan_sure():
+				en_yakin = ok
+		if en_yakin != null:
+			sahne.kalkan.cevir(en_yakin.yon)
+		if not sahne._oklari_ilerlet(dt):
+			break
+		sahne.uretici.ilerle(dt, t)
+		if akis.asama == SaldiriAkisi.Asama.SERBEST:
+			var kalan_aktif := 0
+			for ok: Ok in sahne.oklar.get_children():
+				if not ok.is_queued_for_deletion():
+					kalan_aktif += 1
+			if kalan_aktif == 0:
+				break
+	dogrula(sahne.durum == Durum.OYUN, "kusursuz bot BUMERANG saldırısında ölmemeli")
+	dogrula(sahne.skor == bas_skor + 16, "BUMERANG saldırısı 16 blok (4×2 + 8) saymalı, %d geldi" % (sahne.skor - bas_skor))
+	_oyun_sahnesi_kapat(baglam)
+
+
+func test_bumerang_ceviri_var() -> void:
+	var onceki: String = TranslationServer.get_locale()
+	TranslationServer.set_locale("tr")
+	dogrula(TranslationServer.translate("SALDIRI_BUMERANG") == "Bumerang",
+		"TR çevirisi 'Bumerang' olmalı, '%s' geldi" % TranslationServer.translate("SALDIRI_BUMERANG"))
+	TranslationServer.set_locale("en")
+	dogrula(TranslationServer.translate("SALDIRI_BUMERANG") == "Boomerang",
+		"EN çevirisi 'Boomerang' olmalı, '%s' geldi" % TranslationServer.translate("SALDIRI_BUMERANG"))
+	TranslationServer.set_locale(onceki)
+
+
+

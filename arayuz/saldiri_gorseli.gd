@@ -7,7 +7,7 @@ extends Control
 # Taslaktaki SVG ışığı Isima ile, bulanıklık ise yumuşak kenarlı kalın şeritle taklit edilir.
 # kilitli: aynı çizim renksiz, soluk gri ve ortasında kilit; yakinda: yalnızca çember ve "?" (PLAN.md §20).
 
-const ADLAR := ["KISKAC", "YAGMUR", "GIRDAP", "PINGPONG", "KUSATMA", "ALDATMACA", "FIRTINA"]
+const ADLAR := ["KISKAC", "YAGMUR", "GIRDAP", "PINGPONG", "KUSATMA", "ALDATMACA", "FIRTINA", "BUMERANG"]
 const ArenaCizimBetik := preload("res://scriptler/arena_cizim.gd")
 
 const BIRIM := 200.0
@@ -79,6 +79,7 @@ func _draw() -> void:
 		"YAGMUR": _yagmur()
 		"ALDATMACA": _aldatmaca()
 		"FIRTINA": _firtina()
+		"BUMERANG": _bumerang()
 		_:
 			_kalp()
 			_yay(-90.0)
@@ -190,6 +191,20 @@ func _firtina() -> void:
 	for o in [[51.0, 174.0], [63.0, 181.0], [74.0, -80.0], [86.0, -100.0], [58.0, 104.0], [68.0, 82.0], [78.0, 96.0]]:
 		_gelen(o[0], o[1], {"iz": 2})
 	_gelen(87.0, 75.0, {"iz": 2, "op": 0.7})
+
+
+# Bumerang: kenarlarda bekleyen soluk sarı oklar; sağdan dönen bumerangı hızlı beyaz oklar sollar.
+func _bumerang() -> void:
+	_kalp()
+	_yay(0.0)
+	# Diğer üç kenarda bekleyen soluk sarı bumeranglar.
+	for aci in [90.0, 180.0, -90.0]:
+		_gelen(82.0, aci, {"renk": "siradaki_ok", "op": 0.45, "isiksiz": true})
+	# Sağ kenardan dönen sarı bumerang ve önündeki rüzgar yayı simgesi + sollayan 2 hızlı beyaz ok.
+	_gelen(80.0, 0.0, {"renk": "siradaki_ok", "iz": 4})
+	draw_arc(_n(_pol(76.0, 0.0)), 11.0 * _k, PI - 0.9, PI + 0.9, 12, _renk("ruzgar", 0.65), 2.0 * _k, true)
+	_gelen(42.0, 0.0, {"hiz": true, "iz": 2})
+	_gelen(60.0, 0.0, {"hiz": true, "iz": 2})
 
 
 # --- Parçalar (birimler 200'lük kutuda) ---

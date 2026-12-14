@@ -73,7 +73,11 @@ func _process(delta: float) -> bool:
 				otomatik = false
 				asama = "ilk_kacis"
 		"ilk_kacis":
-			if not sahne.cifte.halka_var:
+			# Kaçış sürerken Kıskaç başladıysa bot yeniden oynar, Kıskaç bitince tekrar dener.
+			if sahne.kiskac_aktif() and sahne.cifte.halka_var:
+				otomatik = true
+				asama = "blok"
+			elif not sahne.cifte.halka_var:
 				_dogrula(sahne.durum == Durum.OYUN, "ilk kaçışta halka vuruşu yutmalı, oyun sürmeli")
 				_dogrula(not sahne.arena_cizim.halka_var, "halka kırılınca çizimden gitmeli")
 				asama = "ikinci_kacis"

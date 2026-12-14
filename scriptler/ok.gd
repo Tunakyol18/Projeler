@@ -33,6 +33,7 @@ var son_an := false        # Kalkan yarıçapının içindeyken kalkan başka y�
 var mavi: bool = false      # Nadir Mavi Ok: bilerek ıskalanıp kalple toplanır.
 var bumerang: bool = false  # Bumerang oku: ilk blokta seker, bekler, yavaşça tekrar döner (mavi/ısırık olmaz).
 var bumerang_durum: int = BumerangDurum.RUZGARLI
+var donus_gecikmesi: float = Bumerang.DONUS_GECIKMESI  # Ok başına sekme + bekleme toplam süresi (sn).
 var pingpong_ses: String = ""  # Ping-Pong oku ise "ping" veya "pong" (duyuru noktasıyla aynı ses).
 var skin: String = OkCizim.VARSAYILAN
 var siradaki_mi := false:  # Kalbe ilk varacak ok hız kademesine göre renkli çizilir.
@@ -95,8 +96,8 @@ func donus_varis_suresi() -> float:
 
 
 # Doğuş anından ikinci kez kalbe varışına kadar geçen süre (kalkan bloğu varsayımıyla).
-static func bumerang_ikinci_varis_suresi(varis_suresi_: float) -> float:
-	return Bumerang.ikinci_varis_suresi(varis_suresi_)
+static func bumerang_ikinci_varis_suresi(varis_suresi_: float, gecikme: float = Bumerang.DONUS_GECIKMESI) -> float:
+	return Bumerang.ikinci_varis_suresi(varis_suresi_, gecikme)
 
 
 # Rüzgarlı bumerang kalkana (veya çevre kalkanına) çarpınca geri sekme aşamasına geçer.
@@ -122,9 +123,9 @@ func ilerle(delta: float) -> void:
 		match bumerang_durum:
 			BumerangDurum.SEKIYOR, BumerangDurum.BEKLIYOR:
 				_bumerang_gecen += delta
-				var sekme_suresi: float = BUMERANG_DONUS_GECIKMESI * BUMERANG_SEKME_PAYI
-				if _bumerang_gecen >= BUMERANG_DONUS_GECIKMESI:
-					var fazla: float = _bumerang_gecen - BUMERANG_DONUS_GECIKMESI
+				var sekme_suresi: float = minf(donus_gecikmesi * BUMERANG_SEKME_PAYI, Bumerang.SEKME_AZAMI_SURE)
+				if _bumerang_gecen >= donus_gecikmesi:
+					var fazla: float = _bumerang_gecen - donus_gecikmesi
 					oran = BUMERANG_SEKME_ORANI
 					bumerang_durum = BumerangDurum.DONUYOR
 					son_an = false
@@ -184,7 +185,7 @@ func kalan_sure() -> float:
 	if bumerang_mi():
 		match bumerang_durum:
 			BumerangDurum.SEKIYOR, BumerangDurum.BEKLIYOR:
-				var kalan_gecikme: float = maxf(BUMERANG_DONUS_GECIKMESI - _bumerang_gecen, 0.0)
+				var kalan_gecikme: float = maxf(donus_gecikmesi - _bumerang_gecen, 0.0)
 				var donus_sure: float = maxf(BUMERANG_SEKME_ORANI - Arena.KALP_VARIS_ORANI, 0.0) * donus_varis_suresi()
 				return kalan_gecikme + donus_sure
 			BumerangDurum.DONUYOR:

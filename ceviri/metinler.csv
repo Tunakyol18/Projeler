@@ -15,6 +15,7 @@ SALDIRI_PINGPONG,Ping-Pong,Ping-Pong
 SALDIRI_FIRTINA,Storm,Fırtına
 SALDIRI_KUSATMA,Siege,Kuşatma
 SALDIRI_ALDATMACA,Feint,Aldatmaca
+SALDIRI_BUMERANG,Boomerang,Bumerang
 BOLUMLER,Levels,Bölümler
 GERI,Back,Geri
 BU_HIZDAN,This speed,Bu hızdan
@@ -57,6 +58,7 @@ ACIKLAMA_GIRDAP,Arrows spiral in. Watch the side where they land.,Oklar dönerek
 ACIKLAMA_ALDATMACA,The colored arrow is a decoy. The fast white arrows hit first.,Renkli ok seni yanıltır. Önce hızlı beyaz oklar çarpar.
 ACIKLAMA_KISKAC,Two arrows come from opposite sides at once. Double-tap; the mirror shield guards your back.,"İki ok, zıt yönlerden aynı anda gelir. Ekrana çift dokun; ayna kalkanı arkanı korur."
 ACIKLAMA_KUSATMA,Arrows are slow but come from every side. Block them one by one.,Oklar yavaş ama her yönden gelir. Hepsini sırayla karşıla.
+ACIKLAMA_BUMERANG,Wind arrows bounce back and return. Fast white arrows overtake them on the way back.,Rüzgarlı oklar sekip geri döner. Dönerken hızlı beyaz oklar onları sollar.
 ACIKLAMA_HALKA,It stops one arrow that reaches the core. Then it breaks.,Çekirdeğe değen bir oku senin yerine durdurur. Sonra kırılır.
 OGRETICILER,Tutorials,Öğreticiler
 SIFIRLA,Reset,Sıfırla
