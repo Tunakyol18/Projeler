@@ -135,26 +135,27 @@ static func _bumerang_figurler(figur_aralik: Array, a_tarafi: int, saat_yonu: bo
 		var y2: int = (bas_kenar + 2) % 4
 		var y3: int = (bas_kenar + (3 if yon_saat else 1)) % 4
 		var taban: int = sonuc.size()
+		# Hibrit (2026-12-15): yeni figür, önceki figürün son bumerangı hâlâ gidip gelirken başlar.
 		var bas_zaman: Dictionary = {} if son_bumerang_indis < 0 else {
-			"tur": "sonra", "ref": son_bumerang_indis, "pay": Bumerang.FIGUR_ARASI_PAY,
+			"tur": "orta", "ref": son_bumerang_indis,
 		}
 		match fig:
-			"A":  # Çağrı/cevap: y0(B) → y1(düz) → y0 döner; sonra y2(B) → y3(düz) → y2 döner.
+			"A":  # Çağrı/cevap: y0(B) → y1(düz) → y2(B) → y0 döner → y3(düz) → y2 döner (iç içe).
 				sonuc.append(_bumerang_adimi(y0, true, fig, f_no, bas_zaman))
 				sonuc.append(_bumerang_adimi(y1, false, fig, f_no, { "tur": "orta", "ref": taban }))
-				sonuc.append(_bumerang_adimi(y2, true, fig, f_no, { "tur": "sonra", "ref": taban, "pay": Bumerang.FIGUR_TEKRAR_PAYI }))
+				sonuc.append(_bumerang_adimi(y2, true, fig, f_no, { "tur": "aralik", "sure": Bumerang.HIBRIT_ARASI }))
 				sonuc.append(_bumerang_adimi(y3, false, fig, f_no, { "tur": "orta", "ref": taban + 2 }))
 				son_bumerang_indis = taban + 2
-			"B":  # Örgü: y0(B) ↔ y2(B), sonra diğer eksen y1(B) ↔ y3(B).
+			"B":  # Örgü: y0, y2, y1, y3 bumerangları art arda; dönüşler aynı sırayla iç içe.
 				sonuc.append(_bumerang_adimi(y0, true, fig, f_no, bas_zaman))
 				sonuc.append(_bumerang_adimi(y2, true, fig, f_no, { "tur": "aralik", "sure": Bumerang.ORGU_ARASI }))
-				sonuc.append(_bumerang_adimi(y1, true, fig, f_no, { "tur": "sonra", "ref": taban + 1, "pay": Bumerang.FIGUR_TEKRAR_PAYI }))
+				sonuc.append(_bumerang_adimi(y1, true, fig, f_no, { "tur": "aralik", "sure": Bumerang.ORGU_ARASI }))
 				sonuc.append(_bumerang_adimi(y3, true, fig, f_no, { "tur": "aralik", "sure": Bumerang.ORGU_ARASI }))
 				son_bumerang_indis = taban + 3
-			"C":  # Yankı: y0(B), y0(B), sonra yeni kenar y1(B), y1(B).
+			"C":  # Yankı: y0(B), y0(B); onlar yoldayken yan kenar y1(B), y1(B).
 				sonuc.append(_bumerang_adimi(y0, true, fig, f_no, bas_zaman))
 				sonuc.append(_bumerang_adimi(y0, true, fig, f_no, { "tur": "aralik", "sure": Bumerang.YANKI_ARASI }))
-				sonuc.append(_bumerang_adimi(y1, true, fig, f_no, { "tur": "sonra", "ref": taban + 1, "pay": Bumerang.FIGUR_TEKRAR_PAYI }))
+				sonuc.append(_bumerang_adimi(y1, true, fig, f_no, { "tur": "orta", "ref": taban }))
 				sonuc.append(_bumerang_adimi(y1, true, fig, f_no, { "tur": "aralik", "sure": Bumerang.YANKI_ARASI }))
 				son_bumerang_indis = taban + 3
 	return sonuc
