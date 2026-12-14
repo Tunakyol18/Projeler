@@ -56,11 +56,18 @@ var _yas := 0.0
 var _arena: Arena
 var _bumerang_baslangic_orani := 0.0
 var _bumerang_gecen := 0.0
+var _ruzgar_dagiliyor := false
+var _ruzgar_dagilma_gecen := 0.0
+var _ruzgar_dagilma_oran := 0.0
 # Her karede yeniden dizi ayırmamak için okun kendi tampon dizileri (PLAN.md §17.4 / Görev 8).
 var _bas := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 var _iz_noktalar := PackedVector2Array()
 var _iz_renkler := PackedColorArray()
 var _iz_haleler := PackedColorArray()
+var _ruzgar_noktalar := PackedVector2Array()
+var _ruzgar_renkler := PackedColorArray()
+var _ruzgar_hale := PackedColorArray()
+var _dagilma_cizgiler := PackedVector2Array()
 
 
 func bumerang_mi() -> bool:
@@ -73,6 +80,14 @@ func bumerang_ruzgarli_mi() -> bool:
 
 func bumerang_carpisma_kapali_mi() -> bool:
 	return bumerang_mi() and (bumerang_durum == BumerangDurum.SEKIYOR or bumerang_durum == BumerangDurum.BEKLIYOR)
+
+
+func ruzgar_gorunur() -> bool:
+	return bumerang_ruzgarli_mi()
+
+
+func ruzgar_dagiliyor_mu() -> bool:
+	return _ruzgar_dagiliyor
 
 
 func donus_varis_suresi() -> float:
@@ -90,12 +105,19 @@ func sek() -> void:
 		return
 	_bumerang_baslangic_orani = oran
 	_bumerang_gecen = 0.0
+	_ruzgar_dagiliyor = true
+	_ruzgar_dagilma_gecen = 0.0
+	_ruzgar_dagilma_oran = oran
 	bumerang_durum = BumerangDurum.SEKIYOR
 	son_an = false
 
 
 func ilerle(delta: float) -> void:
 	_yas += delta
+	if _ruzgar_dagiliyor:
+		_ruzgar_dagilma_gecen += delta
+		if _ruzgar_dagilma_gecen >= Bumerang.RUZGAR_DAGILMA_SURESI:
+			_ruzgar_dagiliyor = false
 	if bumerang_mi():
 		match bumerang_durum:
 			BumerangDurum.SEKIYOR, BumerangDurum.BEKLIYOR:
@@ -274,6 +296,94 @@ func _draw() -> void:
 		MaviOkCizim.yildiz_ciz(self, Vector2(kuyruk.x * 0.85, uc * 0.85), uc * 0.40 * y2, r2)
 	else:
 		OkCizim.ciz(self, skin, _kisa_kenar * UZUNLUK_ORANI * k, kalinlik * k, uc, renk, isima, _yas)
+	if ruzgar_gorunur():
+		_ruzgar_ciz(k, Tema.efekt("isima"))
+	elif _ruzgar_dagiliyor:
+		_ruzgar_dagilma_ciz(k, Tema.efekt("isima"))
+
+
+# Rüzgarlı bumerangın önündeki şeffaf, akışkan rüzgar kalkanı (3 ince kıvrımlı şerit).
+func _ruzgar_ciz(k: float, isima: float) -> void:
+	var taban_renk: Color = Tema.renk(Bumerang.RUZGAR_RENK_ANAHTARI)
+	var merkez := Vector2(-_kisa_kenar * Bumerang.RUZGAR_MERKEZ_GERI * k, 0.0)
+	var r_taban: float = _kisa_kenar * Bumerang.RUZGAR_YARICAP * k
+	var kalinlik: float = _kisa_kenar * Bumerang.RUZGAR_KALINLIK * k
+	var dalga: float = _kisa_kenar * Bumerang.RUZGAR_DALGA_ORANI * k
+	var n: int = Bumerang.RUZGAR_NOKTA_SAYISI
+	if _ruzgar_noktalar.size() != n:
+		_ruzgar_noktalar.resize(n)
+		_ruzgar_renkler.resize(n)
+		_ruzgar_hale.resize(n)
+	var bolen: float = float(n - 1)
+	# 3 şerit: [yarıçap katı, yay açısı katı, alfa katı, kalınlık katı, dalga fazı, akış yönü]
+	var seritler: Array = [
+		[1.00, 1.00, 1.00, 1.00, 0.0, 1.0],
+		[1.16, 0.80, 0.62, 0.65, 2.1, -1.2],
+		[0.85, 0.72, 0.55, 0.60, 4.3, 1.4],
+	]
+	for s_idx in seritler.size():
+		var s: Array = seritler[s_idx]
+		var r_s: float = r_taban * float(s[0])
+		var yarim_aci: float = Bumerang.RUZGAR_YAY_ACISI * float(s[1])
+		var tepe_alfa: float = Bumerang.RUZGAR_ALFA * float(s[2])
+		var faz: float = float(s[4])
+		var yon_hiz: float = Bumerang.RUZGAR_AKIS_HIZI * float(s[5])
+		for i in n:
+			var u: float = float(i) / bolen
+			var a: float = lerpf(-yarim_aci, yarim_aci, u)
+			var akis: float = sin(u * TAU + _yas * yon_hiz + faz) * dalga
+			_ruzgar_noktalar[i] = merkez + Vector2.from_angle(a) * (r_s + akis)
+			var c: Color = taban_renk
+			c.a = tepe_alfa * sin(u * PI)  # Uçlarda 0: saydam uçta parlak nokta oluşmaz.
+			_ruzgar_renkler[i] = c
+			if s_idx == 0 and isima > 0.0:
+				var h: Color = taban_renk
+				h.a = c.a * 0.5 * isima * Bumerang.RUZGAR_ISIMA_CARPANI
+				_ruzgar_hale[i] = h
+		if s_idx == 0 and isima > 0.0:
+			Isima.serit(self, _ruzgar_noktalar, _ruzgar_hale, kalinlik * ISIMA_KATMANI * 1.8)
+		draw_polyline_colors(_ruzgar_noktalar, _ruzgar_renkler, maxf(kalinlik * float(s[3]), 1.0), true)
+
+
+# İlk çarpmada rüzgar kalkanının çarpma noktasında yanlara ve dışa savrulup sönmesi (tek draw_multiline).
+func _ruzgar_dagilma_ciz(k: float, isima: float) -> void:
+	var p: float = clampf(_ruzgar_dagilma_gecen / Bumerang.RUZGAR_DAGILMA_SURESI, 0.0, 1.0)
+	var e: float = 1.0 - (1.0 - p) * (1.0 - p)
+	var kalan_alfa: float = (1.0 - p) * (1.0 - p)
+	if kalan_alfa <= 0.01:
+		return
+	var x_fark: float = (oran - _ruzgar_dagilma_oran) * _arena.dogma_yaricapi if _arena != null else 0.0
+	var merkez := Vector2(x_fark - _kisa_kenar * Bumerang.RUZGAR_MERKEZ_GERI * k, 0.0)
+	var r_bas: float = _kisa_kenar * Bumerang.RUZGAR_YARICAP * k
+	var savrulma_mesafe: float = e * _kisa_kenar * Bumerang.RUZGAR_DAGILMA_MESAFE
+	var parca_sayisi: int = Bumerang.RUZGAR_DAGILMA_PARCA
+	var toplam_nokta: int = parca_sayisi * 4  # Her parça 2 segment (4 uç nokta) kavisli çizgi.
+	if _dagilma_cizgiler.size() != toplam_nokta:
+		_dagilma_cizgiler.resize(toplam_nokta)
+	var yarim_parca_aci: float = 0.18 * (1.0 - 0.35 * p)
+	var yaz := 0
+	for i in parca_sayisi:
+		var u: float = float(i) / float(maxi(parca_sayisi - 1, 1))
+		var a_orta: float = lerpf(-Bumerang.RUZGAR_YAY_ACISI, Bumerang.RUZGAR_YAY_ACISI, u)
+		# Kalkanın içine (+X) değil, yanlara (±Y) ve dışa (-X) savrulur.
+		var kayma_yon := Vector2(-0.65, sin(a_orta) * 1.25).normalized()
+		var kayma: Vector2 = kayma_yon * savrulma_mesafe * (0.85 + 0.3 * absf(sin(a_orta)))
+		var p0: Vector2 = merkez + Vector2.from_angle(a_orta - yarim_parca_aci) * r_bas + kayma
+		var p1: Vector2 = merkez + Vector2.from_angle(a_orta) * (r_bas + _kisa_kenar * 0.005 * (1.0 - p)) + kayma
+		var p2: Vector2 = merkez + Vector2.from_angle(a_orta + yarim_parca_aci) * r_bas + kayma
+		_dagilma_cizgiler[yaz] = p0
+		_dagilma_cizgiler[yaz + 1] = p1
+		_dagilma_cizgiler[yaz + 2] = p1
+		_dagilma_cizgiler[yaz + 3] = p2
+		yaz += 4
+	var renk: Color = Tema.renk(Bumerang.RUZGAR_RENK_ANAHTARI)
+	renk.a = Bumerang.RUZGAR_ALFA * kalan_alfa
+	var kalinlik: float = maxf(_kisa_kenar * Bumerang.RUZGAR_KALINLIK * (1.0 - 0.35 * p), 1.0)
+	if isima > 0.0:
+		var hale: Color = renk
+		hale.a *= 0.55 * isima * Bumerang.RUZGAR_ISIMA_CARPANI
+		draw_multiline(_dagilma_cizgiler, hale, kalinlik * ISIMA_KATMANI * 1.8, true)
+	draw_multiline(_dagilma_cizgiler, renk, kalinlik, true)
 
 
 # İz: oktan geriye incelip solan parçalar. Noktalar ekran (üst düğüm) koordinatından okun

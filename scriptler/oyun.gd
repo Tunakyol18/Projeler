@@ -1102,6 +1102,9 @@ func _oklari_temizle(parcala := false) -> void:
 
 # Blokta kıvılcım, parçalanan ok ve kalkan parlaması (yalnızca görüntü).
 func _blok_efekti(ok: Ok) -> void:
+	if ok.bumerang_ruzgarli_mi():
+		kalkan.parla()  # Rüzgarlı bumerang kırılmaz; kendi rüzgar dağılması + kalkan parlaması yeter.
+		return
 	efektler.blok(ok.konum(arena), ok.aci(), int(Tema.efekt("kivilcim")), arena.kisa_kenar,
 		ok.renk_anahtari(), ok.skin, Kayit.kalkan_skin)
 	kalkan.parla()

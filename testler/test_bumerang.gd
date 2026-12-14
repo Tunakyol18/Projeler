@@ -623,3 +623,58 @@ func test_saldiri_ac_bumerang_yalanci_sari() -> void:
 		dogrula(bool(adim.get("yalanci", false)), "yalanci_sari=true bumerang adımları yalanci=true olmalı")
 		dogrula(bool(adim.get("aldatmaca", false)), "yalanci_sari=true bumerang adımları aldatmaca=true olmalı")
 
+
+# --- Görev 5c: Rüzgar kalkanı ve dağılma testleri ---
+
+func test_bumerang_ruzgar_gorunurlugu_ve_dagilma() -> void:
+	var normal = ornek_olustur(OK_BETIK)
+	var bm = _bumerang_ok(Yon.SAG, 1.6)
+	if bm == null or normal == null or not bm.has_method("ruzgar_gorunur") or not bm.has_method("ruzgar_dagiliyor_mu"):
+		dogrula(false, "Ok.ruzgar_gorunur() veya Ok.ruzgar_dagiliyor_mu() yok")
+		if normal != null:
+			normal.free()
+		if bm != null:
+			bm.free()
+		return
+	dogrula(not normal.ruzgar_gorunur() and not normal.ruzgar_dagiliyor_mu(),
+		"normal okta rüzgar ve dağılma olmamalı")
+	dogrula(bm.ruzgar_gorunur(), "RUZGARLI bumerangda rüzgar görünür olmalı")
+	dogrula(not bm.ruzgar_dagiliyor_mu(), "sek() öncesi dağılma başlamamalı")
+
+	bm.oran = Arena.KALKAN_VARIS_ORANI
+	bm.sek()
+	dogrula(not bm.ruzgar_gorunur(), "sek() sonrası SEKIYOR durumunda rüzgar kalkanı kalkmalı")
+	dogrula(bm.ruzgar_dagiliyor_mu(), "sek() sonrası rüzgar dağılması başlamalı")
+
+	# Dağılma süresinin ortasında hâlâ sürüyor olmalı.
+	var sure: float = Bumerang.RUZGAR_DAGILMA_SURESI
+	bm.ilerle(sure * 0.5)
+	dogrula(bm.ruzgar_dagiliyor_mu(), "dağılma süresinin yarısında hâlâ dağılıyor olmalı")
+
+	# Süre bitince dağılma bitmeli.
+	bm.ilerle(sure * 0.6)
+	dogrula(not bm.ruzgar_dagiliyor_mu(), "dağılma süresi sonunda dağılma bitmeli")
+
+	# BEKLIYOR ve DONUYOR durumlarında rüzgar ve dağılma kapalı olmalı.
+	for i in 100:
+		bm.ilerle(0.03)
+		dogrula(not bm.ruzgar_gorunur(), "SEKIYOR/BEKLIYOR/DONUYOR sırasında rüzgar görünmemeli")
+		dogrula(not bm.ruzgar_dagiliyor_mu(), "dağılma bittikten sonra tekrar açılmamalı")
+	normal.free()
+	bm.free()
+
+
+func test_bumerang_ruzgar_rengi_tum_temalarda_var() -> void:
+	if not ("RUZGAR_RENK_ANAHTARI" in Bumerang):
+		dogrula(false, "Bumerang.RUZGAR_RENK_ANAHTARI tanımlı değil")
+		return
+	var anahtar: String = Bumerang.RUZGAR_RENK_ANAHTARI
+	dogrula(not anahtar.is_empty(), "rüzgar tema anahtarı boş olmamalı")
+	for tema_adi: String in Tema.SIRA:
+		dogrula(Tema.TEMALAR[tema_adi].has(anahtar),
+			"%s temasında '%s' anahtarı olmalı" % [tema_adi, anahtar])
+		if Tema.TEMALAR[tema_adi].has(anahtar):
+			var c: Color = Tema.renk_temadan(tema_adi, anahtar)
+			dogrula(c.a > 0.0, "%s temasında '%s' rengi geçerli olmalı" % [tema_adi, anahtar])
+
+

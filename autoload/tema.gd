@@ -32,6 +32,7 @@ const RENKLER := {
 	"mavi_ok": "#38B6FF",
 	"mavi_ok_parilti": "#7C4DFF",
 	"mavi_ok_cekirdek": "#D6F5FF",
+	"ruzgar": "#A8F2FF",
 	# Seri sayacı (PLAN.md §47, yenileme 2026-12-14): her 50'de bir ısınan 8 renk (10, 50, 100..350+).
 	"seri_1": "#FFF0A8", "seri_2": "#FFD147", "seri_3": "#FF9E2C", "seri_4": "#FF6426",
 	"seri_5": "#FF3B4E", "seri_6": "#FF2E7E", "seri_7": "#C94DFF", "seri_8": "#F0F8FF",
@@ -46,19 +47,19 @@ const _FARKLAR := {
 		"arka_plan": "#0d0618", "arka_plan_ic": "#2a0f44", "kilavuz": "#3a1f5c", "izgara": "#c86bff1f",
 		"kalkan": "#c86bff", "uyari": "#c86bff", "halka": "#c86bff", "dugme": "#c86bff",
 		"kalp": "#ff3d6e", "ok": "#f4e8ff", "yazi": "#f4e8ff", "rekor": "#ff9b3d",
-		"oyna": "#ff5fa8", "oyna_koyu": "#d6337f", "oyna_yazi": "#FFFFFF",
+		"oyna": "#ff5fa8", "oyna_koyu": "#d6337f", "oyna_yazi": "#FFFFFF", "ruzgar": "#E2B8FF",
 	},
 	"zumrut": {
 		"arka_plan": "#03110f", "arka_plan_ic": "#08332c", "kilavuz": "#0f3d34", "izgara": "#3dffb01a",
 		"kalkan": "#3dffb0", "uyari": "#3dffb0", "halka": "#3dffb0", "dugme": "#3dffb0",
 		"kalp": "#ff4f5e", "ok": "#eafff7", "yazi": "#eafff7", "rekor": "#e8ff5a",
-		"oyna": "#e8ff5a", "oyna_koyu": "#b5d12a", "oyna_yazi": "#03110f",
+		"oyna": "#e8ff5a", "oyna_koyu": "#b5d12a", "oyna_yazi": "#03110f", "ruzgar": "#9BFFDC",
 	},
 	"kehribar": {
 		"arka_plan": "#05070f", "arka_plan_ic": "#141c33", "kilavuz": "#1f2a4a", "izgara": "#4d8bff1a",
 		"kalkan": "#4d8bff", "uyari": "#4d8bff", "halka": "#4d8bff", "dugme": "#4d8bff",
 		"kalp": "#ff3d5a", "ok": "#e8eeff", "yazi": "#e8eeff", "rekor": "#ffb43d",
-		"oyna": "#ffb43d", "oyna_koyu": "#e88a12", "oyna_yazi": "#05070f",
+		"oyna": "#ffb43d", "oyna_koyu": "#e88a12", "oyna_yazi": "#05070f", "ruzgar": "#A8CCFF",
 	},
 }
 
