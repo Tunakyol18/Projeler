@@ -52,8 +52,7 @@ Testler (önce kırmızı):
 - Dönüş sırası 1. turun sırasıyla aynı; hiçbir bumerang 4. blok bitmeden dönmüyor.
 - Her dönüşte aynı kenardan 2 hızlı ok bumerangdan **önce** varıyor (farklı tohumlarda, 30/60 fps).
 - 500+: dönüş yönü ve hızlı ok sayısı (1–3) değişebiliyor; kurallar yine geçerli.
-- Saldırı boyunca bot kusursuz oynayınca (testlerdeki benzer düzenle) ölüm yok, skor +12 (4×2 + 8... kendi
-  sayımını doğrula: 4 bumerang × 2 vuruş + 8 düz ok = 16).
+- Saldırı boyunca bot kusursuz oynayınca (testlerdeki benzer düzenle) ölüm yok, skor +16 (4 bumerang × 2 vuruş + 8 düz ok).
 - Mevcut testler aynen geçer.
 
 Doğrulama (godot = `C:\Users\tunak\Downloads\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe`):
