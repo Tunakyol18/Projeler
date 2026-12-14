@@ -13,7 +13,7 @@ Tasarım, kararlar ve ilerleme: **[docs/PLAN.md](docs/PLAN.md)** — işe başla
 - **Sabit piksel koordinatı yok.** Konum/boyutlar ekran merkezine ve kısa kenara göre
   hesaplanır (bkz. PLAN.md §5.4).
 - **Renkler sadece tema tanımından** gelir; scriptlerde renk sabiti yazma.
-  - İstisna: skin çizimlerinin (cekirdek_cizim, kalkan_cizim, ok_cizim) kendi kimlik renkleri.
+  - İstisna: skin çizimlerinin (cekirdek_cizim, kalkan_cizim, halka_cizim, ok_cizim) kendi kimlik renkleri.
 - Temalar `Tema.TEMALAR`'da (2026-12-11); yeni tema = tüm anahtarları dolduran sözlük + `Tema.SIRA`'ya ekleme,
   `test_tema` denetler. Skin çizimleri temadan bağımsız kalır.
 - Ekranda görünen her metin `tr()` ile çeviri tablosundan gelir (Türkçe + İngilizce).

@@ -32,9 +32,5 @@ func ilerle(delta: float, t: float) -> Array:
 	return olaylar
 
 
-func uretim_bitti() -> bool:
-	return _uretim_bitti
-
-
 func bitti() -> bool:
 	return _uretim_bitti and _akis.saldiri_kalan_varis() <= 0.0

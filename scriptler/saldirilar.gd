@@ -45,8 +45,8 @@ const SIRA := ["YAGMUR", "FIRTINA", "PINGPONG", "GIRDAP", "ALDATMACA", "KISKAC",
 const LISTE := [
 	{
 		# Ayna kalkanı en çok AZAMI_BLOK (6) ısırık karşılar; adım sayısı bundan fazla ki saldırıyı
-		# ayna bitirsin.
-		"ad": "KISKAC", "giris": 0.0, "agirlik": 1.0, "isirik": true, "ayna_sart": true, "kart_sonrasi": 0.5,
+		# ayna bitirsin. 30. sn'den önce gelmez (2026-12-13: havuz küçükken hep 1. ya da 2. saldırıydı).
+		"ad": "KISKAC", "giris": 30.0, "agirlik": 1.0, "isirik": true, "ayna_sart": true, "kart_sonrasi": 0.5,
 		"adimlar": [[R, 0.8], [R, 0.8], [R, 0.8], [R, 0.8], [R, 0.8], [R, 0.8], [R, 0.8], [R, 0.8], [R, 0.8], [R, 0.8]],
 	},
 	{
@@ -109,8 +109,9 @@ const LISTE := [
 	},
 	{
 		# Kullanıcı (2026-12-06): karışık taraflardan Yağmur'umsu sağanaklar; 2, 3 ya da 4 ok aynı
-		# taraftan hızlı hızlı; biraz uzun (12–24 ok).
-		"ad": "FIRTINA", "giris": 25.0, "agirlik": 1.0, "yol": OkYolu.ACILI,
+		# taraftan hızlı hızlı; biraz uzun (12–24 ok). 2026-12-13: ilk saldırı (10. sn) Yağmur ya da
+		# Fırtına rastgele olsun diye 25 → 8 sn.
+		"ad": "FIRTINA", "giris": 8.0, "agirlik": 1.0, "yol": OkYolu.ACILI,
 		"saganak": { "sayi": 6, "boyut": [2, 4], "ici": 0.35, "arasi": 0.9 },
 	},
 ]

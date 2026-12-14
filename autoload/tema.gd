@@ -32,6 +32,9 @@ const RENKLER := {
 	"mavi_ok": "#38B6FF",
 	"mavi_ok_parilti": "#7C4DFF",
 	"mavi_ok_cekirdek": "#D6F5FF",
+	# Seri sayacı (PLAN.md §47, yenileme 2026-12-14): her 50'de bir ısınan 8 renk (10, 50, 100..350+).
+	"seri_1": "#FFF0A8", "seri_2": "#FFD147", "seri_3": "#FF9E2C", "seri_4": "#FF6426",
+	"seri_5": "#FF3B4E", "seri_6": "#FF2E7E", "seri_7": "#C94DFF", "seri_8": "#F0F8FF",
 }
 
 const SIRA: Array[String] = ["neon", "synthwave", "zumrut", "kehribar"]

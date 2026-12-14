@@ -30,6 +30,8 @@ AKORLAR = {  # La minör i – VI – III – VII
 }
 AKOR_SIRASI = ["am", "f", "c", "g"]
 MELODI = [m - 12 for m in [76, 74, 72, 71, 69, 72, 76, 81, 79, 76, 72, 74, 76, 72, 71, 69]]
+# MELODI + MELODI_B + armoni_notasi() için tüm La minör notaları (tatmin paketi §5.2).
+LA_MINOR_NOTALAR = [57, 59, 60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79]
 ANLAR = ["ayna_ac", "ayna_kir", "hak", "olum", "girdap",
          "kart", "kademe", "rekor", "ping", "pong", "sayim", "sayim_son"]
 TEKLER = ["tik", "bolum_sonu", "gecis"]  # Akordan bağımsız anlar (PLAN.md §18.7 adım 3).
@@ -796,7 +798,7 @@ def uret():
     for stil in STILLER:
         dosyalar = {}
         if stil == "neon":  # Standart ok (kalp) Neon notalarını kullanır.
-            for m in sorted(set(MELODI)):
+            for m in LA_MINOR_NOTALAR:
                 tohumla(f"{stil}/nota_{m}")
                 dosyalar[f"nota_{m}"] = kirp(tek_nota(stil, m))
                 for kademe in NOTA_KADEMELERI:
@@ -832,8 +834,8 @@ def denetle():
     for stil in STILLER:
         beklenen = []
         if stil == "neon":
-            beklenen += [f"nota_{m}" for m in sorted(set(MELODI))]
-            beklenen += [f"nota_{m}_{k}" for m in sorted(set(MELODI)) for k in NOTA_KADEMELERI]
+            beklenen += [f"nota_{m}" for m in LA_MINOR_NOTALAR]
+            beklenen += [f"nota_{m}_{k}" for m in LA_MINOR_NOTALAR for k in NOTA_KADEMELERI]
         beklenen += [f"{ad}_{a}" for ad in ANLAR for a in AKOR_SIRASI]
         beklenen += TEKLER + ["kaybetme_dongusu"] + list(BITIS_TANIMLARI.keys())
         for ad in beklenen:
@@ -863,7 +865,7 @@ def denetle():
         sys.path.insert(0, KOK)
     from araclar import cekirdek_sesleri, ok_sesleri
     for skin in ok_sesleri.OZEL_OKLAR:
-        for m in sorted(set(MELODI)):
+        for m in ok_sesleri.OK_NOTALARI:
             for kademe in ok_sesleri.OK_KADEMELERI:
                 yol = os.path.join(CIKIS, "oklar", skin, f"nota_{m}_{kademe}.ogg")
                 if not os.path.exists(yol):
@@ -900,7 +902,7 @@ def yeni_oklari_uret():
 
     sayi = 0
     for skin in ok_sesleri.OZEL_OKLAR:
-        for m in sorted(set(MELODI)):
+        for m in ok_sesleri.OK_NOTALARI:
             for kademe in ok_sesleri.OK_KADEMELERI:
                 x = ok_sesleri.ok_notasi_uret(skin, m, kademe) * ANA_KAZANC
                 yaz(os.path.join(CIKIS, "oklar", skin, f"nota_{m}_{kademe}.ogg"), x)
@@ -931,7 +933,7 @@ def yeni_denetle():
 
     hatalar, sayi = [], 0
     for skin in ok_sesleri.OZEL_OKLAR:
-        for m in sorted(set(MELODI)):
+        for m in ok_sesleri.OK_NOTALARI:
             for kademe in ok_sesleri.OK_KADEMELERI:
                 yol = os.path.join(CIKIS, "oklar", skin, f"nota_{m}_{kademe}.ogg")
                 if not os.path.exists(yol):
@@ -966,9 +968,48 @@ def yeni_denetle():
     return not hatalar
 
 
+def eksik_ok_notalarini_uret():
+    """Yalnızca henüz diskte olmayan LA_MINOR nota dosyalarını üretir (eski .ogg'lere dokunmaz)."""
+    if KOK not in sys.path:
+        sys.path.insert(0, KOK)
+    from araclar import ok_sesleri
+
+    sayi = 0
+    for m in LA_MINOR_NOTALAR:
+        yol1 = os.path.join(CIKIS, "neon", f"nota_{m}.ogg")
+        if not os.path.exists(yol1):
+            tohumla(f"neon/nota_{m}")
+            x = kirp(tek_nota("neon", m)) * ANA_KAZANC
+            yaz(yol1, x)
+            sayi += 1
+        for kademe in NOTA_KADEMELERI:
+            yolk = os.path.join(CIKIS, "neon", f"nota_{m}_{kademe}.ogg")
+            if not os.path.exists(yolk):
+                tohumla(f"neon/nota_{m}_{kademe}")
+                x_k = kirp(tek_nota("neon", m, kademe))
+                tepe_k = np.abs(x_k).max()
+                if tepe_k * ANA_KAZANC > 0.94:
+                    x_k = x_k * (0.94 / (tepe_k * ANA_KAZANC))
+                yaz(yolk, x_k * ANA_KAZANC)
+                sayi += 1
+    for skin in ok_sesleri.OZEL_OKLAR:
+        for m in ok_sesleri.OK_NOTALARI:
+            for kademe in ok_sesleri.OK_KADEMELERI:
+                yol = os.path.join(CIKIS, "oklar", skin, f"nota_{m}_{kademe}.ogg")
+                if not os.path.exists(yol):
+                    x = ok_sesleri.ok_notasi_uret(skin, m, kademe) * ANA_KAZANC
+                    yaz(yol, x)
+                    sayi += 1
+    print(f"{sayi} eksik ok nota dosyası üretildi")
+    return sayi
+
+
 if __name__ == "__main__":
     if "--denetle" in sys.argv:
         sys.exit(0 if denetle() else 1)
+    if "--eksik-notalar" in sys.argv:
+        eksik_ok_notalarini_uret()
+        sys.exit(0)
     if "--yeni-denetle" in sys.argv:
         sys.exit(0 if yeni_denetle() else 1)
     if "--sadece-oklar" in sys.argv:

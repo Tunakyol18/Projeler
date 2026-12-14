@@ -477,10 +477,297 @@ func test_ok_ve_cekirdek_dosyalari_var() -> void:
 			for m: int in [57, 59, 60, 62, 64, 67, 69]:
 				var yol: String = "res://sesler/oklar/%s/nota_%d_%d.ogg" % [ok, m, k]
 				dogrula(ResourceLoader.exists(yol), "ok notası olmalı: " + yol)
-	for c: String in ["kristal", "kalp", "alev", "reaktor", "nova", "hilal"]:
+	for c: String in ["kristal", "inci", "kalp", "alev", "reaktor", "nova", "hilal"]:
+		var ilk_uzunluk := -1.0
 		for k: int in [1, 2, 3, 4]:
 			var yol: String = "res://sesler/cekirdek/%s/arka_%d.ogg" % [c, k]
 			dogrula(ResourceLoader.exists(yol), "çekirdek döngüsü olmalı: " + yol)
 			if ResourceLoader.exists(yol):
 				var akis: AudioStream = load(yol)
-				dogrula(akis != null and absf(akis.get_length() - 16.0) < 0.02, "%s uzunluğu 16 sn olmalı" % yol)
+				var uzunluk: float = akis.get_length() if akis != null else 0.0
+				# Kademeler hizalı katmanlardır: 4 dosya aynı uzunlukta (PLAN.md §45: uzunluk tempoya göre değişir).
+				if ilk_uzunluk < 0.0:
+					ilk_uzunluk = uzunluk
+				dogrula(uzunluk >= 8.0 and uzunluk <= 32.0 and absf(uzunluk - ilk_uzunluk) < 0.02,
+					"%s uzunluğu 8–32 sn ve öbür kademelerle aynı olmalı (%.2f)" % [yol, uzunluk])
+
+
+# --- Ödül çubuğu tıkı ve ses kaynağı eşlemesi (PLAN.md §44) ---
+
+# Bitiş ekranındaki çubuk her dolum sınırında bir öncekinden tiz kısa nota çalar.
+func test_cubuk_tiki_yukselen_notalar_calar() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	if not ses.has_method("cubuk_tiki"):
+		dogrula(false, "Ses.cubuk_tiki() yok")
+		ses.free()
+		return
+	var calinanlar := _dinle(ses)
+	ses.cubuk_tiki(0)
+	ses.cubuk_tiki(6)
+	dogrula(calinanlar == ["nota_57", "nota_69"], "0. ve 6. tık 57/69 notası olmalı, %s geldi" % [calinanlar])
+	calinanlar.clear()
+	ses.cubuk_tiki(-3)
+	ses.cubuk_tiki(99)
+	dogrula(calinanlar == ["nota_57", "nota_69"], "aralık dışı adım kırpılmalı, %s geldi" % [calinanlar])
+	ses.free()
+
+
+func test_cubuk_tiki_ses_kapaliyken_sessiz() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	if not ses.has_method("cubuk_tiki"):
+		dogrula(false, "Ses.cubuk_tiki() yok")
+		ses.free()
+		return
+	var calinanlar := _dinle(ses)
+	ses.acik_ayarla(false)
+	ses.cubuk_tiki(0)
+	dogrula(calinanlar.is_empty(), "ses kapalıyken tık çalmamalı, %s çaldı" % [calinanlar])
+	ses.free()
+
+
+# Eşleme tabloları boşken mevcut davranış birebir korunur (yeni skinler Task 5'te eşlenir).
+func test_ses_kaynagi_eslemesi_bosken_ayni() -> void:
+	var s = _ses_betigi()
+	if s == null:
+		return
+	if not s.has_method("ok_ses_kaynagi") or not s.has_method("cekirdek_ses_kaynagi"):
+		dogrula(false, "Ses.ok_ses_kaynagi / cekirdek_ses_kaynagi yok")
+		return
+	dogrula(s.ok_ses_kaynagi("su") == "su", "ok eşlemesi boşken ad aynı kalmalı")
+	dogrula(s.cekirdek_ses_kaynagi("kristal") == "kristal", "çekirdek eşlemesi boşken ad aynı kalmalı")
+	dogrula(s.ok_nota_yolu("kalp", 64, 1) == "res://sesler/neon/nota_64.ogg",
+		"kalp Neon notası olmalı: " + s.ok_nota_yolu("kalp", 64, 1))
+	dogrula(s.ok_nota_yolu("su", 64, 1) == "res://sesler/oklar/su/nota_64_1.ogg",
+		"su kendi klasöründen çalmalı: " + s.ok_nota_yolu("su", 64, 1))
+
+
+# Yeni skinler mevcut ses dünyalarına eşlenir (PLAN.md §44): yeni ses dosyası yok.
+func test_yeni_skinlerin_ses_kaynagi() -> void:
+	var s = _ses_betigi()
+	if s == null:
+		return
+	dogrula(s.ok_ses_kaynagi("igne") == "kalp", "iğne kalp (Neon) notalarını kullanmalı")
+	dogrula(s.ok_nota_yolu("igne", 64, 1) == "res://sesler/neon/nota_64.ogg",
+		"iğne Neon notası olmalı: " + s.ok_nota_yolu("igne", 64, 1))
+	dogrula(s.ok_nota_adi("igne", 64, 1) == "nota_64", "iğnenin kısa adı nota_64 olmalı: " + s.ok_nota_adi("igne", 64, 1))
+	dogrula(s.cekirdek_ses_kaynagi("inci") == "kristal", "inci kristal ses dünyasını kullanmalı")
+	dogrula(s.cekirdek_arka_yolu("inci", 2) == "res://sesler/cekirdek/inci/arka_2.ogg",
+		"inci'nin kendi arka müziği olmalı (PLAN.md §45): " + s.cekirdek_arka_yolu("inci", 2))
+	dogrula(s.cekirdek_stili("inci") == "fiziksel", "inci fiziksel stile düşmeli, '%s'" % s.cekirdek_stili("inci"))
+
+
+# Seçili okun ses dünyası çubuk tıkında da kullanılır (su oku kendi notasını çalar).
+func test_cubuk_tiki_secili_okun_sesiyle() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	if not ses.has_method("cubuk_tiki"):
+		ses.free()
+		return
+	ses.ok_skin_sec("su")
+	var calinanlar := _dinle(ses)
+	ses.cubuk_tiki(2)
+	dogrula(calinanlar == ["ok_su_60_1"], "su okunun 60 notası çalmalı, %s geldi" % [calinanlar])
+	dogrula(ses.son_dosya() == "res://sesler/oklar/su/nota_60_1.ogg", "yol su klasörü olmalı: " + ses.son_dosya())
+	ses.free()
+
+
+# Görevlerden ok toplama sesleri (2026-12-13): 11 dosya var; varışlar 1..8, sonrası en tizde kalır.
+func test_topla_sesleri() -> void:
+	for ad: String in ["topla_1", "topla_2", "topla_3", "topla_4", "topla_5", "topla_6", "topla_7", "topla_8",
+			"topla_son", "topla_patla", "topla_firlat"]:
+		dogrula(ResourceLoader.exists("res://sesler/arayuz/%s.ogg" % ad), "toplama sesi eksik: " + ad)
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	var calinanlar := _dinle(ses)
+	ses.topla_patla()
+	ses.topla_firlat()
+	ses.topla_sesi(1)
+	ses.topla_sesi(9)
+	ses.topla_sesi(0)
+	ses.topla_son()
+	dogrula(calinanlar == ["topla_patla", "topla_firlat", "topla_1", "topla_8", "topla_1", "topla_son"],
+		"toplama sesleri sırası yanlış: %s" % [calinanlar])
+	calinanlar.clear()
+	ses.acik_ayarla(false)
+	ses.topla_sesi(2)
+	ses.topla_son()
+	dogrula(calinanlar.is_empty(), "ses kapalıyken toplama sesi çalmamalı: %s" % [calinanlar])
+	ses.free()
+
+
+# Tatmin paketi Adım B: arka tını (pad) kazancı ve Master bus sınırlayıcı.
+func test_arka_kazanc_uygulanir() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	if not "ARKA_KAZANC_DB" in ses:
+		dogrula(false, "Ses.ARKA_KAZANC_DB yok")
+		ses.free()
+		return
+	dogrula(ses.ARKA_KAZANC_DB > 0.0, "ARKA_KAZANC_DB pozitif olmalı: %.2f" % ses.ARKA_KAZANC_DB)
+	ses.kosu_basladi()
+	ses._pad_zarf[ses._pad_etkin] = 1.0
+	ses._pad_seviye = 1.0
+	ses._pad_sesi_guncelle()
+	var oyun_db: float = ses._pad[ses._pad_etkin].volume_db
+	dogrula(absf(oyun_db - ses.ARKA_KAZANC_DB) < 0.05,
+		"oyun pad düzeyi %.1f dB olmalı, %.2f geldi" % [ses.ARKA_KAZANC_DB, oyun_db])
+	ses.menu_modu(true)
+	ses._pad_seviye = ses.pad_seviyesi()
+	ses._pad_sesi_guncelle()
+	var menu_db: float = ses._pad[ses._pad_etkin].volume_db
+	dogrula(absf((menu_db - oyun_db) - ses.MENU_PAD_DB) < 0.05,
+		"menü kısıklığı korunmalı: fark %.2f dB" % (menu_db - oyun_db))
+	ses.menu_modu(false)
+	ses.cekirdek_sec("kalp")
+	ses._pad_zarf[ses._pad_etkin] = 1.0
+	ses._pad_seviye = 1.0
+	ses._pad_sesi_guncelle()
+	var kalp_db: float = ses._pad[ses._pad_etkin].volume_db
+	dogrula(absf(kalp_db - (ses.ARKA_KAZANC_DB + 9.0)) < 0.05,
+		"kalp çekirdeği +9 dB düzeltme almalı: %.2f geldi" % kalp_db)
+	ses.free()
+
+
+func test_ana_kanalda_sinirlayici() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	ses._ready()
+	var sinirlayici_sayisi := 0
+	var esik_ok := false
+	for i in AudioServer.get_bus_effect_count(0):
+		var etki := AudioServer.get_bus_effect(0, i)
+		if etki is AudioEffectHardLimiter or etki is AudioEffectLimiter:
+			sinirlayici_sayisi += 1
+			if is_equal_approx(etki.ceiling_db, -1.0):
+				esik_ok = true
+	dogrula(sinirlayici_sayisi == 1, "Master kanalında 1 sınırlayıcı olmalı, %d bulundu" % sinirlayici_sayisi)
+	dogrula(esik_ok, "sınırlayıcı eşiği -1.0 dB olmalı")
+	var ses2 = _agacta_ses()
+	ses2._ready()
+	var sinirlayici_sayisi_2 := 0
+	for i in AudioServer.get_bus_effect_count(0):
+		var etki := AudioServer.get_bus_effect(0, i)
+		if etki is AudioEffectHardLimiter or etki is AudioEffectLimiter:
+			sinirlayici_sayisi_2 += 1
+	dogrula(sinirlayici_sayisi_2 == 1, "ikinci _ready sınırlayıcıyı çoğaltmamalı, %d oldu" % sinirlayici_sayisi_2)
+	ses2.free()
+	ses.free()
+
+
+# Tatmin paketi 5.3: seri katmanları, blok katmanlı çalma, kırılma ve dosyalar.
+func test_tatmin_armoni_melodi_b_ve_katman_dosyalari() -> void:
+	var muzik_betik: Script = load("res://scriptler/muzik.gd")
+	dogrula(muzik_betik.armoni_notasi(64) == 67, "armoni_notasi(64) == 67 olmalı")
+	dogrula(muzik_betik.armoni_notasi(72) == 76, "armoni_notasi(72) == 76 olmalı")
+	var m = muzik_betik.new()
+	m.katman = 3
+	dogrula(m.blok_notasi() == m.MELODI_B[0], "katman 3'te blok_notasi() MELODI_B[0] döndürmeli")
+	var dosyalar: Array[String] = [
+		"bas_45", "bas_41", "bas_48", "bas_43",
+		"parilti", "kirilma",
+		"katman_1", "katman_2", "katman_3",
+		"seri_basamak_1", "seri_basamak_2", "seri_basamak_3", "seri_basamak_4", "seri_basamak_5",
+		"kil_payi",
+	]
+	for ad in dosyalar:
+		var yol := "res://sesler/katman/%s.ogg" % ad
+		dogrula(ResourceLoader.exists(yol), "katman ses dosyası eksik: " + yol)
+
+
+func test_seri_katmani_ve_blok_katmanlari() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	if not ses.has_method("seri_katmani"):
+		dogrula(false, "Ses.seri_katmani() yok")
+		ses.free()
+		return
+	ses.kosu_basladi()
+	var calinanlar := _dinle(ses)
+	ses.seri_katmani(1)
+	dogrula(calinanlar == ["katman_1"], "0→1 katman_1 çalmalı: %s" % [calinanlar])
+	calinanlar.clear()
+	ses.blok()
+	dogrula(calinanlar == ["nota_64", "bas_45"], "katman 1 blok melodi + bas çalmalı: %s" % [calinanlar])
+	calinanlar.clear()
+	ses.seri_katmani(2)
+	dogrula(calinanlar == ["katman_2"], "1→2 katman_2 çalmalı: %s" % [calinanlar])
+	calinanlar.clear()
+	ses.blok()
+	dogrula(calinanlar == ["nota_62", "bas_45", "nota_65"], "katman 2 blok melodi + bas + armoni çalmalı: %s" % [calinanlar])
+	calinanlar.clear()
+	ses.seri_katmani(3)
+	dogrula(calinanlar == ["katman_3"], "2→3 katman_3 çalmalı: %s" % [calinanlar])
+	calinanlar.clear()
+	# _nota şu an 2; MELODI_B[2] = 72, armonisi 76.
+	ses.blok()
+	dogrula(calinanlar == ["nota_72", "bas_45", "nota_76", "parilti"],
+		"katman 3 blok MELODI_B + bas + armoni + parıltı çalmalı: %s" % [calinanlar])
+	calinanlar.clear()
+	ses.seri_katmani(0)
+	dogrula(calinanlar.is_empty() and ses.seri_katman == 0 and ses.muzik.katman == 0,
+		"katman düşüşü sessiz olmalı: %s" % [calinanlar])
+	ses.free()
+
+
+func test_seri_kirildi_ve_menu_izolasyonu() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	if not ses.has_method("seri_kirildi"):
+		dogrula(false, "Ses.seri_kirildi() yok")
+		ses.free()
+		return
+	ses.kosu_basladi()
+	ses.seri_katmani(2)
+	var calinanlar := _dinle(ses)
+	ses.seri_kirildi()
+	dogrula(calinanlar == ["kirilma"], "seri_kirildi kirilma.ogg çalmalı: %s" % [calinanlar])
+	dogrula(ses.seri_katman == 0 and ses.muzik.katman == 0, "kırılmadan sonra katman 0 olmalı")
+	calinanlar.clear()
+	ses.seri_katmani(3)
+	calinanlar.clear()
+	ses.menu_modu(true)
+	dogrula(ses.seri_katman == 0, "menü modunda katman 0'a çekilmeli")
+	ses.blok()
+	dogrula(calinanlar.size() == 1, "menü demosu katmansız tek nota çalmalı: %s" % [calinanlar])
+	calinanlar.clear()
+	ses.ok_onizle("su", 64, 1)
+	dogrula(calinanlar == ["ok_su_64_1"], "mağaza ok önizlemesi katmansız tek nota çalmalı: %s" % [calinanlar])
+	ses.free()
+
+
+func test_kil_payi_yeni_ses_calar() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	var calinanlar := _dinle(ses)
+	ses.kil_payi()
+	dogrula(calinanlar == ["kil_payi"], "kil_payi() kil_payi.ogg çalmalı, %s geldi" % [calinanlar])
+	dogrula(ses.son_dosya() == "res://sesler/katman/kil_payi.ogg", "dosya katman/kil_payi.ogg olmalı: " + ses.son_dosya())
+	ses.free()
+
+
+func test_seri_basamak_yeni_ses_calar() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	var calinanlar := _dinle(ses)
+	ses.seri_basamak(1)
+	dogrula(calinanlar == ["seri_basamak_1"], "1. basamak seri_basamak_1 çalmalı, %s geldi" % [calinanlar])
+	dogrula(ses.son_dosya() == "res://sesler/katman/seri_basamak_1.ogg", "yol katman klasörü olmalı: " + ses.son_dosya())
+	calinanlar.clear()
+	ses.seri_basamak(5)
+	dogrula(calinanlar == ["seri_basamak_5"], "5. basamak seri_basamak_5 çalmalı, %s geldi" % [calinanlar])
+	calinanlar.clear()
+	ses.seri_basamak(6)
+	dogrula(calinanlar == ["seri_basamak_3"], "6. basamak 3-4-5 döngüsünde seri_basamak_3 çalmalı, %s geldi" % [calinanlar])
+	ses.free()

@@ -96,10 +96,60 @@ func test_butonlar_sag_altta_ve_menu_sabit() -> void:
 			"%s ekranda Menü Dizi↔Sayfa geçişinde sabit kalmalı" % ekran)
 		dogrula(geri_r.end.y < menu_r.position.y and is_equal_approx(geri_r.end.x, menu_r.end.x),
 			"%s ekranda Geri, Menü'nün üstünde ve sağ hizalı olmalı: %s / %s" % [ekran, geri_r, menu_r])
-		for k in 4:
-			var k_r: Rect2 = e.kademe_butonu(k).get_rect()
-			dogrula(not k_r.intersects(menu_r) and not k_r.intersects(geri_r),
-				"%s ekranda %d. kademe sağ alt butonlarla çakışmamalı" % [ekran, k + 1])
+		var oyna_r: Rect2 = e.oyna_butonu().get_rect()
+		dogrula(not oyna_r.intersects(menu_r) and not oyna_r.intersects(geri_r),
+			"%s ekranda Oyna sağ alt butonlarla çakışmamalı: %s" % [ekran, oyna_r])
+	_ekran_temizle(e)
+
+
+# Sayfada tek Oyna düğmesi; test modu kapalıyken seviye seçici görünmez.
+func test_oyna_seviye_sifir_yayinlar() -> void:
+	var e := _ekran_kur()
+	e.sayfa_acik = true
+	e.sayfa_adi = "PINGPONG"
+	e.yerlesimi_uygula(Vector2(1280, 800))
+	var yayin := []
+	e.bolum_secildi.connect(func(ad: String, seviye: int): yayin.append([ad, seviye]))
+	dogrula(e.oyna_butonu().visible, "Oyna düğmesi sayfada görünmeli")
+	e.oyna_butonu().pressed.emit()
+	dogrula(yayin == [["PINGPONG", 0]], "Oyna ('PINGPONG', 0) yaymalı, %s" % [yayin])
+	_ekran_temizle(e)
+
+
+# Test modu açıkken seviye seçici: 8 seviye + boss = 9 düğme.
+func test_test_modunda_seviye_secici() -> void:
+	var e := _ekran_kur()
+	e.sayfa_acik = true
+	e.sayfa_adi = "PINGPONG"
+	e.test_modu = true
+	e.yerlesimi_uygula(Vector2(1280, 800))
+	var gorunen := 0
+	for i in 9:
+		if e.seviye_secici_butonu(i).visible:
+			gorunen += 1
+	dogrula(gorunen == 9, "test modunda 9 seviye düğmesi görünmeli, %d" % gorunen)
+	var yayin := []
+	e.bolum_secildi.connect(func(ad: String, seviye: int): yayin.append([ad, seviye]))
+	e.seviye_secici_butonu(4).pressed.emit()
+	dogrula(yayin == [["PINGPONG", 4]], "5. düğme ('PINGPONG', 4) yaymalı, %s" % [yayin])
+	e.test_modu = false
+	e.yerlesimi_uygula(Vector2(1280, 800))
+	for i in 9:
+		dogrula(not e.seviye_secici_butonu(i).visible, "test modu kapalıyken seçici gizli olmalı")
+	_ekran_temizle(e)
+
+
+# Sayfadaki seviye çizgisi kayıttaki ilerlemeyi gösterir.
+func test_ilerleme_cizgisi_kayittan() -> void:
+	var e := _ekran_kur()
+	var eski: Dictionary = Kayit.bolum_ilerleme.duplicate(true)
+	Kayit.bolum_ilerleme["PINGPONG"] = { "seviye": 5, "boss": false }
+	e.sayfa_acik = true
+	e.sayfa_adi = "PINGPONG"
+	e.yerlesimi_uygula(Vector2(1280, 800))
+	dogrula(e._seviye_cizgisi.seviye == 5, "çizgi kayıttaki seviyeyi göstermeli, %d" % e._seviye_cizgisi.seviye)
+	dogrula(e._seviye_cizgisi.boss, "Ping-Pong çizgisinde boss parçası olmalı")
+	Kayit.bolum_ilerleme = eski
 	_ekran_temizle(e)
 
 
@@ -121,7 +171,7 @@ func test_guvenli_alan_sag_alt_butonu_iceride_tutar() -> void:
 	_ekran_temizle(e)
 
 
-func test_sayfa_ipucu_ve_kademeler_butonlarla_cakismaz() -> void:
+func test_sayfa_oyna_ve_secici_butonlarla_cakismaz() -> void:
 	var e := _ekran_kur()
 	var senaryolar: Array = [
 		[Vector2(1024, 768), Vector4(0, 0, 0, 0)],
@@ -135,16 +185,21 @@ func test_sayfa_ipucu_ve_kademeler_butonlarla_cakismaz() -> void:
 		var g: Vector4 = s_item[1]
 		e.guvenli_alan_uygula(g.x, g.y, g.z, g.w)
 		e.sayfa_acik = true
-		e.sayfa_adi = "KUSATMA"
+		e.sayfa_adi = "PINGPONG"
+		e.test_modu = true
 		e.yerlesimi_uygula(ekran)
 		var menu_r: Rect2 = e.ana_menu_butonu.get_rect()
 		var geri_r: Rect2 = e.geri_butonu.get_rect()
-		for k in 4:
-			var k_r: Rect2 = e.kademe_butonu(k).get_rect()
+		var oyna_r: Rect2 = e.oyna_butonu().get_rect()
+		dogrula(not oyna_r.intersects(menu_r) and not oyna_r.intersects(geri_r),
+			"%s ekranda Oyna sağ alt butonlarla çakışmamalı: %s / %s" % [ekran, oyna_r, geri_r])
+		for k in 9:
+			var k_r: Rect2 = e.seviye_secici_butonu(k).get_rect()
 			dogrula(not k_r.intersects(menu_r) and not k_r.intersects(geri_r),
-				"%s ekranda %d. kademe sağ alt butonlarla çakışmamalı: %s / %s" % [ekran, k + 1, k_r, geri_r])
+				"%s ekranda %d. seçici sağ alt butonlarla çakışmamalı: %s / %s" % [ekran, k + 1, k_r, geri_r])
 		if e._ipucu.visible:
 			var ipucu_r: Rect2 = e._ipucu.get_rect()
 			dogrula(not ipucu_r.intersects(menu_r) and not ipucu_r.intersects(geri_r),
 				"%s ekranda ipucu sağ alt butonlarla çakışmamalı: %s / %s" % [ekran, ipucu_r, geri_r])
+		e.test_modu = false
 	_ekran_temizle(e)

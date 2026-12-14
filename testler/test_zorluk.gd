@@ -55,3 +55,18 @@ func test_asgari_bosluk() -> void:
 		return
 	for saniye in range(0, 601, 5):
 		dogrula(z.aralik(saniye) >= z.ASGARI_BOSLUK, "%d. saniyede aralık asgari boşluğun altında" % saniye)
+
+
+# Bölümlerin aşırı hızı yalnızca asiri > 0 iken tavanı aşar; ana oyun (asiri 0) değişmez.
+func test_asiri_hiz() -> void:
+	var eski := Zorluk.asiri
+	Zorluk.asiri = 0.0
+	var taban := Zorluk.varis_suresi(160.0)
+	var taban_aralik := Zorluk.aralik(160.0)
+	Zorluk.asiri = 1.0
+	dogrula(Zorluk.varis_suresi(160.0) < taban, "aşırı hızda varış tabandan kısa olmalı")
+	dogrula(is_equal_approx(Zorluk.varis_suresi(160.0), Zorluk.VARIS_ASIRI), "tam aşırıda varış VARIS_ASIRI olmalı")
+	dogrula(Zorluk.aralik(160.0) < taban_aralik, "aşırı hızda aralık tabandan kısa olmalı")
+	dogrula(Zorluk.aralik(160.0) >= Zorluk.ASGARI_BOSLUK, "aralık asgari boşluğun altına inmemeli")
+	dogrula(is_equal_approx(Zorluk.varis_suresi(0.0), Zorluk.VARIS_BASLANGIC) == false, "aşırı hız başta da yavaşlığı keser")
+	Zorluk.asiri = eski

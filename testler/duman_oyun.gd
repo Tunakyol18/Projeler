@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Uçtan uca duman testi: gerçek oyun sahnesini başsız çalıştırır, kalkanı otomatik çevirerek
-# 40 blok yapar (çifte kalkan hakkı kazanılmalı), sonra okları kaçırır (ilk kaçış hakkı yemeli,
+# 50 blok yapar (tam kalkan halkası dolmalı), sonra okları kaçırır (ilk kaçış halkayı yemeli,
 # ikincisi oyunu bitirmeli).
 #   godot --headless --path . --script res://testler/duman_oyun.gd
 
@@ -16,6 +16,7 @@ var asama := "blok"
 var hatalar: Array[String] = []
 var gecen := 0.0
 var saldiri_sayisi := 0
+var saldirilar: Array[String] = []
 var _bitti := false
 
 
@@ -25,6 +26,12 @@ func _initialize() -> void:
 	if kayit != null:  # Gerçek rekor dosyasına dokunma.
 		kayit.dosya_yolu = "user://duman_ayarlar.cfg"
 		kayit.rekor = 0
+		kayit.esya_stok = {}  # Eşya penceresi ayrı duman testinde; oyun döngüsü hemen başlasın (§43).
+		# Görev sayaçları önceki koşulardan kalmasın (PLAN.md §41, §44).
+		kayit.gorev_sayaclari = {}
+		kayit.toplanan_gorevler.clear()
+		kayit.cubuk_dolum = 0
+		kayit.cubuk_sayisi = 0
 	sahne = load("res://sahneler/oyun.tscn").instantiate()
 	root.add_child(sahne)
 
@@ -60,20 +67,15 @@ func _process(delta: float) -> bool:
 			sahne.kalkan.cevir(en_yakin.yon)
 	match asama:
 		"blok":
-			# Kıskaç çıkarsa ayna hakkı harcanır ve 30 blokta geri gelir; hak yeniden hazır olunca doğrula.
-			if sahne.skor >= CifteKalkan.HALKA_BLOK_YAVAS and sahne.cifte.hak_var:
-				_dogrula(sahne.cifte.hak_var, "ayna hakkı kazanılmış olmalı")
-				_dogrula(sahne.arena_cizim.halka_var, "hak varken halka çizimde görünmeli")
-				_dogrula(sahne.hud.yetenekler.ayna == "hazir" and sahne.hud.yetenekler.halka, "hak varken göstergede ayna ve halka yanmalı")
+			# Ayna hakkı artık blokla kazanılmaz (§43); halka 50 blokta dolar.
+			if sahne.skor >= CifteKalkan.HALKA_BLOK_YAVAS and sahne.cifte.halka_var:
+				_dogrula(sahne.arena_cizim.halka_var, "halka dolunca çizimde görünmeli")
 				otomatik = false
 				asama = "ilk_kacis"
 		"ilk_kacis":
 			if not sahne.cifte.halka_var:
 				_dogrula(sahne.durum == Durum.OYUN, "ilk kaçışta halka vuruşu yutmalı, oyun sürmeli")
 				_dogrula(not sahne.arena_cizim.halka_var, "halka kırılınca çizimden gitmeli")
-				# Kullanıcı (2026-12-07): halka ile ayna hakkı ayrı; halka kırılınca ayna hakkı kalır.
-				_dogrula(sahne.cifte.hak_var and sahne.hud.yetenekler.ayna == "hazir" and not sahne.hud.yetenekler.halka,
-					"halka kırılınca ayna hakkı kalmalı, halka sönmeli")
 				asama = "ikinci_kacis"
 		"ikinci_kacis":
 			if sahne.durum == Durum.BITTI:
@@ -83,7 +85,29 @@ func _process(delta: float) -> bool:
 		var kayit := root.get_node_or_null("Kayit")
 		_dogrula(kayit != null and kayit.rekor >= CifteKalkan.HALKA_BLOK_YAVAS, "rekor kaydedilmeli")
 		_dogrula(saldiri_sayisi >= 1, "en az bir saldırı görülmeli")
-		print("DUMAN: skor=%d asama=%s saldiri=%d" % [sahne.skor, asama, saldiri_sayisi])
+		# Çaylak görev kancaları (PLAN.md §44): 50 blok, dört yön, bir oyun, bir saldırı, bir halka.
+		_dogrula(kayit.sayac("blok_toplam") >= CifteKalkan.HALKA_BLOK_YAVAS,
+			"blok_toplam en az 50 olmalı, %d" % kayit.sayac("blok_toplam"))
+		_dogrula(kayit.sayac("dort_yon") == 4, "dört yönden de bloklanmalı, %d" % kayit.sayac("dort_yon"))
+		_dogrula(kayit.sayac("kosu") >= 1, "ilk ölüm bir oyun saymalı, %d" % kayit.sayac("kosu"))
+		_dogrula(kayit.sayac("saldiri_cesit") >= 1, "farklı saldırı sayacı artmalı, %d" % kayit.sayac("saldiri_cesit"))
+		# Halka Kıskaç'ın verdiği hakla gelmiş olabilir: blokla kazanım yolunu burada ayrıca sına.
+		var kademe: int = sahne.arena_cizim.hiz_kademesi
+		sahne.cifte.halka_var = false
+		sahne.cifte.halka_sayac = CifteKalkan.halka_gereken(kademe) - 1
+		var onceki_halka: int = kayit.sayac("halka_kazan")
+		sahne._blok_say("", Yon.SAG)
+		_dogrula(kayit.sayac("halka_kazan") == onceki_halka + 1,
+			"blokla kazanılan halka sayılmalı: %d → %d" % [onceki_halka, kayit.sayac("halka_kazan")])
+		# İkinci tam kalkan da toplam sayaca eklenir (artık hepsi sayılır; PLAN.md §44).
+		sahne.cifte.halka_var = false
+		sahne.cifte.halka_sayac = CifteKalkan.halka_gereken(kademe) - 1
+		sahne._blok_say("", Yon.SOL)
+		_dogrula(kayit.sayac("halka_kazan") == onceki_halka + 2,
+			"ikinci kazanılan halka da toplama eklenmeli: %d → %d" % [onceki_halka, kayit.sayac("halka_kazan")])
+		_dogrula(kayit.sayac("kademe_en") == sahne.arena_cizim.hiz_kademesi,
+			"kademe_en son kademeye eşit olmalı: %d / %d" % [kayit.sayac("kademe_en"), sahne.arena_cizim.hiz_kademesi])
+		print("DUMAN: skor=%d asama=%s saldiri=%d %s" % [sahne.skor, asama, saldiri_sayisi, saldirilar])
 		for h in hatalar:
 			print("  - " + h)
 		print("DUMAN GECTI" if hatalar.is_empty() else "DUMAN KALDI")
@@ -96,6 +120,7 @@ func _process(delta: float) -> bool:
 # Oyunun kendi bağlantısından sonra çalışır: öğretici yoksa saldırı adı, varsa tanıtım kartı görünür (PLAN.md §26).
 func _saldiri_basladi(ad: String) -> void:
 	saldiri_sayisi += 1
+	saldirilar.append(ad)
 	if sahne.ogretici.aktif():
 		_dogrula(sahne.hud.tanitim.visible, "%s öğreticisinde tanıtım kartı görünmeli" % ad)
 		var beklenen := sahne.tr("SALDIRI_" + ad)

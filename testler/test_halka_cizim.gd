@@ -44,3 +44,20 @@ func test_belirme_monoton() -> void:
 		var simdi: float = h.belirme_yaricapi(r, float(i) / 20.0)
 		dogrula(simdi >= onceki, "belirme yarıçapı monoton artmalı (%.3f < %.3f)" % [simdi, onceki])
 		onceki = simdi
+
+
+# Kimmiş Patron ödülü "patron" kalkanı: geçerli bir kalkan stili ve kendine ait altın rengi olmalı.
+func test_patron_stili() -> void:
+	if not ResourceLoader.exists(YOL):
+		dogrula(false, "Script bulunamadı: " + YOL)
+		return
+	var h = load(YOL)
+	dogrula(h.ana_renk("patron") != h.ana_renk("kalp"), "patron halkası kalp renginde olmamalı")
+	dogrula(h.ana_renk("patron") != h.ana_renk("bilinmeyen"), "patron rengi varsayılan halka renginden farklı olmalı")
+	var renk: Color = h.ana_renk("patron")
+	dogrula(renk.a > 0.0 and renk.get_luminance() > 0.3, "patron rengi parlak altın olmalı (%s)" % renk)
+	dogrula(KalkanCizim.gecerli_mi("patron"), "patron kalkan stili geçerli olmalı")
+	dogrula(KalkanCizim.gorev_skini_mi("patron"), "patron kalkanı görev skini sayılmalı")
+	dogrula(not KalkanCizim.gorev_skini_mi("kalp"), "kalp kalkanı görev skini değil")
+	dogrula(KalkanCizim.gorev_skini_mi("patron") and KalkanCizim.fiyat("patron") < 0,
+		"görev skini fiyatı negatif olmalı")

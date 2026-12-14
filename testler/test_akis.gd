@@ -62,7 +62,13 @@ func test_kart_sonra_saldiri() -> void:
 		uyari += _say(olaylar, "uyari")
 		t += ADIM
 		guvenlik += 1
-	dogrula(uyari == beklenen, "%s saldırısı %d ok üretmeli, %d üretti" % [akis.aktif_ad, beklenen, uyari])
+	var tanim: Dictionary = load("res://scriptler/saldirilar.gd").bul(akis.aktif_ad)
+	if tanim.has("saganak"):  # Fırtına (2026-12-13'ten beri ilk saldırı olabilir): ok sayısı rastgele.
+		var sg: Dictionary = tanim["saganak"]
+		dogrula(uyari >= int(sg["sayi"]) * int(sg["boyut"][0]) and uyari <= int(sg["sayi"]) * int(sg["boyut"][1]),
+			"%s saldırısı sağanak aralığında ok üretmeli, %d üretti" % [akis.aktif_ad, uyari])
+	else:
+		dogrula(uyari == beklenen, "%s saldırısı %d ok üretmeli, %d üretti" % [akis.aktif_ad, beklenen, uyari])
 
 
 func test_saldiridan_sonra_serbest() -> void:
@@ -449,8 +455,8 @@ func test_kiskac_eski_ayna_kapanirken_bekler() -> void:
 	dogrula(uyari == 2, "ayna kapanınca hakla ilk ısırık gelmeli, %d ok" % uyari)
 
 
-# Serbest bölüm Kıskaç'ı yalnızca ayna kalkanı hakkı varken seçer.
-func test_serbest_kiskaci_hakla_secer() -> void:
+# Ana oyunda Kıskaç her zaman seçilebilir: ayna hakkı artık ön koşul değil (2026-12-12 tasarımı).
+func test_kiskac_haksiz_secilebilir() -> void:
 	for hak in [false, true]:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 9
@@ -465,10 +471,37 @@ func test_serbest_kiskaci_hakla_secer() -> void:
 				if olay["tur"] == "kart" and olay["ad"] == "KISKAC":
 					kiskac += 1
 			saat += ADIM
-		if hak:
-			dogrula(kiskac > 0, "hak varken Kıskaç gelmeli")
-		else:
-			dogrula(kiskac == 0, "hak yokken Kıskaç hiç gelmemeli, %d kez geldi" % kiskac)
+		dogrula(kiskac > 0, "hak %s iken de Kıskaç seçilebilmeli, %d kez geldi" % [hak, kiskac])
+
+
+# Kıskaç kartı ayna hakkını verir; saldırı bitince kullanılmamış hak silinir (2026-12-12 tasarımı).
+func test_akis_kiskac_ayna_hakki() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var akis = load(BETIK).new(rng)
+	var ayna := CifteKalkan.new()
+	akis.ayna_bagla(ayna)
+	akis.saldiri_kur(_tanim("KISKAC"), 60.0)
+	dogrula(ayna.hak_var, "Kıskaç kartı açılınca ayna hakkı verilmeli")
+	var guvenlik := 0
+	while akis.asama != akis.Asama.SERBEST and guvenlik < 2000:
+		akis.ilerle(ADIM, 60.0)
+		guvenlik += 1
+	dogrula(akis.asama == akis.Asama.SERBEST, "Kıskaç bitmeli, aşama %d" % akis.asama)
+	dogrula(not ayna.hak_var, "Kıskaç bitince kullanılmamış ayna hakkı silinmeli")
+
+
+# Kıskaç bitip başka bir saldırı seçildiğinde de kullanılmamış ayna hakkı silinir.
+func test_baska_saldirida_kiskac_hakki_silinir() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	var akis = load(BETIK).new(rng)
+	var ayna := CifteKalkan.new()
+	akis.ayna_bagla(ayna)
+	akis.saldiri_kur(_tanim("KISKAC"), 60.0)
+	dogrula(ayna.hak_var, "Kıskaç kartında hak verilmeli")
+	akis.saldiri_kur(_tanim("YAGMUR"), 60.0)
+	dogrula(not ayna.hak_var, "Kıskaç'tan çıkınca ayna hakkı silinmeli")
 
 
 # Saldırı bittikten sonra serbest oklar aksa da saldırının kendi son ok varışı sıfırlanır (PLAN.md §23).

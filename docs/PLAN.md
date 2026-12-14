@@ -467,8 +467,8 @@ Her adım tablette test edilip onaylanınca işaretlenir.
 
 - [x] Adım 1 — Ayna kalkan + hak — 2026-12-06
 - [x] Adım 2 — Ok yolları — 2026-12-06 (kullanıcı: Girdap hissi ileride daha iyileştirilebilir)
-- [ ] Adım 3 — Uyarı türleri
-- [ ] Adım 4 — Kıskaç, Kuşatma, Fırtına (kullanıcı kararı: §14 Bölümler'den sonra)
+- [x] Adım 3 — Uyarı türleri
+- [x] Adım 4 — Kıskaç, Kuşatma, Fırtına (kullanıcı kararı: §14 Bölümler'den sonra)
   - Kıskaç ısırıkları + çift dokunuşla ayna kalkanı — kodlandı, tablet testi bekliyor (2026-12-06).
     Kullanıcının yeniden tanımı: Kıskaç **ayna şartlı** (`"ayna_sart": true`): `Saldiri.havuz/sec`
     hak yoksa onu dışarıda bırakır. 10 adımlı (`R`) ısırık listesi; her ısırık karşılıklı, aynı
@@ -614,9 +614,9 @@ akışın nasıl verileceği, bitiş ekranının bölüm metinleri için nasıl 
 
 ### 14.11 İlerleme
 
-- [ ] Adım 1 — Bölüm oynanır (her şey açık) — kodlandı, tablet testi bekliyor. Ana menüde
+- [x] Adım 1 — Bölüm oynanır (her şey açık) — kodlandı, tablet testi bekliyor. Ana menüde
   Bölümler ve Tema butonları kalbe binmesin diye yan yana alt satırda.
-- [ ] Adım 2 — Kilit ve ilerleme
+- [x] Adım 2 — Kilit ve ilerleme
 
 ## 15. Canlandırma (kısa tasarım, 2026-12-06)
 
@@ -677,13 +677,13 @@ yeni Aldatmaca ve açılı oklar (oynanış değiştiği için ayrı adım).
   "dosyalar" ile rastgele dosya, fiyuv -8 dB, perde ±%12. Ses havuzu 8.
   Aynı turda: ok hangi renkteyse (sarı/beyaz) o renkte kırılır (yeni Aldatmaca'da beyaz).
   (Rüzgar/savurma fiyuv sesleri sonra §18'deki müzikal sistemle değişti.)
-- [ ] Adım 4 — Kaybetme (sarsıntı, kalp, TV kapanması) — kodlandı, tablet testi bekliyor.
+- [x] Adım 4 — Kaybetme (sarsıntı, kalp, TV kapanması) — kodlandı, tablet testi bekliyor.
   `scriptler/kaybetme.gd`: 0–0,3 sn sönen sarsıntı; kalp 0,18 sn titreyip 8 dilime ayrılıp
   savrulur; 0,35–0,55 sn görüntü (HUD dahil) dikeyde çizgiye ezilir, 0,7 sn'de noktaya küçülür,
   0,85 sn'de söner; 0,15 sn sonra bitiş ekranı. Ezilme `viewport.canvas_transform` + arayüz
   katmanına uygulanır, çizgi ekran koordinatında çizilir. Bölümde vurulunca da aynı.
   TV sesi ve melodi iptal (parça 6).
-- [ ] Adım 5 — Yeni Aldatmaca (yalancı sarı) ve açılı oklar — kodlandı, tablet testi bekliyor.
+- [x] Adım 5 — Yeni Aldatmaca (yalancı sarı) ve açılı oklar — kodlandı, tablet testi bekliyor.
   Aldatmaca 60. sn'den havuzda ve Bölümler'de; yalancı ok `Ok.yalanci`, `Ok.siradaki` onu seçer.
   Tablet geri bildirimi ("çok zor, hızlılar fazla hızlı"): iki turlu zincir haline getirildi
   (§13.7 satır 6); yavaş ok 3,2, hızlılar normal hız (1,0).
@@ -1179,7 +1179,7 @@ hareketle. Taslaklar tarayıcıda görülerek kararlaştırıldı.
 - [x] Saldırı adı (2026-12-07): kutunun altında sağdan kayıp gelir, 1,4 sn durur, sola çıkar; eski kart ve
   bildirim etiketleri kalktı.
 - [x] Bölümler görselleri (2026-12-07): `SaldiriGorseli` 7 saldırının durağan resmi, satır başında.
-- [ ] Tablette deneme (kullanıcı).
+- [x] Tablette deneme (kullanıcı).
 - [x] Düzeltmeler (kullanıcı, 2026-12-07; ayrıntı §19.10).
 
 ### 19.10 Düzeltmeler (kullanıcı, 2026-12-07)
@@ -1277,7 +1277,7 @@ hareketle. Taslaklar tarayıcıda görülerek kararlaştırıldı.
 - [x] Saldırı dizisi ve sayfası (2026-12-07): kaydırma/dokunma ekranın kendi `_input`'unda (butonlar
   dokunuşu yutmasın, oyunun algılayıcısıyla çift sayılmasın); ok tuşları `_yon_girdisi`'nden (sağ ok
   = sonraki). Bitiş/pause'dan "Bölümler" o saldırının sayfasını açar; aynı oturumda dizi son odakta açılır.
-- [ ] Tablette deneme (kullanıcı).
+- [x] Tablette deneme (kullanıcı).
 
 ## 21. Hıza göre sertleşen arka tını (tasarım, 2026-12-07)
 
@@ -1315,7 +1315,7 @@ Hız kademesi arttıkça arkadaki pad de sertleşsin; oyuncu hızlandığını k
   `kosu_basladi(kademe)`, menüde kademe 1; yeni döngü eskisinin çalma konumundan başlar. `oyun.gd`
   ana oyunda her karede, bölümde kademe başında bildirir. Testler: `test_ses` (+4), duman_durum
   (60. sn'de pad_x_2, 130. sn'den başlayınca _3, Tekrar'da sakin pad, bölüm kademesi).
-- [ ] Tablette deneme (kullanıcı).
+- [x] Tablette deneme (kullanıcı).
 
 ## 22. Bitiş ekranı — kırık kalp ve Ant melodisi (tasarım, 2026-12-07)
 
@@ -1362,7 +1362,7 @@ Hız kademesi arttıkça arkadaki pad de sertleşsin; oyuncu hızlandığını k
 - [x] Yeni bitiş yerleşimi ve oyun akışı (2026-12-07): `Yerlesim.bitis()`, panelsiz `BitisEkrani`
   (0,35 sn belirme), `oyun.gd`'de demo kalktı, ölümde kırık kalp + Ant, bölüm tamamlanınca sağlam
   kalp + kısık pad. Tüm testler (232) ve iki duman testi geçti; yatay/dikey ekran görüntüleri doğrulandı.
-- [ ] Tablette deneme (kullanıcı).
+- [x] Tablette deneme (kullanıcı).
 
 ## 23. Saldırı öğreticileri (tasarım, 2026-12-07)
 
@@ -1500,7 +1500,7 @@ Hız kademesi arttıkça arkadaki pad de sertleşsin; oyuncu hızlandığını k
   "Nabızlı" `HalkaCizim` (kullanıcı onayıyla `arena_cizim` belirme tween'i `TRANS_LINEAR`), `HalkaAkis`
   ve hayalet `"HALKA"` gösterimi. Tam koşu: 277/277 birim testi (`TUMU GECTI`), `duman_oyun.gd`
   (`DUMAN GECTI`) ve `duman_durum.gd` (`DUMAN DURUM GECTI`), `SCRIPT ERROR` yok. Plan:
-- [ ] Tablette deneme (kullanıcı).
+- [x] Tablette deneme (kullanıcı).
 
 ---
 
@@ -1801,3 +1801,626 @@ Ritim modu denemesi (eski §37–38: analiz, koreografi, yay modu, uzun/kıvrık
 bir proje oldu… ana oyun için de ritim özelliğinden vazgeçiyorum." TheShield'de kalan iz yok: `deneme/ritim`,
 ritim testleri, `araclar/ritim_*`, export ön ayarları ve `oyun.gd`'deki deneme kancası (`deneme_olumsuz`) silindi.
 Ritim geçmişi BeatShield'in `docs/PLAN.md`'sinde.
+
+## 38. Tam kalkan kalkan skiniyle aynı stilde (2026-12-11)
+Kullanıcı: çekirdeğin etrafındaki tam kalkan (halka) seçili kalkan skiniyle aynı temada olsun. Seçenek B seçildi:
+her kalkan skininin kendi halka çizimi var (`HalkaCizim.ciz(..., stil)`); belirme, nefes ve kırılma ortak, kırılma
+parçaları stilin ana rengini alır (`HalkaCizim.ana_renk`). Kalkan yayından daha sakin/ince tutuldu ki okları örtmesin.
+- Kalp: eski nabızlı halka + dönen ışık · Alev: hafif dalgalanan turuncu bant, altın kenar, dönen kıvılcım ·
+  Kristal: yavaş dönen 12 kenarlı yüzeyli çerçeve + yıldız · Reaktör: iki ray, plazma, dönen 3 mor düğüm ·
+  Nova: altın bant, krem kenarlar, izli dönen yıldız · Hilal: bir yanı kalın, yavaşça dönen ay bandı + yıldız.
+- `arena_cizim.halka_stil` = `Kayit.kalkan_skin` (`oyun._skinleri_uygula`). Hayalet öğretici varsayılan kalkanla
+  oynadığı için halkası da varsayılan (Kalp) kalır.
+
+### 38.1 İlerleme
+- [x] Stiller çizildi, önizleme görseli kullanıcıya gönderildi (2026-12-11). Kullanıcı onayı / ince ayar bekleniyor.
+- [x] Kullanıcı geri bildirimi (2026-12-11): standart (Kalp) kalkan yayının uçları sivrildi (çokgen, uçlara
+  doğru incelen kalınlık); Alev kalkan ve Alev halkaya içte altın katman, dışa kırmızı kenar eklendi; Alev oku
+  alev topu oldu (`OkCizim._alev_topu`: önde yuvarlak baş, titreyen kuyruk, 3 katman — dış kademe rengi, orta açık
+  ton, iç beyaz; beyaz okta katmanlar saydamlıkla ayrılır; gövde şeridi ışıması yerine başta yuvarlak parıltı).
+  Uç (0,0) başın ön kenarı, çarpışma değişmedi.
+- [x] Alev oku sesi (2026-12-12): eski ses "hüsran"dı. 5 tur seçenek (patlama, puf, whoosh, derin whoosh
+  ailesi, ejderha nefesi) bir dinleme sayfasında sunuldu; kullanıcı "Ejderha 5 — Kükreyen"i seçti
+  (`araclar/ok_sesleri.py::_alev`: süpüren bant geçiren alev whoosh'u + alçak gürleme + 9 Hz dalgalanma +
+  yuvarlak gümp, nota 0,08 düzeyde geri planda). 28 dosya `sesler/oklar/alev/` yeniden üretildi, tablete yüklendi.
+- [x] Tablette oyun içinde deneme; tam test koşusu.
+
+## 39. Görevler — fikir listesi (taslak, 2026-12-11)
+Kullanıcının onayladığı görevler (sayılar kullanıcıdan). Nerede gösterileceği ve ödülü henüz kararlaştırılmadı
+(Claude'un önerisi: ana menüde Görevler ekranı + oyun bitti ekranında en yakın görev + oyun içi kısa bildirim;
+ödül mavi ok). Yeni bölüm yapısı (§40) bitince oradan da görev eklenecek.
+- **Skor (tek oyunda):** 250 / 500 / 1000 / 2000 puan.
+- **Tam kalkan kırılması (toplam):** 20 / 100 / 200 / 500 kez.
+- **Mavi ok topla (toplam):** kademeli, sayılar sonra.
+- **Saldırıda öl:** Kıskaç'ta 5 / 20 / 50 / 100 kez öl; Kuşatma'da 5 / 20 / 50 / 100 kez öl.
+- **Gizli:** ilk okta öl.
+- Claude'un önerdiği diğer fikirlerin bir kısmını kullanıcı "mantıksız" buldu; onaylananlar yalnızca yukarıdakiler.
+
+### 39.1 Kararlar (2026-12-12)
+- Tasarım: [specs/2026-12-12-gorevler-design.md](superpowers/specs/2026-12-12-gorevler-design.md), plan: [plans/2026-12-12-gorevler.md](superpowers/plans/2026-12-12-gorevler.md) (DeepSeek uygulayacak).
+- Ödül B: görevler mavi ok; 7 boss başarımı (Şemsiye, Fırtınanın Gözü, Ping-Pong Ustası, Başım Döndü, Aldanmaz, Sıkıysa Sık, İsterse Ordu Gelsin) mavi ok; "Kimmiş Patron?" (hepsi) özel "patron" kalkanı.
+- Ekonomi şişirildi (skin fiyatları ~25–60); bölüm devam bedelleri eskisi gibi kalır (kullanıcı: bölümler zaten zor); boss'un doğrudan +5'i kalktı.
+- Görünüm: ana menü Görevler düğmesi (pembe nokta), Görevler ekranı (Başarımlar/Görevler, Topla), duraklatmada en yakın 3 görev + Tüm görevler, oyun içi 2 sn bildirim, oyun bitti "Sıradaki".
+- Sonraki adım: mağaza eşyaları (kalkan savurması, hızlı başlangıç, mavi ok şansı ×2) — Bölümler'de kullanılamaz.
+
+## 40. Bölümler 2.0 — seviyeli bölümler ve boss (tasarım, 2026-12-11)
+§14'ün yerine geçer. Tam tasarım: [docs/superpowers/specs/2026-12-11-bolum-seviyeleri-design.md](superpowers/specs/2026-12-11-bolum-seviyeleri-design.md).
+Özet: her saldırıya 8 seviye + boss (5–10 dk), üstte skor yerine kesikli seviye çizgisi, araya normal oklar,
+kaybedince baştan ya da seviyeyle orantılı mavi okla devam; yaklaşım A (ortak motor + saldırı başına tablo).
+İlk uygulama yalnızca Ping Pong.
+
+### 40.1 İlerleme
+- [x] Tasarım yazıldı; kullanıcı "iyice planlayıp kodu DeepSeek'e ver" dedi (2026-12-11).
+- [x] Uygulama planı: [docs/superpowers/plans/2026-12-11-bolum-seviyeleri.md](superpowers/plans/2026-12-11-bolum-seviyeleri.md)
+  (9 görev). Claude'un ek kararı: tablosu olmayan saldırılar eski bölümü taklit eden varsayılan tabloyla
+  (4 seviye, boss yok) oynar, böylece hepsi oynanabilir/test edilebilir kalır.
+- [x] Görev 1–8 uygulandı (DeepSeek, 2026-12-11): `SaldiriAkisi` bölüm kancaları; `BolumTablolari`
+  (Ping Pong 8 seviye + 3 aşamalı boss, diğerleri varsayılan 4 seviye); `BolumAkisi` (seviye/boss
+  olayları, devam bedeli); `Kayit.bolum_ilerleme` (seviye + boss yenilgisi); `SeviyeCizgisi` ve HUD;
+  oyuna bağlama (kaybet/devam/zafer, boss'ta tam kalkan); boss gerilimi (ızgara nabzı, kenar uyarısı,
+  ağır çekim + kırılma + ışık patlaması); Bölümler ekranında tek **Oyna**, ilerleme çizgisi ve debug
+  **Test: tümü açık** seviye seçicisi.
+- [x] Tam test koşusu `TUMU GECTI (435 test)`; `duman_oyun` ve `duman_durum` geçti; `--quit` temiz.
+- [x] Tablette deneme (aşağıdaki adımlar). **Not:** Bu oturumda `adb devices` boş döndü; tablet bağlı
+  değilse/kilitliyse yükleme yapılmadı, zorlanmadı.
+
+**Tablette nasıl denenir**
+1. Tablet USB ile bağlı ve hata ayıklama açıkken:
+   - `adb install -r build/theshield-debug.apk`
+   - `adb shell monkey -p com.example.theshield -c android.intent.category.LAUNCHER 1`
+   (`adb devices` boşsa tablet bağlantısını kontrol et; zorlama.)
+2. Ana menü → **Bölümler** → **Ping-Pong** → **Oyna**. Oyun hemen 1. seviyeden başlar; üstte skor
+   kutusu yerine **8 kısa + 1 uzun** kesikli çizgi görünür.
+3. Her seviyede önce normal tekli oklar, sonra 3 Ping-Pong saldırısı gelir; seviye bitince çizgide bir
+   parça dolar. Seviye başında kısa "Seviye N", boss'ta "Boss" yazısı çıkar.
+4. Bilerek öl: bölüm sonu ekranında **Baştan başla** 1. seviyeye döner; **Devam et (N mavi ok)** aynı
+   seviyeden başlatır ve N mavi ok harcar. Yeterli mavi ok yoksa devam düğmesi görünmez.
+5. Boss'a ulaş: boss başında tam kalkan verilir; 2. aşamada arka plan ızgarası nabız gibi atar;
+   3. aşamada ekran kenarları titrer; son dalgada ağır çekim, boss parçasının kırılması ve ışık
+   patlamasından sonra **Zafer** ekranı gelir. Boss ilk kez yenilince +5 mavi ok verilir.
+6. Duraklat → **Menü** Bölümler sayfasına döner; Android geri tuşu pause/bölüm sonu/Bölümler zincirinde
+   beklendiği gibi çalışır.
+7. Debug sürümde sayfada **Test: tümü açık** düğmesi vardır: açınca 1–8 + Boss seçicisi görünür.
+   Test modunda oynanan bölüm ilerlemeye yazılmaz, boss ödülü vermez.
+
+- [x] Claude kontrolü (2026-12-11): `--quit` hatasız, `TUMU GECTI (435 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`;
+  ana oyun kancaları varsayılanda etkisiz, `Engine.time_scale` tüm çıkışlarda 1'e dönüyor.
+- [x] Web sürümü yayınlandı (theshield-web, d28b241). Tablete kablosuz hata ayıklamayla yüklendi (2026-12-11).
+- [x] Geri bildirim (2026-12-11): "sadece Ping Pong 8 seviye olmuş; 3'ten sonra belirgin, 5'ten sonra illallah;
+  çizgiler üstte soldan sağa ince ve uzun olsun".
+  - Yedi saldırının hepsi 8 seviye + 3 aşamalı boss (`BolumTablolari`, ortak `ISKELET`; saldırı başına üreticiler).
+  - Hız: 0 / 30 / 60 / 110 / 160 sn, 6–8 ana oyunun tavanını aşar (`Zorluk.asiri` 0,35 / 0,65 / 1;
+    `VARIS_ASIRI` 0,56, `ARALIK_ASIRI` 0,3). Boss aşamaları 0,5 / 0,8 / 1. Ana oyunda asiri hep 0.
+  - Saldırı sayısı 3→6, serbest 6→3 sn; her saldırının kendi zorlaşması (ok sayısı, aralık, yön deseni).
+  - Süre: Kıskaç ~4, Yağmur/Girdap/Ping-Pong/Kuşatma ~6–7, Fırtına/Aldatmaca ~9 dk (oyuncusuz benzetim).
+  - Kuşatma boss'unda her dalga öncesi ayna hakkı; tablo varken ana oyunun hıza bağlı "haller"i silinir.
+  - Seviye çizgisi: üstte soldan duraklat düğmesine kadar ince şerit (`Yerlesim.SEVIYE_CIZGI_KALINLIK`),
+    şu anki parça kart kart soldan sağa dolar (`BolumAkisi.seviye_ilerleme`).
+  - `TUMU GECTI (439 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`. Sonra tablete (USB) ve web'e yüklendi; commit 97e5cf2.
+
+## 41. Görevler ve başarımlar (2026-12-12)
+§39'daki fikir listesinin uygulaması. Tasarım: [specs/2026-12-12-gorevler-design.md](superpowers/specs/2026-12-12-gorevler-design.md),
+uygulama planı: [plans/2026-12-12-gorevler.md](superpowers/plans/2026-12-12-gorevler.md) (7 görev, DeepSeek uyguladı).
+
+Özet: hedefler tek bir statik tabloda (`Gorevler.LISTE`, 8 başarım + 21 görev); ilerleme sayaçları ve
+toplananlar `Kayit`'ta kalıcı (`[gorevler]` bölümü). Ödül kendiliğinden verilmez; oyuncu Görevler
+ekranında **Topla**'ya basınca mavi ok (ya da "Kimmiş Patron?" için "patron" kalkanı) eklenir.
+Görevler ana menüde, duraklatmada (en yakın 3) ve oyun bitti ekranında ("Sıradaki") görünür; oyun içinde
+2 sn'lik ince bir şerit görev bitince haber verir.
+
+### 41.1 Kararlar
+- **Ödüller:** başarımlar (boss'u ilk kez yen) 15–30 mavi ok; skor 2/4/8/15; tam kalkan 3/6/12/25;
+  mavi ok 2/5/10/20; Kıskaç ve Kuşatma ölümleri 1/3/6/10; gizli "Talihsiz" (ilk okta öl) 3.
+  Yedi boss'un hepsi yenince **Kimmiş Patron?** yalnızca özel **"patron" kalkanı** verir (mavi ok vermez).
+- **Ekonomi:** çekirdek 35–60, kalkan 30–50, ok 25–40 mavi ok; bölüm devam bedelleri eskisi gibi (1, 1, 1, 2, 2, 2, 3, 3, 4; kullanıcı: bölümler zaten zor);
+  boss'un eski doğrudan +5 ödülü kalktı. Patron kalkanı satılmaz (`fiyat = -1`), yalnızca başarımla açılır.
+- **Sayım:** ana oyunda skor, tam kalkan kırılması, mavi ok ve ölümler sayılır; Bölümler'in "Test: tümü açık"
+  modunda hiçbir sayaç artmaz (ana oyun bu bayraktan etkilenmez), öğretici gösterilirken sayılmaz.
+  Ölüm anında, menüye dönüşte ve uygulama arka plana gidince sayaçlar bir kez diske yazılır.
+- **Geçmişe dönük:** rekor ve önceden yenilmiş boss'lar yüklemede tamam sayılır; ödül yine "Topla" ile alınır.
+- **Bildirim:** üstte skor kutusunun hemen altında, yatayda arenanın solunda kalacak kadar dar, 2 sn görünür;
+  okların koridorlarına girmez, dokunuşu yemez, aynı anda biten görevler sıraya alınır.
+- **Patron kalkanı/halkası:** altın gövde, koyu altın kenar, 5 (yay) / 8 (halka) taç dişi, ortada kırmızı taş;
+  skin çizimlerinin kendi kimlik renkleri (CLAUDE.md istisnası).
+
+### 41.2 İlerleme
+- [x] Görevler ekranı Mağaza gibi parmakla kaydırılır (DikeyKaydirma, fiske + lastik). Kilit simgesi kalktı: ödül
+  düğmesi "+N" + çizilmiş mavi ok (`arayuz/odul_rozeti.gd`); toplanabilirse parlak ve basılır, değilse soluk ve
+  basılamaz. Duraklatma panelindeki ödüller de aynı rozet. Ölüm ekranı: bitmemiş görev gruplarının şu anki
+  kademelerinden rastgele biri, kartta (Sıradaki görev + ad + ödül, açıklama, kademeli çubuk + kalan).
+- [x] Görevler ekranı yeniden düzen: Geri sağ altta (Mağaza gibi), sekmeler büyük ve aralı, satırlar iri.
+  Duraklatma (dikey): pencere içeriği kadar kısalır, görev paneli altında, ikisi birlikte ortalanır ve skor
+  kutusunun altında kalır; sığmazsa son görev satırları gizlenir, "Tüm görevler" hep görünür. Paneldeki çubuklar da kademeli.
+- [x] Kademeli görev satırları (kullanıcı isteği): Görevler sekmesinde her grup tek satır (6 satır), çubuk 4 parça;
+  sonraki kademenin adı/hedefi öncekisi bitene kadar gizli (`Gorevler.grup_simdiki`). Kademe adları: puan Gelişen
+  Refleksler / Gözünü Kırpma / Hacker / Çimlere Dokun; kalkan Çıt! / Kırık Dökük / Yıkım Ekibi / Kalkan Mezarlığı;
+  mavi ok İlk Ganimet / Biriktirmeye Değer / Mavi Hazine / DAHA FAZLA!; Kıskaç Sıkıştım / Nefes Alamıyorum /
+  Mengene Müdavimi / Şah Mat; Kuşatma Kuşatıldım / Kaçış Yok / Beyaz Bayrak / KUŞATILDIM.
+- [x] Claude kontrolü: bölüm devam bedelleri eskisine döndü (DeepSeek yükseltmişti); dikey ana menüde
+  butonlar artık küçülmüyor (`KOSE_BOY` 0.105), blok alta yaslı, sığmazsa arenanın alt yarısına taşar
+  (`DIKEY_ARENA_TABANI`). 455 test, iki duman geçti; tablette görüldü.
+- [x] Görev tablosu ve kalıcı sayaçlar (`scriptler/gorevler.gd`, `autoload/kayit.gd`), çeviriler
+  (`ceviri/metinler.csv`: 74 yeni satır, tr + en).
+- [x] Oyundaki sayaç kancaları (skor, tam kalkan, mavi ok, ölüm, boss) ve HUD görev şeridi (`hud.gorev_bildirimi`).
+- [x] Yeni fiyatlar, devam bedelleri ve patron kalkanı (`KalkanCizim`/`HalkaCizim` "patron" stili, Mağaza
+  ekranında "başarımla açılır" notu).
+- [x] Görevler ekranı (`arayuz/gorevler_ekrani.gd`) + ana menüde "Görevler" düğmesi ve pembe nokta.
+- [x] Duraklatmada bitmeye en yakın 3 görev + "Tüm görevler" düğmesi.
+- [x] Oyun bitti ekranında "Sıradaki" satırı; bölüm zaferinde açılan başarımlar.
+- [x] Testler: `test_gorevler`, `test_gorevler_ekrani`, `test_kayit`, `test_bitis_ekrani`, `test_halka_cizim`,
+  `test_bolum_tablolari`, `test_cekirdek` güncellendi; `duman_durum` ve `duman_oyun` yeni adımlarla geçiyor.
+- [x] Tablette deneme (aşağıdaki adımlar). **Not:** Bu oturumda `adb devices` boş döndü; yükleme atlandı.
+
+**Tablette nasıl denenir**
+1. Ana menüde **Bölümler/Mağaza**'nın altında **Görevler** düğmesi olmalı; toplanacak ödül varsa sağında
+   pembe nokta yanar.
+2. Görevler → **Başarımlar** sekmesinde 8 satır (en altta altın vurgulu **Kimmiş Patron? 1/7**),
+   **Görevler** sekmesinde 21 satır; kilitli satırlarda kilit ve ödül, bitmişte **Topla** yazar.
+   **Topla**'ya bas: mavi ok artar, satır ✓ olur, ödül bir daha alınamaz.
+3. Oyun oyna: görev bitince üstte 2 sn "Görev tamamlandı · … · +N" şeridi çıkar (oyunu durdurmaz).
+4. Duraklat: sağda/solda **Bu oyunda** paneli en yakın 3 görevi canlı ilerlemeyle gösterir;
+   **Tüm görevler** görevler ekranını açar, geri tuşu duraklatmaya döner.
+5. Öl: oyun bitti ekranında skorun altında "Sıradaki: … — N kaldı" satırı görünür.
+6. Mağaza → Kalkan: **Patron** kartı kilitli, fiyat yerine "Kimmiş Patron? başarımla açılır" yazar;
+   basılı tutmak satın almaz. Yedi boss'u yenip ödülü toplayınca kart açılır ve seçilebilir.
+
+- [x] Tam koşu `TUMU GECTI (455 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`, `--quit` hatasız (2026-12-12).
+- [x] Claude kontrolü gerekmedi: uygulama DeepSeek tarafından yapıldı, kullanıcı gözden geçirip tablete yükler.
+
+## 42. Yayın ve gelir kararları (2026-12-12)
+- Hedef: önce Google Play (25 $ bir kez), kapalı testte oyuncular geri geliyorsa App Store (99 $/yıl, Mac gerekir).
+  Şirket gerekmiyor; bireysel hesap. Gelir başlamadan mali müşavire danışılacak (mobil uygulama kazanç istisnası).
+- Gelir modeli: yalnızca oyuncunun kendi seçtiği ödüllü reklam, zorunlu reklam YOK.
+  - Ölünce videoyla dirilme: ana oyunda oyun başına 1 kez, mavi okla devamın yanında. Bölümler'de yok.
+  - Günde 2 video, her biri 2–3 mavi ok (öneri).
+  - Tek seferlik "geliştiriciyi destekle" satın alımı (ör. özel skin) — kullanıcı onayladı.
+- Zamanlama: AdMob + satın alım altyapısı ilk yayına yakın; 13 yaş altı hedeflenmeyecek; mağaza sayfasında Undertale/Undyne adı yok.
+
+## 43. Mağaza eşyaları ve ayna yalnız Kıskaç'ta (2026-12-12)
+Görevlerle şişen mavi ok ekonomisine harcama yeri. Tasarım:
+[specs/2026-12-12-magaza-esyalari-design.md](superpowers/specs/2026-12-12-magaza-esyalari-design.md), uygulama planı:
+[plans/2026-12-12-magaza-esyalari.md](superpowers/plans/2026-12-12-magaza-esyalari.md) (6 görev, DeepSeek uyguladı).
+
+Özet: Mağaza'ya 5. sekme **Eşyalar** (skinler gibi basılı tutarak alınır, stok birikir): **Hızlı Başlangıç** (3),
+**Mavi Ok Şansı ×2** (5), **Kalkan Savurması** (6 mavi ok). Sahip olunan *başlangıç* eşyaları oyunun ilk 4 saniyesinde
+ekranın altında (yatayda çemberin sağında) düğme olarak çıkar; dokunulursa o oyunda etkinleşir (en çok 2 eşya),
+dokunulmazsa kaybolur ve stokta kalır. Ayna kalkanı artık yalnızca Kıskaç'ta açılabilir; sol alttaki yetenek ikonları kalktı.
+
+### 43.1 İlerleme
+- [x] Ayna yalnız Kıskaç'ta: blok sayacı kalktı (`CifteKalkan.blok_kaydet` yalnız halka sayar), Kıskaç kartı
+  `hak_ver()`, Kıskaç bitince (ya da başka saldırıya geçilince) `hak_sil()`; `ayna_sayac`/`AYNA_BLOK`/`KAZANC_AYNA` silindi.
+  `oyun.kiskac_aktif()` eklendi (ana oyunda akışın aktif saldırısı, bölümde bölümün kendisi). `YetenekGostergesi`
+  (sol alt ikonlar) ve testi silindi; `Yerlesim.hud()` içindeki `"yetenek"` alanı kalktı.
+- [x] Eşya verisi (`scriptler/esyalar.gd`): fiyatlar, `LISTE` (sıra = Mağaza ve düğme sırası), azami stok 9,
+  oyun başı azami 2, başlangıç penceresi 4 sn, hızlı başlangıç 40. oyun saniyesi, mavi ok çarpanı 2, savurma 1,2 sn.
+  Kalıcı stok `Kayit.esya_stok` + `esya_al`/`esya_harca`/`esya_sayisi` (bozuk değer 0 sayılır).
+- [x] Mağaza'da **Eşyalar** sekmesi (5. sekme; beş sekme dört ekranda tek satıra sığar): 3 kart `Esyalar.LISTE`
+  sırasıyla, kodla çizilmiş ikonlar (`ikon_cizim.gd`: hizli/mavi_sans/savurma), tek satır açıklama (autowrap yok;
+  sığmazsa yazı küçülür, yine sığmazsa "…" ile kırpılır), fiyat (sayı + mavi ok) ve sağ üstte stok "x2" (0 ise gizli).
+  Satın alma skinlerle aynı basılı tutma yolu; stok doluyken tutma başlamaz ve kart soluk görünür.
+- [x] Oyun başı düğmeleri (`arayuz/esya_cubugu.gd`): dikeyde çemberin altında yan yana, yatayda çemberin sağında alt
+  alta; düğme en az 0,30·taban en / 0,11·taban boy (hedef 0,34·taban), yazı 0,032·taban; altında kalan süre çubuğu.
+  Dokunuş ham okunur ve TÜKETİLİR: kalkan dönmez, çift dokunuş sayılmaz, ayna/savurma açılmaz. Düğmede kısa ad
+  (`ESYA_<ID>_KISA`) kullanılır (uzun ad 0,30·taban enine 0,028·taban yazıyla sığmıyordu).
+- [x] Başlangıç penceresi: 4 sn ve yalnızca OYUN durumunda işler (duraklatınca durur); ok gelmez, `gecen_sure` artmaz.
+  Süre bitince, 2 eşya seçilince ya da seçilebilir eşya kalmayınca kapanır, çubuk gizlenir ve akış kurulur.
+  Öğretici açıkken, stok yokken ve bölümlerde/test modunda açılmaz. Duraklatmada çubuk gizlenir, devam edince
+  kalan eşyalarla geri gelir.
+- [x] Hızlı başlangıç: `gecen_sure = 40` (2. hız kademesi); arena, HUD hız oku ve müzik o kademeye geçer; skor 0'dan başlar;
+  akış pencere kapanınca `SaldiriAkisi.serbest_suresi` ile kurulur.
+- [x] Mavi ok şansı ×2: `SaldiriAkisi.mavi_carpani`; serbest tekli okta mavi olasılığı iki katı, 15 sn soğuma aynı.
+- [x] Kalkan savurması (`scriptler/kalkan_savurmasi.gd`): Kıskaç dışında çift dokunuş, oyun başına 1 kez; kalkan
+  yarıçapından doğma çemberine 1,2 sn'de giden 3 yay yolundaki normal okları siler (skor/blok/görev sayılmaz), mavi oku
+  toplar. Çizim seçili kalkan stiliyle (`arena_cizim.savurma_*`), sona doğru saydamlaşıp incelir. Ölüm, menü ve
+  duraklatma savurmayı durdurur.
+- [x] Testler: yeni `test_esyalar`, `test_skinler_ekrani`, `test_esya_cubugu`, `test_kalkan_savurmasi`; güncellenen
+  `test_cifte_kalkan`, `test_akis`, `test_yerlesim`, `test_mavi_ok`, `test_kayit`, `test_arayuz_stil`; `duman_durum`
+  (5 yeni adım) ve `duman_oyun`; `test_yetenek_gostergesi` silindi.
+- [x] Tam koşu `TUMU GECTI (473 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`, `--quit` hatasız (2026-12-12).
+
+**Tablette nasıl denenir**
+1. Mağaza → **Eşyalar**: 3 kart (Hızlı Başlangıç, Mavi Ok Şansı ×2, Kalkan Savurması). Kartı basılı tut →
+   stok artar ("x2"), bakiye düşer; stok 9'da kart soluk ve tutma başlamaz.
+2. Ana menü → **Oyna**: altında (yatayda çemberin sağında) sahip olduğun eşyaların düğmeleri 4 sn çıkar, altında ince
+   süre çubuğu. Düğmeye dokun → stoktan 1 düşer, o oyunda etkisi başlar, çubuk kalanlarla güncellenir. Dokunmazsan
+   pencere kapanır, stok kalır.
+3. **Hızlı Başlangıç**: oyun 2. hız kademesinde başlar (HUD hız oku 2, müzik sertleşir), skor 0'dan sayılır.
+4. **Mavi Ok Şansı ×2**: mavi oklar belirgin sık gelir; iki mavi ok arası bekleme yine 15 sn.
+5. **Kalkan Savurması**: oyun başında düğmesi çıkmaz (başlangıç eşyası değil); oyunda **çift dokun** → kalkanın baktığı
+   yön dışındaki 3 yöne kalkan yayları ilerler ve yollarındaki okları siler (skor artmaz, mavi ok toplanır). Oyun başına
+   bir kez; ikinci çift dokunuş bir şey yapmaz, duraklat/devam sonrası da kullanılamaz.
+6. **Kıskaç**'ta çift dokunuş yine ayna kalkanını açar; Kıskaç dışında ayna açılmaz (Kalkan Savurması varsa o kullanılır).
+   Sol alttaki ayna/halka ikonları yok; halka ve ayna arenada görünüyor.
+7. **Bölümler**'de eşya düğmesi, başlangıç penceresi ve savurma yoktur.
+
+## 44. Ödül döngüsü — ilk 5 dakika ve oyun içi tatmin (tasarım, 2026-12-12)
+
+### 44.1 Amaç ve neden
+Oyun eğlenceli ama "bir şey eksik" hissi var (kullanıcı). Teşhis: **kötü geçen oyun hiçbir şey
+kazandırmıyor.** Tek gelir nadir mavi ok (1. kademede %0,5), en ucuz skin 25 mavi ok, ilk skor görevi
+250 blok istiyor. Yeni oyuncu ilk yarım saatte mağazaya yaklaşamıyor. Oyunlardaki iki kural:
+- **İlk 5 dakika:** oyuncu eğlenmekle kalmamalı, *ilerlediğini hissetmeli*.
+- **İlk hafta:** yarın tekrar açmak için bir sebep olmalı.
+
+İlke (kullanıcı: "ucuz dopamin oyuncuya haz verir"): **hazzı ödülün büyüklüğü değil, sıklığı ve
+gürültüsü verir.** Ama ödül hep kazanılmış olmalı (bloklarla dolar, bedava dağıtılmaz).
+
+### 44.2 Kararlar (kullanıcı)
+**Paket 1 — ilk 5 dakika**
+- **Mavi Ok Çubuğu:** yalnızca **bloklanan oklarla** dolar (süre katkı vermez). Doldurulan kısım oyunlar
+  arasında kalır; dolunca +1 mavi ok, çubuk sıfırlanır. İlk çubuklar çok kısa (~20 blok; yeni oyuncu ilk
+  oyununda ilk mavi okunu alır), her doluşta uzar, bir yerde sabitlenir (~100). Gerçek mavi ok aynen kalır.
+  İkramiyeler: yeni rekor, günün ilk oyunu ×2. Kesin sayılar simülasyonla bulunur.
+- **Bitiş ekranı anı:** çubuk tık tık dolar, her tıkta kalkan notası **bir öncekinden tiz** çalar; dolunca
+  mavi ok parlayıp kopar, sayaca uçar, "hak" sesi, sayaç zıplar (iyi oyunda art arda). Dolmazsa
+  "Sonraki mavi oka N ok"; az kaldıysa parlar. Oyun sırasında çubuk görünmez; ana menüde ince çubuk.
+- **Çaylak görevleri:** mevcut görev sistemine (§41) yeni grup; ilk 10–15 dakikada biten 8–10 kısa görev,
+  aynı anda 3'ü görünür, biri bitince yenisi gelir; ödüller 1–3 mavi ok. Taslak liste: ilk 10 oku blokla,
+  dört yönden blokla, bir oyunda 30 skor, 3 oyun oyna, ilk saldırıyla karşılaş, koruma halkası kazan,
+  mağazadan bir şey al, 2. hız kademesine ulaş, tam kalkan kazan, bir oyunda 75 skor, Bölümler'de 1. seviyeyi geç
+  (mavi ok yakalama görevi bilinçli olarak yok: 1. kademede şansı %0,5, yeni oyuncuyu bekletirdi).
+  (2026-12-12: ayrı sekme kalktı, Görevler'de kademeli; ana oyun ölümünde biten görevler kendiliğinden toplanır).
+  (2026-12-12 akşamı: bu karar geri alındı — ölümde hiçbir ödül toplanmaz, biten görevler bitiş ekranının sol
+  üstündeki "Görev Tamam" kuyruğunda gösterilir; ödülü oyuncu Görevler'den elle toplar. Bkz. §44.4.)
+- **Başlangıç rafı (A + B karışık):** fiyat merdiveni **5** (yeni, sade skinler — ör. klasiklerin renk
+  varyasyonları) → **10–15** (mevcut birkaç skin ucuzlar — ör. Alev/Kristal oku, Alev kalkanı) → **25–60**
+  (geri kalanı aynen). Ana menüde "Alabileceğin bir şey var" işareti.
+- **Satın alma gösterisi:** skin alınınca ekran kararır, skin ortada döner, kendi blok efekti ve sesi bir
+  kez oynar, "Takıldı".
+
+**Paket 2 — her oyunun içi**
+- **Kıl payı:** son an kurtarışında (§7) çok kısa donma + parlama + "Kıl payı!" yazısı.
+- **Seri nabzı:** art arda bloklarda her 25'te skor kutusu kısa nabız atar.
+- **Hızlı tekrar:** bitiş ekranında Tekrar tuşu ölümden hemen sonra basılabilir; sinematik arkada sürer.
+- **Önceki kademeden başla:** ana oyunda ölünce bitiş ekranında ek tuş; öldüğün hız kademesinin bir
+  öncekinin başından başlatır (ör. 3. kademede öldün → 2. kademenin başı). **Skor 0'dan**, rekora
+  sayılır (kolay bloklar kaçtığı için avantaj sağlamaz). 1. veya 2. kademede ölünce tuş yok (normal Tekrar ile aynı).
+  **Not:** §43'teki Hızlı Başlangıç eşyası (3 mavi ok, 2. kademeden başlar) buna benziyor; Paket 2 planlanırken
+  ikisinin ilişkisi kullanıcıyla netleşecek.
+- **Font seçimi (2026-12-13):** şu an her yerde Archivo Black (kalın ama neon havasına göre düz/ağır).
+  OFL adaylar: **Russo One** (köşeli arcade; başlık/skor), **Chakra Petch** (bilim kurgu; başlık+metin),
+  **Exo 2** (fütüristik, çok kalınlık), **Lilita One** (yuvarlak, sevimli). Claude'un önerisi: Russo One (başlık
+  ve sayılar) + Chakra Petch (görev adları, sözler, düğmeler). Önce indirme izni → "OYUN BİTTİ / Yeni rekor! /
+  128 / Gelişen Refleksler" karşılaştırma görseli → kullanıcı seçer; Türkçe harfler (İ, ş, ğ) denetlenir.
+  Font değişince sığdırma testleri (görev kutuları, bitiş ekranı, eşya düğmeleri) yeniden koşulur.
+- **Bitiş ekranı tablet düzeni (isteğe bağlı, düşük öncelik):** dikey tablette her şey ortada yığılı; telefon
+  öncelikli olduğu için ertelendi.
+
+**Paket 3 — ilk hafta (yayına hazırlık aşamasında)**
+- Günlük 3 kolay görev + 7 günlük seri takvimi (7. gün özel skin); günlük 2 ödüllü videoyla (§42) aynı yerde.
+  "Görevlerin yenilendi" yerel bildirimi yayına yakın düşünülür.
+
+### 44.3 Hedefler olmayanlar, anti-hedefler
+- Rastgele sandık / loot box yok (mağaza kuralları ve §42'deki "tuzak yok" çizgisi).
+- İyi oyuncu tek oyunda servet kazanmamalı; ödüllü video (2–3 ok) değerini korumalı.
+- Devam bedelinin katlanması (1 → 2 → 4…) ve gerçek mavi okun nadirliği değişmez.
+- Oyun sırasında okları kapatan veya dikkati dağıtan büyük yazılar yok.
+
+### 44.4 İlerleme
+- [x] Tasarım konuşuldu, kararlar yazıldı (2026-12-12).
+- [x] Paket 1 uygulama planı: [plans/2026-12-12-odul-dongusu.md](superpowers/plans/2026-12-12-odul-dongusu.md)
+  (7 görev; DeepSeek istemi: `plans/deepseek-prompt-odul-dongusu.md`). Sayılar simülasyonla: çubuk 20 → +5 → 100,
+  rekor +10, günün ilki ×2; çaylak görevleri toplam 22 mavi ok. Tahmin: yeni oyuncu ~1,5 dk'da 5 ok (ilk ucuz skin),
+  ~7–8 dk'da 25 ok; iyi oyuncu tavanda oyun başına birkaç ok.
+- [x] Paket 1 uygulama (DeepSeek, 2026-12-12): `Odul` (20→+5→100, rekor +10, günün ilki ×2, `[cubuk]` kalıcı),
+  bitiş ekranında tık tık dolan çubuk + uçan mavi ok + çaylak satırları (`arayuz/odul_cubugu.gd`), 10 çaylak görevi
+  (`CAYLAK_*`, aynı anda 3'ü görünür; ölümde kendiliğinden toplanır), başlangıç rafı (İnci/Tel/İğne 5; Alev oku 10,
+  Kristal oku 12, Alev kalkanı 12, Kalp çekirdeği 15), mağaza noktası ve satın alma gösterisi
+  (`arayuz/satin_alma_gosterisi.gd`). Çaylak ödüllerinin tablo toplamı 21 mavi ok (planda "22" yazıyordu; satır
+  değerleri uygulandı). `TUMU GECTI (523 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI` (2026-12-12).
+- [x] Claude kontrolü → tablette deneme. **Not:** Bu oturumda `adb devices` boş döndü; yükleme atlandı
+  (APK `build/theshield-debug.apk` hazır).
+- [x] Claude kontrolü (2026-12-12): çaylak görevleri Görevler sekmesinde kademeli satır oldu (ayrı sekme kalktı;
+  32 yeni kademe, grup anahtarı `skor_kolay`; eski `CAYLAK_*` toplananları yeni ilk kademelere taşınır). Ana oyun
+  ölümünde biten **tüm** görevler kendiliğinden toplanır (başarımlar hariç). Ölçüm: `saldiri_cesit` (görülen farklı
+  saldırı), `halka_kazan` artık toplam, `bolum_seviye` geçilen seviye sayısı. Ödül çubuğu 4'ten fazla ödülde tek
+  özet satırı yazar (`GOREV_ODULLERI`). `TUMU GECTI (526 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI` (2026-12-12).
+- [x] Bitiş ekranı sadeleşti (2026-12-12, plan `plans/2026-12-12-bitis-ekrani-sade.md`): **sıradaki görev kartı
+  kalktı**, sol üstte **Görev Tamam** kuyruğu (`arayuz/gorev_kuyrugu.gd`), mavi ok çubuğu **büyük yatay mavi ok**
+  (`MaviOkCizim.yatay_ok_ciz`, "9/35" sayacı), rekor "Rekor" kelimesi yerine kupa ikonu + sayı, söz vurgu renginde ve
+  1,4 katı. Ödüller yine Görevler'den **elle** toplanır (uçan mavi oklar + bakiye hapı, `arayuz/toplama_gosterisi.gd`);
+  ölümde hiçbir ödül kendiliğinden toplanmaz, biten görevler yalnız kuyrukta gösterilir.
+  `TUMU GECTI (532 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI` (2026-12-12).
+- [x] Claude kontrolü → tablette deneme (2026-12-12 akşamı; yatay ve dikey ekran görüntüleriyle denetlendi).
+- [x] APK derlemesi ve tablette deneme — **kullanıcıya bırakıldı** (bu oturumda APK derlenmedi).
+- [x] Paket 2: plan → uygulama → tablette deneme.
+- [x] Paket 3 → §48 G'ye taşındı.
+
+**Tablette nasıl denenir**
+1. Ayarlar'dan rekoru sıfırlamak yetmez; temiz deneme için uygulama verisini sil (ya da `ayarlar.cfg`'yi kaldır).
+2. İlk oyunu oyna, ~20 blokta öl: bitiş ekranında büyük yatay mavi ok tık tık yükselen notalarla dolar, sağındaki
+   sayaç artar, dolunca mavi ok uçup alttaki stok sayacına girer; "Günün ilk oyunu ×2" rozeti okun üstünde durur.
+   Ölümde biten görevler sol üstteki **Görev Tamam** kuyruğunda sırayla belirir (ödül toplanmaz; Görevler'den
+   elle alınır). Boş yere dokununca animasyon atlar; Tekrar her an basılabilir.
+3. 2–3 oyun sonra ana menüde Mağaza noktası yanar; Mağaza'da 5'lik İnci/Tel/İğne'den birini basılı tutarak al:
+   gösteri oynar, "Takıldı". Görevler ekranında yalnız iki sekme vardır (Başarımlar / Görevler); Görevler
+   sekmesinde çaylak görevleri en üstte kademeli satırlar olarak durur.
+4. Oyun sırasında görev bitince üstte "Görev tamamlandı" şeridi çıkar.
+
+## 45. Çekirdek müzikleri yenileme ve İnci düzeltmeleri (fikir, 2026-12-12)
+
+- **Neden (kullanıcının arkadaşları):** müziklerin hepsi chill; her çekirdeğin müziği farklı karakterde olmalı
+  (agresif, bilim kurgu, retro, doğu…), ama bugünkü sadelikte (blokta nota + arka müzik + hız kademesiyle sertleşme).
+- Müzik zaten çekirdekten seçiliyor (`sesler/cekirdek/<çekirdek>/arka_1..4.ogg`); çekirdek müzikleri yeniden üretilecek.
+  Önce web'de dinlenebilir örnekler (stil başına 2), kullanıcı seçince çekirdeklere eşlenip `araclar/ses_uret.py` ile üretilir.
+- **İnci'nin kendi müziği yok** (şu an `SES_KAYNAGI` ile Kristal'inkini kullanıyor) → İnci'ye kendi müziği yapılacak.
+- **İnci'nin ölüm animasyonu:** ortadan çatlama değil **kararma** olacak (inci sönüp kararır; geri sarınca aydınlanır).
+  (`cekirdek_cizim.gd` İnci ölümü/tamiri.)
+- **Kural (kullanıcı, web denemesi):** arka müzikte okun kalkana çarpma sesine benzeyen kısa, tınlayan notalar
+  (tel/çan arpejleri) olmaz; arka müzik pad, bas, davul ve uzun tınılardan kurulur. Tüm müzikler La minörde
+  (okların sabit melodisiyle uyum). Ok sesleri müzikten bağımsız, oktan gelir.
+- Web denemesi: https://claude.ai/artifact/DLQmbnuwasHQL5Z85DvHCe (`docs/muzik-deneme/index.html`). Elenen: Boss Odası, Fısıltı.
+  Beğenilen: Sinyal.
+- **Oyunda deneme (2026-12-12, geri alınabilir):** web motoruyla üretilip `sesler/cekirdek/<çekirdek>/arka_1..4.ogg`'ye yazıldı:
+  Kristal=Yörünge, İnci=Chill (kendi klasörü `sesler/cekirdek/inci/`), Kalp=Gece Otoyolu, Alev=Demir, Reaktör=Sinyal,
+  Nova=Kalkan Duvarı, Hilal=Kum Fırtınası. Kademeler aynı tempoda, hizalı; uzunluk tempoya göre 13–23 sn (test 8–32 sn ve eşit uzunluk ister).
+  `Ses.cekirdek_arka_yolu`: kendi klasörü olan çekirdek onu kullanır. **Geri alma:** `git checkout -- sesler/cekirdek` +
+  `sesler/cekirdek/inci/` klasörünü sil (İnci yine Kristal'inkine düşer). Üretim: scratchpad `muzik/render.html` + `cevir.py`.
+- [x] Kalan işler (stil–çekirdek eşlemesi, İnci kararma) → §48 E'ye taşındı.
+
+## 46. Cila turu ve Kalkan Savurması dolum yeteneği (2026-12-13)
+Tablet denemesinden gelen istekler; plan [plans/2026-12-13-cila-ve-savurma.md](superpowers/plans/2026-12-13-cila-ve-savurma.md)
+(DeepSeek kredisi bittiği için Claude uyguladı).
+
+### 46.1 İlerleme
+- [x] Alev müziği sessizdi: Demir stilinin bozucu (distortion) bası büyük DC kayması üretiyordu. Bozucudan sonra
+  30 Hz yüksek geçiren eklendi (web deneme sayfası + render), alev arka_1..4 yeniden üretildi.
+- [x] Uzun mavi okun kuyruğu: iki çizgi yerine iki çift geriye yatık dolu tüy kanadı + damar + yuvarlak gez
+  (`MaviOkCizim.kuyruk_cokgenleri`); dolum 0'da soluk.
+- [x] Bitiş ekranı Görev Tamam kutuları küçüldü (en 0,36 → 0,30 kısa kenar, yazılar orantılı). Ortak
+  `GorevKuyrugu.sigdir`: sığmayan yazı en çok %65'e küçülür, yine sığmazsa "…" ile kırpılır.
+- [x] Oyun içi görev bildirimi: tek satır şerit yerine bitiş kutusunun küçüğü (aynı zemin `GorevKuyrugu.kutu_stili`,
+  tik ikonu, "Görev Tamam"/"Başarım Açıldı" başlığı, görev adı, sağda "+N" + mavi ok); yazılar sığdırılır.
+- [x] Toplama sesleri: ayrı ödül ailesi `sesler/arayuz/topla_*.ogg` (`araclar/topla_sesleri.py`; ses_uret.py'den
+  bağımsız). Basınca pop + vuuş, varışlarda La minör pentatonik yükselen çan (A5…D7), son varışta La majör akor.
+- [x] Eşya adı "2x Mavi Ok" (kısa "2x Mavi").
+- [x] Kalkan Savurması artık dolum yeteneği: stokta varsa sol altta yuvarlak düğme (`SavurmaDugmesi`, dolum halkası,
+  doluyken nabız). Koşu dolu başlar; koşudaki ilk kullanım stoktan 1 düşer, sonra her `Esyalar.SAVURMA_DOLUM` = 100
+  blokta yeniden dolar ve bedava kullanılır. Çift dokunuş artık savurmaz (yalnız Kıskaç'ta ayna). Kıskaç'ta, bölümde,
+  öğreticide ve test modunda kullanılamaz; devam dolumu korur. Oyun başı 2 eşya sınırına ilk kullanımda sayılır.
+- [x] Satın alma gösterisinde kalkan dönüş tıkları kaldırıldı (dönüş görüntüsü kaldı).
+- [x] İlk oyunda (eski rekor 0) puan alınca bitiş başlığı "Yeni rekor!" (müzik/söz seçimi aynı kaldı).
+- [x] Bitiş ekranı: başlık sığdırmada öncelikli (en az %80); yer varsa yazılar %20'ye kadar büyür, yığın boş
+  alanda ortanın biraz üstüne çıkar (alt hizalı değil). Yazı neonu tek ince haleye indi (28 kopya bulanıktı).
+- [x] Oyun içi görev kutusu içeriği kadar geniş (en az 0,30 kısa kenar).
+- [x] Web sürümü güncellendi (2026-12-13).
+- [x] Tam koşu `TUMU GECTI (543 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.
+
+## 47. Paket 2 — oyun içi: seri sayacı, kıl payı, ölüm ekranı (2026-12-13)
+§44'teki Paket 2 kullanıcıyla yeniden konuşuldu; kararlar:
+- **Seri sayacı (sağ üst, skor satırında duraklat tuşunun solu):** skoru katlamaz; kaçırmadan bloklanan
+  okları sayar, her 10'da bir basamak: **10x, 20x, 30x…** Yalnız ana oyunda, **2. hız kademesinden** itibaren
+  sayar. BLOK ve KARSI_BLOK +1; savurmanın sildiği oklar sayılmaz; mavi ok toplamak kaçırma değildir.
+  Basamak atlayınca sayaç yukarıdan "bam" diye düşer, kalp gibi atar, parıldar. **Koruma halkası kırılınca
+  (ok kaçınca) sıfırlanır:** harfler aşağı düşerken saydamlaşır, parıltılar söner. Devam edilince de sıfırlanır.
+  Renk temadan gelir: her temanın kendi seri rengi (`seri` anahtarı; 4 temada 4 seçenek).
+  Basamak, sayı 10'un katını *geçince* atlar (kıl payı 9'dan 11'e sıçratabilir). Seri görevleri sonra.
+  §44'teki "seri nabzı" bunun yerine geçti.
+- **Kıl payı:** gerçek son an kurtarışı: ok kalkan yarıçapının içine girdiği karede kalkan başka yöne
+  bakıyordu (DEVAM), sonra kalkan dönünce BLOK oldu **ve** ok kalbe çok yaklaşmıştı. Kısa donma + parlama,
+  "Kıl payı!" yazısı sayacın üstüne aynı düşüş animasyonuyla çarpar; o ok seriye **+2** sayar. Bekleme süresi
+  var (Kuşatma'da art arda kıl payında her seferinde çıkmaz); bekleme sırasında +2 de yok (sayaç görünmeden
+  sıçramasın). Eşikler tek yerde, tablette ince ayar.
+- **Ölüm ekranı:** ek tuş yok.
+  - **Tekrar** ana oyunda öldüğün kademenin bir öncesinden başlatır, skor 0'dan, rekora sayılır:
+    4. kademede "Tekrar · 3. kademe", 3. kademede "Tekrar · 2. kademe", 1–2. kademede "Tekrar".
+    Duraklat ekranındaki Tekrar ve bölümler baştan başlar.
+  - **Hızlı tekrar:** Tekrar ölümden hemen sonra basılabilir; sinematik kesilir.
+  - **Mavi Devam** (mavi okla ödenen) tuşunun çevresinde ince halka: üst ortadan azalır, yeşilden kırmızıya
+    döner (5 sn); bitince tuş söner. Ücretsiz "İzin Vermiyorum" devamında halka yok.
+- **Hızlı Başlangıç eşyası kalktı** (Tekrar'ın kademe dönüşüyle çakışıyordu). Kayıtta kalan stok kullanılmaz.
+- **Font:** Russo One / Chakra Petch karşılaştırma görseli → kullanıcı seçer.
+- **İleride:** yetenekler oyun öncesi seçilir (en çok 2), sağ altta (sol el ayarıyla sola) düğme; alt şerit
+  onlara ayrılır. Ayrıca konuşulacak.
+
+### 47.1 İlerleme
+- [x] Hızlı Başlangıç eşyası kaldırıldı (`Esyalar.LISTE` 2 eşya; ikon ve çeviriler silindi).
+- [x] Seri sayacı: `SeriSayaci` (mantık, `scriptler/seri_sayaci.gd`) + `SeriGostergesi` (`arayuz/`), yeri
+  `Yerlesim.hud()["seri"]`; tema anahtarı `seri`.
+- [x] Kıl payı: `Ok.son_an` + `Carpisma.kil_payi_mi` (oran 0,5; bekleme 5 sn; donma 0,08 sn),
+  `Efektler.kil_payi` halka/kıvılcım. Ses yok (tablette bakılacak).
+- [x] Ölüm ekranı: `_bitis_tekrar` + `tekrar_kademesi()`; bitiş ekranı 0,3 sn'de açılır (müzik ve ağır atış
+  eski zamanda); mavi Devam halkası 5 sn, renkler tema kademe renkleri (`siradaki_ok_1..4`).
+- [x] Tam koşu `TUMU GECTI (555 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.
+- [x] Tablet geri bildirimi (2026-12-13): "10x" çarpan gibi okunuyordu → küçük "SERİ" başlığı + büyük sayı.
+  Sayaç duraklatın altına indi (`SERI_EN` 0,3 × `SERI_BOY` 0,17), sürekli kalp atışı (seri büyüdükçe hızlanır),
+  nefes alan hale, yükselen ışıltılar; basamakta şok halkası + sarsıntı + 28 kıvılcım. Ölüm ekranında uzun
+  Tekrar yazısı satırı sağa itiyordu → tuş enleri yazıya göre paylaşılır; sönen mavi Devam'ın "disabled"
+  stili soluk mavi (tamamen saydam oluyordu). Görüntü aracı: `araclar/olum_goruntu.gd`.
+- [x] Tablet geri bildirimi 2 (2026-12-13): rekor sayısı ve söz satırına ortam parıltısı; seri basamağında
+  `topla_N` (her basamak tizleşir) + `topla_patla`, kıl payında `topla_son` sesi. Dikey ölüm ekranında uzun
+  Tekrar satırı tüm bloğu sağa taşıyordu → blok yazılar kadar genişleyip ortalanır. Sayaç eğik (çapraz),
+  ortaya doğru (`SERI_YATAY` 0,3), renk basamakla ısınır (tema `seri_1..4`). Kıl payı yazısı sayacın
+  simetriğine (sola) düşer; eşik 0,75'e açıldı, bekleme kalktı (her kıl payı +2).
+- [x] Tablet/telefon geri bildirimi 3 (2026-12-13): kademe Tekrar'ı kalktı (Tekrar hep baştan). Ölüm ekranı:
+  yazı arkası kopya haleler kalktı (webde bulanıktı), skor ortada + altında küçük kupa/rekor, mavi ok bakiyesi
+  en üstte ortada kapsülde, ödül çubuğu düğmelerin hemen üstünde (yatayda düğmeler ekranın altına iner).
+  Ölüm ekranında görev kuyruğu yok (bölüm zaferi başarımları kalır); oyun içi görev kutusu büyüdü, o an
+  kıl payı gelirse yazı kutunun altına düşer.
+- [x] Font seçimi.
+- [x] Tablette deneme → §48.2.
+
+## 48. Yol haritası — Paket 2 sonrasından yayına (2026-12-13)
+
+Sıra: **A font → B seri görevleri → C sağ/sol el → D yetenekler → E müzik/İnci → F temizlik → G Paket 3 (yayın)**.
+G1 (paket adı) kararı erken verilmeli; kod gerektirmez, diğerlerini beklemez. Her adım sonunda ilgili testler +
+tam koşu + `DUMAN GECTI` + `DUMAN DURUM GECTI`, APK tablete, web sürümü telefona. Commit/push kullanıcı isteyince.
+**(K)** = kullanıcı kararı gerekir; karar gelmeden o adımın kodu yazılmaz.
+
+### A. Font (yarım gün)
+1. Adaylar Google Fonts'tan (OFL lisans), geçici klasöre: gösterişli için Russo One, Chakra Petch, Exo 2 (Black),
+   Audiowide; okuma için Exo 2, Saira, Rajdhani. Türkçe denetimi: İ ı Ş ş Ğ ğ Ç ç Ö ö Ü ü glifleri var mı, kesilmiyor mu.
+2. Karşılaştırma görseli (`araclar/font_karsilastir.gd`): "Oyun Bitti", "Yeni rekor!", "128", "SERİ 20",
+   "Kıl Payı!", "Tekrar", bir ölüm sözü, bir görev açıklaması; koyu zeminde tema renkleriyle. **(K)** seçim.
+3. Uygulama: `Fonts/` altına yalnız seçilenler + `OFL.txt`. `ArayuzStil.BASLIK_FONTU` ve `IkonCizim.YAZI_FONTU`
+   tek yerden; okuma fontu için `ArayuzStil.GOVDE_FONTU` + proje varsayılan teması (`gui/theme/custom_font`):
+   söz, açıklamalar, ayarlar, öğretici kendiliğinden değişir.
+4. Sığma: `test_arayuz_stil`, `test_bitis_ekrani`, `test_gorev_kuyrugu`, `test_skinler_ekrani`, `test_yerlesim`;
+   gerekirse yazı oranları düzeltilir. Menü, ölüm, mağaza, görevler, ayarlar dikey + yatay ekran görüntüsüyle kontrol.
+- Bitti: tüm ekranlar yeni fontla, taşma yok, web + tablette bakıldı.
+
+### B. Seri görevleri (yarım gün)
+1. `Gorevler`'e kademeli satır "tek oyunda en uzun seri": **(K)** hedefler — öneri 20 / 40 / 70 / 100; ödül öneri
+   2 / 3 / 5 / 8 mavi ok (diğer kademelerle aynı ölçek).
+2. Ölçüm: `SeriSayaci` koşudaki en yükseği tutar; ölümde `Kayit.sayac_en_az("seri_tek", n)`. Devamla dirilince
+   seri sıfırdan başlar, koşunun en yükseği korunur.
+3. Bildirim mevcut oyun içi görev kutusuyla, o an. Çeviri `GOREV_SERI_*` TR + EN.
+4. Testler: `test_seri_sayaci` (en yüksek), `test_gorevler` (kademe/ödül), duman: 20 seri → görev biter.
+- İsteğe bağlı **(K)**: ölüm ekranında küçük "En uzun seri 34" satırı.
+
+### C. Sağ el / sol el ayarı (yarım gün)
+1. Ayarlar'a "Kontroller: Sağ el / Sol el" (`Kayit.sol_el`, varsayılan sağ el).
+2. `Yerlesim.hud()` alt köşe düğmelerinin (Savurma, D'deki yetenekler) tarafını tercihe göre verir; skor kutusu,
+   duraklat ve seri yerinde kalır.
+3. `test_yerlesim`: iki tercihte düğmeler ekran içinde, ok koridorlarına ve birbirine binmiyor.
+
+### D. Yetenekler (tasarım + 1–2 gün)
+Bugünkü kararlar: oyundan önce seçilir, bir oyunda en çok 2, düğmeler alt köşede (C'ye göre), Kalkan Savurması
+bu sisteme taşınır.
+1. Tasarım konuşması **(K)**:
+   - Liste: Savurma (var), 3'lü kalkan dalgası, yavaşlatma; başka aday: kısa süreli geniş kalkan, tek ok silme.
+   - Dolum: Savurma gibi blokla mı, oyun başına sabit hak mı.
+   - Açılma: mavi okla mı, görevle mi; başlangıçta hangisi açık.
+   - Seçim yeri: Oyna'ya basınca küçük seçim şeridi mi, menüde kalıcı seçim mi.
+   - Bölümler'de olacak mı (öneri: hayır; bölüm zorluğu korunur).
+2. İskelet: `scriptler/yetenekler.gd` (tanımlar ve sayılar tek yerde), `arayuz/yetenek_dugmesi.gd` (Savurma
+   düğmesinden genelleştirilir), seçim arayüzü, `Kayit` alanları, çeviriler.
+3. Her yetenek ayrı küçük adım: mantık + `_draw` çizimi + ses + `test_yetenekler` + duman.
+- Bitti: 2 düğme alt köşede, seçim kalıcı, sol elde yer değiştirir, öğretici bir kez anlatır.
+
+### E. Müzik ve İnci (§45'in kalanı, yarım gün)
+1. Çekirdek müzikleri oyunda deneme olarak duruyor → **(K)** hangisi kalıcı, hangisi değişecek.
+2. İnci ölümü: çatlama yerine kararma, geri sarınca aydınlanma (`cekirdek_cizim.gd`) + test.
+
+### F. Temizlik (1–2 saat)
+- PLAN.md'deki eski "tablette deneme" maddeleri: oynanmış olanlar kapatılır, açık kalanlar tek listede.
+- Kullanılmayan kod ve çeviri anahtarı taraması.
+- Ses boyutu: ok notaları 6,4 MB; ogg kalitesi düşürülürse indirme küçülür (kulakla karşılaştırma, **(K)**).
+
+### G. Paket 3 — yayına hazırlık
+**G1. Paket adı ve oyun adı (K, hemen):** şu an `com.example.$genname`; Play kabul etmez ve yayından sonra
+değişmez. Biçim önerisi `com.<ad-ya-da-stüdyo>.theshield`. Mağaza adı Undertale/Undyne çağrışımı taşımamalı.
+Android'de paket değişince cihazdaki kayıt sıfırlanır (yayından önce sorun değil).
+
+**G2. Sürüm derlemesi:**
+- Yükleme anahtarı (keystore) oluşturulur, **repo dışında** saklanır, kullanıcıda yedeği olur; Play App Signing açılır.
+  Şifreler koda ve commit'e girmez.
+- Export: paket adı, `version/code` her yüklemede +1, `version/name` 1.0.0, hedef SDK Play'in o günkü şartına göre,
+  arm64 (+ armeabi-v7a eski telefonlar için **(K)**), Gradle build ile **AAB**.
+- `internet` izni reklam için açılır; başka izin yok.
+- Ölçüm: indirme boyutu, açılış süresi, orta seviye telefonda FPS.
+
+**G3. Reklam (AdMob, yalnız ödüllü, §42):**
+- Godot 4 AdMob eklentisi (Gradle build gerekir), geliştirmede test reklam kimlikleri.
+- Yerler: ölünce "Videoyla devam" (ana oyunda oyun başına 1, mavi okla devamın yanında; Bölümler'de yok) ve
+  günde 2 video → mavi ok **(K: video başına 2 mi 3 mü)**. Reklam yüklenmemişse düğme görünmez.
+- Rıza penceresi (Google UMP) AB/TR için; kişiselleştirilmemiş reklam seçeneği.
+- Web sürümünde reklam yok.
+
+**G4. Satın alma:** tek seferlik "Geliştiriciyi destekle" (özel skin): Google Play Billing eklentisi, satın almayı
+geri yükleme, test hesabıyla deneme. **(K)** fiyat ve verilecek skin.
+
+**G5. Mağaza sayfası ve yasal:**
+- 512 px ikon (`ikon.svg`'den), 1024×500 öne çıkan görsel, telefon + tablet ekran görüntüleri (araçla),
+  kısa/uzun açıklama TR + EN.
+- Gizlilik politikası sayfası (reklam kimliği; GitHub Pages'te), veri güvenliği formu, içerik derecelendirme,
+  hedef yaş 13+.
+- Gelir başlamadan mali müşavir görüşmesi (§42).
+
+**G6. Kapalı test ve yayın:** Play Console bireysel hesap (25 $). Yeni bireysel hesaplarda üretime çıkmadan önce
+kapalı test şartı var (tester sayısı ve süre o gün Console'dan kontrol edilir; bilinen ~12 kişi, 14 gün).
+Testçiler arkadaş çevresinden, kısa geri bildirim formuyla. Sonra üretim; tutunma iyiyse App Store (§42).
+
+### 48.1 İlerleme
+- [ ] G1 paket adı + oyun adı (K)
+- [x] A font (2026-12-13): Exo 2 seçildi (`Fonts/Exo2-Variable.ttf` + `Exo2-OFL.txt`); başlık/sayı/tuş
+  `Fonts/baslik.tres` (ağırlık 800), okuma fontu proje teması `Fonts/govde.tres` (500), ölüm sözü 700. Archivo Black
+  silindi. Karşılaştırma: `araclar/font_karsilastir.gd`, görseller `docs/font-secimi/`; `olum_goruntu.gd` aday fontla
+  menü/ayarlar/mağaza/görevler/ölüm çeker. Aynı turda: seri ve kıl payı düz yazı, sırayla 30° sol/30° sağ/40° sol/
+  40° sağ açıyla iner; seri notası 5. basamaktan sonra orta perdede döner (incelmez), her 50'de akor; ölüm sözü
+  büyüdü + pankart şeridi (uç elmaslar, geçen ışık, koyu ince kenar); üst alan kırık çekirdeğe biraz yaklaştı.
+- [x] B seri görevleri (2026-12-13): `GOREV_SERI_1..4` (sayaç `seri_tek`, tek oyunda en uzun seri, ekrandaki
+  basamak): 20 / 40 / 70 / 100 → 2 / 3 / 5 / 8 mavi ok; adlar Zincirleme / Kesintisiz / Duvar Gibi / Geçilmez.
+  Görevler sekmesinde Kademe satırının hemen altında. Duman: 1. kademede sayılmaz, 2. kademede 20 blokta biter.
+  Aynı satırda devamı (imkânsızlar): `GOREV_SERI_5..7` 200 / 500 / 1000 → 12 / 25 mavi ok / **Katana kalkanı**
+  (Dokunulmaz / Yaşayan Efsane / İmkânsız). Katana (ilk denenen Şimşek'in yerine, kullanıcı isteği): satılmaz
+  (`fiyat -1`); 90° yayın kendisi kavisli kılıç — sivri uç, parlak ağız + dalgalı hamon, koyu sırt, altın tsuba,
+  kırmızı sargılı sap, namluda süzülen ışık; tam kalkan halkası çelik + hamon + 4 sargı. Kilit yazısı skine özel
+  (`SKIN_GOREV_KILIDI_<AD>`).
+- [ ] C sağ/sol el
+- [ ] D yetenekler: tasarım (K) → kod
+- [ ] E müzik kararı (K) + İnci kararma
+- [x] F temizlik (2026-12-13): planın eski açık maddeleri kapatıldı (oyun o hallerle tablette/telefonda oynandı;
+  açık kalan tek liste §48.2). Hiç kullanılmayan 6 tanım silindi (`KALP_PARLAMA_KATI`, `BolumAkisi.boss_dalga_sayisi`,
+  `HayaletAkis.uretim_bitti()`, `Odul.AZ_KALDI_ORANI`, `Hud.TANITIM_KAPANIS`, `Ses.STILLER`); proje kökündeki boş
+  `pip-*` klasörleri silindi. Çeviri tablosunda ölü anahtar yok (görünüşte kullanılmayanlar ön ek + ad ile kurulur).
+  Ses dosyaları adla taranamıyor (adlar parça parça kurulur); boyut küçültme kulakla karşılaştırma ister **(K)**, bekliyor.
+- [ ] G2 sürüm derlemesi → G3 reklam → G4 satın alma → G5 mağaza sayfası → G6 kapalı test
+
+### 48.2 Tablette denenecekler (tek liste)
+- [ ] Exo 2 fontu bütün ekranlarda (menü, ayarlar, mağaza, görevler, ölüm), dikey ve yatay.
+- [ ] Seri ve kıl payı yazılarının 30°/40° açılı inişi; uzun seride seri sesi.
+- [ ] Ölüm sözü pankartı (çizgiler, elmaslar, geçen ışık).
+- [ ] Seri görevleri (20…1000) ve Katana kalkanı (mağazada kilit yazısı, açılınca kalkan + tam kalkan halkası).
+
+## 49. Rush E modu — özel dal `rush-e` (2026-12-13)
+
+> **2026-12-13: TheShield'den çıkarıldı.** Kod, araçlar, şarkı verisi (`rush_e/`) ve MIDI'ler
+> `C:\Users\tunak\BeatShield\rush_e_tasinan\` klasörüne kopyalandı; oyuna bağlantı noktaları
+> `BAGLANTILAR.txt`'de. Ayarlardaki BeatShield beta anahtarı ve menü düğmesi kaldırıldı. (Not: `rush_e/`
+> klasörü export filtresinde dışlanmadığı için APK'ya giriyordu; artık yok.)
+Yalnız kullanıcıya özel; `main`'e birleşmez, yayına girmez. Tasarım: `docs/superpowers/specs/2026-12-13-rush-e-modu-design.md`,
+plan: `docs/superpowers/plans/2026-12-13-rush-e-modu.md`.
+- [x] Üretim hattı (gitignore'daki `rush_e/` + `rush_e_real.mid`): `python araclar/rush_e_harita.py rush_e_real.mid rush_e/harita.json`,
+  sonra `python araclar/rush_e_ses.py` (eşlik, hayalet melodi, perde başına piyano notası, `dinle.wav`). Python testleri:
+  `cd araclar && python -m unittest test_rush_e_midi test_rush_e_harita test_rush_e_ses`.
+- [x] Oyun: `RushE` (sabitler), `RushEAkisi` (bölüm akışı arayüzü), `RushECalar` (şarkı saati + notalar); ok `nota` taşır,
+  `_blok_say(..., nota)` o perdeyi çalar. Bölüm yolu kullanılır (`bolum_adi = "RUSH_E"`): skor/rekor/görev yok. Menüde "Rush E"
+  düğmesi (yalnız `rush_e/` üretilmişse). Bir ok kaçarsa ölüm.
+- [x] Testler: `test_rush_e_akisi`, `test_rush_e_calar`, `duman_durum` Rush E senaryosu; tam koşu 566 test geçti.
+- [ ] Tablette denenecek: ok varışı ile nota hissi (gecikme), zorluk (tek ok kaçınca ölüm), piyano tınısı, menü düğmesi yerleşimi (yatay).
+  Ayar: `scriptler/rush_e.gd` (`VARIS_SURESI`, aralıklar); değişince haritayı yeniden üret.
+
+## 50. Tatmin paketi — seri şarkıyı kurar (2026-12-13)
+
+Tanı: seri sayacı ve kıl payı köşede kalıyor ve kendi sesleri yok (görev "topla" seslerini
+kullanıyorlar). Müzik seriyle büyümüyor, arka tını çok kısık. Karar: seri 10/25/50'de bas, armoni ve
+nakarat katmanları eklenir; arena arkasında seriyle büyüyen dairesel halkalar olur (önizlemede beğenildi);
+seri kırılınca kaset durması sesi gelir ve halkalar çöker. Bütün yeni sesler tek bir "kalkan motifi"nden
+türer; oyunun ses kimliği bu motif olur. Ok skinleri melodinin solo enstrümanı olarak kalır.
+Ayrıntılı uygulama planı: `docs/superpowers/plans/2026-12-13-tatmin-paketi.md` (Gemini uyguladı).
+
+### 50.1 Mimari ve sabitlerin yerleri
+- **Seri katmanı (`scriptler/seri_sayaci.gd`):** `KATMAN_ESIKLERI = [10, 25, 50]`, `katman_bul()`, `katman()`.
+  0 = çıplak melodi, 1 = bas, 2 = armoni, 3 = nakarat (`MELODI_B`) + parıltı. Bölüm ve Rush E'de kapalı.
+- **Kalkan motifi ve müzik (`scriptler/muzik.gd`):** `KALKAN_MOTIFI = [64, 69, 71, 72]` (Mi–La–Si–Do),
+  `MELODI_B` (katman 3 nakaratı, `_nota` sayacını `MELODI` ile paylaşır), `LA_MINOR` (57..79),
+  `BAS_KOKLERI = {"am": 45, "f": 41, "c": 48, "g": 43}`, `armoni_notasi()`, `bas_notasi()`.
+- **Ses dosyaları (`araclar/katman_sesleri.py` → `sesler/katman/`):** 15 `.ogg` (`bas_45/41/48/43`,
+  `parilti`, `kirilma`, `katman_1..3`, `seri_basamak_1..5`, `kil_payi`). `MELODI_B` ve armoni için eksik
+  7 MIDI notası (`65, 71, 72, 74, 76, 77, 79`) `araclar/ok_sesleri.py` ve `araclar/ses_uret.py --eksik-notalar`
+  ile `neon` ve 11 özel ok skinine tamamlandı (eski `.ogg`'lere dokunulmadı). Ölçüm aracı: `araclar/ses_olc.py`.
+- **Arka halkalar ve blok dalgaları (`scriptler/izgara_arka_plan.gd`):** `HALKA_*`, `DALGA_*`, `COKUS_SURESI`,
+  `canli`, `katman`, `ayarla()`, `dalga_baslat()`, `cokus_baslat()`. Menüde kapalı (`canli = false`).
+- **Pad kazancı ve ses katmanları (`autoload/ses.gd`):** `ARKA_KAZANC_DB = 6.0`,
+  `CEKIRDEK_ARKA_DUZELTME_DB = {"kalp": 9.0}`, Master bus'a `AudioEffectHardLimiter` (`-1.0 dB`),
+  `NOTA_HAVUZU = 24`, `BAS_DB = -3.0`, `ARMONI_DB = -7.0`, `PARILTI_DB = -6.0`,
+  `KIRILMA_SUSMA_DB = -12.0` (`0.8 sn`), `KIL_PAYI_SUSMA_DB = -10.0` (`0.51 sn`).
+- **Kıl payı ve titreşim (`scriptler/carpisma.gd`, `scriptler/kalkan.gd`, `scriptler/efektler.gd`, `scriptler/oyun.gd`):**
+  `KIL_PAYI_DONMA = 0.06`, `KIL_PAYI_YAVAS = 0.25`, `KIL_PAYI_YAVAS_SURE = 0.45` (`_zaman_olcegi`, `Engine.time_scale`
+  kullanılmaz); 1.6× halka (`0.55 sn`), 28 kıvılcım, `0.35 sn` kenar vinyeti, çekirdek üstü `0.5 sn` küçük
+  `"Kıl payı!"`, renkli kalkan parlaması (`kil_parla()`, `0.3 sn`). `Kayit.titresim` (varsayılan açık, Ayarlar →
+  Titreşim, `TITRESIM` TR+EN, `export_presets.cfg` `permissions/vibrate=true`): kıl payı `35 ms`, seri basamağı `20 ms`.
+- **Seri sayacı (`arayuz/seri_gostergesi.gd`, `arayuz/hud.gd`):** `ilerleme_goster()` ile `sayi % 10` dolum yayı
+  (ilk 10'dan önce de görünür), basamakta merkez dalgası (`1.6`, katman eşiğinde `2.5`) + kalkan parlaması +
+  katman eşiğinde `2×` şok halkası, kendi sesi (`seri_basamak_<n>.ogg`, katman eşiğinde `katman_<k>.ogg` ile
+  çakışmaz), sıfırlanmada `uyari` parlaması.
+
+### 50.2 İlerleme
+- [x] Tatmin paketi (A Arka halkalar + blok dalgası · B Pad kazancı + kalp +9 dB + sınırlayıcı · C Ses katmanları + kırılma · D Kıl payı + titreşim ayarı · E Seri sayacı) — **Gemini uyguladı** (2026-12-13); `TUMU GECTI (589 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.
+- 2026-12-13 (Claude): Ölüm ekranı sözü telefonda 2 satıra sığmayıp kesiliyordu → `SOZ_BUYUTME` 2,1 → 1,6 ve
+  söz boyu genişliğe göre sınırlanıyor (`_soz_en_buyuk_boy`; test `test_soz_telefonda_ekrana_sigar`).
+  Kıskaç hep 1. ya da 2. saldırıydı (başta havuzda yalnız Yağmur + Kıskaç) → Kıskaç `giris` 0 → 30 sn,
+  Fırtına 25 → 8 sn: ilk saldırı Yağmur/Fırtına rastgele.
+- [x] Öğretici yenileme (2026-12-14, plan: docs/superpowers/plans/2026-12-14-ogretici-yenileme.md) — Adım 1 (tek düzen kart üstte, alt düğme altta, ÖĞRETİCİ/DENE/İZLE etiketi, n/N sayacı, ilerleme çizgisi, görev şeridi) **Gemini uyguladı**; Adım 2 cila Claude: yön işareti pop, sayaç pop, 4/4 olunca şerit kalkan rengi + çizilmiş ✓, adım değişiminde yükselen nota (`Ses.cubuk_tiki`). `TUMU GECTI (579 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.
+- [x] Seri sayacı ve Kıl Payı yenilemesi (2026-12-14, tasarım: `docs/superpowers/specs/2026-12-14-seri-kilpayi-yenileme-design.md`, plan: `docs/superpowers/plans/2026-12-14-seri-kilpayi-yenileme.md`) — **Gemini uyguladı**: sürekli `SERİ` etiketi ve dolum dairesi kalktı; ilk 10'da tek başına `"SERİ!" → 10` girişi; her blokta kısa parlama ve nabız; hafif eğimli düşüş (`±7°/±5°`); telefon dikey öncelikli yeni Seri konumu (çemberin üst-sağında biraz aşağı-sola), Kıl Payı sol üstte; her 50'de bir ısınan 8 renkli skala (`seri_1..seri_8`, tüm temalarda) ve artan parlama (`1.0× → 2.05×`). `TUMU GECTI (583 test)`, `DUMAN DURUM GECTI`.

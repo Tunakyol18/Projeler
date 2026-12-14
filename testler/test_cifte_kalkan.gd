@@ -7,18 +7,15 @@ func _kalkan() -> Object:
 	return ornek_olustur(BETIK)
 
 
-func test_30_blokta_ayna() -> void:
+# Ayna hakkı artık blokla kazanılmaz: yalnızca Kıskaç saldırısı verir (bkz. 2026-12-12 tasarımı).
+func test_blok_ayna_hakki_vermez() -> void:
 	var c = _kalkan()
 	if c == null:
 		return
-	for i in 29:
-		dogrula(c.blok_kaydet(1) == 0, "%d. blokta hak gelmemeli" % (i + 1))
-	dogrula(c.hak_var == false, "29 blokta ayna hakkı olmamalı")
-	var kazanc: int = c.blok_kaydet(1)
-	dogrula((kazanc & c.KAZANC_AYNA) != 0 and (kazanc & c.KAZANC_HALKA) == 0,
-		"30. blokta yalnız KAZANC_AYNA dönmeli, %d" % kazanc)
-	dogrula(c.hak_var == true, "30 blokta ayna hakkı olmalı")
-	dogrula(c.halka_var == false, "30 blokta tam kalkan henüz olmamalı")
+	for i in 100:
+		c.blok_kaydet(1)
+	dogrula(c.hak_var == false, "100 blokta ayna hakkı verilmemeli")
+	dogrula(c.halka_var == true, "100 blokta halka dolmalı")
 
 
 func test_halka_yavasta_50() -> void:
@@ -60,19 +57,6 @@ func test_kademe_yukselince_esik_gecilmisse_hemen() -> void:
 		"kademe 3'e geçince eşik zaten geçildiyse sıradaki blokta halka gelmeli")
 
 
-func test_ayna_dolunca_ayna_sayaci_durur() -> void:
-	var c = _kalkan()
-	if c == null:
-		return
-	for i in 30:
-		c.blok_kaydet(1)
-	dogrula(c.hak_var and c.ayna_sayac == 0, "30 blokta ayna dolup sayacı 0'lanmalı")
-	for i in 20:
-		c.blok_kaydet(1)
-	dogrula(c.ayna_sayac == 0, "ayna doluyken ayna_sayac 0 kalmalı, %d" % c.ayna_sayac)
-	dogrula(c.halka_var, "ayna doluyken halka sayacı saymayı sürdürüp 50'de dolmalı")
-
-
 func test_halka_dolunca_halka_sayaci_durur() -> void:
 	var c = _kalkan()
 	if c == null:
@@ -83,23 +67,10 @@ func test_halka_dolunca_halka_sayaci_durur() -> void:
 	for i in 10:
 		c.blok_kaydet(3)
 	dogrula(c.halka_sayac == 0, "halka doluyken halka_sayac 0 kalmalı, %d" % c.halka_sayac)
-	dogrula(c.hak_var, "halka doluyken ayna sayacı 30'da dolmalı")
+	dogrula(c.hak_var == false, "bloklar halka doluyken de ayna hakkı vermemeli")
 
 
-func test_acikken_ayna_yeni_hakka_sayar() -> void:
-	var c = _kalkan()
-	if c == null:
-		return
-	c.hak_ver()
-	c.ac()
-	for i in 29:
-		dogrula(c.blok_kaydet(1) == 0, "açıldıktan sonra 29 blokta yeni hak gelmemeli")
-	var kazanc: int = c.blok_kaydet(1)
-	dogrula((kazanc & c.KAZANC_AYNA) != 0, "açıldıktan sonra 30. blokta yeni ayna hakkı gelmeli")
-	dogrula(c.hak_var and c.halka_var, "yeni hakla ayna hakkı dolmalı, halka durmalı")
-
-
-func test_hak_ver_ikisini_doldurur() -> void:
+func test_hak_ver_halkayi_doldurur() -> void:
 	var c = _kalkan()
 	if c == null:
 		return
@@ -107,7 +78,23 @@ func test_hak_ver_ikisini_doldurur() -> void:
 		c.blok_kaydet(1)
 	c.hak_ver()
 	dogrula(c.hak_var and c.halka_var, "hak_ver ikisini de doldurmalı")
-	dogrula(c.ayna_sayac == 0 and c.halka_sayac == 0, "hak_ver iki sayacı da 0'lamalı")
+	dogrula(c.halka_sayac == 0, "hak_ver halka sayacını 0'lamalı")
+
+
+func test_hak_sil() -> void:
+	var c = _kalkan()
+	if c == null:
+		return
+	c.hak_ver()
+	c.hak_sil()
+	dogrula(c.hak_var == false, "hak_sil ayna hakkını silmeli")
+	# Açık ayna silinmez (oyuncu açtığı aynayı kaybetmez).
+	var c2 = _kalkan()
+	c2.hak_ver()
+	c2.ac()
+	c2.hak_sil()
+	dogrula(c2.acik == true, "hak_sil açık aynayı kapatmamalı")
+	dogrula(c2.acik and c2.kalan_sure > 0.0, "hak_sil açık aynanın süresine dokunmamalı")
 
 
 func test_ac() -> void:
@@ -121,7 +108,6 @@ func test_ac() -> void:
 	dogrula(c.acik == true, "açılınca açık olmalı")
 	dogrula(c.hak_var == false, "açılınca hak gitmeli")
 	dogrula(c.halka_var == true, "açılınca halka kalmalı")
-	dogrula(c.ayna_sayac == 0, "açılınca ayna sayacı 0 olmalı")
 	dogrula(is_equal_approx(c.kalan_sure, 8.0), "açılınca kalan süre 8 sn olmalı")
 	dogrula(c.kalan_blok == 6, "açılınca 6 blok hakkı olmalı")
 	dogrula(c.ac() == false, "açıkken tekrar açılmamalı")

@@ -150,8 +150,8 @@ func test_pencere_ortada_ve_ekranda() -> void:
 	dogrula(kucuk.size.x < y.pencere(Vector2(800, 1280)).size.x, "oran küçülünce pencere de küçülmeli")
 
 
-# Oyun ekranı göstergeleri (PLAN.md §19.5): skor kutusu sol üstte, duraklat sağ üstte,
-# yetenekler sol altta; ölçüler kısa kenara göre.
+# Oyun ekranı göstergeleri (PLAN.md §19.5): skor kutusu sol üstte, duraklat sağ üstte;
+# ölçüler kısa kenara göre. Sol alttaki yetenek ikonları kalktı (bkz. §43).
 func test_hud_kutu_sol_ustte() -> void:
 	var y = _betik()
 	if y == null:
@@ -159,20 +159,18 @@ func test_hud_kutu_sol_ustte() -> void:
 	var h: Dictionary = y.hud(Vector2(1280, 800))
 	var s := 800.0
 	var kutu: Rect2 = h["kutu"]
-	var yetenek: Rect2 = h["yetenek"]
 	var duraklat: Rect2 = h["duraklat"]
 	dogrula(kutu.position.is_equal_approx(Vector2(0.045 * s, 0.045 * s)), "kutu sol üstte olmalı: %s" % kutu)
 	dogrula(is_equal_approx(kutu.size.x, 0.42 * s), "kutu eni 0,42·S olmalı: %s" % kutu.size.x)
 	dogrula(is_equal_approx(kutu.size.y, kutu.size.x * 0.30), "kutu boyu en × 0,30 olmalı: %s" % kutu.size.y)
 	dogrula(is_equal_approx(duraklat.end.x, 1280.0 - 0.045 * s), "duraklat sağ kenarda olmalı: %s" % duraklat)
 	dogrula(is_equal_approx(duraklat.position.y, kutu.position.y), "duraklat kutuyla aynı üst hizada olmalı")
-	dogrula(is_equal_approx(yetenek.position.x, 0.045 * s), "yetenekler sol kenarda olmalı: %s" % yetenek)
-	dogrula(is_equal_approx(yetenek.end.y, 800.0 - 0.045 * s), "yetenekler alt kenarda olmalı: %s" % yetenek)
 	dogrula(h["ad_y"] > kutu.end.y, "saldırı adı kutunun altında olmalı")
 	dogrula(h["telefon"] == false, "16:10 telefon sayılmamalı")
+	dogrula(not h.has("yetenek"), "sol alttaki yetenek alanı Yerlesim.hud'dan kalkmalı")
 
 
-# Telefonda (uzun kenar / kısa kenar > 1,8) kutu biraz aşağıda, yetenekler biraz yukarıda.
+# Telefonda (uzun kenar / kısa kenar > 1,8) kutu biraz aşağıda.
 func test_hud_telefon_paylari() -> void:
 	var y = _betik()
 	if y == null:
@@ -182,7 +180,6 @@ func test_hud_telefon_paylari() -> void:
 		var h: Dictionary = y.hud(ekran)
 		dogrula(h["telefon"] == true, "%s telefon sayılmalı" % ekran)
 		dogrula(is_equal_approx(h["kutu"].position.y, (0.045 + 0.05) * s), "%s kutu payla aşağıda olmalı: %s" % [ekran, h["kutu"]])
-		dogrula(is_equal_approx(h["yetenek"].end.y, ekran.y - (0.045 + 0.06) * s), "%s yetenekler payla yukarıda olmalı: %s" % [ekran, h["yetenek"]])
 
 
 # Göstergeler okların doğduğu çemberin (merkez, 0,45·S) içine binmez.
@@ -194,7 +191,7 @@ func test_hud_dogma_cemberine_binmez() -> void:
 		var h: Dictionary = y.hud(ekran)
 		var merkez: Vector2 = ekran / 2.0
 		var sinir := 0.45 * minf(ekran.x, ekran.y)
-		for ad in ["kutu", "yetenek"]:
+		for ad in ["kutu"]:
 			var r: Rect2 = h[ad]
 			var en_yakin := Vector2(clampf(merkez.x, r.position.x, r.end.x), clampf(merkez.y, r.position.y, r.end.y))
 			dogrula(en_yakin.distance_to(merkez) > sinir, "%s ekranda %s doğma çemberine biniyor: %s" % [ekran, ad, r])
@@ -274,3 +271,35 @@ func test_hud_saldiri_ad_alani() -> void:
 	dogrula(yatay["ad_ustte"] == false, "yatay ekranda saldırı adı sol tarafta olmalı")
 	var kare_dikey: Dictionary = y.hud(Vector2(760, 800))
 	dogrula(kare_dikey["ad_ustte"] == false, "dar üst boşluklu dikey ekranda sol moda düşmeli")
+
+
+# Seri sayacı ve Kıl Payı (PLAN.md §47, yenileme 2026-12-14): ekranda, skor kutusuna, duraklata ve ok
+# yollarına binmez. Seri dikeyde çemberin üst-sağında, yatayda sağ orta hizadadır; Kıl Payı sol üsttedir.
+func test_hud_seri_sayaci_yeri() -> void:
+	var y = _betik()
+	if y == null:
+		return
+	for ekran in [Vector2(1280, 800), Vector2(800, 1280), Vector2(2400, 1080), Vector2(1080, 2400), Vector2(720, 1600), Vector2(540, 1200)]:
+		var h: Dictionary = y.hud(ekran)
+		var seri: Rect2 = h["seri"]
+		dogrula(Rect2(Vector2.ZERO, ekran).encloses(seri), "%s: seri ekran dışında, %s" % [ekran, seri])
+		dogrula(not seri.intersects(h["kutu"]), "%s: seri skor kutusuna biniyor" % ekran)
+		dogrula(not seri.intersects(h["duraklat"]), "%s: seri duraklata biniyor" % ekran)
+		var kil: Rect2 = h["kil_payi"]
+		dogrula(Rect2(Vector2.ZERO, ekran).encloses(kil), "%s: kıl payı ekran dışında, %s" % [ekran, kil])
+		dogrula(not kil.intersects(h["kutu"]), "%s: kıl payı skor kutusuna biniyor" % ekran)
+		dogrula(kil.get_center().x < ekran.x * 0.5, "%s: kıl payı sol yarıda olmalı" % ekran)
+		dogrula(seri.get_center().x > ekran.x * 0.5, "%s: seri sağ yarıda olmalı" % ekran)
+		# Oklar yalnız dört yönden gelir: sayaç dikey ve yatay ok yollarına binmemeli.
+		var merkez: Vector2 = ekran / 2.0
+		var s: float = minf(ekran.x, ekran.y)
+		var yol: float = 0.1 * s
+		var dogma: float = Arena.DOGMA_ORANI * s
+		dogrula(seri.position.x > merkez.x + yol or seri.end.y < merkez.y - dogma, "%s: seri dikey ok yoluna biniyor" % ekran)
+		dogrula(seri.end.y < merkez.y - yol or seri.position.x > merkez.x + dogma, "%s: seri yatay ok yoluna biniyor" % ekran)
+		if ekran.x >= ekran.y:
+			dogrula(absf(seri.get_center().y - ekran.y * 0.53) < s * 0.08,
+				"%s: yatayda seri orta hizada olmalı, y=%.1f" % [ekran, seri.get_center().y])
+		else:
+			dogrula(seri.get_center().y < merkez.y - dogma,
+				"%s: dikeyde seri doğma çemberinin üstünde olmalı" % ekran)

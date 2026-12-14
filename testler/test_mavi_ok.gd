@@ -259,7 +259,6 @@ func _hud_kur(ekran: Vector2) -> Control:
 	var hud: Control = load("res://arayuz/hud.tscn").instantiate()
 	hud.skor_kutusu = hud.get_node("SkorKutusu")
 	hud.duraklat_butonu = hud.get_node("DuraklatButonu")
-	hud.yetenekler = hud.get_node("YetenekGostergesi")
 	hud.geri_sayim = hud.get_node("GeriSayim")
 	hud.saldiri_duyurusu = hud.get_node("SaldiriDuyurusu")
 	hud.tanitim = hud.get_node("Tanitim")

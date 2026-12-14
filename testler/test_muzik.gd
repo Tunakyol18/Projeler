@@ -63,6 +63,30 @@ func test_melodi_notalari_dosyalarla_ayni() -> void:
 			for ok_adi in oklar:
 				var yol: String = ses_betigi.ok_nota_yolu(ok_adi, nota, k)
 				dogrula(ResourceLoader.exists(yol), "ok notası dosyası olmalı: " + yol)
+	for nota in m.MELODI_B:
+		for k in range(1, 5):
+			for ok_adi in oklar:
+				var yol: String = ses_betigi.ok_nota_yolu(ok_adi, nota, k)
+				dogrula(ResourceLoader.exists(yol), "MELODI_B ok notası dosyası olmalı: " + yol)
+	for nota in m.LA_MINOR:
+		var harm: int = m.armoni_notasi(nota)
+		for k in range(1, 5):
+			for ok_adi in oklar:
+				var yol: String = ses_betigi.ok_nota_yolu(ok_adi, harm, k)
+				dogrula(ResourceLoader.exists(yol), "armoni ok notası dosyası olmalı: " + yol)
+
+
+func test_katman_ses_dosyalari_var() -> void:
+	var dosyalar: Array[String] = [
+		"bas_45", "bas_41", "bas_48", "bas_43",
+		"parilti", "kirilma",
+		"katman_1", "katman_2", "katman_3",
+		"seri_basamak_1", "seri_basamak_2", "seri_basamak_3", "seri_basamak_4", "seri_basamak_5",
+		"kil_payi",
+	]
+	for ad in dosyalar:
+		var yol := "res://sesler/katman/%s.ogg" % ad
+		dogrula(ResourceLoader.exists(yol), "katman sesi eksik: " + yol)
 
 
 func test_kaybetme_temposu() -> void:
@@ -101,3 +125,47 @@ func test_bitis_tempolari() -> void:
 	dogrula(is_equal_approx(m.bitis_temposu("erken"), 116.0), "erken temposu 116 olmalı")
 	dogrula(is_equal_approx(m.bitis_temposu("normal"), 126.0), "normal temposu 126 olmalı")
 	dogrula(is_equal_approx(m.bitis_temposu("bilinmeyen"), 126.0), "bilinmeyen tür varsayılan 126 olmalı")
+
+
+# Tatmin paketi 5.1: kalkan motifi, MELODI_B, armoni_notasi ve bas_notasi.
+func test_armoni_notasi() -> void:
+	var m: Script = load(YOL)
+	if not m.has_method("armoni_notasi"):
+		dogrula(false, "Muzik.armoni_notasi() yok")
+		return
+	dogrula(m.armoni_notasi(64) == 67, "64 (Mi) armonisi 67 (Sol) olmalı, %d geldi" % m.armoni_notasi(64))
+	dogrula(m.armoni_notasi(72) == 76, "72 (Do) armonisi 76 (Mi) olmalı, %d geldi" % m.armoni_notasi(72))
+	dogrula(m.armoni_notasi(76) == 79, "76 armonisi 79 olmalı, %d geldi" % m.armoni_notasi(76))
+	dogrula(m.armoni_notasi(77) == 79, "dizi sonunu aşan 77 son eleman 79 olmalı, %d geldi" % m.armoni_notasi(77))
+	dogrula(m.armoni_notasi(79) == 79, "son eleman 79 yine 79 olmalı, %d geldi" % m.armoni_notasi(79))
+	dogrula(m.armoni_notasi(61) == 64, "dizide olmayan 61 → 61+3=64 olmalı, %d geldi" % m.armoni_notasi(61))
+
+
+func test_katman_uc_melodi_b_ve_sayac_paylasimi() -> void:
+	var m = _yeni()
+	if m == null:
+		return
+	if not "katman" in m:
+		dogrula(false, "Muzik.katman yok")
+		return
+	m.katman = 3
+	dogrula(m.blok_notasi() == m.MELODI_B[0], "katman 3 ilk nota MELODI_B[0] olmalı")
+	dogrula(m.blok_notasi() == m.MELODI_B[1], "katman 3 ikinci nota MELODI_B[1] olmalı")
+	m.katman = 0
+	dogrula(m.blok_notasi() == m.MELODI[2], "katman 0 aynı _nota sayacından (2) sürmeli")
+	m.sifirla()
+	dogrula(m.katman == 0 and m.blok_notasi() == m.MELODI[0], "sifirla katmanı ve sayacı sıfırlamalı")
+
+
+func test_bas_notasi_akorlara_gore() -> void:
+	var m = _yeni()
+	if m == null:
+		return
+	if not m.has_method("bas_notasi"):
+		dogrula(false, "Muzik.bas_notasi() yok")
+		return
+	var baslar: Array[int] = []
+	for i in 4:
+		baslar.append(m.bas_notasi())
+		m.akor_ilerlet()
+	dogrula(baslar == [45, 41, 48, 43], "bas kökleri [45, 41, 48, 43] olmalı, %s geldi" % [baslar])

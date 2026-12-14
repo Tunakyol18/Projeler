@@ -58,7 +58,7 @@ func test_kiskac_yalniz_ayna_hakkiyla() -> void:
 	var s = _betik(SALDIRI)
 	if s == null:
 		return
-	for t in [0.0, 60.0, 200.0]:
+	for t in [30.0, 60.0, 200.0]:
 		var haksiz: Array = s.havuz(t).map(func(tanim): return tanim["ad"])
 		var hakli: Array = s.havuz(t, true).map(func(tanim): return tanim["ad"])
 		dogrula(not haksiz.has("KISKAC"), "%.0f. sn: hak yokken Kıskaç havuzda olmamalı" % t)
@@ -314,8 +314,10 @@ func test_havuz_kademeleri() -> void:
 		return sonuc
 	# Kıskaç ayna şartlı: hak yokken havuzda değil (test_kiskac_yalniz_ayna_hakkiyla).
 	dogrula(adlar.call(0.0) == ["YAGMUR"], "0. sn havuzu (haksız) Yağmur olmalı, %s geldi" % [adlar.call(0.0)])
-	# Fırtına 25. saniyede girer (1. kademe 40 sn).
-	dogrula(adlar.call(25.0) == ["FIRTINA", "YAGMUR"], "25. sn havuzu Yağmur ve Fırtına olmalı, %s geldi" % [adlar.call(25.0)])
+	# Fırtına 8. saniyede girer: ilk saldırı (10. sn) Yağmur ya da Fırtına.
+	dogrula(adlar.call(10.0) == ["FIRTINA", "YAGMUR"], "10. sn havuzu Yağmur ve Fırtına olmalı, %s geldi" % [adlar.call(10.0)])
+	# Kıskaç 30. saniyeden önce (hak olsa bile) gelmez.
+	dogrula(not s.havuz(29.0, true).any(func(tanim): return tanim["ad"] == "KISKAC"), "29. sn'de Kıskaç havuzda olmamalı")
 	dogrula(adlar.call(35.0).size() == 4, "35. sn havuzu 4 saldırı olmalı")
 	dogrula(adlar.call(40.0).size() == 6, "40. sn havuzu 6 saldırı olmalı (Kuşatma ve Aldatmaca dahil)")
 	dogrula(adlar.call(150.0).size() == 6, "150. sn'de yeni saldırı yok")

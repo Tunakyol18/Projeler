@@ -27,11 +27,16 @@ static func ac(tanim: Dictionary, a_tarafi: int, saat_yonu: bool, rng: RandomNum
 	var yalanci_sari: bool = tanim.get("yalanci_sari", false)
 	var isirik: bool = tanim.get("isirik", false)
 	var duyuru: bool = tanim.get("duyuru", false)
+	# Bölüm tabloları "kenar": "dort" ile her adımı dört kenardan rastgele seçtirir; göreli
+	# yön yok sayılır. Alan yoksa ya da "eksen" ise bugünkü davranış sürer.
+	var dort_kenar: bool = String(tanim.get("kenar", "eksen")) == "dort"
 	for i in adimlar.size():
 		var adim: Array = adimlar[i]
 		var goreli: int = adim[0]
 		var yon: int
-		if goreli == Saldirilar.RASTGELE:
+		if dort_kenar:
+			yon = rng.randi_range(0, 3)
+		elif goreli == Saldirilar.RASTGELE:
 			yon = rng.randi_range(0, 3)
 		elif goreli == Saldirilar.EKSEN:
 			yon = (a_tarafi + 2 * rng.randi_range(0, 1)) % 4

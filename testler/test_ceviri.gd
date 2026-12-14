@@ -8,7 +8,7 @@ const GEREKLI := [
 	"AYARLAR", "AYAR_SES", "AYAR_DIL", "AYAR_GORUNTU", "AYAR_OYUN", "SES_EFEKTLERI", "SES_DUZEYI", "ARKA_TINI",
 	"ACIK", "KAPALI",
 	"FPS_SAYACI", "FPS_GOSTERGE",
-	"PARLAMA",
+	"PARLAMA", "TITRESIM",
 	"OYNA",
 	"YAKINDA", "KILITLI_IPUCU", "KADEME_IPUCU", "KILIT_NOTU",
 	"OGRETICI_SIRA_SENDE", "HALKA_ADI", "ACIKLAMA_HALKA", "MAVI_OK_ADI", "ACIKLAMA_MAVI_OK",
@@ -118,8 +118,9 @@ func test_her_saldirinin_adi_cevrilmis() -> void:
 
 func test_eski_ogretici_anahtarlari_kalkti() -> void:
 	var tablo := _tabloyu_oku()
-	dogrula(not tablo.has("OGRETICI_IZLE"), "OGRETICI_IZLE çeviri tablosundan kalkmalı")
 	dogrula(not tablo.has("OGRETICI_AYNA"), "OGRETICI_AYNA çeviri tablosundan kalkmalı")
+	for anahtar: String in ["OGRETICI_ETIKET", "OGRETICI_DENE", "OGRETICI_IZLE", "OGRETICI_DEVAM"]:
+		dogrula(tablo.has(anahtar), "%s çeviri tablosunda olmalı" % anahtar)
 
 
 func test_ceviriler_projeye_kayitli() -> void:

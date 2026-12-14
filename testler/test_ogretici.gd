@@ -184,3 +184,44 @@ func test_gosterim_gec_ile_biten_okunur() -> void:
 	o.basla("AYNI")
 	o.iptal()
 	dogrula(o.biten_al() == "", "iptal edilen öğretici biten sayılmamalı")
+
+
+func test_adim_bilgisi_temel() -> void:
+	var o := _yeni()
+	if not _asamalar_tam(o):
+		return
+	dogrula(o.adim_no() == 0 and o.adim_sayisi() == 0 and o.deneme_sayisi() == 0,
+		"boştayken adım bilgisi 0 olmalı")
+	o.basla("TEMEL")
+	dogrula(o.adim_no() == 1 and o.adim_sayisi() == 4, "TEMEL 1/4 ile başlamalı (%d/%d)" % [o.adim_no(), o.adim_sayisi()])
+	o.ilerle(o.ASGARI_KART, false)
+	o.gec()
+	dogrula(o.adim_no() == 2 and o.adim_sayisi() == 4, "DENEME 2/4 olmalı (%d/%d)" % [o.adim_no(), o.adim_sayisi()])
+	dogrula(o.deneme_sayisi() == 0, "deneme başında deneme_sayisi 0 olmalı")
+	o.deneme_yon(Yon.YUKARI)
+	o.deneme_yon(Yon.YUKARI)
+	o.deneme_yon(Yon.SAG)
+	dogrula(o.deneme_sayisi() == 2, "iki farklı yön sonrası deneme_sayisi 2 olmalı, %d" % o.deneme_sayisi())
+	o.ilerle(o.ASGARI_KART, false)
+	o.gec()
+	dogrula(o.adim_no() == 3 and o.adim_sayisi() == 4, "3. sayfa 3/4 olmalı (%d/%d)" % [o.adim_no(), o.adim_sayisi()])
+	o.ilerle(o.ASGARI_KART, false)
+	o.gec()
+	dogrula(o.adim_no() == 4 and o.adim_sayisi() == 4, "GOSTERIM 4/4 olmalı (%d/%d)" % [o.adim_no(), o.adim_sayisi()])
+	o.gec()
+	dogrula(o.asama == o.Asama.SIRA_SENDE and o.adim_no() == 0 and o.adim_sayisi() == 4,
+		"SIRA_SENDE sayılmamalı (%d/%d)" % [o.adim_no(), o.adim_sayisi()])
+
+
+func test_adim_bilgisi_saldiri_ve_digerleri() -> void:
+	for ad: String in ["YAGMUR", "HALKA", "MAVI_OK"]:
+		var o := _yeni()
+		if not _asamalar_tam(o):
+			return
+		o.basla(ad, ad != "HALKA")
+		dogrula(o.adim_no() == 1 and o.adim_sayisi() == 2,
+			"%s 1/2 ile başlamalı (%d/%d)" % [ad, o.adim_no(), o.adim_sayisi()])
+		o.ilerle(o.ASGARI_KART, false)
+		o.gec()
+		dogrula(o.adim_no() == 2 and o.adim_sayisi() == 2,
+			"%s gösterimde 2/2 olmalı (%d/%d)" % [ad, o.adim_no(), o.adim_sayisi()])

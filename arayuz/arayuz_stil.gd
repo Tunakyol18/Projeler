@@ -2,7 +2,19 @@ class_name ArayuzStil
 
 # Arayüz öğelerine ortak, sade görünüm verir. Renkler Tema'dan gelir.
 
-const BASLIK_FONTU := preload("res://Fonts/ArchivoBlack-Regular.ttf")
+# Değişken: geliştirme araçları (araclar/olum_goruntu.gd) aday fontu çalışma anında takabilir.
+static var BASLIK_FONTU: Font = preload("res://Fonts/baslik.tres")  # Exo 2, ağırlık 800 (§48 A).
+
+
+# Başlık fontundan eğilip aralanabilen kopya. Font değişken (FontVariation, ağırlıklı) ise kopyası döner:
+# iç içe FontVariation ağırlığı düşürüyordu (§48 A).
+static func baslik_varyasyonu() -> FontVariation:
+	if BASLIK_FONTU is FontVariation:
+		return (BASLIK_FONTU as FontVariation).duplicate()
+	var v := FontVariation.new()
+	v.base_font = BASLIK_FONTU
+	return v
+const CARPI := "✓"  # Tamamlanmış görev/ödül işareti (görevler ekranı ve ödül çubuğu ortak kullanır).
 const TEPKI_SURESI := 0.16
 const TEPKI_OLCEK := 1.05
 const TEPKI_PARLAMA := 1.22

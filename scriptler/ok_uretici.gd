@@ -7,9 +7,11 @@ extends Node2D
 signal ok_dogdu(ok: Ok)
 signal saldiri_basladi(ad: String)
 signal mavi_ogretici_istendi
-signal kademe_basladi(kademe: int, hak: bool)  # Yalnızca bölümde (BolumAkisi).
+signal seviye_basladi(seviye: int, boss: bool, hak: bool)  # Yalnızca bölümde (BolumAkisi).
+signal boss_asamasi(asama: int)
+signal boss_darbesi(dalga: int, toplam: int)
+signal zafer
 signal hak_verildi  # Bölümde ayna şartlı saldırı (Kıskaç) tekrarı öncesi.
-signal bolum_tamamlandi
 signal duyuru_yandi(a: bool)  # Ping-Pong duyuru ışığı: A tarafı mı (ses için).
 
 const UYARI_SURESI := SaldiriAkisi.UYARI_SURESI
@@ -72,7 +74,7 @@ func ilerle(delta: float, t: float) -> void:
 					"yol": olay.get("yol", OkYolu.DUZ), "sapma": olay.get("sapma", 0.0),
 					"yalanci": olay.get("yalanci", false), "aldatmaca": olay.get("aldatmaca", false),
 					"isirik": olay.get("isirik", false), "cift": olay.get("cift", -1),
-					"mavi": olay.get("mavi", false), "pingpong_ses": String(olay.get("pingpong_ses", "")),
+					"mavi": olay.get("mavi", false), "nota": int(olay.get("nota", 0)), "dilim": float(olay.get("dilim", 0.0)), "pingpong_ses": String(olay.get("pingpong_ses", "")),
 				})
 				cizim_gerekli = true
 			"mavi_ogretici":
@@ -83,12 +85,16 @@ func ilerle(delta: float, t: float) -> void:
 				cizim_gerekli = true
 			"kart":
 				saldiri_basladi.emit(olay["ad"])
-			"kademe":
-				kademe_basladi.emit(olay["kademe"], olay["hak"])
+			"seviye":
+				seviye_basladi.emit(olay["seviye"], olay["boss"], olay["hak"])
+			"boss_asama":
+				boss_asamasi.emit(olay["asama"])
+			"boss_darbe":
+				boss_darbesi.emit(olay["dalga"], olay["toplam"])
+			"zafer":
+				zafer.emit()
 			"hak":
 				hak_verildi.emit()
-			"tamamlandi":
-				bolum_tamamlandi.emit()
 	if cizim_gerekli:
 		queue_redraw()
 

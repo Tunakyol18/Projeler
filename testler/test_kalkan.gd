@@ -85,3 +85,21 @@ func test_parlama_soner() -> void:
 	k.gorunum_ilerle(k.PARLAMA_SURESI + 0.01)
 	dogrula(k.parlama == 0.0, "parlama kısa sürede sönmeli")
 	k.free()
+
+
+func test_kil_parlama_soner() -> void:
+	var k = ornek_olustur(BETIK)
+	if k == null or not k.has_method("kil_parla"):
+		dogrula(false, "Kalkan.kil_parla() yok")
+		if k != null:
+			k.free()
+		return
+	dogrula(k.kil_parlama == 0.0, "başta kıl payı parlaması 0 olmalı")
+	k.kil_parla()
+	dogrula(is_equal_approx(k.kil_parlama, 1.0), "kil_parla() sonrası kil_parlama 1.0 olmalı")
+	k.gorunum_ilerle(k.KIL_PARLAMA_SURESI + 0.01)
+	dogrula(k.kil_parlama == 0.0, "0.3 sn sonra kil_parlama sönmeli")
+	k.kil_parla(Color.RED)
+	k.sifirla()
+	dogrula(k.kil_parlama == 0.0, "sifirla() kil_parlama'yı sıfırlamalı")
+	k.free()

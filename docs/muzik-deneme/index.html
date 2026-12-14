@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TheShield müzik denemeleri</title>
+<meta name="claude:search" content="Tarayıcıda çalan bir oyun arka müziği deneme sayfası: on dört farklı tarzda kısa döngü (chill, synthwave, doğu ritimli, chiptune, epik, agresif, bilim kurgu, trap, disko). Bir tarz seçilir ve hız kademesi 1-4 arasında değiştirilerek katmanların eklenmesi dinlenir. Koyu, neon bir oyun ekranında kalkanlı bir çekirdek görseli vardır.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d0a16;--pan:#18122a;--pan2:#211839;--ink:#f3eeff;--mut:#aaa1c8;--ac:#ff4fa3}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.btn,.tier{font-family:"Chakra Petch",Inter,sans-serif}
+header,main{max-width:1240px;margin:0 auto;padding:0 16px}
+header{padding-top:22px}
+h1{font-size:clamp(30px,5vw,48px);line-height:1.05;margin:0 0 6px}
+header p{margin:0;color:var(--mut);max-width:70ch}
+.oyun{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;margin:18px 0 26px;background:var(--pan);border-radius:18px;padding:16px}
+@media(max-width:780px){.oyun{grid-template-columns:minmax(0,1fr)}}
+canvas{width:100%;aspect-ratio:4/3;display:block;border-radius:12px;background:#0a0713;touch-action:manipulation;cursor:pointer}
+.kontrol{display:flex;flex-direction:column;gap:14px}
+.kontrol h2{font-size:30px;line-height:1.05;margin:4px 0 0;color:var(--ac)}
+.aile{font-size:14px;color:var(--mut);margin:0}
+.kontrol p.ac{margin:0;color:var(--ink);opacity:.9}
+.satir{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{min-height:46px;padding:0 18px;border-radius:999px;border:2px solid var(--ac);background:transparent;color:var(--ink);font-size:17px;font-weight:700;cursor:pointer}
+.btn.dolu{background:var(--ac);color:#140d20}
+.btn:focus-visible,.tier:focus-visible,.kart:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.tier{width:46px;height:46px;border-radius:12px;border:2px solid #3a2f58;background:var(--pan2);color:var(--ink);font-size:18px;font-weight:700;cursor:pointer}
+.tier[aria-pressed=true]{border-color:var(--ac);background:var(--ac);color:#140d20}
+.etiket{font-size:14px;color:var(--mut);width:100%}
+label.tog{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--ink);cursor:pointer;min-height:44px}
+label.tog input{width:20px;height:20px;accent-color:var(--ac)}
+input[type=range]{width:160px;accent-color:var(--ac)}
+.not{font-size:13px;color:var(--mut);margin:0}
+h3.fam{font-size:22px;margin:26px 0 10px;display:flex;align-items:center;gap:10px}
+h3.fam i{width:14px;height:14px;border-radius:4px;background:var(--c)}
+.izgara{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:12px}
+.kart{text-align:left;background:var(--pan);border:2px solid transparent;border-radius:14px;padding:14px 16px;color:var(--ink);cursor:pointer;font:inherit;display:flex;flex-direction:column;gap:6px}
+.kart b{font-family:"Chakra Petch";font-size:20px;color:var(--c)}
+.kart span{font-size:14px;color:var(--mut)}
+.kart small{font-size:13px;color:var(--ink);opacity:.7}
+.kart[aria-current=true]{border-color:var(--c);background:var(--pan2)}
+footer{max-width:1240px;margin:30px auto 40px;padding:0 16px;color:var(--mut);font-size:14px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+<h1>Hangi çekirdek nasıl çalsın?</h1>
+<p>Yalnızca çekirdeğin arka müziği: 14 tarz, hepsi oyundaki gibi La minörde ve hız kademesi arttıkça katman eklenip hızlanıyor. Ok sesleri burada yok; oyunda olduğu gibi oktan gelecek.</p>
+</header>
+<main>
+<section class="oyun" aria-label="Oynatıcı">
+  <canvas id="cv" width="800" height="600" aria-label="Çekirdek ve kalkan"></canvas>
+  <div class="kontrol">
+    <p class="aile" id="aile">—</p>
+    <h2 id="ad">Bir tarz seç</h2>
+    <p class="ac" id="acik">Aşağıdaki kartlardan birine dokun; müzik başlar.</p>
+    <div class="satir">
+      <button class="btn dolu" id="cal">▶ Çal</button>
+    </div>
+    <div class="satir" role="group" aria-label="Hız kademesi">
+      <span class="etiket">Hız kademesi</span>
+      <button class="tier" data-k="1" aria-pressed="true">1</button>
+      <button class="tier" data-k="2" aria-pressed="false">2</button>
+      <button class="tier" data-k="3" aria-pressed="false">3</button>
+      <button class="tier" data-k="4" aria-pressed="false">4</button>
+    </div>
+    <label class="tog"><input type="checkbox" id="oto" checked> Oklar (yalnız görsel, ses çıkarmaz)</label>
+    <div class="satir"><span class="etiket">Ses</span><input type="range" id="ses" min="0" max="1" step="0.01" value="0.8" aria-label="Ses düzeyi"></div>
+    <p class="not">Sesler tarayıcıda anlık üretiliyor (kaba taslak). Beğenilen tarzlar oyunda çekirdeklere eşlenip üretici ile temiz şekilde yapılır.</p>
+  </div>
+</section>
+<div id="liste"></div>
+</main>
+<footer>Kademe 1 sakin başlar; 4'te tüm katmanlar ve en yüksek tempo. 1–4 tuşları kademeyi değiştirir.</footer>
+<script>
+{
+const NN={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+const m=s=>{const r=/^([A-G])([#b]?)(-?\d)$/.exec(s);return 12*(+r[3]+1)+NN[r[1]]+(r[2]=='#'?1:r[2]=='b'?-1:0)};
+const ns=s=>s.trim().split(/\s+/).map(m);
+const mtof=n=>440*2**((n-69)/12);
+
+const AILE={
+ ref:{ad:'Karşılaştırma',c:'#b9b2d6'},
+ syn:{ad:'Synthwave',c:'#ff4fa3'},
+ hic:{ad:'Hicaz / doğu',c:'#ffb02e'},
+ chp:{ad:'Chiptune / 8-bit',c:'#3fd0ff'},
+ epk:{ad:'Epik savaş',c:'#ff6a3d'},
+ agr:{ad:'Agresif',c:'#ff2d55'},
+ bk:{ad:'Bilim kurgu',c:'#9b7bff'},
+ sur:{ad:'Sürprizler',c:'#43e6c3'}
+};
+
+// Tarzlar: C akorlar (bar başına), L katmanlar (t: en düşük kademe, x: en yüksek).
+const T=[
+{f:'ref',ad:'Chill (şu anki)',ac:'Oyunun bugünkü havası: yumuşak pad, sakin bas. Diğerlerini buna göre dinle.',bpm:84,
+ C:['A3 C4 E4','F3 A3 C4','C4 E4 G4','G3 B3 D4'],
+ L:[{k:'pad',t:1,o:{w:'triangle',v:.05,a:.9,d:1,s:.85,r:1.2,cut:1500,det:7,rev:.5}},
+    {k:'bass',t:2,p:'x.......x.......',o:{w:'sine',v:.18,a:.01,d:.6,s:.5,r:.3}},
+    {k:'dr',d:'hat',t:3,p:'..x...x...x...x.',v:.06},
+    {k:'dr',d:'kick',t:4,p:'x.......x.......',v:.5}]},
+
+{f:'syn',ad:'Gece Otoyolu',ac:'80\'ler retro: vuran sekizlik bas, yankılı gated trampet, kalın synth.',bpm:100,
+ C:['A3 C4 E4','F3 A3 C4','G3 B3 D4','E3 G3 B3'],
+ L:[{k:'pad',t:1,o:{w:'sawtooth',v:.035,a:.4,d:1,s:.8,r:.8,cut:1100,det:10,rev:.4}},
+    {k:'bass',t:1,x:3,p:'x.x.x.x.x.x.x.x.',o:{w:'sawtooth',v:.13,a:.003,d:.12,s:.4,r:.05,cut:500,ce:3}},
+    {k:'bass',t:4,p:'xxxxxxxxxxxxxxxx',o:{w:'sawtooth',v:.12,a:.003,d:.1,s:.3,r:.05,cut:600,ce:3}},
+    {k:'dr',d:'kick',t:2,p:'x...x...x...x...',v:.8},
+    {k:'dr',d:'gsnare',t:2,p:'....x.......x...',v:.4},
+    {k:'dr',d:'hat',t:3,p:'x.x.x.x.x.x.x.x.',v:.08},
+    {k:'arp',t:3,p:'0123',oct:1,o:{w:'square',v:.035,a:.003,d:.1,s:.2,r:.08,cut:3000,dly:.35}}]},
+
+{f:'syn',ad:'Neon Kovalamaca',ac:'Hızlı on altılık arpej ve oktav zıplayan bas: kaçış sahnesi.',bpm:118,
+ C:['A3 C4 E4','G3 B3 D4','F3 A3 C4','G3 B3 D4'],
+ L:[{k:'arp',t:1,p:'0121',oct:1,o:{w:'sawtooth',v:.045,a:.003,d:.12,s:.2,r:.1,cut:2200,ce:2,dly:.4}},
+    {k:'pad',t:1,o:{w:'sawtooth',v:.025,a:.6,d:1,s:.8,r:.8,cut:900,det:12,rev:.4}},
+    {k:'bass',t:2,p:'xoxoxoxoxoxoxoxo',o:{w:'sawtooth',v:.11,a:.003,d:.1,s:.3,r:.04,cut:700,ce:3}},
+    {k:'dr',d:'kick',t:2,p:'x...x...x...x...',v:.8},
+    {k:'dr',d:'snare',t:3,p:'....x.......x...',v:.35},
+    {k:'dr',d:'ohat',t:4,p:'..x...x...x...x.',v:.07}]},
+
+{f:'hic',ad:'Kum Fırtınası',ac:'Uğuldayan dem sesi, ney gibi uzun tını ve düm-tek darbuka (maksum). Sıcak ve gergin.',bpm:96,
+ C:['A3 C4 E4','D3 F3 A3','A3 C4 E4','G3 B3 D4'],
+ L:[{k:'drone',t:1,n:'A1 E2',o:{w:'sawtooth',v:.035,a:1,d:1,s:.9,r:1.5,cut:500,det:6,rev:.4}},
+    {k:'dr',d:'dum',t:1,p:'x.......x.......',v:.7},
+    {k:'dr',d:'tek',t:1,p:'..x...x.....x...',v:.35},
+    {k:'pad',t:2,o:{w:'triangle',v:.045,a:1.2,d:1,s:.9,r:1.4,cut:1600,det:5,rev:.6}},
+    {k:'bass',t:3,p:'x..x..x.x..x..x.',o:{w:'triangle',v:.16,a:.003,d:.3,s:.2,r:.1}},
+    {k:'dr',d:'tek',t:4,p:'g.gg..g.g.gg..gg',v:.3},
+    {k:'dr',d:'riq',t:4,p:'..x...x...x...x.',v:.08}]},
+
+{f:'hic',ad:'Çarşı',ac:'Hızlı kanun ostinatosu ve el çırpmalı darbuka. Kalabalık, oynak (La minör).',bpm:128,
+ C:['A3 C4 E4','G3 B3 D4','A3 C4 E4','F3 A3 C4'],
+ L:[{k:'bass',t:1,p:'xx.x5.x.xx.x5.x.',oct:1,o:{w:'sawtooth',v:.06,a:.002,d:.15,s:0,r:.1,cut:1200,ce:3,fd:.08}},
+    {k:'dr',d:'dum',t:1,p:'x.....x.x.......',v:.7},
+    {k:'dr',d:'tek',t:1,p:'...x.x.....x.x.x',v:.35},
+    {k:'bass',t:2,p:'x.......x...x...',o:{w:'sawtooth',v:.1,a:.005,d:.3,s:.3,r:.1,cut:500}},
+    {k:'dr',d:'clap',t:3,p:'....x.......x...',v:.3},
+    {k:'pad',t:4,o:{w:'sawtooth',v:.025,a:.3,d:1,s:.7,r:.6,cut:1800,det:14,rev:.5}}]},
+
+{f:'chp',ad:'Arcade',ac:'Kare dalga, neşeli majör arpej, gürültü davulları. Atari salonu.',bpm:140,
+ C:['C4 E4 G4','A3 C4 E4','F3 A3 C4','G3 B3 D4'],
+ L:[{k:'bass',t:1,p:'x.x.x.x.x.x.x.x.',o:{w:'triangle',v:.2,a:.001,d:.1,s:.6,r:.03}},
+    {k:'dr',d:'nkick',t:1,p:'x...x...x...x...',v:.5},
+    {k:'arp',t:2,p:'0120',oct:1,o:{w:'triangle',v:.02,a:.004,d:.1,s:.4,r:.08,cut:2500,rev:.35,dly:.2}},
+    {k:'dr',d:'nsnare',t:2,p:'....x.......x...',v:.25},
+    {k:'dr',d:'nhat',t:3,p:'x.x.x.x.x.x.x.x.',v:.07},
+    {k:'pad',t:4,oct:1,o:{w:'square',v:.012,a:.5,d:1,s:.8,r:.8,cut:1400,det:10,rev:.5}}]},
+
+
+{f:'epk',ad:'Kalkan Duvarı',ac:'Taiko davulları, kesik yaylı ostinato, bakır vuruşları. Kalkanla savaş.',bpm:132,
+ C:['A2 C3 E3','F2 A2 C3','G2 B2 D3','E2 G2 B2'],
+ L:[{k:'bass',t:1,p:'xx.xox.xxx.xox.x',oct:1,o:{w:'sawtooth',v:.06,a:.003,d:.08,s:.4,r:.05,cut:1800,det:9}},
+    {k:'dr',d:'taiko',t:1,p:'X.......x.......',v:.8},
+    {k:'dr',d:'taiko',t:2,p:'...x..x....x..x.',v:.45},
+    {k:'pad',t:3,oct:1,o:{w:'triangle',v:.04,a:.6,d:1,s:.85,r:1,cut:2500,det:10,rev:.6}},
+    {k:'stab',t:4,p:'x.....x...x.....',o:{w:'sawtooth',v:.05,a:.005,d:.2,s:.2,r:.2,cut:2500,ce:2,det:7,rev:.4}},
+    {k:'dr',d:'snare',t:4,p:'............gggX',v:.3}]},
+
+{f:'epk',ad:'Son Direniş',ac:'Yarım tempo sinematik: dev davul, koro, gong. Ağır ve yüce.',bpm:76,
+ C:['A2 C3 E3','F2 A2 C3','C3 E3 G3','G2 B2 D3'],
+ L:[{k:'pad',t:1,o:{w:'sawtooth',v:.04,a:1,d:1,s:.85,r:1.5,cut:700,det:9,rev:.5}},
+    {k:'dr',d:'taiko',t:1,p:'X.........x.....',v:.95},
+    {k:'arp',t:2,p:'0.0.1.0.2.0.1.0.',o:{w:'sawtooth',v:.05,a:.003,d:.08,s:.3,r:.05,cut:1600,det:8}},
+    {k:'dr',d:'timp',t:3,p:'..............rr',v:.4},
+    {k:'pad',t:4,oct:2,o:{w:'triangle',v:.025,a:1.2,d:1,s:.9,r:1.5,cut:3000,det:14,rev:.7}},
+    {k:'dr',d:'gong',t:4,p:'x...............................',v:.6}]},
+
+{f:'agr',ad:'Demir',ac:'Endüstriyel: bozuk testere bası, dörtlük vuruş, güç akorları. Sert.',bpm:140,
+ C:['A1 E2','F1 C2','G1 D2','E1 B1'],
+ L:[{k:'bass',t:1,p:'xxx.xxx.xx.xxx.x',top:52,o:{w:'sawtooth',v:.09,a:.002,d:.08,s:.5,r:.03,cut:900,ce:2,dist:25}},
+    {k:'dr',d:'hkick',t:1,p:'x...x...x...x...',v:.9},
+    {k:'dr',d:'clap',t:2,p:'....x.......x...',v:.4},
+    {k:'dr',d:'hat',t:3,p:'xgxgxgxgxgxgxgxg',v:.1},
+    {k:'stab',t:4,p:'x.......x.....x.',oct:2,o:{w:'sawtooth',v:.035,a:.005,d:.3,s:.3,r:.2,cut:4000,dist:40,rev:.3}}]},
+
+{f:'agr',ad:'Kaos',ac:'Drum & bass: 174 tempo kırık vuruş, uğuldayan reese bas. Nefes yok.',bpm:174,
+ C:['A1 E2','F1 C2','D2 A2','E2 B2'],
+ L:[{k:'bass',t:1,p:'x.......x.......',len:7,top:42,o:{w:'sawtooth',v:.08,a:.02,d:.5,s:.8,r:.1,cut:450,det:22,dist:8}},
+    {k:'dr',d:'kick',t:1,p:'x.........x.....',v:.9},
+    {k:'dr',d:'snare',t:1,p:'....x.......x...',v:.45},
+    {k:'dr',d:'hat',t:2,p:'xgxgxgxgxgxgxgxg',v:.09},
+    {k:'dr',d:'kick',t:3,p:'.......x...x..x.',v:.5},
+    {k:'stab',t:4,p:'..x.....x.....x.',oct:2,o:{w:'square',v:.03,a:.003,d:.1,s:.1,r:.1,cut:3000,dly:.3}}]},
+
+{f:'bk',ad:'Yörünge',ac:'Yavaşça açılan katman katman uzay pedi, derin bas, seyrek nabız. Uzay istasyonu.',bpm:90,
+ C:['F3 A3 C4 E4','G3 B3 D4 E4','A3 C4 E4 G4','E3 G3 B3 D4'],
+ L:[{k:'pad',t:1,o:{w:'sine',v:.04,a:1.5,d:1,s:.9,r:1.5,fm:[2,1,2],rev:.6}},
+    {k:'pad',t:1,oct:1,o:{w:'triangle',v:.03,a:1.4,d:1,s:.9,r:1.6,cut:2000,det:8,rev:.7}},
+    {k:'bass',t:2,p:'x.......x.......',o:{w:'sine',v:.2,a:.02,d:.8,s:.4,r:.3}},
+    {k:'dr',d:'kick',t:3,p:'x.........x.....',v:.45},
+    {k:'dr',d:'rim',t:3,p:'....x.......x..x',v:.07},
+    {k:'pad',t:4,oct:2,o:{w:'sine',v:.018,a:2,d:1,s:.9,r:2,rev:.8,dly:.3}}]},
+
+{f:'bk',ad:'Sinyal',ac:'Minimal tekno ve glitch: rastgele FM bipleri, alt bas, dörtlük vuruş.',bpm:124,
+ C:['A2 C3 E3 G3','A2 C3 E3 G3','F2 A2 C3 E3','G2 B2 D3 E3'],
+ L:[{k:'dr',d:'kick',t:1,p:'x...x...x...x...',v:.8},
+    {k:'blip',t:1,p:'.x..x.x...x..xx.',sc:'A5 C6 E6 G6 A6',o:{w:'sine',v:.06,a:.001,d:.06,s:0,r:.04,fm:[2.7,5,.05],dly:.3}},
+    {k:'bass',t:2,p:'..x...x...x...x.',o:{w:'sine',v:.2,a:.003,d:.2,s:.3,r:.05}},
+    {k:'dr',d:'hat',t:3,p:'..x...x...x...x.',v:.1},
+    {k:'dr',d:'rim',t:3,p:'.......x......x.',v:.08},
+    {k:'pad',t:4,o:{w:'sawtooth',v:.025,a:.8,d:1,s:.8,r:1,cut:900,det:15,rev:.5}}]},
+
+{f:'sur',ad:'Gölge',ac:'Karanlık trap: kayan 808 bas, hi-hat yuvarlanmaları, yarım tempo trampet.',bpm:140,
+ C:['A2 C3 E3','F2 A2 C3','D3 F3 A3','E2 G2 B2'],
+ L:[{k:'bass',t:1,p:'x.....x...x.....',len:4,top:46,o:{w:'sine',v:.3,a:.002,d:.9,s:.5,r:.3,gl:-5,glt:.07,dist:3}},
+    {k:'dr',d:'clap',t:1,p:'........x.......',v:.45},
+    {k:'arp',t:1,p:'0...1...2...1...',oct:1,o:{w:'sine',v:.07,a:.002,d:.8,s:0,r:.5,fm:[3,1.2,.6],rev:.5}},
+    {k:'dr',d:'hat',t:2,p:'xxxxxxxrxxxxxxrr',v:.07},
+    {k:'dr',d:'kick',t:3,p:'..........x.....',v:.6},
+    {k:'dr',d:'ohat',t:4,p:'....x.......x...',v:.06}]},
+
+{f:'sur',ad:'Disko Kalkan',ac:'Funk ve disko: oktav bas, açık hi-hat, klavinet vuruşları. Oynatır.',bpm:118,
+ C:['A2 C3 E3 G3','D3 F3 A3 C4','G2 B2 D3 F3','C3 E3 G3 B3'],
+ L:[{k:'bass',t:1,p:'xoxoxoxoxoxoxoxo',o:{w:'sawtooth',v:.12,a:.002,d:.08,s:.3,r:.04,cut:900,ce:3}},
+    {k:'dr',d:'kick',t:1,p:'x...x...x...x...',v:.8},
+    {k:'dr',d:'ohat',t:2,p:'..x...x...x...x.',v:.08},
+    {k:'dr',d:'clap',t:2,p:'....x.......x...',v:.35},
+    {k:'stab',t:3,p:'.x.x..x..x.x..x.',oct:1,o:{w:'square',v:.025,a:.002,d:.05,s:.1,r:.03,cut:3000,ce:2}},
+    {k:'pad',t:4,oct:1,o:{w:'sawtooth',v:.025,a:.5,d:1,s:.8,r:.8,cut:2500,det:12,rev:.5}}]},
+
+];
+T.forEach((s,i)=>{s.i=i;s.Cn=s.C.map(ns)});
+
+let ac=null,bus,vol,rev,dly,NB;
+let cur=null,tier=1,playing=false,next=0,step=0,timer=null,mi=0,beats=[],flash=0;
+const HIZ=[1,1.05,1.1,1.16];
+const sd=()=>60/(cur.bpm*HIZ[tier-1])/4;
+
+function curve(k){const n=1024,c=new Float32Array(n);for(let i=0;i<n;i++){const x=i*2/n-1;c[i]=(1+k)*x/(1+k*Math.abs(x))}return c}
+function init(){
+ if(ac)return;
+ ac=new (window.AudioContext||window.webkitAudioContext)();
+ const comp=ac.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=4;
+ vol=ac.createGain();vol.gain.value=+document.getElementById('ses').value;
+ bus=ac.createGain();bus.gain.value=.8;bus.connect(vol);vol.connect(comp);comp.connect(ac.destination);
+ const n=ac.sampleRate*2.4,b=ac.createBuffer(2,n,ac.sampleRate);
+ for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3)}
+ const cv=ac.createConvolver();cv.buffer=b;rev=ac.createGain();rev.connect(cv);cv.connect(bus);
+ const dl=ac.createDelay(1);dl.delayTime.value=.27;const fb=ac.createGain();fb.gain.value=.32;dly=ac.createGain();
+ dly.connect(dl);dl.connect(fb);fb.connect(dl);const dlo=ac.createGain();dlo.gain.value=.5;dl.connect(dlo);dlo.connect(bus);
+ const nb=ac.createBuffer(1,ac.sampleRate,ac.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;NB=nb;
+}
+
+function tone(t,n,dur,o){
+ const v=o.v??.1,a=o.a??.005,d=o.d??.2,s=o.s??.6,r=o.r??.15,f=mtof(n),end=t+dur+r*1.5+.05;
+ const g=ac.createGain();g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+a);
+ g.gain.setTargetAtTime(Math.max(v*s,.0001),t+a,d/3);g.gain.setTargetAtTime(.0001,t+Math.max(dur,a),r/3);
+ const fl=ac.createBiquadFilter();fl.type='lowpass';fl.Q.value=o.q??.7;const cut=o.cut??9000;
+ fl.frequency.setValueAtTime(Math.min(cut*(o.ce??1),18000),t);fl.frequency.setTargetAtTime(cut,t,(o.fd??.15)/3);
+ const dets=o.det?[-o.det,o.det]:[0];const oscs=[];
+ for(const dt of dets){const os=ac.createOscillator();os.type=o.w||'sawtooth';
+  if(o.gl){os.frequency.setValueAtTime(mtof(n+o.gl),t);os.frequency.exponentialRampToValueAtTime(f,t+(o.glt??.08))}else os.frequency.setValueAtTime(f,t);
+  os.detune.value=dt;os.connect(fl);os.start(t);os.stop(end);oscs.push(os)}
+ if(o.fm){const mo=ac.createOscillator();mo.frequency.value=f*o.fm[0];const mg=ac.createGain();
+  mg.gain.setValueAtTime(f*o.fm[1],t);mg.gain.setTargetAtTime(f*o.fm[1]*.08,t,o.fm[2]/3);mo.connect(mg);oscs.forEach(os=>mg.connect(os.frequency));mo.start(t);mo.stop(end)}
+ let last=fl;if(o.dist){const ws=ac.createWaveShaper();ws.curve=curve(o.dist);fl.connect(ws);const hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.value=30;ws.connect(hp);last=hp}
+ last.connect(g);g.connect(bus);
+ if(o.rev){const sg=ac.createGain();sg.gain.value=o.rev;g.connect(sg);sg.connect(rev)}
+ if(o.dly){const sg=ac.createGain();sg.gain.value=o.dly;g.connect(sg);sg.connect(dly)}
+}
+function nz(t,dur,v,type,f,q,att,send){const s=ac.createBufferSource();s.buffer=NB;s.loop=true;const fl=ac.createBiquadFilter();fl.type=type;fl.frequency.value=f;fl.Q.value=q||1;
+ const g=ac.createGain();if(att){g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+att);g.gain.exponentialRampToValueAtTime(.001,t+att+dur)}
+ else{g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+dur)}
+ s.connect(fl);fl.connect(g);g.connect(bus);if(send){const sg=ac.createGain();sg.gain.value=send;g.connect(sg);sg.connect(rev)}
+ s.start(t,Math.random()*.5);s.stop(t+(att||0)+dur+.05)}
+function sw(t,f0,f1,dur,v,w,fd){const o=ac.createOscillator();o.type=w||'sine';o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+(fd||dur*.3));
+ const g=ac.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(bus);o.start(t);o.stop(t+dur+.05)}
+const beat=t=>beats.push(t);
+const DR={
+ kick:(t,v)=>{sw(t,150,45,.45,v,'sine',.12);beat(t)},
+ hkick:(t,v)=>{sw(t,220,42,.35,v*1.1,'sine',.08);nz(t,.02,v*.4,'highpass',2500);beat(t)},
+ nkick:(t,v)=>{sw(t,320,50,.15,v,'triangle',.06);beat(t)},
+ snare:(t,v)=>{nz(t,.18,v,'highpass',1500);sw(t,220,160,.1,v*.5,'triangle')},
+ gsnare:(t,v)=>{nz(t,.3,v,'highpass',1200,1,0,.6);sw(t,200,150,.12,v*.5,'triangle')},
+ nsnare:(t,v)=>nz(t,.12,v,'bandpass',2500,.6),
+ clap:(t,v)=>{for(let i=0;i<3;i++)nz(t+i*.011,.13,v*(i==2?1:.55),'bandpass',1300,1.4,0,.2)},
+ hat:(t,v)=>nz(t,.045,v,'highpass',8000),
+ nhat:(t,v)=>nz(t,.03,v,'highpass',6000),
+ ohat:(t,v)=>nz(t,.28,v,'highpass',7000),
+ rim:(t,v)=>sw(t,1700,1600,.035,v,'square'),
+ dum:(t,v)=>{sw(t,125,72,.35,v,'sine',.08);beat(t)},
+ tek:(t,v)=>{nz(t,.05,v,'bandpass',3300,3);sw(t,950,900,.04,v*.35,'sine')},
+ riq:(t,v)=>nz(t,.14,v,'bandpass',9000,2),
+ taiko:(t,v)=>{sw(t,115,52,.9,v,'sine',.15);nz(t,.25,v*.45,'lowpass',380,1,0,.3);beat(t)},
+ timp:(t,v)=>sw(t,92,86,1.1,v,'sine'),
+ gong:(t,v)=>{nz(t,3,v*.35,'bandpass',620,.8,.01,.6);sw(t,96,92,3,v*.4,'sine')},
+ heart:(t,v)=>{sw(t,75,42,.28,v,'sine',.06);beat(t)},
+ whisp:(t,v)=>nz(t,.9,v,'bandpass',2200+Math.random()*2600,6,.5,.7)
+};
+
+function sched(s,t){
+ const st=cur,i=s%16,bar=Math.floor(s/16),c=st.Cn[bar%st.Cn.length],d=sd();
+ for(const L of st.L){
+  if(tier<L.t||(L.x&&tier>L.x))continue;
+  const ch=L.p?L.p[s%L.p.length]:'';
+  switch(L.k){
+   case 'pad': if(i==0)c.forEach(n=>tone(t,n+12*(L.oct||0),d*16*.97,L.o));break;
+   case 'drone': if(i==0&&bar%2==0)ns(L.n).forEach(n=>tone(t,n,d*32*.97,L.o));break;
+   case 'bass':{if(ch=='.')break;let r=c[0];const top=L.top||48;while(r>=top)r-=12;while(r<top-12)r+=12;
+     const off={x:0,o:12,'5':7,'3':c[1]-c[0]}[ch]??0;tone(t,r+off+12*(L.oct||0),d*.9*(L.len||1),L.o);break}
+   case 'arp':{if(ch=='.')break;const k=+ch;tone(t,c[k%c.length]+12*Math.floor(k/c.length)+12*(L.oct||0),d*.8,L.o);break}
+   case 'stab':{if(ch=='.')break;c.forEach(n=>tone(t,n+12*(L.oct||0),d,L.o));break}
+   case 'dr':{if(ch=='.')break;const v=L.v*(ch=='X'?1.35:ch=='g'?.45:1);DR[L.d](t,v);if(ch=='r')DR[L.d](t+d/2,v*.7);break}
+   case 'blip':{if(ch=='.')break;const sc=ns(L.sc);tone(t,sc[Math.floor(Math.random()*sc.length)],d*.5,L.o);break}
+   case 'fx': if(i==0&&Math.random()<(L.pr||.5))DR[L.d](t+d*Math.floor(Math.random()*12),L.v);break;
+  }
+ }
+}
+function tick(){while(next<ac.currentTime+.12){sched(step,next);next+=sd();step++}}
+function basla(){init();ac.resume();if(playing)return;playing=true;next=ac.currentTime+.06;step=0;timer=setInterval(tick,25);calBtn.textContent='■ Durdur'}
+function dur(){playing=false;clearInterval(timer);calBtn.textContent='▶ Çal'}
+
+function blok(){if(!cur)return;init();ac.resume();flash=1}
+
+// Görsel: ortada çekirdek, kalkan, dört yönden oklar.
+const cv=document.getElementById('cv'),g2=cv.getContext('2d');
+let oklar=[],kalkanA=-Math.PI/2,hedefA=-Math.PI/2,nabiz=0,sonOk=0;
+const ARALIK=[1.1,.8,.6,.42];
+function boyut(){const r=cv.getBoundingClientRect(),k=devicePixelRatio||1;cv.width=Math.round(r.width*k);cv.height=Math.round(r.width*.75*k)}
+new ResizeObserver(boyut).observe(cv);
+let onceki=performance.now();
+function ciz(now){
+ const dt=Math.min((now-onceki)/1000,.05);onceki=now;
+ const W=cv.width,H=cv.height,cx=W/2,cy=H/2,u=Math.min(W,H);
+ const renk=cur?AILE[cur.f].c:'#b9b2d6';
+ if(ac){const tt=ac.currentTime;while(beats.length&&beats[0]<=tt){beats.shift();nabiz=1}}
+ nabiz=Math.max(0,nabiz-dt*4);flash=Math.max(0,flash-dt*5);
+ if(playing&&document.getElementById('oto').checked&&cur){sonOk+=dt;if(sonOk>ARALIK[tier-1]*(.75+Math.random()*.5)){sonOk=0;oklar.push({y:Math.floor(Math.random()*4),p:0,h:.55-tier*.05})}}
+ g2.fillStyle='#0a0713';g2.fillRect(0,0,W,H);
+ g2.strokeStyle='rgba(155,123,255,.08)';g2.lineWidth=1;const gs=u/14;
+ for(let x=cx%gs;x<W;x+=gs){g2.beginPath();g2.moveTo(x,0);g2.lineTo(x,H);g2.stroke()}
+ for(let y=cy%gs;y<H;y+=gs){g2.beginPath();g2.moveTo(0,y);g2.lineTo(W,y);g2.stroke()}
+ const R=u*.07*(1+nabiz*.12),KR=u*.16;
+ const ac2=[-Math.PI/2,0,Math.PI/2,Math.PI];
+ for(let i=oklar.length-1;i>=0;i--){const o=oklar[i];o.p+=dt/o.h;hedefA=ac2[o.y];
+  if(o.p>=1){oklar.splice(i,1);blok();continue}
+  const a=ac2[o.y],dist=KR+(u*.55-KR)*(1-o.p),x=cx+Math.cos(a)*dist,y=cy+Math.sin(a)*dist;
+  g2.save();g2.translate(x,y);g2.rotate(a+Math.PI);g2.strokeStyle='#f3eeff';g2.fillStyle='#f3eeff';g2.lineWidth=u*.008;
+  g2.beginPath();g2.moveTo(-u*.05,0);g2.lineTo(u*.02,0);g2.stroke();g2.beginPath();g2.moveTo(u*.04,0);g2.lineTo(u*.015,-u*.015);g2.lineTo(u*.015,u*.015);g2.fill();g2.restore()}
+ let fark=((hedefA-kalkanA+Math.PI*3)%(Math.PI*2))-Math.PI;kalkanA+=fark*Math.min(1,dt*18);
+ g2.shadowColor=renk;g2.shadowBlur=u*.04*(1+nabiz);
+ g2.fillStyle=renk;g2.beginPath();g2.arc(cx,cy,R,0,Math.PI*2);g2.fill();
+ g2.fillStyle='rgba(255,255,255,.35)';g2.beginPath();g2.arc(cx-R*.3,cy-R*.3,R*.35,0,Math.PI*2);g2.fill();
+ g2.strokeStyle=flash>0?'#ffffff':renk;g2.lineWidth=u*(.022+flash*.012);g2.lineCap='round';
+ g2.beginPath();g2.arc(cx,cy,KR,kalkanA-.6,kalkanA+.6);g2.stroke();g2.shadowBlur=0;
+ g2.fillStyle='#aaa1c8';g2.font=`600 ${Math.round(u*.045)}px Chakra Petch, sans-serif`;g2.textAlign='left';
+ g2.fillText(cur?`${cur.ad} · kademe ${tier} · ${Math.round(cur.bpm*HIZ[tier-1])} bpm`:'Bir tarz seç',u*.04,u*.08);
+ requestAnimationFrame(ciz);
+}
+requestAnimationFrame(ciz);
+
+// Arayüz
+const calBtn=document.getElementById('cal');
+function sec(i){cur=T[i];document.documentElement.style.setProperty('--ac',AILE[cur.f].c);
+ document.getElementById('aile').textContent=AILE[cur.f].ad;document.getElementById('ad').textContent=cur.ad;document.getElementById('acik').textContent=cur.ac;
+ document.querySelectorAll('.kart').forEach(k=>k.setAttribute('aria-current',k.dataset.i==i?'true':'false'));
+ if(playing){next=ac.currentTime+.06;step=0}else basla()}
+const gruplar=Object.keys(AILE).map(f=>{const its=T.filter(s=>s.f==f);
+ return `<h3 class="fam" style="--c:${AILE[f].c}"><i></i>${AILE[f].ad}</h3><div class="izgara">${its.map(s=>
+  `<button class="kart" style="--c:${AILE[f].c}" data-i="${s.i}" aria-current="false"><b>${s.ad}</b><span>${s.ac}</span><small>${s.bpm} bpm · ${s.C.length} akor döngüsü</small></button>`).join('')}</div>`}).join('');
+document.getElementById('liste').innerHTML=gruplar;
+document.getElementById('liste').addEventListener('click',e=>{const k=e.target.closest('.kart');if(k)sec(+k.dataset.i)});
+calBtn.addEventListener('click',()=>{if(!cur)sec(0);else playing?dur():basla()});
+document.querySelectorAll('.tier:not(.ok)').forEach(b=>b.addEventListener('click',()=>{tier=+b.dataset.k;
+ document.querySelectorAll('.tier:not(.ok)').forEach(x=>x.setAttribute('aria-pressed',x==b?'true':'false'))}));
+document.getElementById('ses').addEventListener('input',e=>{if(vol)vol.gain.value=+e.target.value});
+addEventListener('keydown',e=>{
+ if(/^Digit[1-4]$/.test(e.code))document.querySelector(`.tier[data-k="${e.code.slice(5)}"]`).click()});
+}
+</script>
+</body>
+</html>

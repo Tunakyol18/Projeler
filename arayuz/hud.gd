@@ -1,9 +1,9 @@
 extends Control
 
-# Oyun sırasındaki gösterge (PLAN.md §19, §26): sol üstte skor kutusu (skor | rekor, hız oku), sağ üstte
-# duraklat butonu, sol altta yetenekler (ayna, halka; dokunulmaz), kutunun altında kayan saldırı adı,
-# ortada tanıtım kartı / "Sıra sende!" / geri sayım. Yerler Yerlesim.hud'dan, HUD'un (güvenli alan
-# içindeki) boyutuna göre; boyut değişince yeniden yerleşir.
+# Oyun sırasındaki gösterge (PLAN.md §19, §26, §43): sol üstte skor kutusu (skor | rekor, hız oku),
+# sağ üstte duraklat butonu, kutunun altında kayan saldırı adı, ortada tanıtım kartı / "Sıra sende!" /
+# geri sayım. Yerler Yerlesim.hud'dan, HUD'un (güvenli alan içindeki) boyutuna göre; boyut değişince
+# yeniden yerleşir. Sol alttaki yetenek ikonları kalktı (§43): halka ve ayna zaten arenada görünüyor.
 
 signal duraklat_istendi
 signal ogretici_gec_istendi
@@ -14,29 +14,44 @@ const AD_DURUS := SaldiriDuyurusu.DURUS
 const AD_GIDIS := SaldiriDuyurusu.GIDIS
 const AD_HARF_ARALIGI := SaldiriDuyurusu.HARF_ARALIGI
 const AD_EGIM := SaldiriDuyurusu.EGIM
-const TANITIM_YUKSEKLIK := 0.3          # Ekran merkezinin bu × S üstünde (Sıra sende ile aynı).
-const TANITIM_YUKSEKLIK_DIKEY := 0.4    # Dikeyde kart + "Geç" kalbin üstünde kalsın diye daha yukarı.
-const TANITIM_AZAMI_EN := 1.2           # Tanıtım bloğunun azami genişliği (kısa kenar oranı).
-const TANITIM_BASLIK_YAZI := 0.085      # Tanıtım başlığı yazı boyu (kısa kenar oranı).
-const TANITIM_ACIKLAMA_YAZI_YATAY := 0.04  # Yatayda açıklama yazı boyu (kısa kenar oranı).
-const TANITIM_ACIKLAMA_YAZI_DIKEY := 0.05  # Dikeyde açıklama yazı boyu (kısa kenar oranı).
-const TANITIM_ARA := 0.25               # Başlık–açıklama arası (başlık boyunun oranı).
-const TANITIM_ACILIS := 0.25            # Belirme süresi (sn).
-const TANITIM_KAPANIS := 0.3            # Kaybolma süresi (sn).
-const KART_ZEMIN_ALFA := 0.85           # Kartın arkasındaki koyu zeminin opaklığı.
-const KART_ZEMIN_PAYI := 0.35           # Zeminin metin bloğundan taşma payı (başlık boyu oranı).
-const KART_ZEMIN_KOSE := 0.05           # Zemin köşe yarıçapı (kısa kenar oranı).
+const TANITIM_AZAMI_EN := 1.1           # Tanıtım bloğunun azami genişliği (kısa kenar oranı).
+const TANITIM_ETIKET_YAZI := 0.024      # Üst etiket ve adım sayacı yazı boyu (kısa kenar oranı).
+const TANITIM_ETIKET_ARALIK := 0.14     # Üst etiket harf aralığı (yazı boyu oranı).
+const TANITIM_ETIKET_ARA := 0.012       # Üst satır ile başlık arası (kısa kenar oranı).
+const TANITIM_BASLIK_YAZI := 0.064      # Tanıtım başlığı yazı boyu (kısa kenar oranı).
+const TANITIM_ACIKLAMA_YAZI_YATAY := 0.034  # Yatayda açıklama yazı boyu (kısa kenar oranı).
+const TANITIM_ACIKLAMA_YAZI_DIKEY := 0.042  # Dikeyde açıklama yazı boyu (kısa kenar oranı).
+const TANITIM_ACIKLAMA_ALFA := 0.8      # Açıklama yazısının opaklığı.
+const TANITIM_ARA := 0.2                # Başlık–açıklama arası (başlık boyunun oranı).
+const KART_KAYMA := 0.02                # Kart ilk açılırken yukarıdan kayma payı (kısa kenar oranı).
+const KART_ACILIS := 0.25               # Kart ilk açılış süresi (sn).
+const METIN_GECIS := 0.15               # Adım değişince metin belirme süresi (sn).
+const KART_ZEMIN_ALFA := 0.93           # Kartın arkasındaki koyu zeminin opaklığı.
+const KART_KENAR_ALFA := 0.55           # Kart kenar çerçevesinin opaklığı.
+const KART_ZEMIN_PAYI := 0.022          # Zeminin metin bloğundan taşma payı (kısa kenar oranı).
+const KART_ZEMIN_KOSE := 0.075          # Zemin köşe yarıçapı (kısa kenar oranı; eski 0,05'in 1,5 katı).
 const KART_ZEMIN_KENAR := 0.002         # Zemin ince çerçevesi (kısa kenar oranı).
-const UST_OLCEK := 0.82                 # Üst karta kayınca yazıların küçülme oranı (arena görünsün).
+const KART_GOLGE := 0.015               # Kart dış ışıma boyu (kısa kenar oranı).
+const KART_GOLGE_ALFA := 0.2            # Kart dış ışıma opaklığı.
 const UST_ARA := 0.02                   # Üst kartın duraklat tuşuyla arası (kısa kenar oranı).
 const BASLIK_SIGMA := 0.92              # Başlığın kart enine sığma payı.
-const GOREV_ARA := 0.35                 # Açıklama ile görev satırı arası (açıklama boyu oranı).
-const GEC_EN := 0.34                    # "Geç" tuşu eni (kısa kenar oranı).
-const GEC_BOY := 0.09                   # "Geç" tuşu boyu (kısa kenar oranı).
+const GOREV_ARA := 0.35                 # Açıklama ile görev şeridi arası (açıklama boyu oranı).
+const GOREV_ZEMIN_ALFA := 0.13          # Görev şeridi zemin opaklığı.
+const GOREV_KOSE := 0.014               # Görev şeridi köşe yarıçapı (kısa kenar oranı).
+const GOREV_YATAY_PAY := 0.022          # Görev şeridi iç yatay boşluk (kısa kenar oranı).
+const GOREV_DIKEY_PAY := 0.01           # Görev şeridi iç dikey boşluk (kısa kenar oranı).
+const GOREV_POP := 1.25                 # Yeni yön yapılınca sayacın büyüme katı.
+const GOREV_POP_SURE := 0.15            # Sayaç büyüyüp geri dönme süresi (sn).
+const GOREV_TAMAM_SURE := 0.3           # Dört yön bitince şeridin kalkan rengine geçiş süresi (sn).
+const ILERLEME_BOY := 0.007             # İlerleme çizgisi kalınlığı (kısa kenar oranı).
+const ILERLEME_ARA := 0.018             # İçerik ile ilerleme çizgisi arası (kısa kenar oranı).
+const ILERLEME_BOSLUK := 0.01           # İlerleme parçaları arası boşluk (kısa kenar oranı).
+const GEC_EN := 0.34                    # Alt düğme eni (kısa kenar oranı).
+const GEC_BOY := 0.09                   # Alt düğme boyu (kısa kenar oranı).
 const GEC_ASGARI_BOY := 44.0            # Dokunma hedefi alt sınırı.
-const GEC_YAZI := 0.045                 # "Geç" yazı boyu (kısa kenar oranı).
-const GEC_ARA := 0.03                   # Kart ile tuş arası (kısa kenar oranı).
+const GEC_YAZI := 0.045                 # Alt düğme yazı boyu (kısa kenar oranı).
 const GEC_PASIF_ALFA := 0.45            # İlk 0,6 sn tuşun soluk görünümü.
+const ALT_DUGME_KENAR := 0.003          # Çerçeveli "Geç" düğmesinin kenar kalınlığı (kısa kenar oranı).
 const SIRA_SENDE_YAZI := 0.09           # "Sıra sende!" yazı boyu (kısa kenar oranı).
 const SIRA_SENDE_YUKSEKLIK := 0.3       # Ekran merkezinin bu × S üstünde.
 const SIRA_SENDE_ACILIS := 0.25
@@ -45,10 +60,22 @@ const MAVI_BELIRME: float = 0.25
 const MAVI_DURUS: float = 1.40
 const MAVI_SOLMA: float = 0.75
 const MAVI_TOPLAM: float = MAVI_BELIRME + MAVI_DURUS + MAVI_SOLMA
+# Görev bildirimi: skor kutusunun hemen altında küçük "Görev Tamam" kutusu (PLAN.md §41, 2026-12-13: bitiş
+# ekranı kutusunun aynısı). Yatayda arenanın solunda kalacak kadar dar, dikeyde çemberin üstünde kalır.
+const GOREV_BILDIRIM_SURE := 2.0
+const GOREV_BILDIRIM_GECIS := 0.2
+const GOREV_SERIT_EN := 0.35
+const GOREV_SERIT_EN_DIKEY := 0.72
+const GOREV_SERIT_ARA := 0.018
+const GOREV_SERIT_PAY := 0.014
+const GOREV_BASLIK_YAZI := 0.025  # "Görev Tamam" / kısa kenar (2026-12-13: ölüm ekranındaki kuyruk kalktı, büyüdü).
+const GOREV_AD_YAZI := 0.033      # Görev adı / kısa kenar.
+const GOREV_IKON := 0.048         # Tik ikonu / kısa kenar.
+const GOREV_KUTU_EN_AZ := 0.36  # Görev kutusunun en dar hâli / kısa kenar.
+const SAVURMA_DUGME_YARICAP := 0.055  # Savurma düğmesi yarıçapı / kısa kenar.
 
 @onready var skor_kutusu: SkorKutusu = $SkorKutusu
 @onready var duraklat_butonu: Button = $DuraklatButonu
-@onready var yetenekler: YetenekGostergesi = $YetenekGostergesi
 @onready var geri_sayim: Label = $GeriSayim
 @onready var saldiri_duyurusu: SaldiriDuyurusu = $SaldiriDuyurusu
 @onready var tanitim: Control = $Tanitim
@@ -56,16 +83,29 @@ const MAVI_TOPLAM: float = MAVI_BELIRME + MAVI_DURUS + MAVI_SOLMA
 @onready var tanitim_aciklama: Label = $Tanitim/TanitimAciklama
 @onready var sira_sende: Label = $SiraSende
 
+var seviye_cizgisi: SeviyeCizgisi  # Bölümde skor kutusunun yerine; ana oyunda gizli.
+var kenar_uyarisi_cizimi: KenarUyarisi  # Boss'un son aşamasında ekran kenarı çerçevesi.
 var saldiri_adi: Label:
 	get:
 		return saldiri_duyurusu.etiket if saldiri_duyurusu != null else null
 var mavi_bildirim: Control
 var tanitim_zemini: Panel
+var tanitim_etiket: Label
+var tanitim_adim: Label
+var tanitim_gorev_kutusu: Panel
 var tanitim_gorev: Label
+var tanitim_gorev_sayac: Label
+var _gorev_yapilan := 0
+var _gorev_tamam := false
+var _gorev_pop_tween: Tween
+var tanitim_ilerleme_cubugu: TanitimIlerleme
 var gec_butonu: Button
-var _tanitim_ust := false
-var _gec_kart_altinda := false
+var _alt_dugme_devam := false
+var _tanitim_adim_no := 0
+var _tanitim_adim_sayisi := 0
+var _tanitim_hedef_y := 0.0
 var _tanitim_tween: Tween
+var _tanitim_metin_tween: Tween
 var _tanitim_baslik_boyu := 0
 var _tanitim_aciklama_boyu := 0
 var _sira_tween: Tween
@@ -73,8 +113,18 @@ var _sira_yazi_boyu := 0
 var _mavi_bildirim_adet: int = 0
 var _mavi_bildirim_sure: float = 0.0
 var _mavi_bildirim_t: float = 0.0
+var gorev_bildirim: Control            # Görev tamamlandı şeridi (kodla kurulur).
+var gorev_metni: String = ""           # Kutunun tüm metni tek satırda (test için).
+var _gorev_parcalar: Dictionary = {}   # Kutuda çizilen parçalar: baslik, ad, odul, skin.
+var gorev_gosterilen: String = ""      # O an gösterilen görev id'si; boşsa şerit kapalı.
+var gorev_kuyrugu: Array[String] = []  # Sırada bekleyen görev id'leri.
+var _gorev_tween: Tween
 var _son_hud_ekran: Vector2 = Vector2.ZERO
 var _son_hud: Dictionary = {}
+var esya_cubugu: EsyaCubugu            # Oyun başı eşya düğmeleri (kodla eklenir, §43).
+var savurma_dugmesi: SavurmaDugmesi    # Sol alttaki Kalkan savurması yetenek düğmesi (2026-12-13).
+var seri_gostergesi: SeriGostergesi    # Sağ üstte seri sayacı ve kıl payı yazısı (§47).
+var _esya_idleri: Array[String] = []   # Çubukta gösterilen eşyalar (yerleşim yenilenince tekrar çizilir).
 
 
 func _ready() -> void:
@@ -86,6 +136,14 @@ func _ready() -> void:
 	tanitim_aciklama.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tanitim_baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sira_sende.visible = false
+	seviye_cizgisi = SeviyeCizgisi.new()
+	seviye_cizgisi.name = "SeviyeCizgisi"
+	seviye_cizgisi.visible = false
+	add_child(seviye_cizgisi)
+	kenar_uyarisi_cizimi = KenarUyarisi.new()
+	kenar_uyarisi_cizimi.name = "KenarUyarisi"
+	kenar_uyarisi_cizimi.visible = false
+	add_child(kenar_uyarisi_cizimi)
 	tanitim_zeminini_kur()
 	mavi_bildirim = Control.new()
 	mavi_bildirim.name = "MaviOkBildirim"
@@ -93,6 +151,21 @@ func _ready() -> void:
 	mavi_bildirim.visible = false
 	mavi_bildirim.draw.connect(_mavi_bildirim_ciz)
 	add_child(mavi_bildirim)
+	gorev_bildirim = Control.new()
+	gorev_bildirim.name = "GorevBildirim"
+	gorev_bildirim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gorev_bildirim.visible = false
+	gorev_bildirim.draw.connect(_gorev_bildirim_ciz)
+	add_child(gorev_bildirim)
+	esya_cubugu = EsyaCubugu.new()
+	esya_cubugu.name = "EsyaCubugu"
+	add_child(esya_cubugu)
+	savurma_dugmesi = SavurmaDugmesi.new()
+	savurma_dugmesi.name = "SavurmaDugmesi"
+	add_child(savurma_dugmesi)
+	seri_gostergesi = SeriGostergesi.new()
+	seri_gostergesi.name = "SeriGostergesi"
+	add_child(seri_gostergesi)
 	set_process(false)
 	duraklat_butonu.pressed.connect(duraklat_istendi.emit)
 	resized.connect(func(): yerlesimi_uygula(size))
@@ -108,29 +181,63 @@ func stil_uygula() -> void:
 	if tanitim.visible and _son_hud_ekran.x > 0.0:
 		var ekran: Vector2 = _son_hud_ekran
 		var h := Yerlesim.hud(ekran)
-		_tanitimi_yerlestir(ekran, h["kutu"].position.x, minf(ekran.x, ekran.y), _tanitim_ust)
+		_tanitimi_yerlestir(ekran, h["kutu"].position.x, minf(ekran.x, ekran.y))
+	if tanitim_ilerleme_cubugu != null:
+		tanitim_ilerleme_cubugu.queue_redraw()
 	duraklat_butonu.queue_redraw()
-	yetenekler.queue_redraw()
 	if mavi_bildirim != null:
 		mavi_bildirim.queue_redraw()
+	if gorev_bildirim != null:
+		gorev_bildirim.queue_redraw()
+	if seri_gostergesi != null:
+		seri_gostergesi.queue_redraw()
 	if gec_butonu != null:
-		gec_butonu.text = tr("OGRETICI_GEC")
+		gec_butonu.text = tr("OGRETICI_DEVAM" if _alt_dugme_devam else "OGRETICI_GEC")
 		_gec_stili(_son_hud_ekran)
 
 
-# Tanıtım kartının arkasındaki koyu zemin, görev satırı ve "Geç" tuşu (tasarım §5.1).
+# Tanıtım kartının arkasındaki zemin, üst etiket/sayaç satırı, görev şeridi, ilerleme çizgisi ve alt düğme.
 func tanitim_zeminini_kur() -> void:
 	tanitim_zemini = Panel.new()
 	tanitim_zemini.name = "TanitimZemini"
 	tanitim_zemini.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tanitim.add_child(tanitim_zemini)
 	tanitim.move_child(tanitim_zemini, 0)
+	tanitim_etiket = Label.new()
+	tanitim_etiket.name = "TanitimEtiket"
+	tanitim_etiket.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tanitim_etiket.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	tanitim_etiket.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	tanitim.add_child(tanitim_etiket)
+	tanitim_adim = Label.new()
+	tanitim_adim.name = "TanitimAdim"
+	tanitim_adim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tanitim_adim.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	tanitim_adim.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	tanitim.add_child(tanitim_adim)
+	tanitim_gorev_kutusu = Panel.new()
+	tanitim_gorev_kutusu.name = "TanitimGorevKutusu"
+	tanitim_gorev_kutusu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tanitim_gorev_kutusu.visible = false
+	tanitim.add_child(tanitim_gorev_kutusu)
 	tanitim_gorev = Label.new()
 	tanitim_gorev.name = "TanitimGorev"
 	tanitim_gorev.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tanitim_gorev.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tanitim_gorev.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	tanitim_gorev.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	tanitim_gorev.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tanitim.add_child(tanitim_gorev)
+	tanitim_gorev_kutusu.add_child(tanitim_gorev)
+	tanitim_gorev_sayac = Label.new()
+	tanitim_gorev_sayac.name = "TanitimGorevSayac"
+	tanitim_gorev_sayac.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tanitim_gorev_sayac.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	tanitim_gorev_sayac.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	tanitim_gorev_kutusu.add_child(tanitim_gorev_sayac)
+	tanitim_gorev_sayac.draw.connect(_gorev_tiki_ciz)
+	tanitim_ilerleme_cubugu = TanitimIlerleme.new()
+	tanitim_ilerleme_cubugu.name = "TanitimIlerleme"
+	tanitim_ilerleme_cubugu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tanitim.add_child(tanitim_ilerleme_cubugu)
 	gec_butonu = Button.new()
 	gec_butonu.name = "GecButonu"
 	gec_butonu.focus_mode = Control.FOCUS_NONE
@@ -149,12 +256,19 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	var kutu: Rect2 = h["kutu"]
 	skor_kutusu.position = kutu.position
 	skor_kutusu.size = kutu.size
+	_seviye_cizgisi_yerlestir()
+	if kenar_uyarisi_cizimi != null:
+		kenar_uyarisi_cizimi.position = Vector2.ZERO
+		kenar_uyarisi_cizimi.size = ekran
 	var duraklat: Rect2 = h["duraklat"]
 	duraklat_butonu.position = duraklat.position
 	duraklat_butonu.size = duraklat.size
-	var yetenek: Rect2 = h["yetenek"]
-	yetenekler.position = yetenek.position
-	yetenekler.size = yetenek.size
+	if seri_gostergesi != null:
+		var seri: Rect2 = h["seri"]
+		seri_gostergesi.position = seri.position
+		seri_gostergesi.size = seri.size
+		var kil: Rect2 = h["kil_payi"]
+		seri_gostergesi.kil_merkezi = kil.get_center() - seri.position
 	saldiri_duyurusu.yerlesimi_uygula(ekran, h)
 	var s := minf(ekran.x, ekran.y)
 	var yatay := ekran.x >= ekran.y
@@ -164,7 +278,7 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 		_tanitim_baslik_boyu = baslik_boy
 		_tanitim_aciklama_boyu = aciklama_boy
 		_tanitim_stili()
-	_tanitimi_yerlestir(ekran, kutu.position.x, s, _tanitim_ust)
+	_tanitimi_yerlestir(ekran, kutu.position.x, s)
 	var sira_boy := roundi(SIRA_SENDE_YAZI * s)
 	if sira_boy != _sira_yazi_boyu:
 		_sira_yazi_boyu = sira_boy
@@ -174,22 +288,34 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	sira_sende.size = Vector2(ekran.x, sira_h)
 	sira_sende.pivot_offset = sira_sende.size * 0.5
 	_mavi_bildirim_yerlestir()
+	_gorev_bildirim_yerlestir()
+	_savurma_dugmesi_yerlestir(ekran, kutu.position.x, s)
 	_gec_yerlestir()
+	# Eşya çubuğu görünürse yeni boyuta göre yeniden yerleşir.
+	if esya_cubugu != null and not _esya_idleri.is_empty():
+		esya_cubugu.goster(_esya_idleri, ekran, Rect2(Vector2.ZERO, ekran))
 
 
-# Kartı, metinleri ve zemini yerleştirir; ust true ise arena görünsün diye üst kısma yerleşir.
-func _tanitimi_yerlestir(ekran: Vector2, kenar: float, s: float, ust := false) -> void:
-	_tanitim_ust = ust
+# Kartı, üst etiket/sayaç satırını, metinleri, görev şeridini, ilerleme çizgisini ve zemini yerleştirir.
+# Kart her adımda ekranın üstünde durur; arena ve çekirdek hiçbir zaman kartın altında kalmaz.
+func _tanitimi_yerlestir(ekran: Vector2, kenar: float, s: float) -> void:
 	var yatay := ekran.x >= ekran.y
-	var en := minf(ekran.x - 2.0 * kenar, TANITIM_AZAMI_EN * s)
-	var olcek := UST_OLCEK if ust else 1.0
-	var baslik_boy := maxi(roundi(TANITIM_BASLIK_YAZI * olcek * s), 1)
+	var pay := KART_ZEMIN_PAYI * s
+	var en := minf(ekran.x - 2.0 * kenar - 2.0 * pay, TANITIM_AZAMI_EN * s)
+	var etiket_boy := maxi(roundi(TANITIM_ETIKET_YAZI * s), 10)
+	var baslik_boy := maxi(roundi(TANITIM_BASLIK_YAZI * s), 1)
 	var aciklama_taban := TANITIM_ACIKLAMA_YAZI_YATAY if yatay else TANITIM_ACIKLAMA_YAZI_DIKEY
-	var aciklama_boy := maxi(roundi(aciklama_taban * olcek * s), 1)
+	var aciklama_boy := maxi(roundi(aciklama_taban * s), 1)
+	if tanitim_etiket != null:
+		_etiket_stili(tanitim_etiket, etiket_boy, true)
+	if tanitim_adim != null:
+		_etiket_stili(tanitim_adim, etiket_boy, false)
 	_egik_baslik_stili(tanitim_baslik, baslik_boy)
-	ArayuzStil.yazi(tanitim_aciklama, aciklama_boy, false, "yazi")
+	_aciklama_stili(tanitim_aciklama, aciklama_boy)
 	if tanitim_gorev != null:
 		ArayuzStil.yazi(tanitim_gorev, aciklama_boy, true, "vurgu")
+	if tanitim_gorev_sayac != null:
+		ArayuzStil.yazi(tanitim_gorev_sayac, aciklama_boy, true, "vurgu")
 	# Uzun başlık (ör. "Önce Parlayanı Karşıla") kart enine sığsın.
 	if not tanitim_baslik.text.is_empty():
 		var font_baslik: Font = tanitim_baslik.get_theme_font("font")
@@ -198,42 +324,64 @@ func _tanitimi_yerlestir(ekran: Vector2, kenar: float, s: float, ust := false) -
 		if olcu.x > sinir and olcu.x > 0.0:
 			baslik_boy = maxi(roundi(float(baslik_boy) * sinir / olcu.x), 12)
 			_egik_baslik_stili(tanitim_baslik, baslik_boy)
-	var baslik_h := maxf(tanitim_baslik.get_minimum_size().y, baslik_boy * 1.2)
-	tanitim_baslik.position = Vector2.ZERO
+	var y_ic := 0.0
+	if tanitim_etiket != null and tanitim_adim != null:
+		var ust_h := maxf(tanitim_etiket.get_minimum_size().y, float(etiket_boy) * 1.25)
+		tanitim_etiket.position = Vector2(0.0, y_ic)
+		tanitim_etiket.size = Vector2(en * 0.72, ust_h)
+		tanitim_adim.position = Vector2(en * 0.72, y_ic)
+		tanitim_adim.size = Vector2(en * 0.28, ust_h)
+		y_ic += ust_h + TANITIM_ETIKET_ARA * s
+	var baslik_h := maxf(tanitim_baslik.get_minimum_size().y, float(baslik_boy) * 1.18)
+	tanitim_baslik.position = Vector2(0.0, y_ic)
 	tanitim_baslik.size = Vector2(en, baslik_h)
-	var ara := baslik_boy * TANITIM_ARA
-	tanitim_aciklama.position = Vector2(0.0, baslik_h + ara)
+	y_ic += baslik_h + float(baslik_boy) * TANITIM_ARA
+	tanitim_aciklama.position = Vector2(0.0, y_ic)
 	tanitim_aciklama.size = Vector2(en, 0.0)
-	var aciklama_h := maxf(tanitim_aciklama.get_minimum_size().y, float(aciklama_boy) * 1.3)
+	var aciklama_h := maxf(tanitim_aciklama.get_minimum_size().y, float(aciklama_boy) * 1.25)
 	tanitim_aciklama.size = Vector2(en, aciklama_h)
-	var toplam_h := baslik_h + ara + aciklama_h
-	if tanitim_gorev != null:
+	y_ic += aciklama_h
+	if tanitim_gorev != null and tanitim_gorev_kutusu != null:
 		var gorev_metni: bool = not tanitim_gorev.text.is_empty()
 		if gorev_metni:
-			tanitim_gorev.position = Vector2(0.0, toplam_h + float(aciklama_boy) * GOREV_ARA)
-			tanitim_gorev.size = Vector2(en, 0.0)
-			var gorev_h := maxf(tanitim_gorev.get_minimum_size().y, float(aciklama_boy) * 1.3)
-			tanitim_gorev.size = Vector2(en, gorev_h)
-			toplam_h += float(aciklama_boy) * GOREV_ARA + gorev_h
+			y_ic += float(aciklama_boy) * GOREV_ARA
+			var yatay_pay := GOREV_YATAY_PAY * s
+			var dikey_pay := GOREV_DIKEY_PAY * s
+			var sayac_en := maxf(float(aciklama_boy) * 2.4, 36.0)
+			var metin_en := maxf(en - 2.0 * yatay_pay - sayac_en, 24.0)
+			tanitim_gorev.size = Vector2(metin_en, 0.0)
+			var metin_h := maxf(tanitim_gorev.get_minimum_size().y, float(aciklama_boy) * 1.25)
+			var serit_h := metin_h + 2.0 * dikey_pay
+			tanitim_gorev_kutusu.position = Vector2(0.0, y_ic)
+			tanitim_gorev_kutusu.size = Vector2(en, serit_h)
+			tanitim_gorev_kutusu.add_theme_stylebox_override("panel", _gorev_seridi_stili(s))
+			tanitim_gorev.position = Vector2(yatay_pay, dikey_pay)
+			tanitim_gorev.size = Vector2(metin_en, metin_h)
+			if tanitim_gorev_sayac != null:
+				tanitim_gorev_sayac.position = Vector2(en - yatay_pay - sayac_en, dikey_pay)
+				tanitim_gorev_sayac.size = Vector2(sayac_en, metin_h)
+			y_ic += serit_h
+		tanitim_gorev_kutusu.visible = gorev_metni
 		tanitim_gorev.visible = gorev_metni
+	if tanitim_ilerleme_cubugu != null:
+		y_ic += ILERLEME_ARA * s
+		var cubuk_h := maxf(ILERLEME_BOY * s, 3.0)
+		tanitim_ilerleme_cubugu.position = Vector2(0.0, y_ic)
+		tanitim_ilerleme_cubugu.size = Vector2(en, cubuk_h)
+		tanitim_ilerleme_cubugu.bosluk = maxf(ILERLEME_BOSLUK * s, 3.0)
+		tanitim_ilerleme_cubugu.queue_redraw()
+		y_ic += cubuk_h
+	var toplam_h := y_ic
 	tanitim.size = Vector2(en, toplam_h)
-	var y := ekran.y * 0.5 - (TANITIM_YUKSEKLIK if yatay else TANITIM_YUKSEKLIK_DIKEY) * s - toplam_h * 0.5
-	# "Geç" kartın altına geleceği için kart + tuş bloğu kalkanın üstünde kalsın (kalp görünsün).
-	if not ust:
-		var blok_alt := y + toplam_h + GEC_ARA * s + maxf(GEC_BOY * s, GEC_ASGARI_BOY)
-		var blok_sinir := ekran.y * 0.5 - Arena.KALP_ORANI * s - GEC_ARA * s
-		if blok_alt > blok_sinir:
-			y = maxf(y - (blok_alt - blok_sinir), kenar)
-	if ust:
-		y = kenar
-		# Kart duraklat tuşunun hizasına geliyorsa (dar ekran) tuşun altına in.
-		if _son_hud.has("duraklat"):
-			var duraklat: Rect2 = _son_hud["duraklat"]
-			if ekran.x * 0.5 + en * 0.5 > duraklat.position.x:
-				y = maxf(kenar, duraklat.end.y + UST_ARA * s)
+	var y := kenar + pay
+	# Kart duraklat tuşunun hizasına geliyorsa (dar ekran) tuşun altına in.
+	if _son_hud.has("duraklat"):
+		var duraklat: Rect2 = _son_hud["duraklat"]
+		if ekran.x * 0.5 + en * 0.5 + pay > duraklat.position.x - UST_ARA * s:
+			y = maxf(y, duraklat.end.y + UST_ARA * s + pay)
+	_tanitim_hedef_y = y
 	tanitim.position = Vector2((ekran.x - en) * 0.5, y)
 	if tanitim_zemini != null:
-		var pay := float(baslik_boy) * KART_ZEMIN_PAYI
 		tanitim_zemini.position = Vector2(-pay, -pay)
 		tanitim_zemini.size = Vector2(en + pay * 2.0, toplam_h + pay * 2.0)
 		tanitim_zemini.add_theme_stylebox_override("panel", _kart_zemini_stili(s))
@@ -241,15 +389,33 @@ func _tanitimi_yerlestir(ekran: Vector2, kenar: float, s: float, ust := false) -
 
 func _kart_zemini_stili(s: float) -> StyleBoxFlat:
 	var kutu := StyleBoxFlat.new()
-	kutu.bg_color = Color(Tema.renk("arka_plan"), KART_ZEMIN_ALFA)
-	kutu.border_color = Color(Tema.renk("kilavuz"), 0.5)
+	kutu.bg_color = Color(Tema.renk("arka_plan_ic"), KART_ZEMIN_ALFA)
+	kutu.border_color = Color(Tema.renk("kalkan"), KART_KENAR_ALFA)
 	kutu.set_border_width_all(maxi(1, roundi(KART_ZEMIN_KENAR * s)))
 	kutu.set_corner_radius_all(maxi(2, roundi(KART_ZEMIN_KOSE * s)))
+	if Tema.parlama:
+		kutu.shadow_color = Color(Tema.renk("kalkan"), KART_GOLGE_ALFA)
+		kutu.shadow_size = maxi(1, roundi(KART_GOLGE * s))
+	else:
+		kutu.shadow_size = 0
+	return kutu
+
+
+func _gorev_seridi_stili(s: float) -> StyleBoxFlat:
+	var kutu := StyleBoxFlat.new()
+	kutu.bg_color = Color(Tema.renk("kalkan" if _gorev_tamam else "vurgu"), GOREV_ZEMIN_ALFA * (2.0 if _gorev_tamam else 1.0))
+	kutu.set_corner_radius_all(maxi(2, roundi(GOREV_KOSE * s)))
 	return kutu
 
 
 func skor_goster(skor: int) -> void:
 	skor_kutusu.skor_goster(skor, Kayit.rekor)
+	if seviye_cizgisi != null:
+		seviye_cizgisi.visible = false
+	if kenar_uyarisi_cizimi != null:
+		kenar_uyarisi_cizimi.guc = 0.0
+	if not tanitim.visible:
+		skor_kutusu.visible = true
 
 
 # Hız oku kademesi (1–4); sesli ise yükselişte kademe sesi ve parlama.
@@ -257,24 +423,93 @@ func hiz_kademesi(kademe: int, sesli: bool) -> void:
 	skor_kutusu.hiz_oku.kademe_ayarla(kademe, sesli)
 
 
-# Bölümde kutuda rekor ve skor yerine "–" (PLAN.md §20).
-func bolumde_goster() -> void:
+# Bölümde skor kutusu gizlenir, yerine seviye çizgisi gelir (tasarım §8).
+func bolumde_goster(seviye_sayisi: int, boss: bool) -> void:
 	skor_kutusu.bolumde_goster()
+	skor_kutusu.visible = false
+	if seviye_cizgisi == null:
+		return
+	seviye_cizgisi.seviye_sayisi = seviye_sayisi
+	seviye_cizgisi.boss = boss
+	seviye_cizgisi.seviye = 0
+	seviye_cizgisi.ilerleme = 0.0
+	seviye_cizgisi.boss_hasar = 0.0
+	seviye_cizgisi.kirilma = 0.0
+	seviye_cizgisi.visible = true
+	if kenar_uyarisi_cizimi != null:
+		kenar_uyarisi_cizimi.guc = 0.0
+	_seviye_cizgisi_yerlestir()
+
+
+func seviye_goster(seviye: int) -> void:
+	if seviye_cizgisi != null:
+		seviye_cizgisi.seviye = seviye
+		seviye_cizgisi.ilerleme = 0.0
+
+
+# Şu anki seviyenin geçilen payı (0–1); parça soldan sağa dolar.
+func seviye_ilerleme(oran: float) -> void:
+	if seviye_cizgisi != null:
+		seviye_cizgisi.ilerleme = clampf(oran, 0.0, 1.0)
+
+
+func boss_hasari(oran: float) -> void:
+	if seviye_cizgisi != null:
+		seviye_cizgisi.boss_hasar = clampf(oran, 0.0, 1.0)
+
+
+# Boss'un son aşamasında ekran kenarlarında titreyen çerçeve (0 = kapalı).
+func kenar_uyarisi(guc: float) -> void:
+	if kenar_uyarisi_cizimi != null:
+		kenar_uyarisi_cizimi.guc = clampf(guc, 0.0, 1.0)
+
+
+# Boss parçasını 0,6 sn'de parçalar; ağır çekimde de gerçek hızda aksın.
+func boss_kir() -> void:
+	if seviye_cizgisi == null:
+		return
+	var tween := create_tween()
+	tween.set_ignore_time_scale(true)
+	tween.tween_property(seviye_cizgisi, "kirilma", 1.0, 0.6)
+
+
+func _seviye_cizgisi_yerlestir() -> void:
+	if seviye_cizgisi == null or _son_hud.is_empty():
+		return
+	var alan: Rect2 = _son_hud["seviye_cizgisi"]
+	seviye_cizgisi.position = alan.position
+	seviye_cizgisi.size = alan.size
 
 
 func duraklat_butonu_goster(goster: bool) -> void:
 	duraklat_butonu.visible = goster
-	yetenekler.visible = goster
 	_process_guncelle()
 
 
-# Sol alttaki yetenekler: ayna "hazir"/"acik"/"yok", açıkken kalan süre oranı, halka var mı.
-func yetenekleri_goster(ayna: String, kalan_oran: float, halka: bool) -> void:
-	yetenekler.goster(ayna, kalan_oran, halka)
+# --- Oyun başı eşya düğmeleri (PLAN.md §43) ---
+
+# Sahip olunan başlangıç eşyalarının düğmelerini gösterir (yerleşim HUD'un boyutuna göre).
+func esya_cubugu_goster(idler: Array[String]) -> void:
+	if esya_cubugu == null:
+		return
+	_esya_idleri = idler.duplicate()
+	var ekran: Vector2 = _son_hud_ekran if _son_hud_ekran.x > 0.0 and _son_hud_ekran.y > 0.0 else size
+	if ekran.x <= 0.0 or ekran.y <= 0.0:
+		return
+	esya_cubugu.position = Vector2.ZERO
+	esya_cubugu.goster(_esya_idleri, ekran, Rect2(Vector2.ZERO, ekran))
 
 
-func yetenek_vurgusu(deger: float) -> void:
-	yetenekler.vurgu = deger
+func esya_cubugu_gizle() -> void:
+	_esya_idleri = []
+	if esya_cubugu != null:
+		esya_cubugu.gizle()
+
+
+# Pencerenin kalan süresi (0..1): düğmelerin altındaki ince çubuk.
+func esya_cubugu_kalan_orani(oran: float) -> void:
+	if esya_cubugu != null:
+		esya_cubugu.kalan_orani(oran)
 
 
 func geri_sayim_goster(sayi: int) -> void:
@@ -292,10 +527,19 @@ func geri_sayim_gizle() -> void:
 func temizle() -> void:
 	geri_sayim_gizle()
 	skor_kutusu.sifirla()
+	if seviye_cizgisi != null:
+		seviye_cizgisi.visible = false
+	if kenar_uyarisi_cizimi != null:
+		kenar_uyarisi_cizimi.guc = 0.0
+	skor_kutusu.visible = true
 	saldiri_duyurusu.gizle()
 	tanitim_gizle()
 	sira_sende_gizle()
 	_mavi_bildirim_gizle()
+	gorev_bildirimlerini_temizle()
+	esya_cubugu_gizle()
+	if seri_gostergesi != null:
+		seri_gostergesi.temizle()
 
 
 # Mavi ok toplandığında skor kutusunun altında +1 ve çapraz büyülü mavi ok gösterir, sonra yavaşça solar.
@@ -408,63 +652,199 @@ func saldiri_adi_goster(metin: String) -> void:
 func _egik_baslik_stili(etiket: Label, boy: int) -> void:
 	var b := maxi(boy, 1)
 	ArayuzStil.yazi(etiket, b, true)
-	var yazi_tipi := FontVariation.new()
-	yazi_tipi.base_font = ArayuzStil.BASLIK_FONTU
+	var yazi_tipi := ArayuzStil.baslik_varyasyonu()
 	yazi_tipi.spacing_glyph = roundi(b * AD_HARF_ARALIGI)
 	yazi_tipi.variation_transform = Transform2D(Vector2(1.0, AD_EGIM), Vector2(0.0, 1.0), Vector2.ZERO)  # Godot bunu devrik uygular: x yataylığı y ile kayar.
 	etiket.add_theme_font_override("font", yazi_tipi)
 
 
+func _etiket_stili(etiket: Label, boy: int, aralikli: bool) -> void:
+	var b := maxi(boy, 1)
+	ArayuzStil.yazi(etiket, b, true, "kalkan")
+	if aralikli:
+		var yazi_tipi := ArayuzStil.baslik_varyasyonu()
+		yazi_tipi.spacing_glyph = roundi(b * TANITIM_ETIKET_ARALIK)
+		etiket.add_theme_font_override("font", yazi_tipi)
+
+
+func _aciklama_stili(etiket: Label, boy: int) -> void:
+	ArayuzStil.yazi(etiket, maxi(boy, 1), false, "yazi")
+	etiket.add_theme_color_override("font_color", Color(Tema.renk("yazi"), TANITIM_ACIKLAMA_ALFA))
+
+
 func _tanitim_stili() -> void:
 	_egik_baslik_stili(tanitim_baslik, _tanitim_baslik_boyu)
-	ArayuzStil.yazi(tanitim_aciklama, maxi(_tanitim_aciklama_boyu, 1), false, "yazi")
+	_aciklama_stili(tanitim_aciklama, _tanitim_aciklama_boyu)
 	if tanitim_gorev != null:
 		ArayuzStil.yazi(tanitim_gorev, maxi(_tanitim_aciklama_boyu, 1), true, "vurgu")
+	if tanitim_gorev_sayac != null:
+		ArayuzStil.yazi(tanitim_gorev_sayac, maxi(_tanitim_aciklama_boyu, 1), true, "vurgu")
 
 
-# İlk kez görülen saldırı, tam kalkan ya da temel öğretici kartı (PLAN.md §26, tasarım §5.1).
-# Kart süreyle kapanmaz; "Geç" tuşu ilerletir. gorev doluysa açıklamanın altında ikinci satır olur;
-# ust true ise kart arena görünsün diye ekranın üst kısmına yerleşir.
-func tanitim_goster(baslik: String, aciklama: String, gorev := "", ust := false) -> void:
+# Öğretici kartını üstte gösterir; kart zaten açıksa yerinde kalır ve yalnızca metinler yenilenir.
+func tanitim_goster(baslik: String, aciklama: String, etiket: String, adim: int, adim_sayisi: int, gorev := "") -> void:
+	var zaten_acik: bool = tanitim.visible
 	if _tanitim_tween:
 		_tanitim_tween.kill()
+	if _tanitim_metin_tween:
+		_tanitim_metin_tween.kill()
+	_tanitim_adim_no = adim
+	_tanitim_adim_sayisi = maxi(adim_sayisi, 1)
+	if tanitim_etiket != null:
+		tanitim_etiket.text = etiket.to_upper()
+	if tanitim_adim != null:
+		tanitim_adim.text = "%d / %d" % [adim, _tanitim_adim_sayisi]
 	tanitim_baslik.text = baslik
 	tanitim_aciklama.text = aciklama
 	if tanitim_gorev != null:
 		tanitim_gorev.text = gorev
+	if tanitim_gorev_sayac != null and gorev.is_empty():
+		tanitim_gorev_sayac.text = ""
+	if tanitim_ilerleme_cubugu != null:
+		tanitim_ilerleme_cubugu.parca_sayisi = _tanitim_adim_sayisi
+		tanitim_ilerleme_cubugu.dolu = maxi(adim - 1, 0)
+		tanitim_ilerleme_cubugu.ara_oran = 1.0
+		tanitim_ilerleme_cubugu.queue_redraw()
 	var ekran: Vector2 = _son_hud_ekran if (_son_hud_ekran.x > 0.0 and _son_hud_ekran.y > 0.0) else size
+	var s := minf(ekran.x, ekran.y) if ekran.x > 0.0 and ekran.y > 0.0 else 720.0
 	if ekran.x > 0.0 and ekran.y > 0.0:
 		var h := Yerlesim.hud(ekran)
-		_tanitimi_yerlestir(ekran, h["kutu"].position.x, minf(ekran.x, ekran.y), ust)
-	tanitim.modulate.a = 0.0
-	tanitim.visible = true
+		_tanitimi_yerlestir(ekran, h["kutu"].position.x, s)
 	skor_kutusu.visible = false  # Kartın arkasında skor kutusu kalmasın; öğreticide skor donmuştur.
-	_tanitim_tween = create_tween()
-	_tanitim_tween.tween_property(tanitim, "modulate:a", 1.0, TANITIM_ACILIS)
+	if not zaten_acik:
+		_tanitim_metin_alfasi(1.0)
+		tanitim.position.y = _tanitim_hedef_y - KART_KAYMA * s
+		tanitim.modulate.a = 0.0
+		tanitim.visible = true
+		_tanitim_tween = create_tween().set_parallel(true)
+		_tanitim_tween.tween_property(tanitim, "position:y", _tanitim_hedef_y, KART_ACILIS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_tanitim_tween.tween_property(tanitim, "modulate:a", 1.0, KART_ACILIS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	else:
+		tanitim.position.y = _tanitim_hedef_y
+		tanitim.modulate.a = 1.0
+		_tanitim_metin_gecisi_oynat()
+
+
+# Kart açıkken üst etiketi ve adım sayacını günceller, metin geçişini oynatır (ör. gösterime geçerken).
+func tanitim_etiketi(etiket: String, adim: int) -> void:
+	_tanitim_adim_no = adim
+	if tanitim_etiket != null:
+		tanitim_etiket.text = etiket.to_upper()
+	if tanitim_adim != null:
+		tanitim_adim.text = "%d / %d" % [adim, maxi(_tanitim_adim_sayisi, 1)]
+	if tanitim_ilerleme_cubugu != null:
+		tanitim_ilerleme_cubugu.dolu = maxi(adim - 1, 0)
+		tanitim_ilerleme_cubugu.ara_oran = 0.0
+		tanitim_ilerleme_cubugu.queue_redraw()
+	if tanitim.visible:
+		_tanitim_metin_gecisi_oynat()
+
+
+# Gösterim adımında o anki ilerleme parçasının doluluğunu (0–1) ayarlar.
+func tanitim_ilerleme(oran: float) -> void:
+	if tanitim_ilerleme_cubugu == null:
+		return
+	tanitim_ilerleme_cubugu.ara_oran = clampf(oran, 0.0, 1.0)
+	tanitim_ilerleme_cubugu.queue_redraw()
+
+
+# Deneme adımındaki görev şeridinin sağındaki sayacı günceller (ör. "2/4").
+func gorev_sayaci(yapilan: int, toplam: int) -> void:
+	if tanitim_gorev_sayac == null:
+		return
+	var artti: bool = yapilan > _gorev_yapilan
+	_gorev_yapilan = yapilan
+	var tamam: bool = toplam > 0 and yapilan >= toplam
+	if tamam != _gorev_tamam:
+		_gorev_tamam = tamam
+		_gorev_seridini_boya()
+	# Tamamlanınca sayı yerine ✓ çizilir (_gorev_tiki_ciz); metin boş kalır.
+	tanitim_gorev_sayac.text = "" if tamam else "%d/%d" % [yapilan, toplam]
+	tanitim_gorev_sayac.queue_redraw()
+	if artti:
+		_gorev_sayaci_pop()
+
+
+# Yeni yön yapılınca sayaç kısa bir "pop" yapar (öğretici cilası, PLAN.md §51).
+func _gorev_sayaci_pop() -> void:
+	if _gorev_pop_tween:
+		_gorev_pop_tween.kill()
+	tanitim_gorev_sayac.pivot_offset = tanitim_gorev_sayac.size * 0.5
+	tanitim_gorev_sayac.scale = Vector2.ONE * GOREV_POP
+	_gorev_pop_tween = create_tween()
+	_gorev_pop_tween.tween_property(tanitim_gorev_sayac, "scale", Vector2.ONE, GOREV_POP_SURE)
+
+
+# Dört yön bitince şerit kalkan rengine yumuşakça geçer; yeni öğreticide vurgu rengine döner.
+func _gorev_seridini_boya() -> void:
+	if tanitim_gorev_kutusu == null:
+		return
+	var s := minf(_son_hud_ekran.x, _son_hud_ekran.y) if _son_hud_ekran.x > 0.0 else minf(size.x, size.y)
+	tanitim_gorev_kutusu.add_theme_stylebox_override("panel", _gorev_seridi_stili(s))
+	if _gorev_tamam:
+		tanitim_gorev_kutusu.modulate = Color(1.0, 1.0, 1.0, 0.0)
+		create_tween().tween_property(tanitim_gorev_kutusu, "modulate:a", 1.0, GOREV_TAMAM_SURE)
+	else:
+		tanitim_gorev_kutusu.modulate = Color.WHITE
+
+
+# Görev tamamlandığında sayacın yerine iki çizgiden ✓ (font karakteri değil).
+func _gorev_tiki_ciz() -> void:
+	if not _gorev_tamam or tanitim_gorev_sayac == null:
+		return
+	var b: Vector2 = tanitim_gorev_sayac.size
+	var h: float = minf(b.y, b.x) * 0.6
+	var sag: Vector2 = Vector2(b.x - h * 0.15, b.y * 0.5 - h * 0.45)
+	var dip: Vector2 = Vector2(b.x - h * 0.75, b.y * 0.5 + h * 0.4)
+	var sol: Vector2 = dip + Vector2(-h * 0.4, -h * 0.4)
+	var kalin: float = maxf(h * 0.16, 2.0)
+	var renk: Color = Tema.renk("kalkan")
+	tanitim_gorev_sayac.draw_line(sol, dip, renk, kalin, true)
+	tanitim_gorev_sayac.draw_line(dip, sag, renk, kalin, true)
+
+
+func _tanitim_metin_alfasi(alfa: float) -> void:
+	for dugum: Control in [tanitim_etiket, tanitim_adim, tanitim_baslik, tanitim_aciklama, tanitim_gorev_kutusu]:
+		if dugum != null:
+			dugum.modulate.a = alfa
+
+
+func _tanitim_metin_gecisi_oynat() -> void:
+	if _tanitim_metin_tween:
+		_tanitim_metin_tween.kill()
+	_tanitim_metin_alfasi(0.0)
+	_tanitim_metin_tween = create_tween().set_parallel(true)
+	for dugum: Control in [tanitim_etiket, tanitim_adim, tanitim_baslik, tanitim_aciklama, tanitim_gorev_kutusu]:
+		if dugum != null:
+			_tanitim_metin_tween.tween_property(dugum, "modulate:a", 1.0, METIN_GECIS)
 
 
 func tanitim_gizle() -> void:
 	if _tanitim_tween:
 		_tanitim_tween.kill()
+	if _tanitim_metin_tween:
+		_tanitim_metin_tween.kill()
 	tanitim.visible = false
 	tanitim.modulate.a = 1.0
+	_tanitim_metin_alfasi(1.0)
 	skor_kutusu.visible = true
 
 
 func tanitim_duraklat(durakla: bool) -> void:
-	if _tanitim_tween and _tanitim_tween.is_valid():
-		if durakla:
-			_tanitim_tween.pause()
-		else:
-			_tanitim_tween.play()
+	for tw: Tween in [_tanitim_tween, _tanitim_metin_tween]:
+		if tw and tw.is_valid():
+			if durakla:
+				tw.pause()
+			else:
+				tw.play()
 
 
-# "Geç" tuşunu gösterir: kart_altinda ise kartın hemen altında, değilse ekranın altında (güvenli alan içinde).
-func gec_goster(kart_altinda: bool) -> void:
+# Alt düğmeyi ekranın en altında, ortada gösterir: devam=true "Devam" (dolu), false "Geç" (çerçeveli).
+func alt_dugme_goster(devam: bool) -> void:
 	if gec_butonu == null:
 		return
-	_gec_kart_altinda = kart_altinda
-	gec_butonu.text = tr("OGRETICI_GEC")
+	_alt_dugme_devam = devam
+	gec_butonu.text = tr("OGRETICI_DEVAM" if devam else "OGRETICI_GEC")
 	gec_butonu.visible = true
 	_gec_yerlestir()
 
@@ -492,15 +872,9 @@ func _gec_yerlestir() -> void:
 	var boy := maxf(GEC_BOY * s, GEC_ASGARI_BOY)
 	gec_butonu.size = Vector2(en, boy)
 	var x := (ekran.x - en) * 0.5
-	var y: float
-	if _gec_kart_altinda:
-		y = tanitim.position.y + tanitim.size.y + GEC_ARA * s
-		var alt_sinir: float = ekran.y - kenar - boy
-		y = minf(y, alt_sinir)
-	else:
-		var telefon: bool = bool(_son_hud.get("telefon", false))
-		var alt: float = kenar + (Yerlesim.TELEFON_ALT * s if telefon else 0.0)
-		y = ekran.y - alt - boy
+	var telefon: bool = bool(_son_hud.get("telefon", false))
+	var alt: float = kenar + (Yerlesim.TELEFON_ALT * s if telefon else 0.0)
+	var y := ekran.y - alt - boy
 	gec_butonu.position = Vector2(x, maxf(y, kenar))
 	_gec_stili(ekran)
 
@@ -509,7 +883,42 @@ func _gec_stili(ekran: Vector2) -> void:
 	if gec_butonu == null:
 		return
 	var s := minf(ekran.x, ekran.y) if ekran.x > 0.0 and ekran.y > 0.0 else 720.0
-	ArayuzStil.vurgulu_buton(gec_butonu, maxi(roundi(GEC_YAZI * s), 14))
+	var boyut := maxi(roundi(GEC_YAZI * s), 14)
+	ArayuzStil.buton(gec_butonu, boyut)
+	var kalkan := Tema.renk("kalkan")
+	var arka := Tema.renk("arka_plan")
+	var kenar_px := maxi(2, roundi(ALT_DUGME_KENAR * s))
+	if _alt_dugme_devam:
+		for durum in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			gec_butonu.add_theme_color_override(durum, arka)
+		gec_butonu.add_theme_stylebox_override("normal", _alt_dugme_kutusu(kalkan, kalkan, kenar_px, boyut))
+		gec_butonu.add_theme_stylebox_override("hover", _alt_dugme_kutusu(Color(kalkan, 0.9), kalkan, kenar_px, boyut))
+		gec_butonu.add_theme_stylebox_override("pressed", _alt_dugme_kutusu(kalkan.darkened(0.15), kalkan, kenar_px, boyut))
+		gec_butonu.add_theme_stylebox_override("hover_pressed", _alt_dugme_kutusu(kalkan.darkened(0.15), kalkan, kenar_px, boyut))
+	else:
+		for durum in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			gec_butonu.add_theme_color_override(durum, kalkan)
+		gec_butonu.add_theme_stylebox_override("normal", _alt_dugme_kutusu(Color(0, 0, 0, 0), kalkan, kenar_px, boyut, false))
+		gec_butonu.add_theme_stylebox_override("hover", _alt_dugme_kutusu(Color(kalkan, 0.12), kalkan, kenar_px, boyut, false))
+		gec_butonu.add_theme_stylebox_override("pressed", _alt_dugme_kutusu(Color(kalkan, 0.24), kalkan, kenar_px, boyut, false))
+		gec_butonu.add_theme_stylebox_override("hover_pressed", _alt_dugme_kutusu(Color(kalkan, 0.24), kalkan, kenar_px, boyut, false))
+	gec_butonu.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+
+
+func _alt_dugme_kutusu(zemin: Color, kenar: Color, kenar_px: int, boyut: int, golgeli := true) -> StyleBoxFlat:
+	var kutu := StyleBoxFlat.new()
+	kutu.bg_color = zemin
+	kutu.border_color = kenar
+	kutu.set_border_width_all(kenar_px)
+	kutu.set_corner_radius_all(ArayuzStil.KAPSUL_KOSE)
+	kutu.content_margin_left = boyut * ArayuzStil.KAPSUL_YATAY_PAY
+	kutu.content_margin_right = boyut * ArayuzStil.KAPSUL_YATAY_PAY
+	kutu.content_margin_top = boyut * ArayuzStil.KAPSUL_DIKEY_PAY
+	kutu.content_margin_bottom = boyut * ArayuzStil.KAPSUL_DIKEY_PAY
+	if golgeli and Tema.parlama:
+		kutu.shadow_color = Color(kenar, 0.45)
+		kutu.shadow_size = int(boyut * ArayuzStil.KAPSUL_PARLAMA * 0.7)
+	return kutu
 
 
 func sira_sende_goster() -> void:
@@ -549,3 +958,224 @@ func guvenli_alan_uygula(sol: float, ust: float, sag: float, alt: float) -> void
 	offset_top = ust
 	offset_right = -sag
 	offset_bottom = -alt
+
+
+# --- Seri sayacı ve kıl payı (PLAN.md §47) ---
+
+func seri_basamak(basamak: int, katman_esigi: bool = false) -> void:
+	seri_gostergesi.basamak_goster(basamak, katman_esigi)
+
+
+func seri_ilerleme(sayi: int) -> void:
+	if seri_gostergesi != null:
+		seri_gostergesi.ilerleme_goster(sayi)
+
+
+func seri_katman_soku() -> void:
+	if seri_gostergesi != null:
+		seri_gostergesi.katman_soku()
+
+
+func seri_sifirla(animasyonlu: bool = true) -> void:
+	seri_gostergesi.sifirla(animasyonlu)
+
+
+func kil_payi() -> void:
+	# Görev kutusu o an görünüyorsa kıl payı yazısı onun hemen altına düşer (üst üste binmez).
+	if _son_hud.has("kil_payi"):
+		var kil: Rect2 = _son_hud["kil_payi"]
+		var merkez: Vector2 = kil.get_center()
+		if gorev_bildirim != null and gorev_bildirim.visible:
+			merkez.y = maxf(merkez.y, gorev_bildirim.position.y + gorev_bildirim.size.y + kil.size.y * 0.35)
+		seri_gostergesi.kil_merkezi = merkez - seri_gostergesi.position
+	seri_gostergesi.kil_payi()
+
+
+# --- Görev bildirimi (PLAN.md §41) ---
+
+# Görev/başarım tamamlandı: 2 sn'lik ince şerit. Aynı anda birkaç görev biterse sıraya alınır.
+func gorev_bildirimi(id: String) -> void:
+	if gorev_bildirim == null or id.is_empty():
+		return
+	gorev_kuyrugu.append(id)
+	if gorev_gosterilen.is_empty():
+		_gorev_sonraki()
+
+
+func gorev_bildirimlerini_temizle() -> void:
+	if _gorev_tween != null:
+		_gorev_tween.kill()
+		_gorev_tween = null
+	gorev_kuyrugu.clear()
+	gorev_gosterilen = ""
+	gorev_metni = ""
+	_gorev_parcalar = {}
+	if gorev_bildirim != null:
+		gorev_bildirim.visible = false
+		gorev_bildirim.modulate.a = 1.0
+
+
+func _gorev_sonraki() -> void:
+	if gorev_kuyrugu.is_empty():
+		gorev_gosterilen = ""
+		gorev_metni = ""
+		if gorev_bildirim != null:
+			gorev_bildirim.visible = false
+			gorev_bildirim.modulate.a = 1.0
+		return
+	gorev_gosterilen = gorev_kuyrugu.pop_front()
+	var tanim := Gorevler.bul(gorev_gosterilen)
+	var odul: int = int(tanim.get("odul", 0))
+	var skin_mi: bool = String(tanim.get("skin", "")) != ""
+	var ek: String = tr("ODUL_SKIN") if skin_mi else "+%d" % odul
+	var baslik: String = tr(GorevKuyrugu.baslik_anahtari(gorev_gosterilen))
+	var ad: String = tr(Gorevler.ceviri_ad(gorev_gosterilen))
+	_gorev_parcalar = {"baslik": baslik, "ad": ad, "odul": ek, "skin": skin_mi}
+	gorev_metni = "%s · %s · %s" % [baslik, ad, ek]
+	gorev_bildirim.visible = true
+	gorev_bildirim.modulate.a = 0.0
+	_gorev_bildirim_yerlestir()
+	gorev_bildirim.queue_redraw()
+	_gorev_tween = create_tween()
+	_gorev_tween.set_ignore_time_scale(true)
+	_gorev_tween.tween_property(gorev_bildirim, "modulate:a", 1.0, GOREV_BILDIRIM_GECIS)
+	_gorev_tween.tween_interval(GOREV_BILDIRIM_SURE)
+	_gorev_tween.tween_property(gorev_bildirim, "modulate:a", 0.0, GOREV_BILDIRIM_GECIS)
+	_gorev_tween.tween_callback(_gorev_sonraki)
+
+
+# Şerit skor kutusunun hemen altında, sola yaslı; yatayda arena çemberinin solunda kalır.
+func _gorev_bildirim_yerlestir() -> void:
+	if gorev_bildirim == null or _son_hud.is_empty():
+		return
+	var ekran: Vector2 = _son_hud_ekran
+	var s: float = minf(ekran.x, ekran.y)
+	var kutu: Rect2 = _son_hud["kutu"]
+	var ara: float = GOREV_SERIT_ARA * s
+	var en: float = GOREV_SERIT_EN * s
+	if ekran.x >= ekran.y:
+		# Yatayda çember sol kenardan hemen sonra başlar: şerit onun solunda kalmalı.
+		var daire_sol: float = ekran.x * 0.5 - Arena.DOGMA_ORANI * s
+		en = minf(en, maxf(daire_sol - kutu.position.x - ara, 0.12 * s))
+	else:
+		en = minf(GOREV_SERIT_EN_DIKEY * s, ekran.x - 2.0 * kutu.position.x)
+	var font: Font = ArayuzStil.BASLIK_FONTU
+	var pay: float = maxf(GOREV_SERIT_PAY * s, 5.0)
+	# Kutu içeriği kadar geniş (2026-12-13: sabit genişlik dikeyde gereksiz uzundu); üst sınır yukarıdaki en.
+	en = clampf(_gorev_icerik_eni(s), minf(GOREV_KUTU_EN_AZ * s, en), en)
+	var boy: float = pay * 2.0 + font.get_height(_gorev_yazi_boyu(GOREV_BASLIK_YAZI, s)) \
+		+ font.get_height(_gorev_yazi_boyu(GOREV_AD_YAZI, s))
+	boy = maxf(boy, maxf(GOREV_IKON * s, 14.0) + pay * 2.0)
+	gorev_bildirim.position = Vector2(kutu.position.x, kutu.end.y + ara)
+	gorev_bildirim.size = Vector2(en, boy)
+
+
+# Savurma düğmesi sol alt köşede, skor kutusuyla aynı kenar boşluğunda (güvenli alan içinde).
+func _savurma_dugmesi_yerlestir(ekran: Vector2, kenar: float, s: float) -> void:
+	if savurma_dugmesi == null:
+		return
+	var r: float = SAVURMA_DUGME_YARICAP * s
+	savurma_dugmesi.position = Vector2.ZERO
+	savurma_dugmesi.size = ekran
+	savurma_dugmesi.yerlestir(Vector2(kenar + r, ekran.y - kenar - r), r)
+
+
+# Başlık/ad (geniş olanı), tik ikonu ve ödülün tam boy sığdığı kutu eni.
+func _gorev_icerik_eni(s: float) -> float:
+	if _gorev_parcalar.is_empty():
+		return 0.0
+	var font: Font = ArayuzStil.BASLIK_FONTU
+	var pay: float = maxf(GOREV_SERIT_PAY * s, 5.0)
+	var ikon: float = maxf(GOREV_IKON * s, 14.0)
+	var ad_boy: int = _gorev_yazi_boyu(GOREV_AD_YAZI, s)
+	var metin_en: float = maxf(
+		font.get_string_size(String(_gorev_parcalar["baslik"]), HORIZONTAL_ALIGNMENT_LEFT, -1,
+			_gorev_yazi_boyu(GOREV_BASLIK_YAZI, s)).x,
+		font.get_string_size(String(_gorev_parcalar["ad"]), HORIZONTAL_ALIGNMENT_LEFT, -1, ad_boy).x)
+	var odul_en: float = font.get_string_size(String(_gorev_parcalar["odul"]), HORIZONTAL_ALIGNMENT_LEFT, -1,
+		ad_boy).x
+	if not bool(_gorev_parcalar.get("skin", false)):
+		odul_en += font.get_height(ad_boy) * 0.9 + pay * 0.3
+	return pay + ikon + pay * 0.8 + metin_en + pay * 0.8 + odul_en + pay
+
+
+static func _gorev_yazi_boyu(oran: float, s: float) -> int:
+	return maxi(roundi(oran * s), 9)
+
+
+# Bitiş ekranındaki Görev Tamam kutusunun küçüğü: zemin + tik ikonu + başlık/ad + sağda ödül.
+func _gorev_bildirim_ciz() -> void:
+	if gorev_bildirim == null or not gorev_bildirim.visible or _gorev_parcalar.is_empty():
+		return
+	var s: float = minf(_son_hud_ekran.x, _son_hud_ekran.y) if _son_hud_ekran.x > 0.0 else 720.0
+	var boyut: Vector2 = gorev_bildirim.size
+	gorev_bildirim.draw_style_box(GorevKuyrugu.kutu_stili(s), Rect2(Vector2.ZERO, boyut))
+	var font: Font = ArayuzStil.BASLIK_FONTU
+	var pay: float = maxf(GOREV_SERIT_PAY * s, 5.0)
+	var tamam: Color = Tema.renk(GorevKuyrugu.TAMAM_RENK_ANAHTARI)
+	var ikon: float = maxf(GOREV_IKON * s, 14.0)
+	IkonCizim.ciz(gorev_bildirim, "tik", Vector2(pay + ikon * 0.5, boyut.y * 0.5), ikon * 0.9, tamam)
+	# Sağda ödül: "+N" ve küçük mavi ok (skin ödülünde yalnız yazı).
+	var odul_boy: int = _gorev_yazi_boyu(GOREV_AD_YAZI, s)
+	var odul: String = String(_gorev_parcalar.get("odul", ""))
+	var skin_mi: bool = bool(_gorev_parcalar.get("skin", false))
+	var ok_boy: float = 0.0 if skin_mi else font.get_height(odul_boy) * 0.9
+	var odul_en: float = font.get_string_size(odul, HORIZONTAL_ALIGNMENT_LEFT, -1, odul_boy).x
+	var odul_sag: float = boyut.x - pay
+	if ok_boy > 0.0:
+		MaviOkCizim.ikon_ciz(gorev_bildirim, Vector2(odul_sag - ok_boy * 0.5, boyut.y * 0.5), ok_boy, 0.0)
+		odul_sag -= ok_boy + pay * 0.3
+	var odul_x: float = odul_sag - odul_en
+	gorev_bildirim.draw_string(font, Vector2(odul_x, boyut.y * 0.5 + font.get_ascent(odul_boy) * 0.36), odul,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, odul_boy, Tema.renk("rekor"))
+	# Ortada başlık ve ad: kalan ene sığdırılır (küçült → "…").
+	var x: float = pay + ikon + pay * 0.8
+	var en: float = maxf(odul_x - pay * 0.8 - x, 1.0)
+	var bs: Dictionary = GorevKuyrugu.sigdir(String(_gorev_parcalar["baslik"]), font,
+		_gorev_yazi_boyu(GOREV_BASLIK_YAZI, s), en)
+	var ads: Dictionary = GorevKuyrugu.sigdir(String(_gorev_parcalar["ad"]), font,
+		_gorev_yazi_boyu(GOREV_AD_YAZI, s), en)
+	var baslik_boy: int = int(bs["boy"])
+	var ad_boy: int = int(ads["boy"])
+	var y: float = pay + font.get_ascent(baslik_boy)
+	gorev_bildirim.draw_string(font, Vector2(x, y), String(bs["metin"]), HORIZONTAL_ALIGNMENT_LEFT, -1,
+		baslik_boy, tamam)
+	y += font.get_descent(baslik_boy) + font.get_ascent(ad_boy)
+	gorev_bildirim.draw_string(font, Vector2(x, y), String(ads["metin"]), HORIZONTAL_ALIGNMENT_LEFT, -1,
+		ad_boy, Tema.renk("yazi"))
+
+
+# Öğretici kartının altındaki parçalı ilerleme çizgisi: geçilen parçalar kalkan, kalanlar kılavuz;
+# o anki parça ara_oran (0–1) kadar soldan sağa dolar.
+class TanitimIlerleme extends Control:
+	var parca_sayisi: int = 1
+	var dolu: int = 0
+	var ara_oran: float = 1.0
+	var bosluk: float = 6.0
+
+	func _draw() -> void:
+		if parca_sayisi <= 0 or size.x <= 0.0 or size.y <= 0.0:
+			return
+		var r: int = maxi(1, roundi(size.y * 0.5))
+		var toplam_bosluk: float = bosluk * float(parca_sayisi - 1)
+		var parca_en: float = maxf((size.x - toplam_bosluk) / float(parca_sayisi), 2.0)
+		var renk_dolu: Color = Tema.renk("kalkan")
+		var renk_bos: Color = Tema.renk("kilavuz")
+		for i in range(parca_sayisi):
+			var x: float = float(i) * (parca_en + bosluk)
+			var kutu := Rect2(x, 0.0, parca_en, size.y)
+			if i < dolu:
+				_kapsul_ciz(kutu, r, renk_dolu)
+			elif i == dolu:
+				_kapsul_ciz(kutu, r, renk_bos)
+				var dolgu_en: float = parca_en * clampf(ara_oran, 0.0, 1.0)
+				if dolgu_en > 0.5:
+					_kapsul_ciz(Rect2(x, 0.0, dolgu_en, size.y), r, renk_dolu)
+			else:
+				_kapsul_ciz(kutu, r, renk_bos)
+
+	func _kapsul_ciz(kutu: Rect2, r: int, renk: Color) -> void:
+		var stil := StyleBoxFlat.new()
+		stil.bg_color = renk
+		stil.set_corner_radius_all(r)
+		draw_style_box(stil, kutu)

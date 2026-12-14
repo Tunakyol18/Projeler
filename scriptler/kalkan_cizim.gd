@@ -4,10 +4,29 @@ class_name KalkanCizim
 # ayna kalkanı (karşı yay) da aynı stilin yarı saydam/incelmiş halini çizer.
 
 const VARSAYILAN: String = "kalp"
-const SIRA: Array[String] = ["kalp", "alev", "kristal", "reaktor", "nova", "hilal"]
+const SIRA: Array[String] = ["kalp", "tel", "alev", "kristal", "reaktor", "nova", "hilal", "patron", "katana"]
 const FIYATLAR: Dictionary = {
-	"kalp": 0, "alev": 4, "kristal": 4, "reaktor": 5, "nova": 6, "hilal": 6,
+	"kalp": 0, "tel": 5, "alev": 12, "kristal": 30, "reaktor": 40, "nova": 50, "hilal": 50,
+	"patron": -1,  # Satılmaz: yalnızca "Kimmiş Patron?" başarımı toplanınca açılır (PLAN.md §41).
+	"katana": -1,  # Satılmaz: tek oyunda 1000 seri görevi (GOREV_SERI_7) toplanınca açılır (§48 B).
 }
+# Tel kalkanının kendi kimlik rengi (CLAUDE.md deri istisnası): tek ince neon tel.
+const TEL_RENK: String = "#B388FF"
+# Patron kalkanının kendi kimlik renkleri (CLAUDE.md deri istisnası): altın gövde, koyu altın kenar,
+# açık parıltı ve ortadaki kırmızı taş.
+const PATRON_GOVDE: String = "#FFC94D"
+const PATRON_KOYU: String = "#B8862B"
+const PATRON_ISIK: String = "#FFF1B8"
+const PATRON_TAS: String = "#E8344E"
+# Katana kalkanının kendi kimlik renkleri (CLAUDE.md deri istisnası): çelik namlu, parlak ağız, koyu sırt,
+# altın tsuba, koyu sap ve kırmızı sargı.
+const KATANA_CELIK: String = "#C3CEDB"
+const KATANA_AGIZ: String = "#F6FAFF"
+const KATANA_SIRT: String = "#66727F"
+const KATANA_TSUBA: String = "#C9A24A"
+const KATANA_SAP: String = "#1C1A22"
+const KATANA_ITO: String = "#C8323C"
+const KATANA_NAMLU_ORANI := 0.74  # Yayın namlu kısmı; kalanı tsuba + sap.
 const YAY_GENISLIGI: float = PI * 0.5
 const NOKTA_SAYISI: int = 32
 
@@ -20,6 +39,11 @@ static func fiyat(ad: String) -> int:
 	return int(FIYATLAR.get(ad, 0))
 
 
+# Fiyatı negatif olan deriler yalnızca görev/başarımla açılır; mağazada satılmaz.
+static func gorev_skini_mi(ad: String) -> bool:
+	return fiyat(ad) < 0
+
+
 static func ceviri_anahtari(ad: String) -> String:
 	return "KALKAN_" + ad.to_upper()
 
@@ -30,6 +54,8 @@ static func ciz(tuval: CanvasItem, stil: String, merkez: Vector2, yaricap: float
 		return
 	var isima: float = Tema.efekt("isima")
 	match stil:
+		"tel":
+			_tel_ciz(tuval, merkez, yaricap, aci, kalinlik, parlama, guc, isima)
 		"alev":
 			_alev_ciz(tuval, merkez, yaricap, aci, kalinlik, parlama, zaman, guc, isima)
 		"kristal":
@@ -40,6 +66,10 @@ static func ciz(tuval: CanvasItem, stil: String, merkez: Vector2, yaricap: float
 			_nova_ciz(tuval, merkez, yaricap, aci, kalinlik, parlama, guc, isima)
 		"hilal":
 			_hilal_ciz(tuval, merkez, yaricap, aci, kalinlik, parlama, guc, isima)
+		"patron":
+			_patron_ciz(tuval, merkez, yaricap, aci, kalinlik, parlama, zaman, guc, isima)
+		"katana":
+			_katana_ciz(tuval, merkez, yaricap, aci, kalinlik, parlama, zaman, guc, isima)
 		_:
 			_klasik_ciz(tuval, merkez, yaricap, aci, kalinlik, parlama, guc, isima)
 
@@ -54,7 +84,40 @@ static func _klasik_ciz(tuval: CanvasItem, merkez: Vector2, r: float, aci: float
 		hale.a = (0.35 + 0.5 * parlama) * isima * guc
 		var tasma: float = YAY_GENISLIGI * 0.2
 		Isima.yay(tuval, merkez, r, aci - half - tasma, aci + half + tasma, NOKTA_SAYISI, hale, kalinlik * (3.2 + 1.6 * parlama))
-	tuval.draw_arc(merkez, r, aci - half, aci + half, NOKTA_SAYISI, renk, kalinlik, true)
+	# Uçlara doğru incelip sivrilen yay.
+	var dis := PackedVector2Array()
+	var ic := PackedVector2Array()
+	for i in NOKTA_SAYISI + 1:
+		var u: float = float(i) / float(NOKTA_SAYISI)
+		var a: float = aci - half + u * YAY_GENISLIGI
+		var env: float = pow(minf(sin(u * PI) * 2.4, 1.0), 0.85)
+		dis.append(merkez + Vector2.from_angle(a) * (r + kalinlik * 0.5 * env))
+		ic.append(merkez + Vector2.from_angle(a) * (r - kalinlik * 0.5 * env))
+	ic.reverse()
+	dis.append_array(ic)
+	tuval.draw_colored_polygon(dis, renk)
+
+
+# Tel: 90° yayın tamamını kaplayan tek ince neon tel, iki uçta küçük yuvarlak başlık (PLAN.md §44).
+# 90° çarpışma alanı değişmez; ayna kalkanı aynı stilin yarı saydamıdır (guc).
+static func _tel_ciz(tuval: CanvasItem, merkez: Vector2, r: float, aci: float,
+		kalinlik: float, parlama: float, guc: float, isima: float) -> void:
+	var half: float = YAY_GENISLIGI * 0.5
+	var tel: Color = Color(TEL_RENK)
+	tel.a *= guc
+	var ic: Color = tel.lerp(Color.WHITE, 0.55)
+	var tel_kalinlik: float = maxf(kalinlik * 0.40, 1.2)
+	if isima > 0.0:
+		var hale := tel
+		hale.a = (0.34 + 0.45 * parlama) * isima * guc
+		Isima.yay(tuval, merkez, r, aci - half - 0.08, aci + half + 0.08, 24, hale, tel_kalinlik * 4.2)
+	tuval.draw_arc(merkez, r, aci - half, aci + half, 28, tel, tel_kalinlik, true)
+	tuval.draw_arc(merkez, r - tel_kalinlik * 0.16, aci - half + 0.02, aci + half - 0.02, 28,
+		Color(ic, 0.9 * guc), maxf(tel_kalinlik * 0.42, 1.0), true)
+	for sgn: float in [-1.0, 1.0]:
+		var uc := merkez + Vector2.from_angle(aci + sgn * half) * r
+		tuval.draw_circle(uc, maxf(tel_kalinlik * 0.95, 1.8), tel)
+		tuval.draw_circle(uc, maxf(tel_kalinlik * 0.48, 1.0), Color(1.0, 1.0, 1.0, 0.9 * guc))
 
 
 static func _alev_ciz(tuval: CanvasItem, merkez: Vector2, r: float, aci: float,
@@ -85,7 +148,20 @@ static func _alev_ciz(tuval: CanvasItem, merkez: Vector2, r: float, aci: float,
 	ic.reverse()
 	dis.append_array(ic)
 	tuval.draw_colored_polygon(dis, turuncu)
-	_kapali_kenar(tuval, dis, altin, maxf(kalinlik * 0.16, 1.3))
+	_kapali_kenar(tuval, dis, kirmizi, maxf(kalinlik * 0.16, 1.3))
+	# İç katman: daha açık (altın) alev çekirdeği, dış kenarla aynı titreşimde ama daha dar.
+	var ic_dis := PackedVector2Array()
+	var ic_ic := PackedVector2Array()
+	for i in adim + 1:
+		var u: float = 0.1 + 0.8 * float(i) / float(adim)
+		var a: float = aci - half + u * YAY_GENISLIGI
+		var env: float = sin((u - 0.1) / 0.8 * PI)
+		var tit: float = sin(zaman * 14.0 + u * 16.0 + 0.8) * kalinlik * 0.16 * env
+		ic_dis.append(merkez + Vector2.from_angle(a) * (r + kalinlik * (0.4 * env + 0.04) + tit))
+		ic_ic.append(merkez + Vector2.from_angle(a) * (r - kalinlik * (0.24 * env + 0.03)))
+	ic_ic.reverse()
+	ic_dis.append_array(ic_ic)
+	tuval.draw_colored_polygon(ic_dis, altin)
 	# İki uçta noktalar yerine yaydan kıvrılarak incelen sivri alev dilleri.
 	for sgn: float in [-1.0, 1.0]:
 		var a_bas: float = aci + sgn * (half - 0.04)
@@ -234,6 +310,132 @@ static func _hilal_ciz(tuval: CanvasItem, merkez: Vector2, r: float, aci: float,
 		ic_parilti, maxf(kalinlik * 0.14, 1.1), true)
 	MaviOkCizim.yildiz_ciz(tuval, merkez + Vector2.from_angle(aci) * (r + kalinlik * 0.06),
 		kalinlik * (0.58 + 0.28 * parlama), Color(1.0, 0.97, 0.88, 0.92 * guc))
+
+
+# Patron: altın, taç dişli kalkan. Uçlar kalp kalkanı gibi sivri incelir; dış kenarda 5 taç dişi,
+# yayın ortasında kırmızı taş, üstünde hafifçe gezen parıltı (PLAN.md §41).
+static func _patron_ciz(tuval: CanvasItem, merkez: Vector2, r: float, aci: float,
+		kalinlik: float, parlama: float, zaman: float, guc: float, isima: float) -> void:
+	var half: float = YAY_GENISLIGI * 0.5
+	var govde := Color(PATRON_GOVDE)
+	var koyu := Color(PATRON_KOYU)
+	var isik := Color(PATRON_ISIK)
+	var tas := Color(PATRON_TAS)
+	govde.a *= guc
+	koyu.a *= guc
+	isik.a *= guc
+	tas.a *= guc
+	if isima > 0.0:
+		var hale := govde
+		hale.a = (0.35 + 0.5 * parlama) * isima * guc
+		var tasma: float = YAY_GENISLIGI * 0.2
+		Isima.yay(tuval, merkez, r, aci - half - tasma, aci + half + tasma, NOKTA_SAYISI, hale,
+			kalinlik * (3.2 + 1.6 * parlama))
+	var dis := PackedVector2Array()
+	var ic := PackedVector2Array()
+	for i in NOKTA_SAYISI + 1:
+		var u: float = float(i) / float(NOKTA_SAYISI)
+		var a: float = aci - half + u * YAY_GENISLIGI
+		var env: float = pow(minf(sin(u * PI) * 2.4, 1.0), 0.85)
+		dis.append(merkez + Vector2.from_angle(a) * (r + kalinlik * 0.5 * env))
+		ic.append(merkez + Vector2.from_angle(a) * (r - kalinlik * 0.5 * env))
+	ic.reverse()
+	dis.append_array(ic)
+	tuval.draw_colored_polygon(dis, govde)
+	var kenar := PackedVector2Array()
+	for i in NOKTA_SAYISI + 1:
+		kenar.append(dis[i])
+	tuval.draw_polyline(kenar, koyu, maxf(kalinlik * 0.13, 1.1), true)
+	# Dış kenarda 5 taç dişi (üçgen, tepesi dışa bakar).
+	var tac := 5
+	for i in tac:
+		var u: float = (float(i) + 0.5) / float(tac)
+		var a: float = aci - half + u * YAY_GENISLIGI
+		var taban: float = r + kalinlik * 0.28
+		var boy: float = kalinlik * 0.85
+		var yari: float = kalinlik * 0.62 / maxf(r, 1.0)
+		var tepe := merkez + Vector2.from_angle(a) * (taban + boy)
+		var sol := merkez + Vector2.from_angle(a - yari) * taban
+		var sag := merkez + Vector2.from_angle(a + yari) * taban
+		tuval.draw_colored_polygon(PackedVector2Array([sol, tepe, sag]), govde)
+		tuval.draw_polyline(PackedVector2Array([sol, tepe, sag]), koyu, maxf(kalinlik * 0.1, 1.0), true)
+	# Yayın ortasında küçük kırmızı taş.
+	var orta := merkez + Vector2.from_angle(aci) * r
+	var tas_r: float = maxf(kalinlik * 0.34, 1.2)
+	tuval.draw_circle(orta, tas_r, tas, true, -1.0, true)
+	tuval.draw_arc(orta, tas_r, 0.0, TAU, 16, isik, maxf(kalinlik * 0.08, 1.0), true)
+	# Yayın üstünde hafifçe gezen parıltı.
+	var p := merkez + Vector2.from_angle(aci + sin(zaman * 1.8) * half * 0.75) * r
+	MaviOkCizim.yildiz_ciz(tuval, p, kalinlik * (0.7 + 0.2 * parlama), Color(isik, 0.92 * guc))
+
+
+# Katana: yayın kendisi kavisli bir samuray kılıcı (§48 B, 1000 seri ödülü). Bir uçta sivri kissaki, dış
+# kenarda parlak ağız ve dalgalı hamon çizgisi, içte koyu sırt; diğer uçta altın tsuba ve kırmızı sargılı sap.
+# Namlu boyunca ara ara ışık süzülür. Kılıç tam 90° yaya sığar (çarpışma yayı değişmez).
+static func _katana_ciz(tuval: CanvasItem, merkez: Vector2, r: float, aci: float,
+		kalinlik: float, parlama: float, zaman: float, guc: float, isima: float) -> void:
+	var half: float = YAY_GENISLIGI * 0.5
+	var bas: float = aci - half
+	var celik := Color(KATANA_CELIK, guc)
+	var agiz := Color(KATANA_AGIZ, guc)
+	var sirt := Color(KATANA_SIRT, guc)
+	var tsuba := Color(KATANA_TSUBA, guc)
+	var sap := Color(KATANA_SAP, guc)
+	var ito := Color(KATANA_ITO, guc)
+	var namlu_son: float = bas + YAY_GENISLIGI * KATANA_NAMLU_ORANI
+	if isima > 0.0:
+		var hale := Color(KATANA_AGIZ, (0.22 + 0.35 * parlama) * isima * guc)
+		Isima.yay(tuval, merkez, r, bas, namlu_son, NOKTA_SAYISI, hale, kalinlik * (2.6 + 1.2 * parlama))
+	# Namlu: dış kenar ağız (oklara bakan taraf), iç kenar sırt; kissaki ucunda incelir.
+	var genislik: float = kalinlik * 0.78
+	var dis := PackedVector2Array()
+	var ic := PackedVector2Array()
+	var hamon := PackedVector2Array()
+	var n := NOKTA_SAYISI
+	for i in n + 1:
+		var u: float = float(i) / float(n)
+		var a: float = bas + u * (namlu_son - bas)
+		var uc: float = clampf(u / 0.22, 0.0, 1.0)
+		var dis_r: float = r + genislik * (0.5 * pow(uc, 0.6) - 0.15 * (1.0 - uc))
+		var ic_r: float = r - genislik * (0.5 * pow(uc, 1.6) + 0.15 * (1.0 - uc))
+		dis.append(merkez + Vector2.from_angle(a) * dis_r)
+		ic.append(merkez + Vector2.from_angle(a) * ic_r)
+		var dalga: float = 0.08 * sin(u * 46.0) + 0.04 * sin(u * 97.0)
+		hamon.append(merkez + Vector2.from_angle(a) * (r + genislik * (0.12 + dalga) * uc))
+	var govde := dis.duplicate()
+	var ters := ic.duplicate()
+	ters.reverse()
+	govde.append_array(ters)
+	tuval.draw_colored_polygon(govde, celik)
+	tuval.draw_polyline(hamon, Color(agiz, 0.75 * guc), maxf(kalinlik * 0.07, 1.0), true)
+	tuval.draw_polyline(dis, agiz, maxf(kalinlik * 0.12, 1.0), true)
+	tuval.draw_polyline(ic, sirt, maxf(kalinlik * 0.1, 1.0), true)
+	# Tsuba: namlu ile sap arasında altın disk.
+	var tsuba_aci: float = namlu_son + YAY_GENISLIGI * 0.025
+	var tsuba_m := merkez + Vector2.from_angle(tsuba_aci) * r
+	var tsuba_r: float = kalinlik * 0.62
+	tuval.draw_circle(tsuba_m, tsuba_r, tsuba, true, -1.0, true)
+	tuval.draw_arc(tsuba_m, tsuba_r, 0.0, TAU, 20, Color(sirt, 0.9 * guc), maxf(kalinlik * 0.08, 1.0), true)
+	tuval.draw_circle(tsuba_m, tsuba_r * 0.32, sap, true, -1.0, true)
+	# Sap: koyu gövde, üstünde çapraz kırmızı sargı baklavaları, ucunda küçük altın kapak.
+	var sap_bas: float = tsuba_aci + YAY_GENISLIGI * 0.035
+	var sap_son: float = aci + half
+	tuval.draw_arc(merkez, r, sap_bas, sap_son, 12, sap, kalinlik * 0.5, true)
+	var sargi := 4
+	for i in sargi:
+		var a: float = lerpf(sap_bas, sap_son, (float(i) + 0.5) / float(sargi))
+		var m := merkez + Vector2.from_angle(a) * r
+		var yon := Vector2.from_angle(a + PI * 0.5)
+		var dik := Vector2.from_angle(a)
+		var b: float = kalinlik * 0.2
+		tuval.draw_colored_polygon(PackedVector2Array([m + yon * b, m + dik * b, m - yon * b, m - dik * b]), ito)
+	tuval.draw_circle(merkez + Vector2.from_angle(sap_son) * r, kalinlik * 0.24, tsuba, true, -1.0, true)
+	# Namlu boyunca süzülen ışık (her 2,2 sn'de bir geçer).
+	var gecis: float = fmod(zaman, 2.2) / 1.1
+	if gecis < 1.0:
+		var a: float = lerpf(bas, namlu_son, gecis)
+		var p := merkez + Vector2.from_angle(a) * (r + genislik * 0.3)
+		MaviOkCizim.yildiz_ciz(tuval, p, kalinlik * (0.55 + 0.3 * parlama) * sin(gecis * PI), Color(agiz, 0.95 * guc))
 
 
 static func _kapali_kenar(tuval: CanvasItem, noktalar: PackedVector2Array, renk: Color, kalinlik: float) -> void:

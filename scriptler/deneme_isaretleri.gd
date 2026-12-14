@@ -14,6 +14,7 @@ const PARLAMA_SURESI := 0.25   # Tamamlanan işaretin parlaması (sn).
 const BEKLEYEN_ALFA := 0.85
 const TAMAM_ALFA := 0.35
 const ISIMA_KATI := 2.6
+const POP_KATI := 0.25         # Yeni tamamlanan işaret parlarken bu kadar büyüyüp geri döner (öğretici cilası).
 
 var arena: Arena
 var tamamlanan: Array = []
@@ -84,9 +85,10 @@ func _draw() -> void:
 		else:
 			alfa = BEKLEYEN_ALFA * (1.0 - NEFES_DERINLIGI * 0.5 + NEFES_DERINLIGI * 0.5 * sin(_zaman * NEFES_HIZI))
 		renk.a = alfa
-		var tip := merkez + yon * boy * 0.5
-		var arka := tip - yon * boy
-		var kanat := yon.rotated(PI * 0.5) * boy * KANAT_ORANI
+		var pop_boy := boy * (1.0 + POP_KATI * sin(PI * parlama))  # parlama 1 → 0: büyüyüp geri döner.
+		var tip := merkez + yon * pop_boy * 0.5
+		var arka := tip - yon * pop_boy
+		var kanat := yon.rotated(PI * 0.5) * pop_boy * KANAT_ORANI
 		if isima > 0.0 and (tamam or parlama > 0.0):
 			var hale := renk
 			hale.a = 0.5 * isima * alfa

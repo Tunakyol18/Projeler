@@ -13,19 +13,23 @@ extends Node
 
 signal calindi(ad: String)  # Çalınan her dosyanın kısa adı (ör. "nota_64", "pad_f").
 
-const STILLER: Array[String] = ["fiziksel", "neon"]
-const NOTA_HAVUZU := 16
+const NOTA_HAVUZU := 24
 const PAD_GECIS := 1.2      # Akor/stil değişiminde eski pad'in sönmesi (sn).
 const PAD_ACILIS := 1.5     # Yeni pad'in açılması (sn).
 const OLUM_SONMESI := 0.9   # Ölümde pad'in sönmesi (sn).
 const KAYBETME_ACILIS := 1.0   # Bitiş ekranı Ant melodisinin açılması (sn).
 const KAYBETME_SONMESI := 0.6  # Bitişten ayrılırken Ant'ın sönmesi (sn).
 const MENU_PAD_DB := -22.0  # Menüde ve bölüm tamamlanınca pad çok kısık (PLAN.md §25).
+const ARKA_KAZANC_DB := 6.0  # Arka tını (pad) kazancı (tatmin paketi; tablette 4/6/9 dB denenebilir).
+const CEKIRDEK_ARKA_DUZELTME_DB: Dictionary = {"kalp": 9.0}  # Çekirdek başına ek pad kazancı (dB).
+const SINIRLAYICI_ESIK_DB := -1.0  # Master kanalında kırpma önleyici tavan (dB).
 const MENU_NOTA_DB := -8.0  # Menü demosu notaları ayrı sabitle kısık.
 const MENU_GECISI := 1.0    # Menü ↔ oyun pad düzeyi geçişi (sn).
 const SESSIZ_DB := -80.0
 const TEKLER: Array[String] = ["tik", "bolum_sonu", "gecis"]
 const EN_YUKSEK_KADEME := 4
+# Ödül çubuğu tıkı: her dolum sınırında bir öncekinden tiz (mevcut nota dosyaları, 1. kademe).
+const CUBUK_NOTALARI: Array[int] = [57, 59, 60, 62, 64, 67, 69]
 # Seçili çekirdeğin ses dünyası: anlar, bitiş müzikleri ve tekler bu stil klasöründen çalar.
 const CEKIRDEK_STILLERI: Dictionary = {
 	"kristal": "fiziksel", "hilal": "fiziksel", "alev": "fiziksel",
@@ -33,6 +37,14 @@ const CEKIRDEK_STILLERI: Dictionary = {
 }
 const MAGAZA_CEKIRDEK_DB := -4.0  # Skinler çekirdek sekmesinde müzik net dinlenir.
 const MAGAZA_OK_DB := -10.0       # Skinler ok/kalkan sekmesinde müzik nazik eşlik eder.
+const KATMAN_KLASORU := "res://sesler/katman/"
+const BAS_DB := -3.0              # Bas katmanı (ok notasına göre).
+const ARMONI_DB := -7.0           # Armoni katmanı.
+const PARILTI_DB := -6.0
+const KIRILMA_SUSMA_DB := -12.0   # Kırılmada pad bu kadar kısılır…
+const KIRILMA_SUSMA_SURE := 0.8   # …ve bu sürede eski düzeyine döner.
+const KIL_PAYI_SUSMA_DB := -10.0  # Kıl payı ağır çekiminde pad "nefes tutma" kısılması.
+const KIL_PAYI_SUSMA_SURE := 0.51 # Donma (0.06) + ağır çekim (0.45) boyunca geri açılır.
 
 var acik := true
 var duzey := 1.0
@@ -41,12 +53,14 @@ var cekirdek: String = CekirdekCizim.VARSAYILAN
 var ok_skin: String = OkCizim.VARSAYILAN
 var arka_tini := true
 var kademe := 1
+var seri_katman := 0
 var muzik := Muzik.new()
 
 var _notalar: Array[AudioStreamPlayer] = []
 var _en_eski := 0
 var _pad: Array[AudioStreamPlayer] = []
 var _pad_zarf: Array[float] = [0.0, 0.0]
+var _pad_cekirdek: Array[String] = ["", ""]  # Her pad oynatıcısında çalan çekirdek adı (çapraz geçişte kendi düzeltmesi sürsün).
 var _pad_tweenleri: Array[Tween] = [null, null]
 var _pad_etkin := 0          # O an çalan (ya da açılan) pad oynatıcısı.
 var _pad_dosya := ""         # Etkin pad'in dosyası.
@@ -58,6 +72,8 @@ var _magaza_acik := false
 var _magaza_sekme := "cekirdek"
 var _nota_seviye := 1.0      # Menüde db_to_linear(MENU_NOTA_DB), oyunda 1.
 var _seviye_tweeni: Tween
+var _pad_kisilma := 1.0      # Kırılma / kıl payı sırasında geçici pad kısılması (menüyle çakışmaz).
+var _kisilma_tween: Tween
 var _son_dosya := ""
 var _son_nota_db := 0.0
 var _akislar := {}
@@ -87,7 +103,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	var kayit := get_node_or_null("/root/Kayit")
+	var kayit := get_node_or_null("/root/Kayit") if is_inside_tree() else null
 	if kayit != null:
 		acik = kayit.ses_acik
 		duzey = kayit.ses_duzeyi
@@ -97,6 +113,18 @@ func _ready() -> void:
 			ok_skin = kayit.ok_skin
 		arka_tini = kayit.arka_tini
 	stil = cekirdek_stili(cekirdek)
+	_sinirlayici_kur()
+
+
+# Master bus'ta kırpma önleyici yoksa ekler; kazanç artınca ses patlamaz.
+func _sinirlayici_kur() -> void:
+	for i in AudioServer.get_bus_effect_count(0):
+		var etki := AudioServer.get_bus_effect(0, i)
+		if etki is AudioEffectHardLimiter or etki is AudioEffectLimiter:
+			return
+	var sinirlayici := AudioEffectHardLimiter.new()
+	sinirlayici.ceiling_db = SINIRLAYICI_ESIK_DB
+	AudioServer.add_bus_effect(0, sinirlayici)
 
 
 # --- Melodi ve anlar ---
@@ -105,8 +133,38 @@ func blok() -> void:
 	if not acik:
 		return
 	var midi: int = muzik.blok_notasi()
-	var ad: String = nota_adi(midi, kademe) if ok_skin == "kalp" else "ok_%s_%d_%d" % [ok_skin, midi, kademe]
-	_cal_yol(ok_nota_yolu(ok_skin, midi, kademe), ad, linear_to_db(_nota_seviye))
+	var taban_db: float = linear_to_db(_nota_seviye)
+	_cal_yol(ok_nota_yolu(ok_skin, midi, kademe), ok_nota_adi(ok_skin, midi, kademe), taban_db)
+	if _menude or seri_katman <= 0:
+		return
+	var bas_ad := "bas_%d" % muzik.bas_notasi()
+	_cal_yol(KATMAN_KLASORU + bas_ad + ".ogg", bas_ad, taban_db + BAS_DB)
+	if seri_katman >= 2:
+		var harm: int = Muzik.armoni_notasi(midi)
+		_cal_yol(ok_nota_yolu(ok_skin, harm, kademe), ok_nota_adi(ok_skin, harm, kademe), taban_db + ARMONI_DB)
+	if seri_katman >= 3:
+		_cal_yol(KATMAN_KLASORU + "parilti.ogg", "parilti", taban_db + PARILTI_DB)
+
+
+# Seri katmanı değişimi (tatmin paketi §5.3): yükselişte katman açılış motifi çalar.
+func seri_katmani(k: int) -> void:
+	var hedef: int = clampi(k, 0, 3)
+	var onceki: int = seri_katman
+	seri_katman = hedef
+	muzik.katman = hedef
+	if hedef > onceki:
+		_katman_cal("katman_%d" % hedef)
+
+
+# Seri kırılması: kaset durması sesi + pad kısılıp geri gelir + katman sıfırlanır.
+func seri_kirildi() -> void:
+	_katman_cal("kirilma")
+	_pad_kis(KIRILMA_SUSMA_DB, KIRILMA_SUSMA_SURE)
+	seri_katmani(0)
+
+
+func _katman_cal(ad: String, ek_db: float = 0.0) -> void:
+	_cal_yol(KATMAN_KLASORU + ad + ".ogg", ad, linear_to_db(_nota_seviye) + ek_db)
 
 
 # Skinler mağazasında bir okun sesini dinletir; seçili oku değiştirmez, menü kısıklığına takılmaz.
@@ -114,8 +172,69 @@ func ok_onizle(skin_adi: String, midi: int = 64, kademe_: int = 1) -> void:
 	if not acik or not OkCizim.gecerli_mi(skin_adi):
 		return
 	var k: int = clampi(kademe_, 1, EN_YUKSEK_KADEME)
-	var ad: String = nota_adi(midi, k) if skin_adi == "kalp" else "ok_%s_%d_%d" % [skin_adi, midi, k]
-	_cal_yol(ok_nota_yolu(skin_adi, midi, k), ad, 0.0)
+	_cal_yol(ok_nota_yolu(skin_adi, midi, k), ok_nota_adi(skin_adi, midi, k), 0.0)
+
+
+# Ödül çubuğu tıkı: bitiş ekranında çubuk dolarken sırayla yükselen kısa nota (seçili okun sesiyle).
+func cubuk_tiki(adim: int) -> void:
+	var midi: int = CUBUK_NOTALARI[clampi(adim, 0, CUBUK_NOTALARI.size() - 1)]
+	_cal_yol(ok_nota_yolu(ok_skin, midi, 1), ok_nota_adi(ok_skin, midi, 1), linear_to_db(_nota_seviye))
+
+
+# Görevlerden ok toplama sesleri (2026-12-13): blok notalarından ayrı, parlak "ödül" ailesi
+# (araclar/topla_sesleri.py üretir). Varışlar La minör pentatonik yükselir, son varış La majör akor.
+const TOPLA_KLASORU := "res://sesler/arayuz/"
+const TOPLA_VARIS_SAYISI := 8
+
+
+static func topla_adi(varis: int) -> String:
+	return "topla_%d" % clampi(varis, 1, TOPLA_VARIS_SAYISI)
+
+
+# i. ok varışı (1'den başlar; 8'den sonrası en tiz notada kalır).
+func topla_sesi(varis: int) -> void:
+	_arayuz_cal(topla_adi(varis))
+
+
+func topla_son() -> void:
+	_arayuz_cal("topla_son")
+
+
+func topla_patla() -> void:
+	_arayuz_cal("topla_patla")
+
+
+func topla_firlat() -> void:
+	_arayuz_cal("topla_firlat")
+
+
+# Seri sayacı (tatmin paketi §7): kalkan motifinin son iki notası (Si→Do) + 60 Hz bum.
+# 1..5 yükselir, sonra 3-4-5 döner (seri_notasi). Katman eşiklerinde üst üste binmesin diye
+# SeriGostergesi katman eşiğinde bu çağrıyı atlar (yerine seri_katmani() katman_<k>.ogg çalar).
+func seri_basamak(basamak_no: int) -> void:
+	if basamak_no <= 0:
+		return
+	_katman_cal("seri_basamak_%d" % seri_notasi(basamak_no))
+
+
+# Seri notası: 1–5. basamak yükselir, sonra orta perdede (3-4-5) döner; tiz notalara çıkıp incelmez
+# (2026-12-13: uzun seride ses çok inceliyordu).
+const SERI_NOTA_TAVANI := 5
+
+
+static func seri_notasi(basamak_no: int) -> int:
+	if basamak_no <= SERI_NOTA_TAVANI:
+		return maxi(basamak_no, 1)
+	return 3 + (basamak_no - SERI_NOTA_TAVANI - 1) % 3
+
+
+func kil_payi() -> void:
+	_katman_cal("kil_payi")
+	_pad_kis(KIL_PAYI_SUSMA_DB, KIL_PAYI_SUSMA_SURE)
+
+
+func _arayuz_cal(ad: String) -> void:
+	_cal_yol(TOPLA_KLASORU + ad + ".ogg", ad, linear_to_db(_nota_seviye))
 
 
 func cekirdek_sec(yeni: String) -> void:
@@ -149,6 +268,8 @@ func an_cal(an: String) -> void:
 # Yeni koşu / bölüm: melodi ve akor baştan, pad tam düzeyde ve verilen hız kademesinde.
 func kosu_basladi(kademe_ := 1) -> void:
 	muzik.sifirla()
+	seri_katman = 0
+	_pad_kisilma_sifirla()
 	kademe = clampi(kademe_, 1, EN_YUKSEK_KADEME)
 	menu_modu(false)
 	pad_baslat()
@@ -211,13 +332,15 @@ func pad_baslat() -> void:
 	if akis is AudioStreamOggVorbis:
 		akis.loop = true
 	var konum := 0.0  # Aynı çekirdeğin yeni kademesi eskisinin konumundan sürer (4 katman hizalı); çekirdek değişince baştan.
-	if _pad_dosya.begins_with("res://sesler/cekirdek/%s/" % cekirdek) and _pad[_pad_etkin].playing:
+	var kaynak_klasoru: String = yol.get_base_dir() + "/"
+	if _pad_dosya.begins_with(kaynak_klasoru) and _pad[_pad_etkin].playing:
 		konum = _pad[_pad_etkin].get_playback_position()
 	if _pad_dosya != "" or _pad[_pad_etkin].playing:  # Çalan ya da sönmekte olan: öbür oynatıcıya geç.
 		if _pad_dosya != "":
 			_pad_zarf_tweeni(_pad_etkin, 0.0, PAD_GECIS)
 		_pad_etkin = 1 - _pad_etkin
 	_pad_dosya = yol
+	_pad_cekirdek[_pad_etkin] = cekirdek
 	var oynatici := _pad[_pad_etkin]
 	oynatici.stream = akis
 	_pad_zarf[_pad_etkin] = 0.0
@@ -247,6 +370,9 @@ func pad_caliyor() -> bool:
 func menu_modu(menude: bool) -> void:
 	if menude:
 		hiz_kademesi(1)  # Menü ve bitiş ekranında sakin pad.
+		seri_katman = 0
+		muzik.katman = 0
+		_pad_kisilma_sifirla()
 	_menude = menude
 	_nota_seviye = db_to_linear(MENU_NOTA_DB) if menude else 1.0
 	_seviye_uygula()
@@ -304,14 +430,41 @@ func _pad_durdur(i: int) -> void:
 		_pad_tweenleri[i].kill()
 		_pad_tweenleri[i] = null
 	_pad_zarf[i] = 0.0
+	_pad_cekirdek[i] = ""
 	_pad[i].stop()
 	_pad_sesi_guncelle()
 
 
-# Pad düzeyi = zarf × menü seviyesi × ayardaki düzey (karesi, hacim_hesapla ile aynı algı).
+# Pad'i geçici olarak db kadar kısar, sure sn içinde 1.0'a döndürür (menü düzeyiyle çakışmaz).
+func _pad_kis(db: float, sure: float) -> void:
+	if _kisilma_tween:
+		_kisilma_tween.kill()
+		_kisilma_tween = null
+	_pad_kisilma = db_to_linear(db)
+	_pad_sesi_guncelle()
+	if not is_inside_tree() or sure <= 0.0:
+		_pad_kisilma = 1.0
+		_pad_sesi_guncelle()
+		return
+	_kisilma_tween = create_tween()
+	_kisilma_tween.tween_method(func(v: float):
+		_pad_kisilma = v
+		_pad_sesi_guncelle(), _pad_kisilma, 1.0, sure)
+
+
+func _pad_kisilma_sifirla() -> void:
+	if _kisilma_tween:
+		_kisilma_tween.kill()
+		_kisilma_tween = null
+	_pad_kisilma = 1.0
+
+
+# Pad düzeyi = zarf × menü seviyesi × geçici kısılma × (arka kazanç + çekirdek düzeltmesi) × ayardaki düzey (karesi, hacim_hesapla ile aynı algı).
 func _pad_sesi_guncelle() -> void:
 	for i in _pad.size():
-		var dogrusal := _pad_zarf[i] * _pad_seviye * duzey * duzey
+		var cekirdek_adi: String = _pad_cekirdek[i] if _pad_cekirdek[i] != "" else cekirdek
+		var kazanc_db: float = ARKA_KAZANC_DB + float(CEKIRDEK_ARKA_DUZELTME_DB.get(cekirdek_adi, 0.0))
+		var dogrusal := _pad_zarf[i] * _pad_seviye * _pad_kisilma * db_to_linear(kazanc_db) * duzey * duzey
 		_pad[i].volume_db = maxf(linear_to_db(dogrusal), SESSIZ_DB) if dogrusal > 0.0 else SESSIZ_DB
 
 
@@ -464,19 +617,40 @@ func _akis(yol: String) -> AudioStream:
 
 # Çekirdeğin arka plan döngüsü: kademe 1..4 aynı bestenin birebir hizalı katmanlarıdır.
 static func cekirdek_arka_yolu(cekirdek_adi: String, kademe_: int) -> String:
-	return "res://sesler/cekirdek/%s/arka_%d.ogg" % [cekirdek_adi, clampi(kademe_, 1, EN_YUKSEK_KADEME)]
+	# Kendi müzik klasörü olan çekirdek (ör. İnci, PLAN.md §45) onu kullanır; yoksa ses kaynağınınkini.
+	var klasor: String = cekirdek_adi
+	if not ResourceLoader.exists("res://sesler/cekirdek/%s/arka_1.ogg" % cekirdek_adi):
+		klasor = cekirdek_ses_kaynagi(cekirdek_adi)
+	return "res://sesler/cekirdek/%s/arka_%d.ogg" % [klasor, clampi(kademe_, 1, EN_YUKSEK_KADEME)]
 
 
 static func cekirdek_stili(cekirdek_adi: String) -> String:
-	return String(CEKIRDEK_STILLERI.get(cekirdek_adi, "fiziksel"))
+	return String(CEKIRDEK_STILLERI.get(cekirdek_ses_kaynagi(cekirdek_adi), "fiziksel"))
+
+
+# Yeni skinlerin ses kaynağı: eşlenmişse o adın ses dünyası (ok/çekirdek), değilse kendisi.
+static func ok_ses_kaynagi(ad: String) -> String:
+	return String(OkCizim.SES_KAYNAGI.get(ad, ad))
+
+
+static func cekirdek_ses_kaynagi(ad: String) -> String:
+	return String(CekirdekCizim.SES_KAYNAGI.get(ad, ad))
 
 
 # Standart ok (kalp) Neon notalarını kullanır; diğer oklar sesler/oklar/<ok>/ altındadır.
 static func ok_nota_yolu(skin_adi: String, midi: int, kademe_: int) -> String:
+	var kaynak: String = ok_ses_kaynagi(skin_adi)
 	var k: int = clampi(kademe_, 1, EN_YUKSEK_KADEME)
-	if skin_adi == "kalp":
+	if kaynak == "kalp":
 		return dosya_yolu("neon", nota_adi(midi, k))
-	return "res://sesler/oklar/%s/nota_%d_%d.ogg" % [skin_adi, midi, k]
+	return "res://sesler/oklar/%s/nota_%d_%d.ogg" % [kaynak, midi, k]
+
+
+# calindi sinyalinde yayılan kısa ad: kaynak "kalp" ise nota_<midi>, değilse ok_<kaynak>_<midi>_<kademe>.
+static func ok_nota_adi(skin_adi: String, midi: int, kademe_: int) -> String:
+	var kaynak: String = ok_ses_kaynagi(skin_adi)
+	var k: int = clampi(kademe_, 1, EN_YUKSEK_KADEME)
+	return nota_adi(midi, k) if kaynak == "kalp" else "ok_%s_%d_%d" % [kaynak, midi, k]
 
 
 # 1. kademe bugünkü pad_<akor>; 2–4 pad_<akor>_<kademe> (PLAN.md §21).

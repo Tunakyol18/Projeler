@@ -1,8 +1,7 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://arayuz/hud.gd" id="1_hud"]
 [ext_resource type="Script" path="res://arayuz/duraklat_butonu.gd" id="2_duraklat"]
-[ext_resource type="Script" path="res://arayuz/yetenek_gostergesi.gd" id="3_yetenek"]
 [ext_resource type="Script" path="res://arayuz/skor_kutusu.gd" id="4_kutu"]
 [ext_resource type="Script" path="res://arayuz/saldiri_duyurusu.gd" id="5_duyuru"]
 
@@ -25,11 +24,6 @@ script = ExtResource("4_kutu")
 layout_mode = 0
 focus_mode = 0
 script = ExtResource("2_duraklat")
-
-[node name="YetenekGostergesi" type="Control" parent="."]
-layout_mode = 0
-mouse_filter = 2
-script = ExtResource("3_yetenek")
 
 [node name="SaldiriDuyurusu" type="Control" parent="."]
 layout_mode = 0

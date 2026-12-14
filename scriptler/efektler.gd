@@ -16,6 +16,13 @@ const PARCA_OMUR: float = 0.38
 const PARCA_DONUS: float = 14.0        # Parçaların en hızlı dönüşü (radyan / sn).
 const SURTUNME: float = 4.0            # Hız her saniye e^-4 katına iner.
 const BULUT_SURTUNME: float = 2.6
+const KIL_HALKA_OMUR: float = 0.55     # Kıl payı merkez halkası ömrü (sn).
+const KIL_HALKA_SON_ORAN: float = 0.26 * 1.6
+const KIL_KIVILCIM_SAYISI: int = 28
+const KIL_VINYET_OMUR: float = 0.35    # Kıl payı ekran kenarı vinyet süresi (sn).
+const KIL_VINYET_KALINLIK: float = 0.03
+const KIL_YAZI_OMUR: float = 0.50      # Çekirdek üstü küçük "Kıl payı!" kopyası süresi (sn).
+const KIL_YAZI_BOY_ORANI: float = 0.042
 
 const ZIT_TEPKILER: Dictionary = {
 	"su:alev": "buhar",
@@ -36,6 +43,10 @@ var tutulmalar: Array[Dictionary] = []   # { konum, yas, omur, azami_r, kenar_re
 var _rng := RandomNumberGenerator.new()
 var _kisa_kenar: float = 720.0
 var _zaman: float = 0.0
+var _vinyet_kalan: float = 0.0
+var _vinyet_boyut: Vector2 = Vector2.ZERO
+var _merkez_yazi_kalan: float = 0.0
+var _merkez_yazi_konum: Vector2 = Vector2.ZERO
 
 
 func _init() -> void:
@@ -631,9 +642,49 @@ func mavi_topla(merkez: Vector2, kisa_kenar: float) -> void:
 	queue_redraw()
 
 
+# Kıl payı (PLAN.md §47, tatmin paketi §6): büyük halka, 28 kıvılcım, ekran kenarı vinyeti ve
+# çekirdek üstünde küçük "Kıl payı!" yazısı.
+func kil_payi(merkez: Vector2, kisa_kenar: float, ekran_boyutu: Vector2 = Vector2.ZERO) -> void:
+	_kisa_kenar = kisa_kenar
+	halkalar.append({
+		"konum": merkez,
+		"yas": 0.0,
+		"omur": KIL_HALKA_OMUR,
+		"bas_r": kisa_kenar * 0.05,
+		"son_r": kisa_kenar * KIL_HALKA_SON_ORAN,
+		"bas_aci": 0.0,
+		"son_aci": TAU,
+		"renk": "vurgu",
+		"hale_renk": "kalkan",
+		"kalinlik": 0.016,
+	})
+	var renkler: Array[String] = ["vurgu", "yazi", "kalkan"]
+	for i in KIL_KIVILCIM_SAYISI:
+		var a: float = TAU * float(i) / float(KIL_KIVILCIM_SAYISI) + _rng.randf_range(-0.15, 0.15)
+		kivilcimlar.append({
+			"konum": merkez,
+			"hiz": Vector2.from_angle(a) * kisa_kenar * _rng.randf_range(0.55, 1.25),
+			"yas": 0.0,
+			"omur": _rng.randf_range(0.28, 0.50),
+			"renk": renkler[i % renkler.size()],
+			"kalinlik": 1.0,
+		})
+	_vinyet_kalan = KIL_VINYET_OMUR
+	if ekran_boyutu.x > 0.0 and ekran_boyutu.y > 0.0:
+		_vinyet_boyut = ekran_boyutu
+	elif is_inside_tree():
+		_vinyet_boyut = get_viewport_rect().size
+	else:
+		_vinyet_boyut = Vector2(kisa_kenar, kisa_kenar)
+	_merkez_yazi_kalan = KIL_YAZI_OMUR
+	_merkez_yazi_konum = merkez + Vector2(0.0, -kisa_kenar * (Arena.KALKAN_ORANI + 0.06))
+	queue_redraw()
+
+
 func _bos_mu() -> bool:
 	return (kivilcimlar.is_empty() and parcalar.is_empty() and halkalar.is_empty()
-		and bulutlar.is_empty() and arklar.is_empty() and tutulmalar.is_empty())
+		and bulutlar.is_empty() and arklar.is_empty() and tutulmalar.is_empty()
+		and _vinyet_kalan <= 0.0 and _merkez_yazi_kalan <= 0.0)
 
 
 func temizle() -> void:
@@ -645,6 +696,8 @@ func temizle() -> void:
 	bulutlar.clear()
 	arklar.clear()
 	tutulmalar.clear()
+	_vinyet_kalan = 0.0
+	_merkez_yazi_kalan = 0.0
 	queue_redraw()
 
 
@@ -682,18 +735,62 @@ func ilerle(delta: float) -> void:
 			oge["yas"] = float(oge["yas"]) + delta
 			if float(oge["yas"]) >= float(oge["omur"]):
 				liste.remove_at(i)
+	if _vinyet_kalan > 0.0:
+		_vinyet_kalan = maxf(_vinyet_kalan - delta, 0.0)
+	if _merkez_yazi_kalan > 0.0:
+		_merkez_yazi_kalan = maxf(_merkez_yazi_kalan - delta, 0.0)
 	queue_redraw()
 
 
 func _draw() -> void:
 	var isima: float = Tema.efekt("isima")
 	var kk: float = _kisa_kenar
+	_vinyet_ciz(kk)
 	_bulutlari_ciz(kk, isima)
 	_tutulmalari_ciz(kk, isima)
 	_halkalari_ciz(kk, isima)
 	_arklari_ciz(kk, isima)
 	_kivilcimlari_ciz(kk, isima)
 	_parcalari_ciz(kk)
+	_merkez_yazi_ciz(kk, isima)
+
+
+func _vinyet_ciz(kk: float) -> void:
+	if _vinyet_kalan <= 0.0 or _vinyet_boyut.x <= 0.0 or _vinyet_boyut.y <= 0.0:
+		return
+	var kalan: float = clampf(_vinyet_kalan / KIL_VINYET_OMUR, 0.0, 1.0)
+	var kal: float = maxf(kk * KIL_VINYET_KALINLIK, 2.0)
+	var w: float = _vinyet_boyut.x
+	var h: float = _vinyet_boyut.y
+	var c: Color = Tema.renk("vurgu")
+	c.a = 0.48 * kalan * kalan * (1.0 if Tema.parlama else 0.5)
+	# 4 kenar şeridi çakışmadan çizilir: köşelerde parlak çift alfa oluşmaz.
+	draw_rect(Rect2(0.0, 0.0, w, kal), c)
+	draw_rect(Rect2(0.0, h - kal, w, kal), c)
+	draw_rect(Rect2(0.0, kal, kal, maxf(h - 2.0 * kal, 0.0)), c)
+	draw_rect(Rect2(w - kal, kal, kal, maxf(h - 2.0 * kal, 0.0)), c)
+
+
+func _merkez_yazi_ciz(kk: float, isima: float) -> void:
+	if _merkez_yazi_kalan <= 0.0:
+		return
+	var p: float = 1.0 - clampf(_merkez_yazi_kalan / KIL_YAZI_OMUR, 0.0, 1.0)
+	var a: float = clampf(1.0 - p * p, 0.0, 1.0)
+	var boy: int = maxi(roundi(kk * KIL_YAZI_BOY_ORANI), 12)
+	var font: Font = ArayuzStil.BASLIK_FONTU
+	var metin: String = tr("KIL_PAYI")
+	var olcu: Vector2 = font.get_string_size(metin, HORIZONTAL_ALIGNMENT_LEFT, -1, boy)
+	var yukseklik: float = font.get_ascent(boy) - font.get_descent(boy)
+	var merkez: Vector2 = _merkez_yazi_konum + Vector2(0.0, -kk * 0.03 * p)
+	var renk: Color = Tema.renk("vurgu")
+	renk.a = a
+	var golge: Color = Tema.renk("arka_plan")
+	golge.a = a * 0.85
+	if isima > 0.0:
+		Isima.parilti(self, merkez, maxf(olcu.x, yukseklik) * 0.7, Color(renk.r, renk.g, renk.b, 0.35 * isima * a))
+	var konum := Vector2(merkez.x - olcu.x * 0.5, merkez.y + yukseklik * 0.5)
+	draw_string_outline(font, konum, metin, HORIZONTAL_ALIGNMENT_LEFT, -1, boy, maxi(roundi(boy * 0.18), 2), golge)
+	draw_string(font, konum, metin, HORIZONTAL_ALIGNMENT_LEFT, -1, boy, renk)
 
 
 func _bulutlari_ciz(kk: float, isima: float) -> void:

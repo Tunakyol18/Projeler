@@ -13,3 +13,16 @@ venv/
 # Superpowers çalışma alanı
 .superpowers/
 build/
+
+# Rush E (özel mod; telifli veri/ses depoya girmez)
+rush_e/
+rush_e_real.mid
+
+# Şarkı dosyaları telifli: depoya girmez
+*.mp3
+*.aac
+*.m4a
+sarkilar/
+.indirilen-midi/
+/*.mid
+.indirilen-midi/

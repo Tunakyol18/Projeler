@@ -5,11 +5,17 @@ class_name CekirdekCizim
 # Kimlik renkleri skin'e aittir (temadan bağımsız); Parlama Kapalı moduyla uyumludur.
 
 const VARSAYILAN: String = "kristal"
-const SIRA: Array[String] = ["kristal", "kalp", "alev", "reaktor", "nova", "hilal"]
+const SIRA: Array[String] = ["kristal", "inci", "kalp", "alev", "reaktor", "nova", "hilal"]
 const FIYATLAR: Dictionary = {
-	"kristal": 0, "kalp": 5, "alev": 5, "reaktor": 6, "nova": 8, "hilal": 8,
+	"kristal": 0, "inci": 5, "kalp": 15, "alev": 35, "reaktor": 45, "nova": 60, "hilal": 60,
 }
 const NABIZ_HIZLARI: Array[float] = [0.9, 1.25, 1.65, 2.15]  # Hız kademesi 1..4 için nabız frekansı.
+# Yeni çekirdek skinlerinin ses kaynağı (PLAN.md §44): eşlenen ad mevcut ses dünyasını kullanır.
+const SES_KAYNAGI: Dictionary = {"inci": "kristal"}
+# İnci skininin kendi kimlik renkleri (CLAUDE.md deri istisnası): inci beyazı, pembe yansıma, gölge.
+const INCI_GOVDE: String = "#F4EEE6"
+const INCI_YANSIMA: String = "#FFC9D9"
+const INCI_GOLGE: String = "#B9AFC9"
 
 
 static func gecerli_mi(ad: String) -> bool:
@@ -38,6 +44,8 @@ static func nabiz(zaman: float, kademe: int = 1) -> float:
 
 static func ana_renk(skin: String) -> Color:
 	match skin:
+		"inci":
+			return Color(INCI_GOVDE)
 		"alev":
 			return Tema.renk("siradaki_ok_3")
 		"kristal":
@@ -90,6 +98,8 @@ static func ciz(tuval: CanvasItem, skin: String, merkez: Vector2, yaricap: float
 		u_hale.a = 0.85 * uyari * isima
 		Isima.parilti(tuval, merkez, r * 2.5, u_hale)
 	match skin:
+		"inci":
+			_inci_ciz(tuval, merkez, r, nab, isima, uyari)
 		"alev":
 			_alev_ciz(tuval, merkez, r, zaman, kademe, nab, isima, uyari)
 		"kristal":
@@ -137,6 +147,70 @@ static func _kalp_ciz(tuval: CanvasItem, merkez: Vector2, r: float, nab: float, 
 
 	# Yumuşak dış kenar çerçevesi.
 	_kapali_kenar(tuval, dis_pts, Color(1.0, 0.86, 0.93, 0.58), maxf(s * 0.045, 1.3))
+
+
+# İnci: yuvarlak inci gövde, sol üstte pembe yansıma, ince ışıyan kenar; nabızla atar (PLAN.md §44).
+static func _inci_ciz(tuval: CanvasItem, merkez: Vector2, r: float, nab: float, isima: float, uyari: float) -> void:
+	var s: float = r * (1.0 + nab * 0.045)
+	var govde: Color = Color(INCI_GOVDE).lerp(Color.WHITE, 0.35 * uyari)
+	var golge: Color = Color(INCI_GOLGE)
+	var yansima: Color = Color(INCI_YANSIMA)
+	if isima > 0.0:
+		var hale := yansima
+		hale.a = (0.36 + 0.10 * nab) * isima
+		Isima.parilti(tuval, merkez, s * 2.3, hale)
+	# Alt sağda yumuşak gölge, üstünde inci gövdesi.
+	tuval.draw_circle(merkez + Vector2(0.07, 0.11) * s, s * 0.98, Color(golge, 0.55))
+	tuval.draw_circle(merkez, s, govde)
+	# Sol üstte pembe yansıma elipsi ve küçük beyaz parlak nokta.
+	var elips := PackedVector2Array()
+	for i in 24:
+		var a: float = TAU * float(i) / 24.0
+		elips.append(merkez + Vector2(-0.32, -0.36) * s + Vector2(cos(a) * 0.30, sin(a) * 0.17) * s)
+	tuval.draw_colored_polygon(elips, Color(yansima, 0.82))
+	MaviOkCizim.yildiz_ciz(tuval, merkez + Vector2(-0.45, -0.55) * s, s * 0.16, Color(1.0, 1.0, 1.0, 0.9))
+	tuval.draw_arc(merkez, s * 0.99, 0.0, TAU, 40, Color(1.0, 1.0, 1.0, 0.58), maxf(s * 0.04, 1.2), true)
+
+
+# Dairenin sağ (sag = true) ya da sol yarısı: yarım daire dilimi (kirişle kapanır).
+static func _daire_yarisi(merkez: Vector2, r: float, sag: bool, nokta: int = 18) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var bas: float = -PI * 0.5 if sag else PI * 0.5
+	var son: float = PI * 0.5 if sag else PI * 1.5
+	for i in nokta + 1:
+		var a: float = lerpf(bas, son, float(i) / float(nokta))
+		pts.append(merkez + Vector2.from_angle(a) * r)
+	return pts
+
+
+# İnci ölümü/tamiri: daire ortadan çatlar, iki yarım ayrılıp döner (geri sarınca birleşir).
+static func _inci_olum_ciz(tuval: CanvasItem, merkez: Vector2, r: float, dagilma: float,
+		zaman: float, atis_olcegi: float, titreme: Vector2, isima: float) -> void:
+	var p: float = clampf(dagilma, 0.0, 1.0)
+	var e: float = 1.0 - pow(1.0 - p, 3.0)
+	var s: float = r * atis_olcegi * (1.0 - 0.08 * p)
+	var m: Vector2 = merkez + titreme
+	if isima > 0.0:
+		var hale: Color = Color(INCI_YANSIMA)
+		hale.a = (0.30 * (1.0 - e) + 0.08 * sin(zaman * 2.4)) * isima
+		Isima.parilti(tuval, m, s * 2.4, hale)
+	for sag: bool in [true, false]:
+		var yon: float = 1.0 if sag else -1.0
+		var kayma := Vector2(yon * s * 1.05 * e, s * 0.45 * e * e)
+		var aci: float = yon * 0.34 * e
+		var yarim := _daire_yarisi(Vector2.ZERO, s * (1.0 - 0.05 * e), sag)
+		var donmus := PackedVector2Array()
+		for pt: Vector2 in yarim:
+			donmus.append(m + kayma + pt.rotated(aci))
+		tuval.draw_colored_polygon(donmus, Color(INCI_GOVDE))
+		var kenar := donmus.duplicate()
+		kenar.append(donmus[0])
+		tuval.draw_polyline(kenar, Color(INCI_GOLGE), maxf(s * 0.04, 1.2), true)
+		if isima > 0.0 and e < 0.4:
+			# Birleşme anında kırık hattında kısa parlama.
+			var c := Color(1.0, 1.0, 1.0, (0.4 - e) * 1.6 * isima)
+			tuval.draw_line(m + kayma + Vector2(0.0, -s * 0.9), m + kayma + Vector2(0.0, s * 0.9),
+				c, maxf(s * 0.03, 1.0), true)
 
 
 static func _alev_ciz(tuval: CanvasItem, merkez: Vector2, r: float, zaman: float, kademe: int,
@@ -349,6 +423,8 @@ static func olum_ciz(tuval: CanvasItem, skin: String, merkez: Vector2, r: float,
 		dis_hale.a = 0.52 * isima
 		Isima.parilti(tuval, merkez, r * 3.6 * atis_olcegi, dis_hale)
 	match skin:
+		"inci":
+			_inci_olum_ciz(tuval, merkez, r, ilerleme, zaman, atis_olcegi, titreme, isima)
 		"alev":
 			_alev_olum_ciz(tuval, merkez, r, ilerleme, zaman, isima, 0.0)
 		"kristal":
@@ -374,6 +450,8 @@ static func tamir_ciz(tuval: CanvasItem, skin: String, merkez: Vector2, r: float
 		par.a = lerpf(0.30, 0.85, enerji) * isima
 		Isima.parilti(tuval, merkez, r * lerpf(2.0, 3.2, enerji), par)
 	match skin:
+		"inci":
+			_inci_olum_ciz(tuval, merkez, r, ayrilma, zaman, 1.0, titreme, isima)
 		"alev":
 			_alev_olum_ciz(tuval, merkez, r, ayrilma, zaman, isima, enerji)
 		"kristal":
