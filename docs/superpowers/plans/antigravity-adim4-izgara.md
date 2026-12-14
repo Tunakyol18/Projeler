@@ -17,6 +17,15 @@ Kademeler (öneri; sayıları dosyanın başındaki sabitlerde topla, ince ayar 
 | 500+ | Izgarada yer yer **kırılmalar/kaymalar** (kısa süreli, rastgele bir hücre bloğu kayar ya da titrer) |
 | 1000+ | Izgara rengi temanın iki rengi arasında yavaşça **kayar** (ör. "izgara" ↔ "uyari" ya da "vurgu") |
 
+**Kullanıcı şartları (önemli):**
+- **Geri alınabilir olsun:** dosyanın başında tek bir `IZGARA_KADEMELERI_ACIK := true` sabiti ve bir
+  `IZGARA_ETKI_GUCU := 1.0` çarpanı olsun. `false` / `0.0` yapınca ızgara tam olarak bugünkü hâline döner
+  (bunu bir testle garanti et). Kademe kodu mevcut çizimi değiştirmesin, üstüne eklensin.
+- **Göz yormasın:** hiçbir etki yanıp sönme/flaş/hızlı titreme olmasın; değişimler yavaş (≥1 sn'lik
+  geçişler), düşük saydamlık. 500+ "kırılma"yı titreme olarak değil, yavaş ve nadir bir kayma olarak yap.
+- İleride ızgara yerine **çekirdeğin atışı** değiştirilebilir; bu yüzden kademe hesabını (saniye → kademe)
+  ızgaradan ayrı, küçük bir fonksiyon olarak yaz ki başka görseller de kullanabilsin.
+
 Kurallar:
 - **Oyunu zorlaştırmamalı ve okları okumayı bozmamalı.** Etkiler hep düşük genlikli/saydam kalsın; kalkan
   ve çekirdek çevresinde (kalkan yarıçapının içi) etki olmasın ya da çok zayıf olsun.
