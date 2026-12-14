@@ -21,7 +21,7 @@ Kararlar:
 - 25 okta bir kazanılan **çevre kalkanı** (çekirdeği saran, 1 ok bloklayan) bumeranga
   değerse onu da sektirir (yok etmez).
 - İkinci gelişinde (rüzgarsız) oyuncu kalkanına çarpınca normal ok gibi yok olur.
-- **Kalkan Savurması** rüzgarlı bumerangı doğrudan **yok eder** (sektirmez).
+- ~~Kalkan Savurması rüzgarlı bumerangı yok eder~~ — 2026-12-14: mağaza eşyaları (Savurma dahil) kaldırıldı.
 - Skor/seri/çevre kalkanı sayacı: bumerangın iki vuruşu **2 ok** sayılır.
 - Dönüşe çıkış anı sabit (sekme + bekleme toplam süresi sabit), hızlı oklar her cihazda kesin sollar.
 - Kenarda **bekleyen** bumeranglar sarıyı soluk tutar; **hareket eden** sıradaki ok tam parlak sarı.
