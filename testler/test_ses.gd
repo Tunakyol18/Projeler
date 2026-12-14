@@ -262,13 +262,13 @@ func test_pad_susukken_kademe_yalnizca_hatirlanir() -> void:
 	ses.free()
 
 
-# PLAN.md §22: Ant bitiş döngüsü (84 vuruş/dk, 32 vuruş ≈ 22,857 sn) ve Ses API'si.
+# Bitiş döngüsü (Yağmurda Düşüş: 112 vuruş/dk, 24 vuruş = 8 ölçü × 3/4 ≈ 12,857 sn) ve Ses API'si.
 func test_kaybetme_dongusu_uzunlugu() -> void:
 	var muzik = load("res://scriptler/muzik.gd")
-	if not "KAYBETME_TEMPO" in muzik:
-		dogrula(false, "Muzik.KAYBETME_TEMPO yok")
+	if not "KAYBETME_TEMPO" in muzik or not "KAYBETME_VURUS" in muzik:
+		dogrula(false, "Muzik.KAYBETME_TEMPO / KAYBETME_VURUS yok")
 		return
-	var beklenen: float = 32.0 * 60.0 / muzik.KAYBETME_TEMPO
+	var beklenen: float = float(muzik.KAYBETME_VURUS) * 60.0 / muzik.KAYBETME_TEMPO
 	for stil in ["neon", "fiziksel"]:
 		var yol := "res://sesler/%s/kaybetme_dongusu.ogg" % stil
 		if not ResourceLoader.exists(yol):

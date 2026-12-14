@@ -96,8 +96,8 @@ func test_kaybetme_temposu() -> void:
 	if not "KAYBETME_TEMPO" in m or not "KAYBETME_VURUS" in m:
 		dogrula(false, "Muzik.KAYBETME_TEMPO / KAYBETME_VURUS yok")
 		return
-	dogrula(is_equal_approx(m.KAYBETME_TEMPO, 126.0), "KAYBETME_TEMPO 126.0 olmalı, %s geldi" % m.KAYBETME_TEMPO)
-	dogrula(m.KAYBETME_VURUS == 32, "KAYBETME_VURUS 32 olmalı, %s geldi" % m.KAYBETME_VURUS)
+	dogrula(is_equal_approx(m.KAYBETME_TEMPO, 112.0), "KAYBETME_TEMPO 112.0 olmalı, %s geldi" % m.KAYBETME_TEMPO)
+	dogrula(m.KAYBETME_VURUS == 24, "KAYBETME_VURUS 24 olmalı, %s geldi" % m.KAYBETME_VURUS)
 
 
 func test_bitis_turu_secimi() -> void:
@@ -123,8 +123,8 @@ func test_bitis_tempolari() -> void:
 	dogrula(is_equal_approx(m.bitis_temposu("rekor"), 132.0), "rekor temposu 132 olmalı")
 	dogrula(is_equal_approx(m.bitis_temposu("yakin"), 138.0), "yakin temposu 138 olmalı")
 	dogrula(is_equal_approx(m.bitis_temposu("erken"), 116.0), "erken temposu 116 olmalı")
-	dogrula(is_equal_approx(m.bitis_temposu("normal"), 126.0), "normal temposu 126 olmalı")
-	dogrula(is_equal_approx(m.bitis_temposu("bilinmeyen"), 126.0), "bilinmeyen tür varsayılan 126 olmalı")
+	dogrula(is_equal_approx(m.bitis_temposu("normal"), 112.0), "normal temposu 112 olmalı")
+	dogrula(is_equal_approx(m.bitis_temposu("bilinmeyen"), 112.0), "bilinmeyen tür varsayılan 112 olmalı")
 
 
 # Tatmin paketi 5.1: kalkan motifi, MELODI_B, armoni_notasi ve bas_notasi.

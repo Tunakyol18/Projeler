@@ -14,16 +14,16 @@ const MELODI_B: Array[int] = [69, 71, 72, 71, 69, 67, 64, 67, 69, 72, 76, 74, 72
 const LA_MINOR: Array[int] = [57, 59, 60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79]
 const BAS_KOKLERI := {"am": 45, "f": 41, "c": 48, "g": 43}
 const AKORLAR: Array[String] = ["am", "f", "c", "g"]
-const KAYBETME_TEMPO := 126.0  # Bitiş ekranı Ant melodisi (PLAN.md §22, §25; ses_uret.py ANT_TEMPO).
-const KAYBETME_VURUS := 32     # 8 ölçü × 4 vuruş.
+const KAYBETME_TEMPO := 112.0  # Bitiş ekranı Yağmurda Düşüş (3/4 vals; ses_uret.py ANT_TEMPO).
+const KAYBETME_VURUS := 24     # 8 ölçü × 3 vuruş.
 const BITIS_TEMPOLARI := {
-	"normal": 126.0,
+	"normal": 112.0,
 	"rekor": 132.0,
 	"yakin": 138.0,
 	"erken": 116.0,
 }
 const BITIS_VURUSLARI := {
-	"normal": 32,
+	"normal": 24,
 	"rekor": 32,
 	"yakin": 32,
 	"erken": 16,

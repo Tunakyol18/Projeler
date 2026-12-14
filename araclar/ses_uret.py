@@ -57,16 +57,16 @@ BAS_DUZEYI = 0.16
 ARPEJ_GUCU = 0.2
 ARPEJ_SURESI = 0.22
 
-# --- Bitiş ekranı "Ant" melodisi (PLAN.md §22, §25; build/ses_deneme/bitis_melodisi.html aday 3) ---
-ANT_TEMPO = 126
+# --- Bitiş ekranı "Yağmurda Düşüş" 3/4 hüzünlü vals (1B; kullanıcı seçimi, 2026-12-15) ---
+ANT_TEMPO = 112
 ANT_VURUS = 60.0 / ANT_TEMPO
-ANT_VURUS_SAYISI = 32
-ANT_DONGU = ANT_VURUS_SAYISI * ANT_VURUS  # 8 ölçü × 4 vuruş ≈ 15,238 sn (tam 672.000 örnek).
-ANT_ARKA = "yumusak"  # Kullanıcının seçtiği arka katman (PLAN.md §25).
+ANT_VURUS_SAYISI = 24
+ANT_DONGU = ANT_VURUS_SAYISI * ANT_VURUS  # 8 ölçü × 3 vuruş ≈ 12,857 sn (tam 567.000 örnek).
+ANT_ARKA = "yumusak"  # Özel bitiş müzikleri (bitis_dongusu) için arka katman.
 ANT_ARKALAR = ["ayni", "yumusak", "nabiz"]
 ANT_YUMUSAK_DUZEY = 0.5
 ANT_NABIZ_DUZEY = 0.6
-ANT_AKOR_SIRASI = ["Am", "G", "F", "E", "Am", "G", "F", "E"]
+ANT_AKOR_SIRASI = ["Am", "Em", "F", "E", "Am", "Dm", "F", "E"]
 ANT_AKORLAR = {
     "Am": {"kok": 45, "uclu": [57, 60, 64]},
     "G":  {"kok": 43, "uclu": [55, 59, 62]},
@@ -76,15 +76,16 @@ ANT_AKORLAR = {
     "Dm": {"kok": 50, "uclu": [53, 57, 62]},
     "Em": {"kok": 40, "uclu": [55, 59, 64]},
 }
+# (başlangıç_vuruşu, midi, uzunluk_vuruşu) — 3/4 ölçüde toplam 24 vuruş.
 ANT_MELODI = [
-    (69, 1.5), (69, 0.5), (72, 1), (76, 1),
-    (74, 1.5), (74, 0.5), (71, 1), (67, 1),
-    (72, 1.5), (72, 0.5), (69, 1), (72, 1),
-    (71, 3), (68, 1),
-    (76, 1.5), (76, 0.5), (81, 1), (79, 1),
-    (79, 1.5), (77, 0.5), (74, 1), (71, 1),
-    (77, 1), (76, 1), (74, 1), (72, 1),
-    (71, 2), (71, 1), (68, 1),
+    (0.0, 76, 1.5), (1.5, 74, 0.5), (2.0, 72, 1.0),
+    (3.0, 71, 1.5), (4.5, 67, 0.5), (5.0, 71, 1.0),
+    (6.0, 72, 1.5), (7.5, 71, 0.5), (8.0, 69, 1.0),
+    (9.0, 68, 2.0), (11.0, 71, 1.0),
+    (12.0, 76, 1.0), (13.0, 79, 0.5), (13.5, 81, 1.5),
+    (15.0, 77, 1.0), (16.0, 76, 0.5), (16.5, 74, 1.5),
+    (18.0, 72, 1.0), (19.0, 71, 0.5), (19.5, 69, 1.5),
+    (21.0, 71, 2.0), (23.0, 68, 1.0),
 ]
 
 # --- Dinamik bitiş müzikleri (build/ses_deneme/bitis_ve_ok_adaylari.html; kullanıcı seçimi, 2026-12-08) ---
@@ -566,39 +567,88 @@ def _ant_pad(k, stil, akor, t, sure, arka="ayni"):
         k.ekle(ses * zarf, t, duzey, yanki_payi=1.5)
 
 
-def _ant_bas(k, akor, t):
-    uzun = ANT_VURUS * 0.7
-    n = int((uzun + 0.05) * SR)
-    for v in range(4):
-        b = t + v * ANT_VURUS
-        tepe = 0.16 if v % 2 else 0.22
-        ses = suzgec("lowpass", osilator("triangle", midi_hz(akor["kok"]), n), 260, 1)
-        zarf = Zarf().set(0, 0).lin(0.02, tepe).exp(uzun, 0.001).ornekle(n)
-        k.ekle(ses * zarf, b, 1.0, yanki_payi=0.3)
+def _sicak_piyano(k, midi, t, sure, guc=0.22, parlaklik=1.0):
+    """Sıcak elektrik piyano (Rhodes-vari üçgen + 2./3. harmonik + yumuşayan filtre)."""
+    f = midi_hz(midi)
+    toplam = sure + 0.20
+    n = int(toplam * SR)
+    o1 = osilator("triangle", f, n)
+    o2 = osilator("sine", f * 2.0, n) * Zarf().set(0, 0.24 * parlaklik).exp(0.32, 0.015).ornekle(n)
+    o3 = osilator("sine", f * 3.0, n) * Zarf().set(0, 0.07 * parlaklik).exp(0.12, 0.001).ornekle(n)
+    ham = o1 + o2 + o3
+    # Vektörel 2-bant çapraz geçiş: atak parlak, gövde sıcak.
+    parlak = suzgec("lowpass", ham, 2200.0 * parlaklik, 0.8)
+    koyu = suzgec("lowpass", ham, 720.0 * parlaklik, 0.8)
+    gecis = Zarf().set(0, 1.0).exp(min(0.55, sure), 0.05).ornekle(n)
+    suzulmus = parlak * gecis + koyu * (1.0 - gecis)
+    orta = min(0.26, sure * 0.45)
+    zarf = Zarf().set(0, 0.0).lin(0.011, guc).exp(orta, guc * 0.42).exp(sure + 0.16, 0.0001).ornekle(n)
+    k.ekle(suzulmus * zarf, t, 1.0, yanki_payi=1.45)
+
+
+def _eslik_piyano(k, midi, t, sure, guc=0.10):
+    """Sol el vals kırık akoru için yuvarlak, yumuşak tuşlu piyano."""
+    f = midi_hz(midi)
+    toplam = sure + 0.14
+    n = int(toplam * SR)
+    ham = osilator("triangle", f, n) + 0.12 * osilator("sine", f * 2.0, n)
+    parlak = suzgec("lowpass", ham, 1250.0, 0.7)
+    koyu = suzgec("lowpass", ham, 480.0, 0.7)
+    gecis = Zarf().set(0, 1.0).exp(sure, 0.05).ornekle(n)
+    suzulmus = parlak * gecis + koyu * (1.0 - gecis)
+    zarf = Zarf().set(0, 0.0).lin(0.014, guc).exp(sure + 0.10, 0.0001).ornekle(n)
+    k.ekle(suzulmus * zarf, t, 1.0, yanki_payi=1.15)
+
+
+def _yayli_pad(k, stil, akor, t, sure):
+    """Sıcak çello/yaylı alt pad: neon hafif daha açık, fiziksel daha koyu/organik."""
+    n = int((sure + 0.45) * SR)
+    acilis = min(0.45, sure * 0.25)
+    zarf = Zarf().set(0, 0.0).lin(acilis, 1.0).set(sure - 0.12, 1.0).lin(sure + 0.35, 0.0).ornekle(n)
+    kesim = 600.0 if stil == "neon" else 480.0
+    duzey = 0.036 if stil == "neon" else 0.038
+    for m in akor["uclu"]:
+        ses = sum(osilator("sawtooth", midi_hz(m), n, sapma) for sapma in [-6, 6])
+        ses = suzgec("lowpass", ses, kesim, 0.7)
+        k.ekle(ses * zarf, t, duzey, yanki_payi=1.6)
+
+
+def _vals_bas(k, akor, t, sure):
+    """3/4 ölçü başındaki sıcak derin bas."""
+    uzun = sure * 0.8
+    n = int((uzun + 0.06) * SR)
+    ses = suzgec("lowpass", osilator("triangle", midi_hz(akor["kok"]), n), 195.0, 1.0)
+    zarf = Zarf().set(0, 0.0).lin(0.02, 0.22).exp(uzun, 0.001).ornekle(n)
+    k.ekle(ses * zarf, t, 1.0, yanki_payi=0.35)
 
 
 def ant_dongusu(stil, arka=ANT_ARKA):
-    """Bitiş ekranındaki Ant melodisi: 3 tur üretilir, ortadaki tur alınır (dikişsiz döngü)."""
+    """Bitiş ekranı 'Yağmurda Düşüş' 3/4 vals: 3 tur üretilir, ortadaki tur alınır (dikişsiz)."""
     n_tur = round(ANT_DONGU * SR)
     k = Karisim(3 * ANT_DONGU)
-    olcu_suresi = 4 * ANT_VURUS
+    olcu_suresi = 3 * ANT_VURUS
+    parlaklik = 1.08 if stil == "neon" else 0.96
     for tur in range(3):
         t_tur = tur * ANT_DONGU
         for no, akor_adi in enumerate(ANT_AKOR_SIRASI):
             t_olcu = t_tur + no * olcu_suresi
             akor = ANT_AKORLAR[akor_adi]
-            _ant_pad(k, stil, akor, t_olcu, olcu_suresi, arka)
-            _ant_bas(k, akor, t_olcu)
-        vurus = 0.0
-        for m, uz in ANT_MELODI:
-            t_nota = t_tur + vurus * ANT_VURUS
-            if stil == "neon":
-                s = min(max(uz * ANT_VURUS * 0.95, 0.35), 1.8)
-                synth(k, m, t_nota, 1.1, s, s * 0.5)
-            else:
-                can(k, m - 12, t_nota, 1.1)
-            vurus += uz
-    return k.bitir()[n_tur : 2 * n_tur]
+            _yayli_pad(k, stil, akor, t_olcu, olcu_suresi)
+            _vals_bas(k, akor, t_olcu, olcu_suresi)
+            # 3/4 zarif vals kırık akoru (6 sekizlik adım: 1-2-3 salınımı).
+            u = akor["uclu"]
+            vals_notalari = [u[0], u[1], u[2], u[1], u[2], u[1]]
+            for ic, m in enumerate(vals_notalari):
+                guc = 0.105 if ic == 0 else (0.095 if ic in (2, 4) else 0.068)
+                _eslik_piyano(k, m, t_olcu + ic * (ANT_VURUS * 0.5), ANT_VURUS * 0.78, guc)
+        for bas, m, uz in ANT_MELODI:
+            t_nota = t_tur + bas * ANT_VURUS
+            _sicak_piyano(k, m, t_nota, uz * ANT_VURUS * 1.15, 0.22, parlaklik)
+    parca = k.bitir()[n_tur : 2 * n_tur]
+    tepe = np.abs(parca).max()
+    if tepe * ANA_KAZANC > 0.94:
+        parca = parca * (0.94 / (tepe * ANA_KAZANC))
+    return parca
 
 
 def _bitis_bas(k, akor, t, vurus, bicim):
@@ -1004,9 +1054,21 @@ def eksik_ok_notalarini_uret():
     return sayi
 
 
+def sadece_kaybetme_uret():
+    """Yalnızca kaybetme_dongusu.ogg (fiziksel + neon) dosyalarını yeniden üretir."""
+    for stil in STILLER:
+        tohumla(f"{stil}/kaybetme_dongusu")
+        x = ant_dongusu(stil) * ANA_KAZANC
+        yaz(os.path.join(CIKIS, stil, "kaybetme_dongusu.ogg"), x)
+    print(f"{len(STILLER)} kaybetme_dongusu dosyası üretildi")
+
+
 if __name__ == "__main__":
     if "--denetle" in sys.argv:
         sys.exit(0 if denetle() else 1)
+    if "--sadece-kaybetme" in sys.argv:
+        sadece_kaybetme_uret()
+        sys.exit(0)
     if "--eksik-notalar" in sys.argv:
         eksik_ok_notalarini_uret()
         sys.exit(0)
