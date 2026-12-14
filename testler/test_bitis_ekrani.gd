@@ -582,9 +582,8 @@ func test_mavi_halka_rengi_ve_kapsul_yolu() -> void:
 	dogrula(alt.distance_to(Vector2(100, 60)) < 0.5, "yarım tur alt ortada olmalı: %s" % alt)
 
 
-# 2026-12-13: telefonda söz yazısı ekrana sığmıyordu (en çok SOZ_SATIR_SINIRI satır gösterilir, fazlası
-# kesiliyordu). Ekranlar oyunun mantıksal boyutu (720 taban, expand): dikey/yatay telefon ve kısa telefon.
-# Satır sayısı başsız testte güncellenmediği için ölçü fontla yapılır.
+# 2026-12-13 / 2026-12-14: telefonda söz yazısı ekrana sığmalı (en çok SOZ_SATIR_SINIRI satır).
+# Ekranlar oyunun mantıksal boyutu (720 taban, expand): dikey/yatay telefon ve kısa telefon.
 func test_soz_telefonda_ekrana_sigar() -> void:
 	var e := _kur()
 	var metin := "2000+! Oyunu kırdın, sana diyecek sözüm kalmadı."
@@ -594,11 +593,65 @@ func test_soz_telefonda_ekrana_sigar() -> void:
 		var boy: int = e.soz.label_settings.font_size
 		var font: Font = e.soz.label_settings.font
 		var en: float = e.soz.size.x
+		var etkin_en: float = maxf(en - float(e.soz.label_settings.outline_size) * 2.0, 1.0)
 		var en_genis := 0.0
 		for kelime in metin.split(" ", false):
 			en_genis = maxf(en_genis, font.get_string_size(kelime, HORIZONTAL_ALIGNMENT_LEFT, -1, boy).x)
-		var toplam: float = font.get_string_size(metin, HORIZONTAL_ALIGNMENT_LEFT, -1, boy).x
-		dogrula(en_genis <= en, "%s: en uzun kelime (%.0f) satıra (%.0f) sığmalı" % [ekran, en_genis, en])
-		dogrula(toplam <= en * float(e.SOZ_SATIR_SINIRI) * 0.85,
-			"%s: söz (%.0f) %d satıra (%.0f) rahat sığmalı" % [ekran, toplam, e.SOZ_SATIR_SINIRI, en])
+		dogrula(en_genis <= etkin_en + 0.5, "%s: en uzun kelime (%.0f) satıra (%.0f) sığmalı" % [ekran, en_genis, etkin_en])
+		var p := TextParagraph.new()
+		p.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		p.width = etkin_en
+		p.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND
+		p.add_string(metin, font, boy)
+		dogrula(p.get_line_count() <= e.SOZ_SATIR_SINIRI,
+			"%s: söz %d satır oldu, en fazla %d satıra (%.0f) sığmalı" % [ekran, p.get_line_count(), e.SOZ_SATIR_SINIRI, en])
+	e.free()
+
+
+# 2026-12-14: ölüm sözü gerçek kelime kaydırma ölçümüyle telefon (360 px dahil) ve tablette
+# en fazla SOZ_SATIR_SINIRI (2) satıra sığmalı, taşmamalı.
+func test_soz_gercek_olcumle_iki_satira_sigar() -> void:
+	var e := _kur()
+	dogrula(is_equal_approx(e.SOZ_BUYUTME, 1.3),
+		"SOZ_BUYUTME 1.3 olmalı, %.2f" % e.SOZ_BUYUTME)
+	var sozler: Array[String] = [
+		"2000+! Oyunu kırdın, sana diyecek sözüm kalmadı.",
+		"2000+! You broke the game, I'm speechless.",
+		"For a Second I Thought You'd Never Get Hit!",
+		"You can't stop here, I won't allow it",
+		"Burdan Bırakamazsın, İzin Vermiyorum",
+		"BİLİYORDUM, YAPABİLECEĞİNİ BİLİYORDUM!",
+		"500! Your reflexes passed human limits.",
+		"Her yenilgi refleksini keskinleştirir.",
+	]
+	var ekranlar: Array[Vector2] = [
+		Vector2(360, 800),
+		Vector2(720, 1559),
+		Vector2(720, 1280),
+		Vector2(1559, 720),
+		Vector2(1280, 800),
+		Vector2(800, 1280),
+	]
+	for ekran: Vector2 in ekranlar:
+		for metin: String in sozler:
+			e.goster(40, 100, false, { "tur": "normal", "eski_rekor": 100, "soz_metni": metin })
+			e.yerlesimi_uygula(ekran)
+			var boy: int = e.soz.label_settings.font_size
+			var font: Font = e.soz.label_settings.font
+			var en: float = e.soz.size.x
+			var kenar: float = float(e.soz.label_settings.outline_size)
+			var etkin_en: float = maxf(en - kenar * 2.0, 1.0)
+			var p := TextParagraph.new()
+			p.alignment = HORIZONTAL_ALIGNMENT_CENTER
+			p.width = etkin_en
+			p.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND
+			p.add_string(metin, font, boy)
+			var satir: int = p.get_line_count()
+			dogrula(satir <= e.SOZ_SATIR_SINIRI,
+				"%s | '%s' (boy=%d, en=%.0f): %d satır oldu, en fazla %d olmalı" % [
+					ekran, metin, boy, en, satir, e.SOZ_SATIR_SINIRI])
+			for kelime in metin.split(" ", false):
+				var k_en: float = font.get_string_size(kelime, HORIZONTAL_ALIGNMENT_LEFT, -1, boy).x
+				dogrula(k_en <= etkin_en + 0.5,
+					"%s | '%s' kelimesi (%.1f) etkin ene (%.1f) sığmalı" % [ekran, kelime, k_en, etkin_en])
 	e.free()

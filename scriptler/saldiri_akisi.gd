@@ -31,7 +31,6 @@ var asama: int = Asama.SERBEST
 var aktif_ad := ""
 var ogretici_bekle: Callable  # func(ad: String) -> bool; true ise alan boşalana dek kartı tutar.
 var mavi_ok_acik: bool = false  # Yalnızca ana sonsuz modda true; demo/bölüm/testlerde kapalı.
-var mavi_carpani: float = 1.0   # Mavi ok şansı çarpanı (Mavi Ok Şansı ×2 eşyası, PLAN.md §43).
 var mavi_ogretici_bekle: Callable  # func() -> bool; true ise ilk mavi oktan önce hologram öğretici açılır.
 # Bölüm kancaları: boş değilse serbest bölüm sonunda Saldiri.sec yerine bu tanım kurulur.
 var zorunlu_tanim: Dictionary = {}
@@ -54,6 +53,7 @@ var _duyuru_no := 0
 var _saat := 0.0           # Akışın kendi saati (yalnızca ilerle() ile akar)
 var _varislar: Array = []  # Yoldaki okların kalbe varışları: { "an": float, "yon": int }
 var _saldiri_son_varis := 0.0  # Yalnızca DUYURU/SALDIRI aşamalarında doğan saldırı oklarının en geç varışı.
+var _bumerang_bitis_an := 0.0  # Aktif bumerang saldırısındaki son bumerangın ikinci varış anı (dolmadan serbest başlamaz).
 var _bekleyen_tekli_yon := Yon.YOK  # Ertelenen tekli okun yönü (yeniden çekilmesin)
 var _bekleyen_tekli_yol := [OkYolu.DUZ, 0.0]  # ve yolu/sapması
 var _bekleyen_tekli_mavi: bool = false
@@ -164,21 +164,42 @@ func ilerle(delta: float, t: float) -> Array:
 
 
 # Oku şimdi doğurmayı dener. Varışı adilse olayı ekler ve 0 döner; değilse gereken
-# ertelemeyi döner (olay eklenmez).
-func _uyari_dene(yon: int, sure: float, t: float, olaylar: Array, yol := OkYolu.DUZ, sapma := 0.0, yalanci := false, aldatmaca := false, mavi: bool = false, pingpong_ses: String = "") -> float:
-	var varis := _saat + UYARI_SURESI + Zorluk.varis_suresi(t) * sure * Arena.KALP_YOL_ORANI
-	var gecikme := Saldiri.gereken_gecikme(varis, yon, _varislar, mavi)
+# ertelemeyi döner (olay eklenmez). Bumerang oku hem ilk hem ikinci varışını kaydeder.
+func _uyari_dene(yon: int, sure: float, t: float, olaylar: Array, yol := OkYolu.DUZ, sapma := 0.0, yalanci := false, aldatmaca := false, mavi: bool = false, pingpong_ses: String = "", bumerang: bool = false) -> float:
+	var bumerang_aktif := bumerang and not mavi
+	var ok_varis := Zorluk.varis_suresi(t) * sure
+	var varis := _saat + UYARI_SURESI + ok_varis * Arena.KALP_YOL_ORANI
+	var varis2 := _saat + UYARI_SURESI + Bumerang.ikinci_varis_suresi(ok_varis) if bumerang_aktif else varis
+	var gecikme := 0.0
+	if bumerang_aktif:
+		var ikinci_fark := varis2 - varis
+		while true:
+			var g1 := Saldiri.gereken_gecikme(varis + gecikme, yon, _varislar, false)
+			if g1 > 0.0:
+				gecikme += g1
+				continue
+			var g2 := Saldiri.gereken_gecikme(varis + gecikme + ikinci_fark, yon, _varislar, false)
+			if g2 > 0.0:
+				gecikme += g2
+				continue
+			break
+	else:
+		gecikme = Saldiri.gereken_gecikme(varis, yon, _varislar, mavi)
 	if gecikme > 0.0:
 		return gecikme
 	_varislar.append({ "an": varis, "yon": yon, "mavi": mavi })
+	if bumerang_aktif:
+		_varislar.append({ "an": varis2, "yon": yon, "mavi": false })
+		if asama == Asama.SALDIRI or asama == Asama.DUYURU:
+			_bumerang_bitis_an = maxf(_bumerang_bitis_an, varis2)
 	if mavi:
 		_mavi_varis = varis
 		_mavi_soguma_bitis = _saat + MAVI_SOGUMA
 	if asama == Asama.SALDIRI or asama == Asama.DUYURU:
-		_saldiri_son_varis = maxf(_saldiri_son_varis, varis)
+		_saldiri_son_varis = maxf(_saldiri_son_varis, varis2 if bumerang_aktif else varis)
 	olaylar.append({
 		"tur": "uyari", "yon": yon, "sure": sure, "yol": yol, "sapma": sapma, "yalanci": yalanci,
-		"aldatmaca": aldatmaca, "mavi": mavi, "pingpong_ses": pingpong_ses,
+		"aldatmaca": aldatmaca, "mavi": mavi, "pingpong_ses": pingpong_ses, "bumerang": bumerang_aktif,
 	})
 	return 0.0
 
@@ -217,7 +238,7 @@ func _mavi_olasilik(t: float) -> float:
 	for i in range(1, MAVI_KADEME_ESIKLERI.size()):
 		if t >= MAVI_KADEME_ESIKLERI[i]:
 			idx = i
-	return MAVI_OLASILIK[clampi(idx, 0, MAVI_OLASILIK.size() - 1)] * mavi_carpani
+	return MAVI_OLASILIK[clampi(idx, 0, MAVI_OLASILIK.size() - 1)]
 
 
 func _serbest_ilerle(delta: float, t: float, olaylar: Array) -> void:
@@ -286,6 +307,7 @@ func _serbest_ilerle(delta: float, t: float, olaylar: Array) -> void:
 func saldiri_kur(tanim: Dictionary, t: float) -> Array:
 	_bekleyen_tanim = {}
 	tanim = Saldiri.hal(tanim, t)
+	tanim = Saldiri.varyant(tanim, t, _rng)
 	# Kıskaç ayna hakkını verir; başka bir saldırıya geçilince kullanılmamış hak silinir (§43).
 	var yeni_ad := String(tanim["ad"])
 	if _ayna != null and aktif_ad == "KISKAC" and yeni_ad != "KISKAC":
@@ -298,6 +320,7 @@ func saldiri_kur(tanim: Dictionary, t: float) -> Array:
 	_adim_no = 0
 	_dogumlar.clear()
 	_saldiri_son_varis = 0.0
+	_bumerang_bitis_an = 0.0
 	_ayna_kullanildi = false
 	_duyurulu = tanim.get("duyuru", false)
 	_duyuru_araligi = float(tanim.get("duyuru_araligi", DUYURU_ARALIGI))
@@ -351,21 +374,42 @@ func _saldiri_ilerle(delta: float, t: float, olaylar: Array) -> void:
 					_sayac = AYNA_YOKLAMA
 					break
 		var gecikme := _isirik_dene(adim, t, olaylar) if adim["isirik"] \
-			else _uyari_dene(adim["yon"], adim["sure"], t, olaylar, adim["yol"], adim["sapma"], adim["yalanci"], adim["aldatmaca"], false, String(adim.get("pingpong_ses", "")))
+			else _uyari_dene(adim["yon"], adim["sure"], t, olaylar, adim["yol"], adim["sapma"], adim["yalanci"], adim["aldatmaca"], false, String(adim.get("pingpong_ses", "")), bool(adim.get("bumerang", false)))
 		if gecikme > 0.0:
 			_sayac = gecikme
 			break
-		_dogumlar[_adim_no] = { "an": _saat, "yol": Zorluk.varis_suresi(t) * adim["sure"] * Arena.KALP_YOL_ORANI }
+		var ok_varis_suresi: float = Zorluk.varis_suresi(t) * adim["sure"]
+		var ilk_varis: float = _saat + UYARI_SURESI + ok_varis_suresi * Arena.KALP_YOL_ORANI
+		var dogum_kaydi := { "an": _saat, "yol": ok_varis_suresi * Arena.KALP_YOL_ORANI, "varis": ilk_varis }
+		if bool(adim.get("bumerang", false)):
+			dogum_kaydi["ikinci_varis"] = _saat + UYARI_SURESI + Bumerang.ikinci_varis_suresi(ok_varis_suresi)
+		_dogumlar[_adim_no] = dogum_kaydi
 		_adim_no += 1
 		if _adim_no < _adimlar.size():
 			var sonraki: Dictionary = _adimlar[_adim_no]
-			if sonraki["capa"] != null and _dogumlar.has(sonraki["capa"][0]):
+			var bz: Dictionary = sonraki.get("bumerang_zaman", {})
+			if not bz.is_empty():
+				var sonraki_kalp: float = Zorluk.varis_suresi(t) * float(sonraki["sure"]) * Arena.KALP_YOL_ORANI
+				match String(bz["tur"]):
+					"aralik":
+						_sayac = float(bz["sure"])
+					"orta":
+						var ref_kayit: Dictionary = _dogumlar[int(bz["ref"])]
+						var orta_varis: float = (float(ref_kayit["varis"]) + float(ref_kayit["ikinci_varis"])) * 0.5
+						_sayac = maxf(orta_varis - UYARI_SURESI - sonraki_kalp - _saat, 0.0)
+					"sonra":
+						var ref_kayit: Dictionary = _dogumlar[int(bz["ref"])]
+						var hedef_varis: float = float(ref_kayit["ikinci_varis"]) + float(bz["pay"])
+						_sayac = maxf(hedef_varis - UYARI_SURESI - sonraki_kalp - _saat, 0.0)
+			elif sonraki["capa"] != null and _dogumlar.has(sonraki["capa"][0]):
 				# Çapalı ok: j. ok yolunun "oran" kadarını aldığında çıkar.
 				var capa: Dictionary = _dogumlar[sonraki["capa"][0]]
 				_sayac = maxf(capa["an"] + sonraki["capa"][1] * capa["yol"] - _saat, 0.0)
 			else:
 				_sayac += Saldiri.bekleme(adim["carpan"], Zorluk.aralik(t), adim["yon"], sonraki["yon"])
 	if _adim_no >= _adimlar.size():
+		if _bumerang_bitis_an > _saat:
+			return  # Bekleyen/dönen bumerang varken saldırı bitmez, serbest ok/yeni saldırı başlamaz.
 		asama = Asama.SERBEST
 		_serbest_kalan = serbest_sabit if serbest_sabit >= 0.0 else serbest_suresi(t)
 		_tekli_sayac = Zorluk.aralik(t)

@@ -76,6 +76,7 @@ static func saldiri_tanimi(ad: String, ek: Dictionary) -> Dictionary:
 	var tanim := Saldirilar.bul(ad).merged(ek, true)
 	if not ek.is_empty():
 		tanim["haller"] = []
+		tanim.erase("cesitli_den")
 	return tanim
 
 
@@ -244,18 +245,35 @@ static func _girdap(sayi: int, ara: float, sure: float, desen: String) -> Dictio
 
 # Aldatmaca: tur başına bir yavaş ok (sarı onda kalır) + onu sollayan "hizli" normal ok.
 # İlk hızlı, yavaş ok yolun 1/4'ündeyken çıkar; sonraki turun yavaşı öncekinin 3/4'ünde.
-static func _aldatmaca(tur: int, hizli: int, ara: float, yavas: float) -> Dictionary:
+# rng verilirse (sonsuz mod 500+) sonraki tur tarafları ve hızlı ok tarafları rastgele seçilir.
+static func _aldatmaca(tur: int, hizli: int, ara: float, yavas: float, rng: RandomNumberGenerator = null) -> Dictionary:
 	var adimlar := []
 	var onceki_yavas := -1
+	var onceki_taraf := -1
 	for k in tur:
-		var taraf: int = [0, 2, 1, 3][k % 4]
+		var taraf: int
+		if rng == null:
+			taraf = [0, 2, 1, 3][k % 4]
+		elif k == 0:
+			taraf = 0
+		else:
+			taraf = rng.randi_range(0, 3)
+			while taraf == onceki_taraf:
+				taraf = rng.randi_range(0, 3)
+		onceki_taraf = taraf
 		var yavas_no := adimlar.size()
 		var yavas_adim := [taraf, 0.0, yavas]
 		if onceki_yavas >= 0:
 			yavas_adim.append([onceki_yavas, 0.75])
 		adimlar.append(yavas_adim)
 		for j in hizli:
-			var hizli_taraf: int = (taraf + [0, 2, 1, 3][j % 4]) % 4
+			var hizli_taraf: int
+			if rng == null:
+				hizli_taraf = (taraf + [0, 2, 1, 3][j % 4]) % 4
+			elif j == 0:
+				hizli_taraf = taraf
+			else:
+				hizli_taraf = rng.randi_range(0, 3)
 			var bekle := ara if j < hizli - 1 else 0.0
 			if j == 0:
 				adimlar.append([hizli_taraf, bekle, 1.0, [yavas_no, 0.25]])

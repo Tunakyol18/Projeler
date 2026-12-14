@@ -57,8 +57,6 @@ var ogretilen: Array[String] = []
 # Görev sayaçları (ad → toplam) ve toplanmış görev/başarım id'leri (PLAN.md §41).
 var gorev_sayaclari: Dictionary = {}
 var toplanan_gorevler: Array[String] = []
-# Mağaza eşyalarının stoğu: eşya id → adet (PLAN.md §43).
-var esya_stok: Dictionary = {}
 # Ödül çubuğu (PLAN.md §44): şimdiki dolum, doldurulmuş çubuk sayısı ve günün ilk oyunu işareti.
 var cubuk_dolum: int = 0
 var cubuk_sayisi: int = 0
@@ -231,7 +229,6 @@ func yukle() -> void:
 	ogretilen = []
 	gorev_sayaclari = {}
 	toplanan_gorevler = []
-	esya_stok = {}
 	cubuk_dolum = 0
 	cubuk_sayisi = 0
 	cubuk_son_gun = ""
@@ -326,19 +323,6 @@ func yukle() -> void:
 			var id := String(ESKI_GOREV_IDLERI.get(String(oge), String(oge)))
 			if not toplanan_gorevler.has(id):
 				toplanan_gorevler.append(id)
-	# Eşya stoğu: yalnızca bilinen eşyalar ve geçerli adetler alınır; bozuk değer 0 sayılır.
-	var okunan_esya = dosya.get_value("esyalar", "stok", {})
-	if typeof(okunan_esya) == TYPE_DICTIONARY:
-		for ad in okunan_esya:
-			if typeof(ad) != TYPE_STRING:
-				continue
-			var adet = okunan_esya[ad]
-			if typeof(adet) != TYPE_INT or int(adet) <= 0:
-				continue
-			var esya_id := String(ad)
-			if Esyalar.bul(esya_id).is_empty():
-				continue
-			esya_stok[esya_id] = mini(int(adet), Esyalar.AZAMI_STOK)
 	# Ödül çubuğu: bozuk değerler varsayılana, taşan dolum hedefin bir eksiğine kırpılır.
 	var okunan_cubuk_sayi = dosya.get_value("cubuk", "sayi", 0)
 	if typeof(okunan_cubuk_sayi) == TYPE_INT and int(okunan_cubuk_sayi) >= 0:
@@ -378,7 +362,6 @@ func kaydet() -> void:
 	dosya.set_value("ogretici", "gorulen", ogretilen)
 	dosya.set_value("gorevler", "sayaclar", gorev_sayaclari)
 	dosya.set_value("gorevler", "toplanan", toplanan_gorevler)
-	dosya.set_value("esyalar", "stok", esya_stok)
 	dosya.set_value("cubuk", "dolum", cubuk_dolum)
 	dosya.set_value("cubuk", "sayi", cubuk_sayisi)
 	dosya.set_value("cubuk", "son_gun", cubuk_son_gun)
@@ -549,41 +532,6 @@ func cubuk_ekle(blok: int, yeni_rekor: bool, carpan: int = 1) -> Dictionary:
 # Menüdeki ince çubuk için durum.
 func cubuk_durumu() -> Dictionary:
 	return {"dolum": cubuk_dolum, "sayi": cubuk_sayisi, "hedef": Odul.hedef(cubuk_sayisi)}
-
-
-# --- Mağaza eşyaları (PLAN.md §43) ---
-
-func esya_sayisi(id: String) -> int:
-	var deger = esya_stok.get(id, 0)
-	if typeof(deger) != TYPE_INT:
-		return 0
-	return maxi(int(deger), 0)
-
-
-# Eşyayı mavi okla alır (stok +1); bakiye yetmiyorsa ya da stok dolduysa false döner.
-func esya_al(id: String) -> bool:
-	var tanim := Esyalar.bul(id)
-	if tanim.is_empty():
-		return false
-	if esya_sayisi(id) >= Esyalar.AZAMI_STOK:
-		return false
-	var fiyat: int = int(tanim.get("fiyat", 0))
-	if mavi_ok < fiyat:
-		return false
-	mavi_ok -= fiyat
-	esya_stok[id] = esya_sayisi(id) + 1
-	sayac_ekle("satin_alma", 1, false)  # Gerçek alım çaylak "mağazadan bir şey al" görevini sayar.
-	kaydet()
-	return true
-
-
-# Oyun başında eşya kullanılınca stoktan 1 düşer; stok yoksa false döner.
-func esya_harca(id: String) -> bool:
-	if esya_sayisi(id) <= 0:
-		return false
-	esya_stok[id] = esya_sayisi(id) - 1
-	kaydet()
-	return true
 
 
 # --- Görevler ve başarımlar (PLAN.md §41) ---

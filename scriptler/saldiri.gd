@@ -17,15 +17,47 @@ static func hal(tanim: Dictionary, t: float) -> Dictionary:
 	return sonuc
 
 
+# 500. sn sonrasında sonsuz modda her saldırı gelişinde yeni varyant üretir (bölüm üreticilerini
+# kullanır; bölüm modunda cesitli_den silindiği için davranış değişmez).
+static func varyant(tanim: Dictionary, t: float, rng: RandomNumberGenerator) -> Dictionary:
+	if not tanim.has("cesitli_den") or t < float(tanim["cesitli_den"]):
+		return tanim
+	match String(tanim.get("ad", "")):
+		"PINGPONG":
+			var p: Dictionary = Saldirilar.PINGPONG_500
+			var ek: Dictionary = BolumTablolari._pingpong(String(p["kenar"]), int(p["adet"][0]), int(p["adet"][1]), float(p["duyuru"]))
+			return tanim.merged(ek, true)
+		"GIRDAP":
+			var g: Dictionary = Saldirilar.GIRDAP_500
+			var sayi: int = rng.randi_range(int(g["adet"][0]), int(g["adet"][1]))
+			var ara: float = snappedf(rng.randf_range(float(g["ara"][0]), float(g["ara"][1])), 0.01)
+			var sure: float = snappedf(rng.randf_range(float(g["sure"][0]), float(g["sure"][1])), 0.05)
+			# Yalnızca tek yönlü ("sag") desen üretilir; saat_yonu ac() içinde saldırı boyunca sabit döner.
+			return tanim.merged(BolumTablolari._girdap(sayi, ara, sure, "sag"), true)
+		"ALDATMACA":
+			var a: Dictionary = Saldirilar.ALDATMACA_500
+			var tur: int = rng.randi_range(int(a["tur"][0]), int(a["tur"][1]))
+			var hizli: int = rng.randi_range(int(a["hizli"][0]), int(a["hizli"][1]))
+			var ara: float = snappedf(rng.randf_range(float(a["ara"][0]), float(a["ara"][1])), 0.01)
+			var yavas: float = snappedf(rng.randf_range(float(a["yavas"][0]), float(a["yavas"][1])), 0.05)
+			return tanim.merged(BolumTablolari._aldatmaca(tur, hizli, ara, yavas, rng), true)
+		"BUMERANG":
+			return tanim.merged({ "bumerang_figur_sayisi": Saldirilar.BUMERANG_500["figur"] }, true)
+	return tanim
+
+
 # Göreli yönleri A tarafı ve dönüş yönüne göre gerçek yönlere çevirir.
 # Yon değerleri saat yönünde sıralı olduğundan (üst, sağ, alt, sol) "bir sonraki" = +1.
 static func ac(tanim: Dictionary, a_tarafi: int, saat_yonu: bool, rng: RandomNumberGenerator) -> Array:
+	if tanim.has("bumerang_figur_sayisi"):
+		return _bumerang_figurler(tanim["bumerang_figur_sayisi"], a_tarafi, saat_yonu, rng)
 	var sonuc := []
 	var adimlar: Array = _saganaklar(tanim["saganak"], rng) if tanim.has("saganak") else tanim["adimlar"]
 	if tanim.has("adet"):
 		adimlar = adimlar.slice(0, rng.randi_range(tanim["adet"][0], tanim["adet"][1]))
 	var yalanci_sari: bool = tanim.get("yalanci_sari", false)
 	var isirik: bool = tanim.get("isirik", false)
+	var bumerang: bool = bool(tanim.get("bumerang", false)) and not isirik
 	var duyuru: bool = tanim.get("duyuru", false)
 	# Bölüm tabloları "kenar": "dort" ile her adımı dört kenardan rastgele seçtirir; göreli
 	# yön yok sayılır. Alan yoksa ya da "eksen" ise bugünkü davranış sürer.
@@ -47,8 +79,8 @@ static func ac(tanim: Dictionary, a_tarafi: int, saat_yonu: bool, rng: RandomNum
 		var yol_sapma := _yol_ve_sapma(tanim.get("yol", OkYolu.DUZ), saat_yonu, rng, isirik)
 		sonuc.append({
 			"yon": yon, "carpan": float(adim[1]), "sure": sure, "yol": yol_sapma[0],
-			"sapma": yol_sapma[1], "yalanci": yalanci_sari and sure > 1.0, "aldatmaca": yalanci_sari,
-			"capa": adim[3] if adim.size() > 3 else null, "isirik": isirik,
+			"sapma": yol_sapma[1], "yalanci": yalanci_sari and (sure > 1.0 or bumerang), "aldatmaca": yalanci_sari,
+			"capa": adim[3] if adim.size() > 3 else null, "isirik": isirik, "bumerang": bumerang,
 		})
 		if isirik:  # Eş ok karşıdan, tam 90° dik eksende karşılıklı.
 			sonuc[-1]["karsi"] = (yon + 2) % 4
@@ -82,6 +114,60 @@ static func _saganaklar(saganak: Dictionary, rng: RandomNumberGenerator) -> Arra
 		for n in boyut:
 			adimlar.append([taraf, saganak["arasi"] if n == boyut - 1 else saganak["ici"]])
 	return adimlar
+
+
+# Bumerang figürleri (A Çağrı/cevap, B Örgü, C Yankı). 250–500: tek figür; 500+: 2–3 figür zincir.
+# Her figür 4 adımdan oluşur; sarı dürüsttür (yalanci=false, aldatmaca=false).
+static func _bumerang_figurler(figur_aralik: Array, a_tarafi: int, saat_yonu: bool, rng: RandomNumberGenerator) -> Array:
+	var figurler: Array[String] = ["A", "B", "C"]
+	var adet: int = rng.randi_range(int(figur_aralik[0]), int(figur_aralik[1]))
+	var sonuc: Array = []
+	var onceki_figur := ""
+	var son_bumerang_indis := -1
+	for f_no in adet:
+		var secenekler: Array[String] = figurler.filter(func(f: String) -> bool: return f != onceki_figur)
+		var fig: String = secenekler[rng.randi_range(0, secenekler.size() - 1)]
+		onceki_figur = fig
+		var bas_kenar: int = a_tarafi if f_no == 0 else rng.randi_range(0, 3)
+		var yon_saat: bool = saat_yonu if f_no == 0 else (rng.randi_range(0, 1) == 0)
+		var y0: int = bas_kenar
+		var y1: int = (bas_kenar + (1 if yon_saat else 3)) % 4
+		var y2: int = (bas_kenar + 2) % 4
+		var y3: int = (bas_kenar + (3 if yon_saat else 1)) % 4
+		var taban: int = sonuc.size()
+		# Hibrit (2026-12-15): yeni figür, önceki figürün son bumerangı hâlâ gidip gelirken başlar.
+		var bas_zaman: Dictionary = {} if son_bumerang_indis < 0 else {
+			"tur": "orta", "ref": son_bumerang_indis,
+		}
+		match fig:
+			"A":  # Çağrı/cevap: y0(B) → y1(düz) → y2(B) → y0 döner → y3(düz) → y2 döner (iç içe).
+				sonuc.append(_bumerang_adimi(y0, true, fig, f_no, bas_zaman))
+				sonuc.append(_bumerang_adimi(y1, false, fig, f_no, { "tur": "orta", "ref": taban }))
+				sonuc.append(_bumerang_adimi(y2, true, fig, f_no, { "tur": "aralik", "sure": Bumerang.HIBRIT_ARASI }))
+				sonuc.append(_bumerang_adimi(y3, false, fig, f_no, { "tur": "orta", "ref": taban + 2 }))
+				son_bumerang_indis = taban + 2
+			"B":  # Örgü: y0, y2, y1, y3 bumerangları art arda; dönüşler aynı sırayla iç içe.
+				sonuc.append(_bumerang_adimi(y0, true, fig, f_no, bas_zaman))
+				sonuc.append(_bumerang_adimi(y2, true, fig, f_no, { "tur": "aralik", "sure": Bumerang.ORGU_ARASI }))
+				sonuc.append(_bumerang_adimi(y1, true, fig, f_no, { "tur": "aralik", "sure": Bumerang.ORGU_ARASI }))
+				sonuc.append(_bumerang_adimi(y3, true, fig, f_no, { "tur": "aralik", "sure": Bumerang.ORGU_ARASI }))
+				son_bumerang_indis = taban + 3
+			"C":  # Yankı: y0(B), y0(B); onlar yoldayken yan kenar y1(B), y1(B).
+				sonuc.append(_bumerang_adimi(y0, true, fig, f_no, bas_zaman))
+				sonuc.append(_bumerang_adimi(y0, true, fig, f_no, { "tur": "aralik", "sure": Bumerang.YANKI_ARASI }))
+				sonuc.append(_bumerang_adimi(y1, true, fig, f_no, { "tur": "orta", "ref": taban }))
+				sonuc.append(_bumerang_adimi(y1, true, fig, f_no, { "tur": "aralik", "sure": Bumerang.YANKI_ARASI }))
+				son_bumerang_indis = taban + 3
+	return sonuc
+
+
+static func _bumerang_adimi(yon: int, bumerang_mi: bool, fig: String, figur_no: int, zaman: Dictionary) -> Dictionary:
+	return {
+		"yon": yon, "carpan": Bumerang.FIGUR_CARPAN, "sure": 1.0,
+		"yol": OkYolu.DUZ, "sapma": 0.0, "yalanci": false, "aldatmaca": false,
+		"capa": null, "isirik": false, "bumerang": bumerang_mi,
+		"figur": fig, "figur_no": figur_no, "bumerang_zaman": zaman,
+	}
 
 
 # Yolu yazılmamış ok 0 ile ±ACILI_HAFIF arası rastgele açıyla gelir: aynı kenardan, farklı

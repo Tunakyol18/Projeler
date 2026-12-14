@@ -26,7 +26,6 @@ func _initialize() -> void:
 	if kayit != null:  # Gerçek rekor dosyasına dokunma.
 		kayit.dosya_yolu = "user://duman_ayarlar.cfg"
 		kayit.rekor = 0
-		kayit.esya_stok = {}  # Eşya penceresi ayrı duman testinde; oyun döngüsü hemen başlasın (§43).
 		# Görev sayaçları önceki koşulardan kalmasın (PLAN.md §41, §44).
 		kayit.gorev_sayaclari = {}
 		kayit.toplanan_gorevler.clear()
@@ -68,12 +67,17 @@ func _process(delta: float) -> bool:
 	match asama:
 		"blok":
 			# Ayna hakkı artık blokla kazanılmaz (§43); halka 50 blokta dolar.
-			if sahne.skor >= CifteKalkan.HALKA_BLOK_YAVAS and sahne.cifte.halka_var:
+			# Kıskaç sürerken kaçırma: ısırık iki ok, halka yalnız birini yutar (rastgele kalma, 2026-12-14).
+			if sahne.skor >= CifteKalkan.HALKA_BLOK_YAVAS and sahne.cifte.halka_var and not sahne.kiskac_aktif():
 				_dogrula(sahne.arena_cizim.halka_var, "halka dolunca çizimde görünmeli")
 				otomatik = false
 				asama = "ilk_kacis"
 		"ilk_kacis":
-			if not sahne.cifte.halka_var:
+			# Kaçış sürerken Kıskaç başladıysa bot yeniden oynar, Kıskaç bitince tekrar dener.
+			if sahne.kiskac_aktif() and sahne.cifte.halka_var:
+				otomatik = true
+				asama = "blok"
+			elif not sahne.cifte.halka_var:
 				_dogrula(sahne.durum == Durum.OYUN, "ilk kaçışta halka vuruşu yutmalı, oyun sürmeli")
 				_dogrula(not sahne.arena_cizim.halka_var, "halka kırılınca çizimden gitmeli")
 				asama = "ikinci_kacis"

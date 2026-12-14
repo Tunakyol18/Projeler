@@ -72,7 +72,6 @@ const GOREV_BASLIK_YAZI := 0.025  # "Görev Tamam" / kısa kenar (2026-12-13: ö
 const GOREV_AD_YAZI := 0.033      # Görev adı / kısa kenar.
 const GOREV_IKON := 0.048         # Tik ikonu / kısa kenar.
 const GOREV_KUTU_EN_AZ := 0.36  # Görev kutusunun en dar hâli / kısa kenar.
-const SAVURMA_DUGME_YARICAP := 0.055  # Savurma düğmesi yarıçapı / kısa kenar.
 
 @onready var skor_kutusu: SkorKutusu = $SkorKutusu
 @onready var duraklat_butonu: Button = $DuraklatButonu
@@ -121,10 +120,7 @@ var gorev_kuyrugu: Array[String] = []  # Sırada bekleyen görev id'leri.
 var _gorev_tween: Tween
 var _son_hud_ekran: Vector2 = Vector2.ZERO
 var _son_hud: Dictionary = {}
-var esya_cubugu: EsyaCubugu            # Oyun başı eşya düğmeleri (kodla eklenir, §43).
-var savurma_dugmesi: SavurmaDugmesi    # Sol alttaki Kalkan savurması yetenek düğmesi (2026-12-13).
 var seri_gostergesi: SeriGostergesi    # Sağ üstte seri sayacı ve kıl payı yazısı (§47).
-var _esya_idleri: Array[String] = []   # Çubukta gösterilen eşyalar (yerleşim yenilenince tekrar çizilir).
 
 
 func _ready() -> void:
@@ -157,12 +153,6 @@ func _ready() -> void:
 	gorev_bildirim.visible = false
 	gorev_bildirim.draw.connect(_gorev_bildirim_ciz)
 	add_child(gorev_bildirim)
-	esya_cubugu = EsyaCubugu.new()
-	esya_cubugu.name = "EsyaCubugu"
-	add_child(esya_cubugu)
-	savurma_dugmesi = SavurmaDugmesi.new()
-	savurma_dugmesi.name = "SavurmaDugmesi"
-	add_child(savurma_dugmesi)
 	seri_gostergesi = SeriGostergesi.new()
 	seri_gostergesi.name = "SeriGostergesi"
 	add_child(seri_gostergesi)
@@ -289,11 +279,7 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	sira_sende.pivot_offset = sira_sende.size * 0.5
 	_mavi_bildirim_yerlestir()
 	_gorev_bildirim_yerlestir()
-	_savurma_dugmesi_yerlestir(ekran, kutu.position.x, s)
 	_gec_yerlestir()
-	# Eşya çubuğu görünürse yeni boyuta göre yeniden yerleşir.
-	if esya_cubugu != null and not _esya_idleri.is_empty():
-		esya_cubugu.goster(_esya_idleri, ekran, Rect2(Vector2.ZERO, ekran))
 
 
 # Kartı, üst etiket/sayaç satırını, metinleri, görev şeridini, ilerleme çizgisini ve zemini yerleştirir.
@@ -486,32 +472,6 @@ func duraklat_butonu_goster(goster: bool) -> void:
 	_process_guncelle()
 
 
-# --- Oyun başı eşya düğmeleri (PLAN.md §43) ---
-
-# Sahip olunan başlangıç eşyalarının düğmelerini gösterir (yerleşim HUD'un boyutuna göre).
-func esya_cubugu_goster(idler: Array[String]) -> void:
-	if esya_cubugu == null:
-		return
-	_esya_idleri = idler.duplicate()
-	var ekran: Vector2 = _son_hud_ekran if _son_hud_ekran.x > 0.0 and _son_hud_ekran.y > 0.0 else size
-	if ekran.x <= 0.0 or ekran.y <= 0.0:
-		return
-	esya_cubugu.position = Vector2.ZERO
-	esya_cubugu.goster(_esya_idleri, ekran, Rect2(Vector2.ZERO, ekran))
-
-
-func esya_cubugu_gizle() -> void:
-	_esya_idleri = []
-	if esya_cubugu != null:
-		esya_cubugu.gizle()
-
-
-# Pencerenin kalan süresi (0..1): düğmelerin altındaki ince çubuk.
-func esya_cubugu_kalan_orani(oran: float) -> void:
-	if esya_cubugu != null:
-		esya_cubugu.kalan_orani(oran)
-
-
 func geri_sayim_goster(sayi: int) -> void:
 	geri_sayim.text = str(sayi)
 	geri_sayim.visible = true
@@ -537,7 +497,6 @@ func temizle() -> void:
 	sira_sende_gizle()
 	_mavi_bildirim_gizle()
 	gorev_bildirimlerini_temizle()
-	esya_cubugu_gizle()
 	if seri_gostergesi != null:
 		seri_gostergesi.temizle()
 
@@ -1068,16 +1027,6 @@ func _gorev_bildirim_yerlestir() -> void:
 	boy = maxf(boy, maxf(GOREV_IKON * s, 14.0) + pay * 2.0)
 	gorev_bildirim.position = Vector2(kutu.position.x, kutu.end.y + ara)
 	gorev_bildirim.size = Vector2(en, boy)
-
-
-# Savurma düğmesi sol alt köşede, skor kutusuyla aynı kenar boşluğunda (güvenli alan içinde).
-func _savurma_dugmesi_yerlestir(ekran: Vector2, kenar: float, s: float) -> void:
-	if savurma_dugmesi == null:
-		return
-	var r: float = SAVURMA_DUGME_YARICAP * s
-	savurma_dugmesi.position = Vector2.ZERO
-	savurma_dugmesi.size = ekran
-	savurma_dugmesi.yerlestir(Vector2(kenar + r, ekran.y - kenar - r), r)
 
 
 # Başlık/ad (geniş olanı), tik ikonu ve ödülün tam boy sığdığı kutu eni.

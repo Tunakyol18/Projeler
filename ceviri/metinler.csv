@@ -15,6 +15,7 @@ SALDIRI_PINGPONG,Ping-Pong,Ping-Pong
 SALDIRI_FIRTINA,Storm,Fırtına
 SALDIRI_KUSATMA,Siege,Kuşatma
 SALDIRI_ALDATMACA,Feint,Aldatmaca
+SALDIRI_BUMERANG,Boomerang,Bumerang
 BOLUMLER,Levels,Bölümler
 GERI,Back,Geri
 BU_HIZDAN,This speed,Bu hızdan
@@ -57,6 +58,7 @@ ACIKLAMA_GIRDAP,Arrows spiral in. Watch the side where they land.,Oklar dönerek
 ACIKLAMA_ALDATMACA,The colored arrow is a decoy. The fast white arrows hit first.,Renkli ok seni yanıltır. Önce hızlı beyaz oklar çarpar.
 ACIKLAMA_KISKAC,Two arrows come from opposite sides at once. Double-tap; the mirror shield guards your back.,"İki ok, zıt yönlerden aynı anda gelir. Ekrana çift dokun; ayna kalkanı arkanı korur."
 ACIKLAMA_KUSATMA,Arrows are slow but come from every side. Block them one by one.,Oklar yavaş ama her yönden gelir. Hepsini sırayla karşıla.
+ACIKLAMA_BUMERANG,Wind arrows bounce back without stopping. Stay with the rhythm.,Rüzgarlı oklar durmadan sekip geri döner. Ritme ayak uydur.
 ACIKLAMA_HALKA,It stops one arrow that reaches the core. Then it breaks.,Çekirdeğe değen bir oku senin yerine durdurur. Sonra kırılır.
 OGRETICILER,Tutorials,Öğreticiler
 SIFIRLA,Reset,Sıfırla
@@ -282,14 +284,6 @@ SKIN_GOREV_KILIDI_PATRON,Unlocked by Who's the Boss?,Kimmiş Patron? başarımı
 SKIN_GOREV_KILIDI_KATANA,Unlocked by a 1000 streak,1000 seri göreviyle açılır
 KALKAN_KATANA,Katana,Katana
 KALKAN_PATRON,Boss,Patron
-ESYALAR_SEKME,Items,Eşyalar
-ESYA_MAVI_SANS,2x Blue Arrows,2x Mavi Ok
-ESYA_MAVI_SANS_ACIKLAMA,Blue arrows come twice as often this run.,Bu oyunda mavi ok iki kat sık gelir.
-ESYA_SAVURMA,Shield Burst,Kalkan Savurması
-ESYA_SAVURMA_ACIKLAMA,Bottom-left button; refills every 100 blocks.,Sol alttaki tuş; her 100 blokta dolar.
-ESYA_STOK,x%d,x%d
-ESYA_MAVI_SANS_KISA,2x Blue,2x Mavi
-ESYA_SAVURMA_KISA,Burst,Savurma
 CUBUK_GUNUN_ILKI,First game of the day ×2,Günün ilk oyunu ×2
 CUBUK_REKOR,New best +%d,Yeni rekor +%d
 SKIN_INCI,Pearl,İnci

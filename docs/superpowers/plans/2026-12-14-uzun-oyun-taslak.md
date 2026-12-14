@@ -21,18 +21,27 @@ Kararlar:
 - 25 okta bir kazanılan **çevre kalkanı** (çekirdeği saran, 1 ok bloklayan) bumeranga
   değerse onu da sektirir (yok etmez).
 - İkinci gelişinde (rüzgarsız) oyuncu kalkanına çarpınca normal ok gibi yok olur.
-- **Yalancı sarı** bumerangda kalır (Aldatmaca'daki gibi). Bekleme anında ekranda 4 sarı
-  olabilir — **kabul edildi**, saldırının kimliği.
+- ~~Kalkan Savurması rüzgarlı bumerangı yok eder~~ — 2026-12-14: mağaza eşyaları (Savurma dahil) kaldırıldı.
+- Skor/seri/çevre kalkanı sayacı: bumerangın iki vuruşu **2 ok** sayılır.
+- ~~Dönüşe çıkış anı sabit (sekme + bekleme toplam süresi sabit), hızlı oklar her cihazda kesin sollar.~~ — 2026-12-15 tablet geri bildirimi: bekleme yok, kesintisiz sekme+dönüş (`DONUS_GECIKMESI = 0.85 sn`, `DONUS_SURE_CARPANI = 1.20`), hızlı oklar kaldırıldı.
+- Seken (`SEKIYOR`) bumeranglar sarıyı soluk tutar; **hareket eden** sıradaki ok tam parlak sarı.
+- ~~**Yalancı sarı** bumerangda kalır (Aldatmaca'daki gibi).~~ — 2026-12-15: sollayan ok kalmadığı için sarı **dürüst** (her zaman gerçekten önce varacak okta).
 
-Kalıp (250–500, sabit ritim, öğrenilebilir):
-| Aşama | Olan |
+~~Eski kalıp (250–500, 4 bumerang + 8 hızlı düz ok — 2026-12-15 tablet geri bildirimiyle kaldırıldı):~~
+~~- 1. tur: Saat yönünde 4 kenardan birer rüzgarlı ok; her biri sekip kenarında durur.~~
+~~- 2. tur: Her bumerangın arkasından 2 hızlı düz ok çıkar, onu sollar (toplam 4 bumerang + 8 düz ok).~~
+
+Yeni kalıp (2026-12-15 — 3 kesintisiz figür, başlangıç kenarı ve saat/ters yönü rastgele):
+| Figür | Kalıp |
 |---|---|
-| 1. tur | Saat yönünde 4 kenardan birer rüzgarlı ok (başlangıç kenarı **rastgele**). Her biri sekip kendi kenarında durur. |
-| 2. tur | İlk kenardaki bumerang yavaşça döner; aynı kenardan arkasından **2 hızlı düz ok** çıkar, onu sollar. Sıra: hızlı, hızlı, bumerang. Saat yönünde diğer kenarlar için tekrar. |
-Toplam: 4 bumerang + 8 düz ok.
+| **A – Çağrı/cevap** | `yan1(B) → yan2(düz) → yan1(B döner)`, sonra sıradaki kenarda tekrar (`yan3(B) → yan4(düz) → yan3(B döner)`). |
+| **B – Örgü** | Karşılıklı iki bumerang: `X(B1) → karşı(B2) → X(B1 döner) → karşı(B2 döner)`, sonra diğer eksen. |
+| **C – Yankı** | Aynı kenardan peş peşe iki bumerang: `X(B1) → X(B2) → X(B1 döner) → X(B2 döner)`, sonra sıradaki kenar. |
 
-500 sonrası rastgele kalıp: başlangıç kenarı, dönüş yönü (saat / ters), arkadan gelen ok
-sayısı (1–3) rastgele.
+- ~~250–500: tek figür; 500+: 2–3 figür~~ → 2026-12-15 tablet geri bildirimi (Kuşatma kadar kalkan hareketi, hibrit):
+  **250–500: 2–3 figür, 500+: 3–4 figür.** Figürler ve figür yarıları **iç içe**: yeni bumerang, öncekiler
+  hâlâ yoldayken başka kenardan çıkar (bekleme/nefes payı yok; çakışan varışları adillik sınırı erteler).
+  Ayarlar: `bumerang.gd` (`ORGU_ARASI` 0.46, `YANKI_ARASI` 0.30, `HIBRIT_ARASI` 0.46), `saldirilar.gd` (`bumerang_figur_sayisi`, `BUMERANG_500`).
 
 Dokunulacak yerler: ok yaşam döngüsü (rüzgarlı → sekiyor → duruyor → dönüyor),
 çarpışma (ilk vuruşta silme yerine durum değişimi), saldırı akışı (sarı/varış hesapları
@@ -40,7 +49,15 @@ okun iki kez geldiğini bilmeli — en kritik nokta), çizim, testler (çift vur
 çevre kalkanı, aynı anda çok bumerang). Uygulama sırası: önce ok döngüsü + testler,
 saldırı tanımı en son.
 
-## 3. 500. sn kilometre taşı: oyun durur, oyuncuyla konuşur, sürpriz
+## 3. 500. sn kilometre taşı — **RAFTA (2026-12-14)**
+Kullanıcı: 500'deki metin ve yetenek seçimi şimdilik ertelendi. Notlar ileride için:
+- Yavaşlama: saldırı bitince oyun tamamen durmaz, çok yavaşlar; "öğrenme aşamasını geride bıraktın".
+- Diyalog durumları: 500'e 1./2./3+ geliş, 1 / 2+ kalkan kaybı, bazı skinlere özel, son yenilen
+  boss, rekor.
+- Sürpriz = yetenek seçimi (2 rastgele seçenek). Kullanıcının fikirleri: çevre kalkanı 2 ok tutar,
+  zaman yavaşlatma, mavi ok ×3, oyunun devamından 1 saldırıyı kaldırma (bu mağazaya konmaz).
+
+Eski not:
 - Genel **kilometre taşı sistemi** (500, 1000, sonra yenileri tek satırla).
 - Akış: o anki saldırı biter → yeni ok çıkmaz → merkezde yazılar → (gerekirse) 2–3
   seçenek → sürpriz → oyun sürer.

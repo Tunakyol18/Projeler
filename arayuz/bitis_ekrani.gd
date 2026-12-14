@@ -20,9 +20,10 @@ const BAM_FLAS_SURESI: float = 0.24
 const BAM_PARCACIK_SAYISI: int = 18
 const DAMLA_SAYISI: int = 5
 const DAMLA_DONGU: float = 1.35
-const SOZ_BUYUTME: float = 1.6   # Söz yazısı eskisinin bu katı (2,1 telefonda taşıyordu, 2026-12-13).
-const SOZ_EN_PAYI: float = 0.9   # En uzun kelime satır eninin en çok bu kadarını kaplar.
-const SOZ_SATIR_PAYI: float = 0.8  # Bütün söz SOZ_SATIR_SINIRI satırın bu kadarına sığmalı (kelime kaydırma payı).
+const SOZ_BUYUTME: float = 1.3   # Söz yazısı temel küçük yazının bu katı (2026-12-14: 1.6 büyüktü).
+const SOZ_EN_KUCUK_BOY: int = 12 # Sözün küçülebileceği en küçük punto.
+const SOZ_KENAR_ORANI: float = 0.14  # Söz koyu kenar kalınlığı / punto.
+const SOZ_EN_KUCUK_KENAR: int = 2
 const SOZ_AGIRLIK: int = 700     # Söz kalın Exo 2 ile yazılır (okuma fontunun kalını).
 const SOZ_PARLAMA_ARALIGI: float = 2.8  # sn: söz şeridinin üstünden ışık geçişi arası.
 const SOZ_PARLAMA_SURESI: float = 0.9
@@ -419,13 +420,15 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	var stok_pay: float = _stok_alani(s).size.y + s * 0.02 if _stok_gosterilmeli() else 0.0
 	# Yer varsa yazılar biraz büyür (2026-12-13: alan boş kalıyordu); sığmazsa döngü küçültür.
 	var olcek: float = BUYUME_EN_COK
+	var soz_tavan: int = _soz_en_buyuk_boy(ust.size.x,
+		maxi(int(float(temel_soz_boy) * BUYUME_EN_COK), SOZ_EN_KUCUK_BOY)) if soz.visible else SOZ_EN_KUCUK_BOY
 	for deneme in 5:
 		# Başlık öncelikli: diğerleri küçülürken o en çok BASLIK_EN_AZ_OLCEK'e iner (dikey tablette okunur kalır).
 		_ust_yazi_stillerini_uygula(
 			maxi(int(float(temel_baslik_boy) * maxf(olcek, BASLIK_EN_AZ_OLCEK)), 16),
 			maxi(int(float(temel_skor_boy) * olcek), 22),
 			maxi(int(float(temel_kucuk_boy) * olcek), 12),
-			mini(maxi(int(float(temel_soz_boy) * olcek), 12), _soz_en_buyuk_boy(ust.size.x)),
+			mini(maxi(int(float(temel_soz_boy) * olcek), SOZ_EN_KUCUK_BOY), soz_tavan),
 			renk_anahtari
 		)
 		_skor_satiri_sirala(ust.size.x, s)
@@ -1017,26 +1020,51 @@ func _ust_yazi_stillerini_uygula(baslik_boy: int, skor_boy: int, kucuk_boy: int,
 	_neon_etiket(yeni_rekor, ArayuzStil.BASLIK_FONTU, kucuk_boy, durum_c)
 	_neon_etiket(soz, _soz_fontu(), soz_boy, Tema.renk("vurgu"))
 	# Koyu ince kenar: söz zemin ışığının üstünde keskin okunur.
-	soz.label_settings.outline_size = maxi(roundi(float(soz_boy) * 0.14), 2)
+	soz.label_settings.outline_size = _soz_kenar_boyu(soz_boy)
 	soz.label_settings.outline_color = Color(Tema.renk("arka_plan"), 0.9)
 	if _soz_tween == null or not _soz_tween.is_running():
 		soz.modulate = Color(1.0, 1.0, 1.0, 0.92)
 
 
-# Söz fontu: okuma fontunun (Exo 2) kalını; proje fontu değişken değilse olduğu gibi.
-# Söz genişliğe sığsın (2026-12-13, telefonda taşıyordu): en uzun kelime tek satıra, bütün metin
-# SOZ_SATIR_SINIRI satıra sığacak en büyük yazı boyu. Boy ile genişlik doğru orantılı.
-func _soz_en_buyuk_boy(en: float) -> int:
+func _soz_kenar_boyu(soz_boy: int) -> int:
+	return maxi(roundi(float(soz_boy) * SOZ_KENAR_ORANI), SOZ_EN_KUCUK_KENAR)
+
+
+# Verilen puntoyla sözün kenar payı dahil en uzun kelimesi ene, tamamı SOZ_SATIR_SINIRI satıra
+# gerçek kelime kaydırmasıyla sığıyor mu?
+func _soz_sigar_mi(font: Font, metin: String, en: float, boy: int) -> bool:
+	var etkin_en: float = maxf(en - float(_soz_kenar_boyu(boy)) * 2.0, 1.0)
+	for kelime in metin.split(" ", false):
+		if font.get_string_size(kelime, HORIZONTAL_ALIGNMENT_LEFT, -1, boy).x > etkin_en:
+			return false
+	var paragraf := TextParagraph.new()
+	paragraf.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	paragraf.width = etkin_en
+	paragraf.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND
+	paragraf.add_string(metin, font, boy)
+	return paragraf.get_line_count() <= SOZ_SATIR_SINIRI
+
+
+# Söz genişliğe sığsın (2026-12-14): tahmin yerine gerçek kelime kaydırma ölçümüyle
+# aday boydan aşağı ikili arama yaparak SOZ_SATIR_SINIRI satıra sığan en büyük puntoyu bulur.
+func _soz_en_buyuk_boy(en: float, aday_boy: int = 160) -> int:
 	if soz.text.is_empty() or en <= 0.0:
-		return 1 << 20
+		return aday_boy
+	var ust_sinir: int = maxi(aday_boy, SOZ_EN_KUCUK_BOY)
 	var font: Font = _soz_fontu()
-	var olcu_boy := 100
-	var toplam: float = font.get_string_size(soz.text, HORIZONTAL_ALIGNMENT_LEFT, -1, olcu_boy).x
-	var en_uzun := 1.0
-	for kelime in soz.text.split(" ", false):
-		en_uzun = maxf(en_uzun, font.get_string_size(kelime, HORIZONTAL_ALIGNMENT_LEFT, -1, olcu_boy).x)
-	var oran: float = minf(en * SOZ_EN_PAYI / en_uzun, en * float(SOZ_SATIR_SINIRI) * SOZ_SATIR_PAYI / maxf(toplam, 1.0))
-	return maxi(int(float(olcu_boy) * oran), 12)
+	if _soz_sigar_mi(font, soz.text, en, ust_sinir):
+		return ust_sinir
+	var alt: int = SOZ_EN_KUCUK_BOY
+	var ust: int = ust_sinir - 1
+	var en_iyi: int = SOZ_EN_KUCUK_BOY
+	while alt <= ust:
+		var orta: int = (alt + ust) / 2
+		if _soz_sigar_mi(font, soz.text, en, orta):
+			en_iyi = orta
+			alt = orta + 1
+		else:
+			ust = orta - 1
+	return en_iyi
 
 
 func _soz_fontu() -> Font:
