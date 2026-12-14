@@ -5,7 +5,7 @@ extends Control
 # Oyun sırasında seri katmanına göre büyüyen halkalar, blok dalgaları ve çöküş efekti çizer.
 # Parlama kapalıysa ışıma çizilmez, halkalar ve dalgalar yarı saydamlıkta kalır.
 
-const IZGARA_ARALIK := 0.03        # Çizgi aralığı / kısa kenar.
+const IZGARA_ARALIK := 0.045       # Çizgi aralığı / kısa kenar.
 const CIZGI_KALINLIK := 1.0
 const ISIMA_YARICAP := 0.75        # Işıma yarıçapı / ekranın uzun kenarı.
 const IZGARA_KATMAN_ARTISI := 0.15 # Katman başına ızgara saydamlık artışı.
