@@ -44,7 +44,7 @@ const CESITLI_BASLANGIC: float = 500.0
 const PINGPONG_500 := { "kenar": "dort", "adet": [4, 6], "duyuru": 0.34 }
 const GIRDAP_500 := { "adet": [7, 11], "ara": [0.48, 0.62], "sure": [1.3, 1.45] }
 const ALDATMACA_500 := { "tur": [2, 3], "hizli": [3, 4], "ara": [0.28, 0.34], "yavas": [2.8, 3.4] }
-const BUMERANG_500 := { "hizli": [1, 3] }
+const BUMERANG_500 := { "figur": [2, 3] }
 
 # Bölümler dizisindeki zorluk sırası (kullanıcı, PLAN.md §20).
 const SIRA := ["YAGMUR", "FIRTINA", "PINGPONG", "GIRDAP", "ALDATMACA", "KISKAC", "KUSATMA"]
@@ -122,11 +122,11 @@ const LISTE := [
 		"saganak": { "sayi": 6, "boyut": [2, 4], "ici": 0.35, "arasi": 0.9 },
 	},
 	{
-		# 250. sn'den sonra: saat yönünde 4 rüzgarlı bumerang, sonra sırayla her kenardan dönüş + 2 hızlı düz ok.
-		# 500+ sonrası başlangıç kenarı, dönüş yönü (saat/ters) ve hızlı ok sayısı (1–3) rastgele.
-		"ad": "BUMERANG", "giris": 250.0, "agirlik": 1.0, "yalanci_sari": true,
+		# 250. sn'den sonra: kesintisiz bumerang figürleri (A Çağrı/cevap, B Örgü, C Yankı).
+		# 250–500 tek figür; 500+ 2–3 figür zincir (sıra, başlangıç kenarı ve yön rastgele). Sarı dürüst.
+		"ad": "BUMERANG", "giris": 250.0, "agirlik": 1.0,
 		"cesitli_den": CESITLI_BASLANGIC,
-		"bumerang_kalip": { "hizli_sayi": 2, "saat_yonu_sabit": true },
+		"bumerang_figur_sayisi": [1, 1],
 	},
 ]
 

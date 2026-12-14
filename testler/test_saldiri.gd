@@ -169,7 +169,7 @@ func test_yalanci_yalniz_aldatmacada() -> void:
 	if s == null:
 		return
 	for tanim in Saldirilar.LISTE:
-		if tanim["ad"] == "ALDATMACA" or tanim["ad"] == "BUMERANG":
+		if tanim["ad"] == "ALDATMACA":
 			continue
 		for adim in s.ac(tanim, Yon.YUKARI, true, _rng()):
 			dogrula(not adim.get("yalanci", false), "%s'ta yalancı ok olmamalı" % tanim["ad"])

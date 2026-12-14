@@ -23,20 +23,23 @@ Kararlar:
 - İkinci gelişinde (rüzgarsız) oyuncu kalkanına çarpınca normal ok gibi yok olur.
 - ~~Kalkan Savurması rüzgarlı bumerangı yok eder~~ — 2026-12-14: mağaza eşyaları (Savurma dahil) kaldırıldı.
 - Skor/seri/çevre kalkanı sayacı: bumerangın iki vuruşu **2 ok** sayılır.
-- Dönüşe çıkış anı sabit (sekme + bekleme toplam süresi sabit), hızlı oklar her cihazda kesin sollar.
-- Kenarda **bekleyen** bumeranglar sarıyı soluk tutar; **hareket eden** sıradaki ok tam parlak sarı.
-- **Yalancı sarı** bumerangda kalır (Aldatmaca'daki gibi). Bekleme anında ekranda 4 sarı
-  olabilir — **kabul edildi**, saldırının kimliği.
+- ~~Dönüşe çıkış anı sabit (sekme + bekleme toplam süresi sabit), hızlı oklar her cihazda kesin sollar.~~ — 2026-12-15 tablet geri bildirimi: bekleme yok, kesintisiz sekme+dönüş (`DONUS_GECIKMESI = 0.85 sn`, `DONUS_SURE_CARPANI = 1.20`), hızlı oklar kaldırıldı.
+- Seken (`SEKIYOR`) bumeranglar sarıyı soluk tutar; **hareket eden** sıradaki ok tam parlak sarı.
+- ~~**Yalancı sarı** bumerangda kalır (Aldatmaca'daki gibi).~~ — 2026-12-15: sollayan ok kalmadığı için sarı **dürüst** (her zaman gerçekten önce varacak okta).
 
-Kalıp (250–500, sabit ritim, öğrenilebilir):
-| Aşama | Olan |
+~~Eski kalıp (250–500, 4 bumerang + 8 hızlı düz ok — 2026-12-15 tablet geri bildirimiyle kaldırıldı):~~
+~~- 1. tur: Saat yönünde 4 kenardan birer rüzgarlı ok; her biri sekip kenarında durur.~~
+~~- 2. tur: Her bumerangın arkasından 2 hızlı düz ok çıkar, onu sollar (toplam 4 bumerang + 8 düz ok).~~
+
+Yeni kalıp (2026-12-15 — 3 kesintisiz figür, başlangıç kenarı ve saat/ters yönü rastgele):
+| Figür | Kalıp |
 |---|---|
-| 1. tur | Saat yönünde 4 kenardan birer rüzgarlı ok (başlangıç kenarı **rastgele**). Her biri sekip kendi kenarında durur. |
-| 2. tur | İlk kenardaki bumerang yavaşça döner; aynı kenardan arkasından **2 hızlı düz ok** çıkar, onu sollar. Sıra: hızlı, hızlı, bumerang. Saat yönünde diğer kenarlar için tekrar. |
-Toplam: 4 bumerang + 8 düz ok.
+| **A – Çağrı/cevap** | `yan1(B) → yan2(düz) → yan1(B döner)`, sonra sıradaki kenarda tekrar (`yan3(B) → yan4(düz) → yan3(B döner)`). |
+| **B – Örgü** | Karşılıklı iki bumerang: `X(B1) → karşı(B2) → X(B1 döner) → karşı(B2 döner)`, sonra diğer eksen. |
+| **C – Yankı** | Aynı kenardan peş peşe iki bumerang: `X(B1) → X(B2) → X(B1 döner) → X(B2 döner)`, sonra sıradaki kenar. |
 
-500 sonrası rastgele kalıp: başlangıç kenarı, dönüş yönü (saat / ters), arkadan gelen ok
-sayısı (1–3) rastgele.
+- **250–500:** her gelişte A, B ya da C'den tek figür (rastgele).
+- **500+:** 2–3 figür art arda zincirlenir (sıra, başlangıç kenarları ve yönler rastgele).
 
 Dokunulacak yerler: ok yaşam döngüsü (rüzgarlı → sekiyor → duruyor → dönüyor),
 çarpışma (ilk vuruşta silme yerine durum değişimi), saldırı akışı (sarı/varış hesapları

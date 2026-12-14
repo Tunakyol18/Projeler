@@ -165,11 +165,11 @@ func ilerle(delta: float, t: float) -> Array:
 
 # Oku şimdi doğurmayı dener. Varışı adilse olayı ekler ve 0 döner; değilse gereken
 # ertelemeyi döner (olay eklenmez). Bumerang oku hem ilk hem ikinci varışını kaydeder.
-func _uyari_dene(yon: int, sure: float, t: float, olaylar: Array, yol := OkYolu.DUZ, sapma := 0.0, yalanci := false, aldatmaca := false, mavi: bool = false, pingpong_ses: String = "", bumerang: bool = false, donus_gecikmesi: float = Bumerang.DONUS_GECIKMESI) -> float:
+func _uyari_dene(yon: int, sure: float, t: float, olaylar: Array, yol := OkYolu.DUZ, sapma := 0.0, yalanci := false, aldatmaca := false, mavi: bool = false, pingpong_ses: String = "", bumerang: bool = false) -> float:
 	var bumerang_aktif := bumerang and not mavi
 	var ok_varis := Zorluk.varis_suresi(t) * sure
 	var varis := _saat + UYARI_SURESI + ok_varis * Arena.KALP_YOL_ORANI
-	var varis2 := _saat + UYARI_SURESI + Bumerang.ikinci_varis_suresi(ok_varis, donus_gecikmesi) if bumerang_aktif else varis
+	var varis2 := _saat + UYARI_SURESI + Bumerang.ikinci_varis_suresi(ok_varis) if bumerang_aktif else varis
 	var gecikme := 0.0
 	if bumerang_aktif:
 		var ikinci_fark := varis2 - varis
@@ -200,7 +200,6 @@ func _uyari_dene(yon: int, sure: float, t: float, olaylar: Array, yol := OkYolu.
 	olaylar.append({
 		"tur": "uyari", "yon": yon, "sure": sure, "yol": yol, "sapma": sapma, "yalanci": yalanci,
 		"aldatmaca": aldatmaca, "mavi": mavi, "pingpong_ses": pingpong_ses, "bumerang": bumerang_aktif,
-		"donus_gecikmesi": donus_gecikmesi,
 	})
 	return 0.0
 
@@ -374,31 +373,34 @@ func _saldiri_ilerle(delta: float, t: float, olaylar: Array) -> void:
 				Ayna.BEKLE:
 					_sayac = AYNA_YOKLAMA
 					break
-		var bm_gecikme: float = Bumerang.DONUS_GECIKMESI
-		if adim.has("bumerang_sira"):
-			var tur1_ara: float = Saldiri.bekleme(Bumerang.TUR1_ARA_CARPAN, Zorluk.aralik(t), 0, 1)
-			var kenar_arasi: float = Bumerang.tur2_kenar_arasi(Zorluk.varis_suresi(t))
-			bm_gecikme = Bumerang.adim_donus_gecikmesi(int(adim["bumerang_sira"]), tur1_ara, kenar_arasi)
 		var gecikme := _isirik_dene(adim, t, olaylar) if adim["isirik"] \
-			else _uyari_dene(adim["yon"], adim["sure"], t, olaylar, adim["yol"], adim["sapma"], adim["yalanci"], adim["aldatmaca"], false, String(adim.get("pingpong_ses", "")), bool(adim.get("bumerang", false)), bm_gecikme)
+			else _uyari_dene(adim["yon"], adim["sure"], t, olaylar, adim["yol"], adim["sapma"], adim["yalanci"], adim["aldatmaca"], false, String(adim.get("pingpong_ses", "")), bool(adim.get("bumerang", false)))
 		if gecikme > 0.0:
 			_sayac = gecikme
 			break
 		var ok_varis_suresi: float = Zorluk.varis_suresi(t) * adim["sure"]
-		var dogum_kaydi := { "an": _saat, "yol": ok_varis_suresi * Arena.KALP_YOL_ORANI }
-		if adim.has("bumerang_sira"):
-			dogum_kaydi["donus_ani"] = _saat + UYARI_SURESI + ok_varis_suresi * (1.0 - Arena.KALKAN_VARIS_ORANI) + bm_gecikme
+		var ilk_varis: float = _saat + UYARI_SURESI + ok_varis_suresi * Arena.KALP_YOL_ORANI
+		var dogum_kaydi := { "an": _saat, "yol": ok_varis_suresi * Arena.KALP_YOL_ORANI, "varis": ilk_varis }
+		if bool(adim.get("bumerang", false)):
+			dogum_kaydi["ikinci_varis"] = _saat + UYARI_SURESI + Bumerang.ikinci_varis_suresi(ok_varis_suresi)
 		_dogumlar[_adim_no] = dogum_kaydi
 		_adim_no += 1
 		if _adim_no < _adimlar.size():
 			var sonraki: Dictionary = _adimlar[_adim_no]
-			if sonraki.has("bumerang_hizli") and _dogumlar.has(int(sonraki["bumerang_hizli"][0])):
-				# 2. tur hızlı düz okları bumerangın tam dönüş anına çapalanır (kesin sollama).
-				var bm_indis: int = int(sonraki["bumerang_hizli"][0])
-				var hizli_sira: int = int(sonraki["bumerang_hizli"][1])
-				var donus_ani: float = float(_dogumlar[bm_indis]["donus_ani"])
-				var hedef_uyari: float = donus_ani + Bumerang.HIZLI_GECIKME + float(hizli_sira) * Bumerang.HIZLI_ARASI - UYARI_SURESI
-				_sayac = maxf(hedef_uyari - _saat, 0.0)
+			var bz: Dictionary = sonraki.get("bumerang_zaman", {})
+			if not bz.is_empty():
+				var sonraki_kalp: float = Zorluk.varis_suresi(t) * float(sonraki["sure"]) * Arena.KALP_YOL_ORANI
+				match String(bz["tur"]):
+					"aralik":
+						_sayac = float(bz["sure"])
+					"orta":
+						var ref_kayit: Dictionary = _dogumlar[int(bz["ref"])]
+						var orta_varis: float = (float(ref_kayit["varis"]) + float(ref_kayit["ikinci_varis"])) * 0.5
+						_sayac = maxf(orta_varis - UYARI_SURESI - sonraki_kalp - _saat, 0.0)
+					"sonra":
+						var ref_kayit: Dictionary = _dogumlar[int(bz["ref"])]
+						var hedef_varis: float = float(ref_kayit["ikinci_varis"]) + float(bz["pay"])
+						_sayac = maxf(hedef_varis - UYARI_SURESI - sonraki_kalp - _saat, 0.0)
 			elif sonraki["capa"] != null and _dogumlar.has(sonraki["capa"][0]):
 				# Çapalı ok: j. ok yolunun "oran" kadarını aldığında çıkar.
 				var capa: Dictionary = _dogumlar[sonraki["capa"][0]]

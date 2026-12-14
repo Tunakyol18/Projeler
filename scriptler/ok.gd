@@ -5,7 +5,7 @@ extends Node2D
 # Konum ekran koordinatı olarak değil "oran" olarak tutulur (1 = çember, 0 = merkez);
 # böylece ekran dönse bile ok yeni arenada aynı oranda yerinde kalır.
 
-enum BumerangDurum { RUZGARLI, SEKIYOR, BEKLIYOR, DONUYOR }
+enum BumerangDurum { RUZGARLI, SEKIYOR, DONUYOR }
 
 const UZUNLUK_ORANI := 0.07
 const KALINLIK_ORANI := 0.008
@@ -16,7 +16,6 @@ const IZ_NOKTA_SAYISI := 16
 const ISIMA_KATMANI := 2.6     # Işımalı temada okun altındaki saydam kalın katman (kalınlık katı).
 const BUMERANG_SEKME_ORANI := Bumerang.SEKME_ORANI
 const BUMERANG_DONUS_GECIKMESI := Bumerang.DONUS_GECIKMESI
-const BUMERANG_SEKME_PAYI := Bumerang.SEKME_PAYI
 const BUMERANG_DONUS_SURE_CARPANI := Bumerang.DONUS_SURE_CARPANI
 
 var yon: int = Yon.YUKARI  # Vuruş yönü: çarpışma ve adillik buna bakar.
@@ -31,9 +30,8 @@ var cift := -1            # Isırığın numarası; eşi aynı numarayı taşır
 var esi_bloklandi := false  # Eşini asıl kalkan durdurdu: bunu artık yalnızca ayna durdurur.
 var son_an := false        # Kalkan yarıçapının içindeyken kalkan başka yöne bakıyordu (kıl payı adayı, §47).
 var mavi: bool = false      # Nadir Mavi Ok: bilerek ıskalanıp kalple toplanır.
-var bumerang: bool = false  # Bumerang oku: ilk blokta seker, bekler, yavaşça tekrar döner (mavi/ısırık olmaz).
+var bumerang: bool = false  # Bumerang oku: ilk blokta seker, duraksamadan yavaşça geri döner (mavi/ısırık olmaz).
 var bumerang_durum: int = BumerangDurum.RUZGARLI
-var donus_gecikmesi: float = Bumerang.DONUS_GECIKMESI  # Ok başına sekme + bekleme toplam süresi (sn).
 var pingpong_ses: String = ""  # Ping-Pong oku ise "ping" veya "pong" (duyuru noktasıyla aynı ses).
 var skin: String = OkCizim.VARSAYILAN
 var siradaki_mi := false:  # Kalbe ilk varacak ok hız kademesine göre renkli çizilir.
@@ -80,7 +78,7 @@ func bumerang_ruzgarli_mi() -> bool:
 
 
 func bumerang_carpisma_kapali_mi() -> bool:
-	return bumerang_mi() and (bumerang_durum == BumerangDurum.SEKIYOR or bumerang_durum == BumerangDurum.BEKLIYOR)
+	return bumerang_mi() and bumerang_durum == BumerangDurum.SEKIYOR
 
 
 func ruzgar_gorunur() -> bool:
@@ -96,8 +94,8 @@ func donus_varis_suresi() -> float:
 
 
 # Doğuş anından ikinci kez kalbe varışına kadar geçen süre (kalkan bloğu varsayımıyla).
-static func bumerang_ikinci_varis_suresi(varis_suresi_: float, gecikme: float = Bumerang.DONUS_GECIKMESI) -> float:
-	return Bumerang.ikinci_varis_suresi(varis_suresi_, gecikme)
+static func bumerang_ikinci_varis_suresi(varis_suresi_: float) -> float:
+	return Bumerang.ikinci_varis_suresi(varis_suresi_)
 
 
 # Rüzgarlı bumerang kalkana (veya çevre kalkanına) çarpınca geri sekme aşamasına geçer.
@@ -121,24 +119,19 @@ func ilerle(delta: float) -> void:
 			_ruzgar_dagiliyor = false
 	if bumerang_mi():
 		match bumerang_durum:
-			BumerangDurum.SEKIYOR, BumerangDurum.BEKLIYOR:
+			BumerangDurum.SEKIYOR:
 				_bumerang_gecen += delta
-				var sekme_suresi: float = minf(donus_gecikmesi * BUMERANG_SEKME_PAYI, Bumerang.SEKME_AZAMI_SURE)
-				if _bumerang_gecen >= donus_gecikmesi:
-					var fazla: float = _bumerang_gecen - donus_gecikmesi
+				if _bumerang_gecen >= BUMERANG_DONUS_GECIKMESI:
+					var fazla: float = _bumerang_gecen - BUMERANG_DONUS_GECIKMESI
 					oran = BUMERANG_SEKME_ORANI
 					bumerang_durum = BumerangDurum.DONUYOR
 					son_an = false
 					if fazla > 0.0:
 						oran = maxf(oran - fazla / donus_varis_suresi(), 0.0)
-				elif _bumerang_gecen >= sekme_suresi:
-					oran = BUMERANG_SEKME_ORANI
-					bumerang_durum = BumerangDurum.BEKLIYOR
 				else:
-					var p: float = _bumerang_gecen / sekme_suresi
-					var e: float = 1.0 - (1.0 - p) * (1.0 - p)  # Ease-out: dışarı doğru yavaşlayarak durur.
+					var p: float = _bumerang_gecen / BUMERANG_DONUS_GECIKMESI
+					var e: float = 1.0 - (1.0 - p) * (1.0 - p)  # Yavaşlayarak tepeye çıkar, duraksamadan döner.
 					oran = lerpf(_bumerang_baslangic_orani, BUMERANG_SEKME_ORANI, e)
-					bumerang_durum = BumerangDurum.SEKIYOR
 				return
 			BumerangDurum.DONUYOR:
 				oran = maxf(oran - delta / donus_varis_suresi(), 0.0)
@@ -184,8 +177,8 @@ func iz_noktalari(arena: Arena, uzunluk: float, adet: int) -> PackedVector2Array
 func kalan_sure() -> float:
 	if bumerang_mi():
 		match bumerang_durum:
-			BumerangDurum.SEKIYOR, BumerangDurum.BEKLIYOR:
-				var kalan_gecikme: float = maxf(donus_gecikmesi - _bumerang_gecen, 0.0)
+			BumerangDurum.SEKIYOR:
+				var kalan_gecikme: float = maxf(BUMERANG_DONUS_GECIKMESI - _bumerang_gecen, 0.0)
 				var donus_sure: float = maxf(BUMERANG_SEKME_ORANI - Arena.KALP_VARIS_ORANI, 0.0) * donus_varis_suresi()
 				return kalan_gecikme + donus_sure
 			BumerangDurum.DONUYOR:

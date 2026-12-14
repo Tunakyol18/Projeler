@@ -98,25 +98,44 @@ func test_bumerang_durum_gecisleri() -> void:
 	var onceki_oran: float = ok.oran
 	ok.ilerle(0.05)
 	dogrula(ok.oran > onceki_oran, "SEKIYOR iken oran dışarı doğru artmalı: %.4f → %.4f" % [onceki_oran, ok.oran])
-	# Sekme bitip bekleme aşamasına geçmeli.
-	var bekledi := false
+	# Sekme bitince beklemeden doğrudan DONUYOR aşamasına geçmeli.
 	var dondu := false
 	var adim := 0.02
 	for i in 200:
 		ok.ilerle(adim)
-		if ok.bumerang_durum == b.BumerangDurum.BEKLIYOR:
-			bekledi = true
-			dogrula(is_equal_approx(ok.oran, b.BUMERANG_SEKME_ORANI),
-				"BEKLIYOR aşamasında oran BUMERANG_SEKME_ORANI'na oturmalı: %.4f" % ok.oran)
-		elif ok.bumerang_durum == b.BumerangDurum.DONUYOR:
+		if ok.bumerang_durum == b.BumerangDurum.DONUYOR:
 			dondu = true
 			break
-	dogrula(bekledi, "SEKIYOR → BEKLIYOR geçişi görülmeli")
-	dogrula(dondu, "BEKLIYOR → DONUYOR geçişi görülmeli")
+	dogrula(dondu, "SEKIYOR → DONUYOR geçişi görülmeli")
 	var donus_orani: float = ok.oran
 	ok.ilerle(0.1)
 	dogrula(ok.oran < donus_orani, "DONUYOR iken oran merkeze doğru azalmalı: %.4f → %.4f" % [donus_orani, ok.oran])
 	ok.free()
+
+
+func test_bumerang_kesintisiz_duraklama_yok() -> void:
+	var b = load(OK_BETIK)
+	for dt in [1.0 / 60.0, 1.0 / 30.0]:
+		var ok = _bumerang_ok(Yon.SAG, 0.7)
+		ok.oran = Arena.KALKAN_VARIS_ORANI
+		ok.sek()
+		var onceki_oran: float = ok.oran
+		var sifir_adim_sayisi := 0
+		var dondu_an := -1.0
+		var gecen := 0.0
+		for i in int(ceilf((Bumerang.DONUS_GECIKMESI + 0.3) / dt)):
+			ok.ilerle(dt)
+			gecen += dt
+			if absf(ok.oran - onceki_oran) < 0.00001:
+				sifir_adim_sayisi += 1
+			onceki_oran = ok.oran
+			if dondu_an < 0.0 and ok.bumerang_durum == b.BumerangDurum.DONUYOR:
+				dondu_an = gecen
+		dogrula(sifir_adim_sayisi == 0,
+			"dt=%.4f: hiçbir karede hız sıfır (duraklama) olmamalı, %d duraklama karesi" % [dt, sifir_adim_sayisi])
+		dogrula(dondu_an > 0.0 and absf(dondu_an - Bumerang.DONUS_GECIKMESI) <= dt + 0.001,
+			"dt=%.4f: DONUYOR geçişi DONUS_GECIKMESI (%.2f) anında olmalı, %.3f" % [dt, Bumerang.DONUS_GECIKMESI, dondu_an])
+		ok.free()
 
 
 func test_bumerang_sekme_bekleme_suresi_kare_hizindan_bagimsiz() -> void:
@@ -210,9 +229,6 @@ func test_bumerang_sekiyor_ve_bekliyor_carpisma_yok() -> void:
 		"SEKIYOR iken kalkan yarıçapında çarpışma olmamalı")
 	dogrula(Carpisma.ok_kontrol(ok, arena.kalp_yaricapi - 1.0, Yon.SOL, arena, false) == Carpisma.Sonuc.DEVAM,
 		"SEKIYOR iken kalp yarıçapında çarpışma olmamalı")
-	ok.bumerang_durum = b.BumerangDurum.BEKLIYOR
-	dogrula(Carpisma.ok_kontrol(ok, arena.kalkan_yaricapi - 1.0, Yon.SAG, arena, true) == Carpisma.Sonuc.DEVAM,
-		"BEKLIYOR iken çarpışma olmamalı")
 	ok.bumerang_durum = b.BumerangDurum.DONUYOR
 	dogrula(Carpisma.ok_kontrol(ok, arena.kalkan_yaricapi - 1.0, Yon.SAG, arena, false) == Carpisma.Sonuc.BLOK,
 		"DONUYOR iken kalkan yarıçapında BLOK dönmeli")
@@ -263,10 +279,8 @@ func test_bumerang_kalan_sure_ve_siradaki() -> void:
 	dogrula(is_equal_approx(bm.kalan_sure(), beklenen_sek),
 		"SEKIYOR/BEKLIYOR kalan_sure %.4f olmalı, %.4f" % [beklenen_sek, bm.kalan_sure()])
 
-	# BEKLIYOR aşamasına ilerlet ve siradaki() sıralamasını sına.
-	while bm.bumerang_durum == b.BumerangDurum.SEKIYOR:
-		bm.ilerle(0.02)
-	dogrula(bm.bumerang_durum == b.BumerangDurum.BEKLIYOR, "BEKLIYOR aşamasında olmalı")
+	# SEKIYOR aşamasında siradaki() sıralamasını sına.
+	dogrula(bm.bumerang_durum == b.BumerangDurum.SEKIYOR, "SEKIYOR aşamasında olmalı")
 	var hizli_normal = ornek_olustur(OK_BETIK)
 	hizli_normal.yon = Yon.SOL
 	hizli_normal.varis_suresi = 1.0
@@ -507,11 +521,10 @@ func test_bumerang_yalanci_sari_hizli_oku_saklar() -> void:
 	hizli.varis_suresi = 0.8
 	hizli.aldatmaca = true
 	hizli.oran = 0.5  # ~0.31 sn, bumerangdan çok önce varır.
-	# 1) Bumerang beklerken: sarı bumerangda (soluk), hızlı düz ok beyaz kalır.
+	# 1) Bumerang sekerken: sarı bumerangda (soluk), hızlı düz ok beyaz kalır.
 	bm.oran = Arena.KALKAN_VARIS_ORANI
 	bm.sek()
-	while bm.bumerang_durum == b.BumerangDurum.SEKIYOR:
-		bm.ilerle(0.02)
+	bm.ilerle(0.2)
 	dogrula(b.siradaki([bm, hizli]) == bm, "yalancı bumerang varken siradaki() bumerang olmalı")
 	b.siradaki_isaretle([bm, hizli], 3)
 	dogrula(not hizli.siradaki_mi and not hizli.soluk_siradaki_mi, "sollayan hızlı düz ok beyaz kalmalı")
@@ -568,14 +581,13 @@ func test_bekleyen_bumerang_soluk_hareket_eden_tam_parlak() -> void:
 	b1.sek()
 	b2.oran = Arena.KALKAN_VARIS_ORANI
 	b2.sek()
-	while b2.bumerang_durum == b.BumerangDurum.SEKIYOR:
-		b2.ilerle(0.02)
+	b2.ilerle(0.35)
 	hareketli.oran = 0.7  # RUZGARLI ve en kısa sürede varacak.
 	b.siradaki_isaretle([b1, b2, hareketli], 4)
 	dogrula(hareketli.siradaki_mi and not hareketli.soluk_siradaki_mi, "hareket eden sıradaki ok tam parlak olmalı")
 	dogrula(is_equal_approx(hareketli.cizim_alfasi(), 1.0), "tam parlak okun alfası 1.0 olmalı")
-	dogrula(b1.soluk_siradaki_mi and not b1.siradaki_mi, "SEKIYOR bumerang soluk sarı olmalı")
-	dogrula(b2.soluk_siradaki_mi and not b2.siradaki_mi, "BEKLIYOR bumerang soluk sarı olmalı")
+	dogrula(b1.soluk_siradaki_mi and not b1.siradaki_mi, "SEKIYOR bumerang 1 soluk sarı olmalı")
+	dogrula(b2.soluk_siradaki_mi and not b2.siradaki_mi, "SEKIYOR bumerang 2 soluk sarı olmalı")
 	dogrula(b1.cizim_alfasi() < 0.8 and b2.cizim_alfasi() < 0.8,
 		"soluk bumerangların alfası düşük olmalı: %.2f, %.2f" % [b1.cizim_alfasi(), b2.cizim_alfasi()])
 	dogrula(b1.renk_anahtari() == "siradaki_ok_4" and b2.renk_anahtari() == "siradaki_ok_4",
@@ -678,7 +690,7 @@ func test_bumerang_ruzgar_rengi_tum_temalarda_var() -> void:
 			dogrula(c.a > 0.0, "%s temasında '%s' rengi geçerli olmalı" % [tema_adi, anahtar])
 
 
-# --- Görev 5d: BUMERANG saldırısı testleri ---
+# --- Görev 5d / Adım 10: BUMERANG figür saldırısı testleri ---
 
 func test_bumerang_havuzda_250_sonrasi() -> void:
 	var adlar_249: Array = Saldiri.havuz(249.9, true).map(func(t): return t["ad"])
@@ -688,232 +700,203 @@ func test_bumerang_havuzda_250_sonrasi() -> void:
 	dogrula(not Saldirilar.SIRA.has("BUMERANG"), "BUMERANG Bölümler sırasına (SIRA) eklenmemeli")
 
 
-func test_bumerang_250_500_dort_kenar_saat_yonu_ve_rastgele_baslangic() -> void:
+func test_bumerang_250_500_tek_figur_ve_uc_figur_gorulur() -> void:
 	var tanim: Dictionary = Saldirilar.bul("BUMERANG")
 	if tanim.is_empty():
 		dogrula(false, "Saldirilar.bul('BUMERANG') boş")
 		return
-	var baslangiclar := {}
-	for tohum in range(1, 25):
-		var akis := SaldiriAkisi.new(_sabit_rng(tohum), 10.0)
-		akis.saldiri_kur(tanim, 260.0)
-		var bumerang_yonleri: Array[int] = []
-		var duz_sayisi := 0
-		var mavi_sayisi := 0
-		for i in 600:
-			for olay: Dictionary in akis.ilerle(0.02, 260.0):
-				if olay["tur"] == "uyari":
-					if bool(olay.get("mavi", false)):
-						mavi_sayisi += 1
-					if bool(olay.get("bumerang", false)):
-						bumerang_yonleri.append(int(olay["yon"]))
-					else:
-						duz_sayisi += 1
-			if akis.asama == SaldiriAkisi.Asama.SERBEST:
-				break
-		dogrula(bumerang_yonleri.size() == 4, "tohum %d: 4 bumerang doğmalı, %d" % [tohum, bumerang_yonleri.size()])
-		dogrula(duz_sayisi == 8, "tohum %d: 8 düz ok doğmalı, %d" % [tohum, duz_sayisi])
-		dogrula(mavi_sayisi == 0, "tohum %d: BUMERANG saldırısında mavi ok olmamalı" % tohum)
-		if bumerang_yonleri.size() == 4:
-			baslangiclar[bumerang_yonleri[0]] = true
-			for k in 3:
-				dogrula(bumerang_yonleri[k + 1] == (bumerang_yonleri[k] + 1) % 4,
-					"tohum %d: saat yönünde gitmeli: %s" % [tohum, str(bumerang_yonleri)])
-	dogrula(baslangiclar.size() >= 3, "başlangıç kenarı tohuma göre değişmeli, %d farklı kenar" % baslangiclar.size())
-
-
-func test_bumerang_donus_sirasi_ve_4_blok_bekleme() -> void:
-	var tanim: Dictionary = Saldirilar.bul("BUMERANG")
-	if tanim.is_empty():
-		dogrula(false, "Saldirilar.bul('BUMERANG') boş")
-		return
-	var akis := SaldiriAkisi.new(_sabit_rng(13), 10.0)
-	var t := 260.0
-	akis.saldiri_kur(tanim, t)
-	var saat := 0.0
-	var bumerang_kayitlar: Array[Dictionary] = []
-	var ok_varis: float = Zorluk.varis_suresi(t)
-	var serbeste_gecti_an := -1.0
-	for i in 800:
-		for olay: Dictionary in akis.ilerle(0.02, t):
-			if olay["tur"] == "uyari" and bool(olay.get("bumerang", false)):
-				var dogus: float = saat + SaldiriAkisi.UYARI_SURESI
-				var blok_an: float = dogus + ok_varis * (1.0 - Arena.KALKAN_VARIS_ORANI)
-				var gecikme: float = float(olay.get("donus_gecikmesi", Bumerang.DONUS_GECIKMESI))
-				bumerang_kayitlar.append({
-					"yon": int(olay["yon"]),
-					"blok_an": blok_an,
-					"donus_an": blok_an + gecikme,
-					"ikinci_varis": dogus + Bumerang.ikinci_varis_suresi(ok_varis, gecikme),
-				})
-		saat += 0.02
-		if serbeste_gecti_an < 0.0 and akis.asama == SaldiriAkisi.Asama.SERBEST:
-			serbeste_gecti_an = saat
-			break
-	dogrula(bumerang_kayitlar.size() == 4, "4 bumerang olmalı")
-	if bumerang_kayitlar.size() == 4:
-		var son_blok: float = bumerang_kayitlar[3]["blok_an"]
-		for idx in 4:
-			dogrula(bumerang_kayitlar[idx]["donus_an"] > son_blok + 0.1,
-				"%d. bumerang 4. blok bitmeden dönmemeli (%.3f vs %.3f)" % [idx, bumerang_kayitlar[idx]["donus_an"], son_blok])
-			if idx > 0:
-				dogrula(bumerang_kayitlar[idx]["donus_an"] > bumerang_kayitlar[idx - 1]["donus_an"],
-					"dönüş sırası 1. turun sırasıyla aynı olmalı")
-		var son_ikinci_varis: float = bumerang_kayitlar[3]["ikinci_varis"]
-		dogrula(serbeste_gecti_an >= son_ikinci_varis - 0.03,
-			"son bumerang dönene dek SERBEST'e geçilmemeli (%.3f vs %.3f)" % [serbeste_gecti_an, son_ikinci_varis])
-
-
-func test_bumerang_hizli_oklar_kesin_sollar_30_ve_60_fps() -> void:
-	var tanim: Dictionary = Saldirilar.bul("BUMERANG")
-	if tanim.is_empty():
-		dogrula(false, "Saldirilar.bul('BUMERANG') boş")
-		return
-	var arena := Arena.new(Vector2(1280, 800))
-	for dt in [1.0 / 60.0, 1.0 / 30.0]:
-		for tohum in [3, 19]:
-			var akis := SaldiriAkisi.new(_sabit_rng(tohum), 10.0)
-			var t := 260.0
-			akis.saldiri_kur(tanim, t)
-			var uretici: Node2D = load("res://scriptler/ok_uretici.gd").new()
-			uretici.arena = arena
-			uretici.baslat(akis)
-			uretici.varis_suresi = Zorluk.varis_suresi(t)
-			var aktif_oklar: Array[Ok] = []
-			uretici.ok_dogdu.connect(func(ok: Ok) -> void: aktif_oklar.append(ok))
-
-			# Her kenar için 2. turda kalkana ulaşan okların sırası: [false, false, true] (2 hızlı, sonra bumerang).
-			var tur2_blok_sirasi: Dictionary = {}
-			var saat := 0.0
-			var adim_sayisi := int(ceilf(10.0 / dt))
-			for step in adim_sayisi:
-				uretici.ilerle(dt, t)
-				for ok: Ok in aktif_oklar.duplicate():
-					ok.ilerle(dt)
-					if not ok.bumerang_carpisma_kapali_mi() and ok.mesafe(arena) <= arena.kalkan_yaricapi:
-						if ok.bumerang_ruzgarli_mi():
-							ok.sek()
-						else:
-							if not tur2_blok_sirasi.has(ok.yon):
-								tur2_blok_sirasi[ok.yon] = []
-							tur2_blok_sirasi[ok.yon].append(ok.bumerang)
-							aktif_oklar.erase(ok)
-							ok.free()
-				saat += dt
-				if akis.asama == SaldiriAkisi.Asama.SERBEST and aktif_oklar.is_empty():
-					break
-			for ok: Ok in aktif_oklar:
-				ok.free()
-			uretici.free()
-			dogrula(tur2_blok_sirasi.size() == 4, "dt=%.3f tohum=%d: 4 kenar bloklanmalı" % [dt, tohum])
-			for y in tur2_blok_sirasi:
-				dogrula(tur2_blok_sirasi[y] == [false, false, true],
-					"dt=%.3f tohum=%d yön %d: sıra [hızlı, hızlı, bumerang] olmalı, %s" % [dt, tohum, y, str(tur2_blok_sirasi[y])])
-
-
-func test_bumerang_500_sonrasi_rastgele_yon_ve_hizli_sayi() -> void:
-	var tanim: Dictionary = Saldirilar.bul("BUMERANG")
-	if tanim.is_empty():
-		dogrula(false, "Saldirilar.bul('BUMERANG') boş")
-		return
-	var saat_goruldu := false
-	var ters_goruldu := false
-	var hizli_sayilari := {}
-	var arena := Arena.new(Vector2(1280, 800))
+	var gorulen_figurler := {}
 	for tohum in range(1, 35):
-		var akis := SaldiriAkisi.new(_sabit_rng(tohum), 10.0)
-		var t := 520.0
-		akis.saldiri_kur(tanim, t)
-		var uretici: Node2D = load("res://scriptler/ok_uretici.gd").new()
-		uretici.arena = arena
-		uretici.baslat(akis)
-		uretici.varis_suresi = Zorluk.varis_suresi(t)
-		var aktif_oklar: Array[Ok] = []
-		var bm_yonleri: Array[int] = []
-		uretici.ok_dogdu.connect(func(ok: Ok) -> void:
-			aktif_oklar.append(ok)
-			if ok.bumerang:
-				bm_yonleri.append(ok.yon)
-		)
-		var tur2_sirasi: Dictionary = {}
-		var dt := 1.0 / 60.0
-		for step in 700:
-			uretici.ilerle(dt, t)
-			for ok: Ok in aktif_oklar.duplicate():
-				ok.ilerle(dt)
-				if not ok.bumerang_carpisma_kapali_mi() and ok.mesafe(arena) <= arena.kalkan_yaricapi:
-					if ok.bumerang_ruzgarli_mi():
-						ok.sek()
-					else:
-						if not tur2_sirasi.has(ok.yon):
-							tur2_sirasi[ok.yon] = []
-						tur2_sirasi[ok.yon].append(ok.bumerang)
-						aktif_oklar.erase(ok)
-						ok.free()
-			if akis.asama == SaldiriAkisi.Asama.SERBEST and aktif_oklar.is_empty():
-				break
-		for ok: Ok in aktif_oklar:
-			ok.free()
-		uretici.free()
-		if bm_yonleri.size() == 4:
-			if bm_yonleri[1] == (bm_yonleri[0] + 1) % 4:
-				saat_goruldu = true
-			elif bm_yonleri[1] == (bm_yonleri[0] + 3) % 4:
-				ters_goruldu = true
-		for y in tur2_sirasi:
-			var sira: Array = tur2_sirasi[y]
-			var h_sayi: int = sira.size() - 1
-			hizli_sayilari[h_sayi] = true
-			dogrula(h_sayi >= 1 and h_sayi <= 3, "500+: hızlı ok sayısı 1..3 olmalı, %d" % h_sayi)
-			dogrula(sira[-1] == true, "500+: bumerang en son varmalı (tüm hızlılar sollamalı), %s" % str(sira))
-	dogrula(saat_goruldu and ters_goruldu, "500+: hem saat yönü hem ters yön görülmeli (saat=%s, ters=%s)" % [saat_goruldu, ters_goruldu])
-	dogrula(hizli_sayilari.has(1) and hizli_sayilari.has(2) and hizli_sayilari.has(3),
-		"500+: 1, 2 ve 3 hızlı ok halleri görülmeli: %s" % str(hizli_sayilari.keys()))
+		var rng := _sabit_rng(tohum)
+		var v: Dictionary = Saldiri.varyant(tanim, 260.0, rng)
+		var adimlar: Array = Saldiri.ac(v, rng.randi_range(0, 3), rng.randi_range(0, 1) == 0, rng)
+		dogrula(adimlar.size() == 4, "tohum %d: 250–500 tek figür 4 adımdan oluşmalı, %d" % [tohum, adimlar.size()])
+		if adimlar.size() != 4:
+			continue
+		var fig: String = String(adimlar[0].get("figur", ""))
+		dogrula(fig in ["A", "B", "C"], "tohum %d: figür A/B/C olmalı, '%s'" % [tohum, fig])
+		gorulen_figurler[fig] = true
+		for a: Dictionary in adimlar:
+			dogrula(int(a.get("figur_no", -1)) == 0, "250–500'de tek figür (figur_no == 0) olmalı")
+			dogrula(not bool(a.get("yalanci", false)) and not bool(a.get("aldatmaca", false)),
+				"BUMERANG saldırısında sarı dürüst (yalanci=false, aldatmaca=false) olmalı")
+		var y0: int = int(adimlar[0]["yon"])
+		var y1: int = int(adimlar[1]["yon"])
+		var y2: int = int(adimlar[2]["yon"])
+		var y3: int = int(adimlar[3]["yon"])
+		match fig:
+			"A":  # Çağrı/cevap: yan1(B) → yan2(düz), sonra yan3(B) → yan4(düz)
+				dogrula(adimlar[0]["bumerang"] and not adimlar[1]["bumerang"] and adimlar[2]["bumerang"] and not adimlar[3]["bumerang"],
+					"Figür A: [B, düz, B, düz] olmalı")
+				dogrula(y0 != y1 and y2 != y3 and y0 != y2, "Figür A: farklı kenarlar kullanılmalı")
+			"B":  # Örgü: X(B) ↔ karşı(B), sonra diğer eksen
+				dogrula(adimlar[0]["bumerang"] and adimlar[1]["bumerang"] and adimlar[2]["bumerang"] and adimlar[3]["bumerang"],
+					"Figür B: 4 bumerang olmalı")
+				dogrula(y1 == Yon.ters(y0) and y3 == Yon.ters(y2) and y2 != y0 and y2 != y1,
+					"Figür B: karşılıklı iki eksen olmalı: %s" % str([y0, y1, y2, y3]))
+			"C":  # Yankı: X(B), X(B), sonra yeni kenar Y(B), Y(B)
+				dogrula(adimlar[0]["bumerang"] and adimlar[1]["bumerang"] and adimlar[2]["bumerang"] and adimlar[3]["bumerang"],
+					"Figür C: 4 bumerang olmalı")
+				dogrula(y0 == y1 and y2 == y3 and y0 != y2,
+					"Figür C: aynı kenardan çift + yeni kenardan çift olmalı: %s" % str([y0, y1, y2, y3]))
+	dogrula(gorulen_figurler.has("A") and gorulen_figurler.has("B") and gorulen_figurler.has("C"),
+		"250–500'de A, B, C'nin üçü de görülmeli: %s" % str(gorulen_figurler.keys()))
 
 
-func test_bumerang_saldirisi_kusursuz_bot_skor_16() -> void:
+func test_bumerang_500_sonrasi_iki_uc_figur_zincir() -> void:
 	var tanim: Dictionary = Saldirilar.bul("BUMERANG")
 	if tanim.is_empty():
 		dogrula(false, "Saldirilar.bul('BUMERANG') boş")
 		return
-	var baglam := _oyun_sahnesi_kur()
-	var sahne: Node2D = baglam["sahne"]
+	var zincir_boylari := {}
+	for tohum in range(1, 35):
+		var rng := _sabit_rng(tohum)
+		var v: Dictionary = Saldiri.varyant(tanim, 520.0, rng)
+		var adimlar: Array = Saldiri.ac(v, rng.randi_range(0, 3), rng.randi_range(0, 1) == 0, rng)
+		var figur_sayisi: int = adimlar.size() / 4
+		dogrula(adimlar.size() % 4 == 0 and figur_sayisi >= 2 and figur_sayisi <= 3,
+			"500+: 2 veya 3 figür zinciri (8 veya 12 adım) olmalı, %d adım" % adimlar.size())
+		zincir_boylari[figur_sayisi] = true
+	dogrula(zincir_boylari.has(2) and zincir_boylari.has(3),
+		"500+: hem 2 hem 3 figürlü zincirler görülmeli: %s" % str(zincir_boylari.keys()))
+
+
+func test_bumerang_figurler_adillik_ihlali_yok_30_ve_60_fps() -> void:
+	var tanim: Dictionary = Saldirilar.bul("BUMERANG")
+	if tanim.is_empty():
+		dogrula(false, "Saldirilar.bul('BUMERANG') boş")
+		return
+	var arena := Arena.new(Vector2(1280, 800))
+	for t in [260.0, 520.0]:
+		for dt in [1.0 / 60.0, 1.0 / 30.0]:
+			for tohum in [1, 4, 7, 11, 15, 22]:
+				var akis := SaldiriAkisi.new(_sabit_rng(tohum), 10.0)
+				akis.saldiri_kur(tanim, t)
+				var uretici: Node2D = load("res://scriptler/ok_uretici.gd").new()
+				uretici.arena = arena
+				uretici.baslat(akis)
+				uretici.varis_suresi = Zorluk.varis_suresi(t)
+				var aktif_oklar: Array[Ok] = []
+				uretici.ok_dogdu.connect(func(ok: Ok) -> void: aktif_oklar.append(ok))
+				var vuruslar: Array[Dictionary] = []
+				var saat := 0.0
+				for step in int(ceilf(24.0 / dt)):
+					uretici.ilerle(dt, t)
+					for ok: Ok in aktif_oklar.duplicate():
+						ok.ilerle(dt)
+						if not ok.bumerang_carpisma_kapali_mi() and ok.mesafe(arena) <= arena.kalkan_yaricapi:
+							vuruslar.append({ "an": saat, "yon": ok.yon })
+							if ok.bumerang_ruzgarli_mi():
+								ok.sek()
+							else:
+								aktif_oklar.erase(ok)
+								ok.free()
+					saat += dt
+					if akis.asama == SaldiriAkisi.Asama.SERBEST and aktif_oklar.is_empty():
+						break
+				for ok: Ok in aktif_oklar:
+					ok.free()
+				uretici.free()
+				dogrula(vuruslar.size() >= 6, "t=%.0f dt=%.3f tohum=%d: vuruşlar gelmeli (%d)" % [t, dt, tohum, vuruslar.size()])
+				for i in range(1, vuruslar.size()):
+					var fark: float = float(vuruslar[i]["an"]) - float(vuruslar[i - 1]["an"])
+					var sinir: float = Saldiri.ASGARI_AYNI_YON if vuruslar[i]["yon"] == vuruslar[i - 1]["yon"] else Saldiri.ASGARI_FARKLI_YON
+					dogrula(fark >= sinir - dt - 0.005,
+						"t=%.0f dt=%.3f tohum=%d adım %d: adillik ihlali (fark=%.3f < %.2f)" % [t, dt, tohum, i, fark, sinir])
+
+
+func test_bumerang_sari_durust() -> void:
+	var tanim: Dictionary = Saldirilar.bul("BUMERANG")
+	if tanim.is_empty():
+		dogrula(false, "Saldirilar.bul('BUMERANG') boş")
+		return
+	var arena := Arena.new(Vector2(1280, 800))
+	var akis := SaldiriAkisi.new(_sabit_rng(5), 10.0)
 	var t := 260.0
-	sahne.gecen_sure = t
-	var akis := SaldiriAkisi.new(_sabit_rng(7), 10.0)
 	akis.saldiri_kur(tanim, t)
-	sahne.uretici.arena = sahne.arena
-	sahne.uretici.baslat(akis)
-	sahne.uretici.varis_suresi = Zorluk.varis_suresi(t)
-	sahne.uretici.ok_dogdu.connect(func(ok: Ok) -> void:
-		sahne.oklar.add_child(ok)
-		ok.guncelle(sahne.arena)
-	)
-	var bas_skor: int = sahne.skor
+	var uretici: Node2D = load("res://scriptler/ok_uretici.gd").new()
+	uretici.arena = arena
+	uretici.baslat(akis)
+	uretici.varis_suresi = Zorluk.varis_suresi(t)
+	var aktif_oklar: Array[Ok] = []
+	uretici.ok_dogdu.connect(func(ok: Ok) -> void: aktif_oklar.append(ok))
 	var dt := 1.0 / 60.0
-	for step in 700:
-		# Kusursuz bot: gerçek kalan_sure()'ye göre en yakın çarpışabilir oka döner.
-		var en_yakin: Ok = null
-		for ok: Ok in sahne.oklar.get_children():
-			if ok.is_queued_for_deletion() or ok.bumerang_carpisma_kapali_mi():
-				continue
-			if en_yakin == null or ok.kalan_sure() < en_yakin.kalan_sure():
-				en_yakin = ok
-		if en_yakin != null:
-			sahne.kalkan.cevir(en_yakin.yon)
-		if not sahne._oklari_ilerlet(dt):
+	for step in 500:
+		uretici.ilerle(dt, t)
+		for ok: Ok in aktif_oklar.duplicate():
+			ok.ilerle(dt)
+			if not ok.bumerang_carpisma_kapali_mi() and ok.mesafe(arena) <= arena.kalkan_yaricapi:
+				if ok.bumerang_ruzgarli_mi():
+					ok.sek()
+				else:
+					aktif_oklar.erase(ok)
+					ok.free()
+		if not aktif_oklar.is_empty():
+			var s: Ok = Ok.siradaki(aktif_oklar)
+			var gercek: Ok = aktif_oklar[0]
+			for ok: Ok in aktif_oklar:
+				if ok.kalan_sure() < gercek.kalan_sure():
+					gercek = ok
+			dogrula(s == gercek, "sarı her an gerçekten ilk varacak okta olmalı")
+		if akis.asama == SaldiriAkisi.Asama.SERBEST and aktif_oklar.is_empty():
 			break
-		sahne.uretici.ilerle(dt, t)
-		if akis.asama == SaldiriAkisi.Asama.SERBEST:
-			var kalan_aktif := 0
+	for ok: Ok in aktif_oklar:
+		ok.free()
+	uretici.free()
+
+
+func test_bumerang_saldirisi_kusursuz_bot() -> void:
+	var tanim: Dictionary = Saldirilar.bul("BUMERANG")
+	if tanim.is_empty():
+		dogrula(false, "Saldirilar.bul('BUMERANG') boş")
+		return
+	for durum_veri in [[260.0, 2], [260.0, 5], [260.0, 9], [520.0, 3]]:
+		var t: float = float(durum_veri[0])
+		var tohum: int = int(durum_veri[1])
+		var baglam := _oyun_sahnesi_kur()
+		var sahne: Node2D = baglam["sahne"]
+		sahne.gecen_sure = t
+		var akis := SaldiriAkisi.new(_sabit_rng(tohum), 10.0)
+		akis.saldiri_kur(tanim, t)
+		sahne.uretici.arena = sahne.arena
+		sahne.uretici.baslat(akis)
+		sahne.uretici.varis_suresi = Zorluk.varis_suresi(t)
+		var bm_sayisi := [0]
+		var duz_sayisi := [0]
+		sahne.uretici.ok_dogdu.connect(func(ok: Ok) -> void:
+			if ok.bumerang:
+				bm_sayisi[0] += 1
+			else:
+				duz_sayisi[0] += 1
+			sahne.oklar.add_child(ok)
+			ok.guncelle(sahne.arena)
+		)
+		var bas_skor: int = sahne.skor
+		var dt := 1.0 / 60.0
+		for step in 1500:
+			var en_yakin: Ok = null
 			for ok: Ok in sahne.oklar.get_children():
-				if not ok.is_queued_for_deletion():
-					kalan_aktif += 1
-			if kalan_aktif == 0:
+				if ok.is_queued_for_deletion() or ok.bumerang_carpisma_kapali_mi():
+					continue
+				if en_yakin == null or ok.kalan_sure() < en_yakin.kalan_sure():
+					en_yakin = ok
+			if en_yakin != null:
+				sahne.kalkan.cevir(en_yakin.yon)
+			if not sahne._oklari_ilerlet(dt):
 				break
-	dogrula(sahne.durum == Durum.OYUN, "kusursuz bot BUMERANG saldırısında ölmemeli")
-	dogrula(sahne.skor == bas_skor + 16, "BUMERANG saldırısı 16 blok (4×2 + 8) saymalı, %d geldi" % (sahne.skor - bas_skor))
-	_oyun_sahnesi_kapat(baglam)
+			sahne.uretici.ilerle(dt, t)
+			if akis.asama == SaldiriAkisi.Asama.SERBEST:
+				var kalan_aktif := 0
+				for ok: Ok in sahne.oklar.get_children():
+					if not ok.is_queued_for_deletion():
+						kalan_aktif += 1
+				if kalan_aktif == 0:
+					break
+		var beklenen: int = 2 * bm_sayisi[0] + duz_sayisi[0]
+		dogrula(sahne.durum == Durum.OYUN, "t=%.0f tohum=%d: kusursuz bot ölmemeli" % [t, tohum])
+		dogrula(beklenen >= 6 and sahne.skor == bas_skor + beklenen,
+			"t=%.0f tohum=%d: skor 2×B + düz (%d) olmalı, %d geldi" % [t, tohum, beklenen, sahne.skor - bas_skor])
+		_oyun_sahnesi_kapat(baglam)
 
 
 func test_bumerang_ceviri_var() -> void:

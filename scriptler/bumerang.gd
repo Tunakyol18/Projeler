@@ -3,24 +3,19 @@ class_name Bumerang
 # Bumerang okunun ayar sabitleri ve varış süresi hesabı.
 # Tema'ya (autoload) bağımlı değildir; hem Ok hem SaldiriAkisi güvenle kullanır.
 
-enum Durum { RUZGARLI, SEKIYOR, BEKLIYOR, DONUYOR }
+enum Durum { RUZGARLI, SEKIYOR, DONUYOR }
 
-const SEKME_ORANI := 0.92         # Sekip durduğu oran (doğma çemberine yakın).
-const DONUS_GECIKMESI := 1.0      # sn: varsayılan sekme + bekleme toplam süresi (kare hızından bağımsız sabit).
-const SEKME_PAYI := 0.45          # Toplam gecikmenin sekme hareketine ayrılan oranı (kalanı bekleme).
-const SEKME_AZAMI_SURE := 0.45    # sn: uzun beklemeli bumerangların sekme hareketi bu sürede biter.
-const DONUS_SURE_CARPANI := 1.35  # Dönüşte ilk gelişinden bu çarpan kadar yavaş (süre uzar).
-const TUR1_ARA_CARPAN := 0.90     # 1. turda 4 bumerang arası bekleme çarpanı (0,4 sn tabanda 0,36 sn).
-const TUR2_BASLANGIC_PAYI := 0.55 # sn: 4. bumerang bloğundan 1. bumerangın dönüşe çıkışına kadar.
-const TUR2_KENAR_ARASI := 0.80    # sn: 2. turda ardışık kenarların dönüşe çıkış aralığı (taban zorlukta).
-const TUR2_GECIS_PAYI := 0.35     # sn: önceki kenarın bumerangından sonraki kenarın 1. hızlı okuna asgari pay.
-const HIZLI_SURE_CARPANI := 0.55  # Arkadan gelip sollayan hızlı düz okların süre çarpanı.
-const HIZLI_ARA_CARPAN := 0.34    # Saldırı adımı bekleme çarpanı (adillik tablosu uyumu).
-const HIZLI_GECIKME := 0.0        # sn: 1. hızlı okun bumerang dönüşüne göre çıkış gecikmesi.
-const HIZLI_ARASI := 0.135        # sn: aynı kenardan çıkan hızlı düz oklar arası (> 0,12 sn adillik sınırı).
-const SOLUK_ALFA_TABAN := 0.42    # Bekleyen/seken bumerangın sıradaki rengindeki taban saydamlığı.
+const SEKME_ORANI := 0.92         # Sekip döndüğü tepe oran (doğma çemberine yakın).
+const DONUS_GECIKMESI := 0.85     # sn: kesintisiz sekme + dönüş tepe noktasına ulaşma süresi (her bumerangda aynı).
+const DONUS_SURE_CARPANI := 1.20  # Dönüşte ilk gelişinden biraz yavaş (süre uzar).
+const ORGU_ARASI := 0.56          # sn: Figür B (Örgü) karşılıklı iki bumerang arası.
+const YANKI_ARASI := 0.36         # sn: Figür C (Yankı) aynı kenardan peş peşe iki bumerang arası.
+const FIGUR_TEKRAR_PAYI := 0.56   # sn: figür içi 1. yarı son dönüşten 2. yarı başlangıcına nefes payı.
+const FIGUR_ARASI_PAY := 0.65     # sn: 500+ zincirde ardışık figürler arası nefes payı.
+const FIGUR_CARPAN := 1.40        # Adım tablosu varsayılan bekleme çarpanı.
+const SOLUK_ALFA_TABAN := 0.42    # Seken bumerangın sıradaki rengindeki taban saydamlığı.
 const SOLUK_ALFA_NABIZ := 0.12    # Düşük nabız genliği (taban ± nabız).
-const SOLUK_NABIZ_HIZI := 3.2     # rad/sn: bekleme nabzının yavaş frekansı.
+const SOLUK_NABIZ_HIZI := 3.2     # rad/sn: soluk nabzın yavaş frekansı.
 const SOLUK_ISIMA_CARPANI := 0.35 # Işımalı temada soluk bumerangın düşük parıltı katı.
 const RUZGAR_RENK_ANAHTARI := "ruzgar"  # Tema renk anahtarı (tüm temalarda tanımlı).
 const RUZGAR_YARICAP := 0.050           # Rüzgar yayının yarıçapı (kısa kenar oranı).
@@ -38,19 +33,7 @@ const RUZGAR_DAGILMA_PARCA := 5         # Dağılma anında dışa savrulan kavi
 
 
 # Doğuş anından ikinci kez kalbe varışına kadar geçen süre (kalkan bloğu varsayımıyla).
-static func ikinci_varis_suresi(varis_suresi_: float, gecikme: float = DONUS_GECIKMESI) -> float:
+static func ikinci_varis_suresi(varis_suresi_: float) -> float:
 	var ilk_kalkan: float = varis_suresi_ * (1.0 - Arena.KALKAN_VARIS_ORANI)
 	var donus_yolu: float = maxf(SEKME_ORANI - Arena.KALP_VARIS_ORANI, 0.0) * varis_suresi_ * DONUS_SURE_CARPANI
-	return ilk_kalkan + gecikme + donus_yolu
-
-
-# 2. turda ardışık kenarların dönüş aralığı: taban zorlukta TUR2_KENAR_ARASI, daha yavaş hızlarda geçiş payını korur.
-static func tur2_kenar_arasi(varis_suresi_: float) -> float:
-	var bm_kalp: float = maxf(SEKME_ORANI - Arena.KALP_VARIS_ORANI, 0.0) * varis_suresi_ * DONUS_SURE_CARPANI
-	var hizli_kalp: float = Arena.KALP_YOL_ORANI * varis_suresi_ * HIZLI_SURE_CARPANI
-	return maxf(TUR2_KENAR_ARASI, bm_kalp - hizli_kalp + TUR2_GECIS_PAYI)
-
-
-# 1. turda sira (0..3) indisiyle çıkan bumerangın 4. bloktan sonra sırasıyla dönmesi için bekleme süresi.
-static func adim_donus_gecikmesi(sira: int, tur1_ara: float, kenar_arasi: float) -> float:
-	return float(3 - sira) * tur1_ara + TUR2_BASLANGIC_PAYI + float(sira) * kenar_arasi
+	return ilk_kalkan + DONUS_GECIKMESI + donus_yolu
