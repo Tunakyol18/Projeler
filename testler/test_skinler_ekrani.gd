@@ -1,6 +1,6 @@
 extends TestTemel
 
-# Mağaza ekranı (PLAN.md §43): beşinci "Eşyalar" sekmesi, eşya kartları ve basılı tutarak alma.
+# Mağaza ekranı: dört sekme (çekirdek, kalkan, ok, tema), satın alma gösterisi ve mağaza noktası.
 
 const YOL := "res://arayuz/skinler_ekrani.gd"
 
@@ -13,17 +13,6 @@ func _ekran() -> Object:
 	return e
 
 
-func _stogu_kur(mavi: int, stok: Dictionary) -> void:
-	Kayit.mavi_ok = mavi
-	Kayit.esya_stok = stok.duplicate()
-
-
-func _stogu_geri_al(eski_mavi: int, eski_stok: Dictionary) -> void:
-	Kayit.mavi_ok = eski_mavi
-	Kayit.esya_stok = eski_stok
-	Kayit.kaydet()  # Test dosyası da geri alınsın: sonraki koşular kirlenmesin.
-
-
 func _tut(ekran: Object, ad: String) -> void:
 	ekran.dokunus_basladi(ad)
 	var kalan: float = ekran.SATIN_ALMA_TUTMA + 0.05
@@ -33,82 +22,22 @@ func _tut(ekran: Object, ad: String) -> void:
 		kalan -= adim
 
 
-func test_bes_sekme_ve_esya_sekmesi() -> void:
+func test_dort_sekme() -> void:
 	var e = load(YOL)
-	var beklenen: Array[String] = ["cekirdek", "kalkan", "ok", "tema", "esya"]
-	dogrula(e.SEKMELER == beklenen, "SEKMELER beş sekme olmalı ve sonuncusu 'esya' olmalı: %s" % [e.SEKMELER])
+	var beklenen: Array[String] = ["cekirdek", "kalkan", "ok", "tema"]
+	dogrula(e.SEKMELER == beklenen, "SEKMELER dört sekme olmalı: %s" % [e.SEKMELER])
 	var ekran = _ekran()
 	if ekran == null:
 		return
 	ekran.yerlesimi_uygula(Vector2(1280, 800))  # Sekme yazıları ve ölçüler yerleşimle uygulanır.
-	dogrula(ekran._sekme_butonlari.size() == 5, "5 sekme düğmesi olmalı, %d" % ekran._sekme_butonlari.size())
-	dogrula(ekran._sekme_butonlari.has("esya"), "Eşyalar sekmesinin düğmesi olmalı")
-	dogrula(ekran._sekme_butonlari["esya"].text == tr("ESYALAR_SEKME"),
-		"sekme yazısı ESYALAR_SEKME çevirisi olmalı, '%s'" % ekran._sekme_butonlari["esya"].text)
+	dogrula(ekran._sekme_butonlari.size() == 4, "4 sekme düğmesi olmalı, %d" % ekran._sekme_butonlari.size())
 	ekran.free()
 
 
-func test_esya_sekmesi_kartlari() -> void:
-	var ekran = _ekran()
-	if ekran == null:
-		return
-	ekran.sekme_sec("esya")
-	dogrula(ekran._sekme == "esya", "sekme 'esya' olmalı, %s" % ekran._sekme)
-	var idler: Array = ekran._kartlar.keys()
-	var beklenen: Array = ["MAVI_SANS", "SAVURMA"]
-	dogrula(idler == beklenen, "2 kart Esyalar.LISTE sırasıyla olmalı: %s" % [idler])
-	for ad: String in beklenen:
-		dogrula(ekran.kart_butonu(ad) != null, "%s kartı olmalı" % ad)
-	ekran.free()
-
-
-func test_esya_basili_tutma_alir() -> void:
-	var eski_mavi: int = Kayit.mavi_ok
-	var eski_stok: Dictionary = Kayit.esya_stok.duplicate()
-	_stogu_kur(10, {})
-	var ekran = _ekran()
-	if ekran == null:
-		_stogu_geri_al(eski_mavi, eski_stok)
-		return
-	ekran.sekme_sec("esya")
-	# Kısa dokunuş (bas-bırak) satın almaz.
-	ekran.dokunus_basladi("MAVI_SANS")
-	ekran.dokunus_bitti()
-	dogrula(Kayit.esya_sayisi("MAVI_SANS") == 0, "kısa dokunuş eşya almamalı, stok %d" % Kayit.esya_sayisi("MAVI_SANS"))
-	dogrula(Kayit.mavi_ok == 10, "kısa dokunuş bakiye harcamamalı, %d" % Kayit.mavi_ok)
-	# Basılı tutma dolunca 1 adet alınır.
-	_tut(ekran, "MAVI_SANS")
-	dogrula(Kayit.esya_sayisi("MAVI_SANS") == 1, "tutma sonrası stok 1 olmalı, %d" % Kayit.esya_sayisi("MAVI_SANS"))
-	dogrula(Kayit.mavi_ok == 5, "5 mavi ok harcanıp 5 kalmalı, %d" % Kayit.mavi_ok)
-	# Tekrar tutmak bir adet daha alır (biriktirilebilir).
-	_tut(ekran, "MAVI_SANS")
-	dogrula(Kayit.esya_sayisi("MAVI_SANS") == 2, "ikinci tutma stoğu 2 yapmalı, %d" % Kayit.esya_sayisi("MAVI_SANS"))
-	dogrula(Kayit.mavi_ok == 0, "toplam 10 harcanıp 0 kalmalı, %d" % Kayit.mavi_ok)
-	ekran.free()
-	_stogu_geri_al(eski_mavi, eski_stok)
-
-
-func test_esya_azami_stokta_tutma_baslamaz() -> void:
-	var eski_mavi: int = Kayit.mavi_ok
-	var eski_stok: Dictionary = Kayit.esya_stok.duplicate()
-	_stogu_kur(100, {"MAVI_SANS": 9})
-	var ekran = _ekran()
-	if ekran == null:
-		_stogu_geri_al(eski_mavi, eski_stok)
-		return
-	ekran.sekme_sec("esya")
-	_tut(ekran, "MAVI_SANS")
-	dogrula(Kayit.esya_sayisi("MAVI_SANS") == 9, "dolu stokta alım olmamalı, %d" % Kayit.esya_sayisi("MAVI_SANS"))
-	dogrula(Kayit.mavi_ok == 100, "dolu stokta bakiye değişmemeli, %d" % Kayit.mavi_ok)
-	dogrula(ekran.tutma_orani("MAVI_SANS") == 0.0, "dolu stokta dolum çubuğu başlamamalı")
-	ekran.free()
-	_stogu_geri_al(eski_mavi, eski_stok)
-
-
-# Beş sekme, üç ekran boyutunda en küçük yazıya inmeden tek satıra sığmalı.
-func test_bes_sekme_sigar() -> void:
+# Dört sekme, üç ekran boyutunda en küçük yazıya inmeden tek satıra sığmalı.
+func test_dort_sekme_sigar() -> void:
 	var e = load(YOL)
-	var anahtarlar := ["SEKME_CEKIRDEK", "SEKME_KALKAN", "SEKME_OK", "SEKME_TEMA", "ESYALAR_SEKME"]
+	var anahtarlar := ["SEKME_CEKIRDEK", "SEKME_KALKAN", "SEKME_OK", "SEKME_TEMA"]
 	var eski_yerel: String = TranslationServer.get_locale()
 	for dil: String in ["tr", "en"]:
 		TranslationServer.set_locale(dil)
@@ -127,7 +56,7 @@ func test_bes_sekme_sigar() -> void:
 			for ad: String in adlar:
 				toplam += e.sekme_en(ad, boy)
 			dogrula(toplam <= sekme_alan + 0.5,
-				"%s/%s: beş sekme tek satıra sığmalı (%.1f > %.1f, yazı %d)" % [dil, ekran, toplam, sekme_alan, boy])
+				"%s/%s: dört sekme tek satıra sığmalı (%.1f > %.1f, yazı %d)" % [dil, ekran, toplam, sekme_alan, boy])
 	TranslationServer.set_locale(eski_yerel)
 
 

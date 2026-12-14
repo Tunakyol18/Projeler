@@ -26,7 +26,6 @@ func _initialize() -> void:
 	if kayit != null:  # Gerçek rekor dosyasına dokunma.
 		kayit.dosya_yolu = "user://duman_ayarlar.cfg"
 		kayit.rekor = 0
-		kayit.esya_stok = {}  # Eşya penceresi ayrı duman testinde; oyun döngüsü hemen başlasın (§43).
 		# Görev sayaçları önceki koşulardan kalmasın (PLAN.md §41, §44).
 		kayit.gorev_sayaclari = {}
 		kayit.toplanan_gorevler.clear()

@@ -31,7 +31,6 @@ var asama: int = Asama.SERBEST
 var aktif_ad := ""
 var ogretici_bekle: Callable  # func(ad: String) -> bool; true ise alan boşalana dek kartı tutar.
 var mavi_ok_acik: bool = false  # Yalnızca ana sonsuz modda true; demo/bölüm/testlerde kapalı.
-var mavi_carpani: float = 1.0   # Mavi ok şansı çarpanı (Mavi Ok Şansı ×2 eşyası, PLAN.md §43).
 var mavi_ogretici_bekle: Callable  # func() -> bool; true ise ilk mavi oktan önce hologram öğretici açılır.
 # Bölüm kancaları: boş değilse serbest bölüm sonunda Saldiri.sec yerine bu tanım kurulur.
 var zorunlu_tanim: Dictionary = {}
@@ -217,7 +216,7 @@ func _mavi_olasilik(t: float) -> float:
 	for i in range(1, MAVI_KADEME_ESIKLERI.size()):
 		if t >= MAVI_KADEME_ESIKLERI[i]:
 			idx = i
-	return MAVI_OLASILIK[clampi(idx, 0, MAVI_OLASILIK.size() - 1)] * mavi_carpani
+	return MAVI_OLASILIK[clampi(idx, 0, MAVI_OLASILIK.size() - 1)]
 
 
 func _serbest_ilerle(delta: float, t: float, olaylar: Array) -> void:

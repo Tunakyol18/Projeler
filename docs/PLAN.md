@@ -1977,6 +1977,8 @@ Görevler ana menüde, duraklatmada (en yakın 3) ve oyun bitti ekranında ("Sı
 - Zamanlama: AdMob + satın alım altyapısı ilk yayına yakın; 13 yaş altı hedeflenmeyecek; mağaza sayfasında Undertale/Undyne adı yok.
 
 ## 43. Mağaza eşyaları ve ayna yalnız Kıskaç'ta (2026-12-12)
+> **2026-12-14: Mağaza eşyaları (Eşyalar sekmesi, Mavi Ok Şansı ×2, Kalkan Savurması, oyun başı penceresi) kaldırıldı** (git geçmişinde duruyor; "ayna yalnız Kıskaç'ta" kuralı korunur).
+
 Görevlerle şişen mavi ok ekonomisine harcama yeri. Tasarım:
 [specs/2026-12-12-magaza-esyalari-design.md](superpowers/specs/2026-12-12-magaza-esyalari-design.md), uygulama planı:
 [plans/2026-12-12-magaza-esyalari.md](superpowers/plans/2026-12-12-magaza-esyalari.md) (6 görev, DeepSeek uyguladı).
@@ -2159,6 +2161,8 @@ gürültüsü verir.** Ama ödül hep kazanılmış olmalı (bloklarla dolar, be
 - [x] Kalan işler (stil–çekirdek eşlemesi, İnci kararma) → §48 E'ye taşındı.
 
 ## 46. Cila turu ve Kalkan Savurması dolum yeteneği (2026-12-13)
+> **2026-12-14: Kalkan Savurması dolum yeteneği ve düğmesi eşyalarla birlikte kaldırıldı** (diğer cila düzeltmeleri korunur).
+
 Tablet denemesinden gelen istekler; plan [plans/2026-12-13-cila-ve-savurma.md](superpowers/plans/2026-12-13-cila-ve-savurma.md)
 (DeepSeek kredisi bittiği için Claude uyguladı).
 
@@ -2426,3 +2430,4 @@ Ayrıntılı uygulama planı: `docs/superpowers/plans/2026-12-13-tatmin-paketi.m
 - [x] Seri sayacı ve Kıl Payı yenilemesi (2026-12-14, tasarım: `docs/superpowers/specs/2026-12-14-seri-kilpayi-yenileme-design.md`, plan: `docs/superpowers/plans/2026-12-14-seri-kilpayi-yenileme.md`) — **Gemini uyguladı**: sürekli `SERİ` etiketi ve dolum dairesi kalktı; ilk 10'da tek başına `"SERİ!" → 10` girişi; her blokta kısa parlama ve nabız; hafif eğimli düşüş (`±7°/±5°`); telefon dikey öncelikli yeni Seri konumu (çemberin üst-sağında biraz aşağı-sola), Kıl Payı sol üstte; her 50'de bir ısınan 8 renkli skala (`seri_1..seri_8`, tüm temalarda) ve artan parlama (`1.0× → 2.05×`). `TUMU GECTI (583 test)`, `DUMAN DURUM GECTI`.
 - [x] Uzun oyun Adım 1 — Ölüm ekranı söz boyutlandırması (2026-12-14, plan: `docs/superpowers/plans/antigravity-adim1-olum-yazisi.md`) — `SOZ_BUYUTME` `1.6 → 1.3`, `_soz_en_buyuk_boy()` tahmin yerine `TextParagraph` ile gerçek kelime kaydırma + kenar payı ölçümü ve ikili arama yapıyor (`SOZ_EN_KUCUK_BOY = 12`); `test_bitis_ekrani.gd` uzun TR/EN sözlerle 360 px telefon ve tablet ekranlarında doğrulandı. `TUMU GECTI (584 test)`, `DUMAN DURUM GECTI`.
 - [x] Uzun oyun Adım 2 (Madde 4) — 500. sn sonrası rastgele saldırı halleri (2026-12-14, plan: `docs/superpowers/plans/antigravity-adim2-rastgele-saldirilar.md`) — `Saldiri.varyant()` + `cesitli_den: 500.0` ile her gelişte yeniden üretilen Ping-Pong (4 kenar + duyuru/ses uyumlu), Girdap (tek yönlü `"sag"` + rastgele adım sayısı/tempo; yön değiştiren `"karisik"`/`"zikzak"` kullanılmadı) ve Aldatmaca (rastgele tur/hızlı ok sayısı/yavaş hızı ve taraflar); bölüm modu `saldiri_tanimi()` içinde yalıtıldı. `TUMU GECTI (588 test)`, `DUMAN GECTI`.
+- [x] Uzun oyun Adım 3 — Mağaza eşyalarının kaldırılması (2026-12-14, plan: `docs/superpowers/plans/antigravity-adim3-esya-kaldirma.md`) — `Esyalar`, `KalkanSavurmasi`, `EsyaCubugu`, `SavurmaDugmesi` ve testleri silindi; Mağaza 4 sekmeye döndü (skinler/temalar ve mavi ok bakiyesi korundu); eski kayıt dosyasındaki `[esyalar]` bölümü sessizce yok sayılıyor (`test_eski_kayitta_esya_bolumu_yok_sayilir`). `TUMU GECTI (570 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.

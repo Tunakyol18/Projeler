@@ -1,12 +1,11 @@
 class_name IkonCizim
 
-# Menü tuşlarının ve eşya kartlarının kodla çizilen ikonları (PNG yok). Hepsi `boy` kenarlı bir
+# Menü tuşlarının kodla çizilen ikonları (PNG yok). Hepsi `boy` kenarlı bir
 # kutuya sığar.
 
-const VARLIKLAR: Array[String] = ["oyna", "liste", "elmas", "cark", "tik", "mavi_sans", "savurma", "kupa"]
+const VARLIKLAR: Array[String] = ["oyna", "liste", "elmas", "cark", "tik", "kupa"]
 const CARK_DIS_SAYISI := 8
 const CIZGI_ORANI := 0.12   # Çizgi kalınlığı / boy.
-static var YAZI_FONTU: Font = preload("res://Fonts/baslik.tres")
 
 
 # `hedef` çizim aşamasında (örn. bir `draw` sinyalinde) olmalıdır. Bilinmeyen ad hiçbir şey çizmez.
@@ -43,20 +42,6 @@ static func ciz(hedef: CanvasItem, ad: String, merkez: Vector2, boy: float, renk
 				merkez + Vector2(-yari * 0.2, yari * 0.72),
 				merkez + Vector2(yari, -yari * 0.75),
 			]), renk, kalin * 1.25, true)
-		"mavi_sans":
-			# Mavi ok ikonu + sağ altta küçük "×2": "mavi ok şansı ×2" (eşya).
-			MaviOkCizim.ikon_ciz(hedef, merkez - Vector2(yari * 0.1, yari * 0.16), boy * 0.8, 0.0, 1.0)
-			var x2_boy := maxi(roundi(boy * 0.34), 8)
-			hedef.draw_string(YAZI_FONTU, Vector2(merkez.x - yari * 0.5, merkez.y + yari * 0.92),
-				"×2", HORIZONTAL_ALIGNMENT_RIGHT, yari * 1.5, x2_boy, renk)
-		"savurma":
-			# Dışa açılan üç kalkan yayı: "kalkan savurması" (eşya).
-			var yay_yaricap := yari * 0.5
-			for i in 3:
-				var a := -PI * 0.5 + TAU * float(i) / 3.0
-				hedef.draw_arc(merkez, yay_yaricap, a - 0.62, a + 0.62, 16, renk, kalin, true)
-				var uc := merkez + Vector2.from_angle(a) * (yay_yaricap + kalin * 0.4)
-				hedef.draw_line(uc, uc + Vector2.from_angle(a) * yari * 0.24, renk, kalin * 0.85, true)
 		"kupa":
 			# Kupa silueti (bitiş ekranındaki rekor sayısının solunda): kase, iki kulp, sap ve taban.
 			var kase_ust: float = merkez.y - yari * 0.72
