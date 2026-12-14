@@ -38,5 +38,8 @@ Tasarım, kararlar ve ilerleme: **[docs/PLAN.md](docs/PLAN.md)** — işe başla
   2. `adb install -r build/theshield-debug.apk` (adb: `C:/Users/tunak/AppData/Local/Android/Sdk/platform-tools/adb.exe`)
   3. `adb shell monkey -p com.example.theshield -c android.intent.category.LAUNCHER 1`
   - `adb devices` boşsa: `adb kill-server && adb start-server`.
+  - Kablosuz: tablette Kablosuz hata ayıklama → "Eşleme kodu ile eşle" penceresindeki ip:port + kodla `adb pair`,
+    sonra ana ekrandaki ip:port ile `adb connect`. Godot dışa aktarma adb'yi yeniden başlatıp bağlantıyı düşürür:
+    **önce APK'yı derle, sonra bağlan.** Port her açılışta değişir.
   - Kendi kontrolün için: `adb exec-out screencap -p > dosya.png`, `adb shell input swipe x1 y1 x2 y2 250`.
 - Eski sürüm git etiketi: `eski-surum`.

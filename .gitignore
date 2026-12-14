@@ -26,3 +26,5 @@ sarkilar/
 .indirilen-midi/
 /*.mid
 .indirilen-midi/
+# DeepSeek Harness geçici klasörü
+.dsh-gecici/

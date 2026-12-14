@@ -38,8 +38,10 @@ Yeni kalıp (2026-12-15 — 3 kesintisiz figür, başlangıç kenarı ve saat/te
 | **B – Örgü** | Karşılıklı iki bumerang: `X(B1) → karşı(B2) → X(B1 döner) → karşı(B2 döner)`, sonra diğer eksen. |
 | **C – Yankı** | Aynı kenardan peş peşe iki bumerang: `X(B1) → X(B2) → X(B1 döner) → X(B2 döner)`, sonra sıradaki kenar. |
 
-- **250–500:** her gelişte A, B ya da C'den tek figür (rastgele).
-- **500+:** 2–3 figür art arda zincirlenir (sıra, başlangıç kenarları ve yönler rastgele).
+- ~~250–500: tek figür; 500+: 2–3 figür~~ → 2026-12-15 tablet geri bildirimi (Kuşatma kadar kalkan hareketi, hibrit):
+  **250–500: 2–3 figür, 500+: 3–4 figür.** Figürler ve figür yarıları **iç içe**: yeni bumerang, öncekiler
+  hâlâ yoldayken başka kenardan çıkar (bekleme/nefes payı yok; çakışan varışları adillik sınırı erteler).
+  Ayarlar: `bumerang.gd` (`ORGU_ARASI` 0.46, `YANKI_ARASI` 0.30, `HIBRIT_ARASI` 0.46), `saldirilar.gd` (`bumerang_figur_sayisi`, `BUMERANG_500`).
 
 Dokunulacak yerler: ok yaşam döngüsü (rüzgarlı → sekiyor → duruyor → dönüyor),
 çarpışma (ilk vuruşta silme yerine durum değişimi), saldırı akışı (sarı/varış hesapları
