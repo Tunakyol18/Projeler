@@ -53,6 +53,7 @@ static func ac(tanim: Dictionary, a_tarafi: int, saat_yonu: bool, rng: RandomNum
 		adimlar = adimlar.slice(0, rng.randi_range(tanim["adet"][0], tanim["adet"][1]))
 	var yalanci_sari: bool = tanim.get("yalanci_sari", false)
 	var isirik: bool = tanim.get("isirik", false)
+	var bumerang: bool = bool(tanim.get("bumerang", false)) and not isirik
 	var duyuru: bool = tanim.get("duyuru", false)
 	# Bölüm tabloları "kenar": "dort" ile her adımı dört kenardan rastgele seçtirir; göreli
 	# yön yok sayılır. Alan yoksa ya da "eksen" ise bugünkü davranış sürer.
@@ -75,7 +76,7 @@ static func ac(tanim: Dictionary, a_tarafi: int, saat_yonu: bool, rng: RandomNum
 		sonuc.append({
 			"yon": yon, "carpan": float(adim[1]), "sure": sure, "yol": yol_sapma[0],
 			"sapma": yol_sapma[1], "yalanci": yalanci_sari and sure > 1.0, "aldatmaca": yalanci_sari,
-			"capa": adim[3] if adim.size() > 3 else null, "isirik": isirik,
+			"capa": adim[3] if adim.size() > 3 else null, "isirik": isirik, "bumerang": bumerang,
 		})
 		if isirik:  # Eş ok karşıdan, tam 90° dik eksende karşılıklı.
 			sonuc[-1]["karsi"] = (yon + 2) % 4

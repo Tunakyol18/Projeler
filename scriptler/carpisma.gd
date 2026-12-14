@@ -40,6 +40,8 @@ static func kil_payi_mi(mesafe: float, arena: Arena) -> bool:
 # aynayı kullanmazsan ölürsün. Asıl kalkan bir ısırığın yalnızca bir okunu durdurabilir; eşi
 # bloklanmış oku ancak ayna durdurur (yoksa birini bloklayıp karşıya dönmek aynasız kurtarırdı).
 static func ok_kontrol(ok: Ok, mesafe: float, kalkan_yonu: int, arena: Arena, karsi_acik := false) -> int:
+	if ok.bumerang_carpisma_kapali_mi():
+		return Sonuc.DEVAM
 	var sonuc := kontrol(mesafe, ok.yon, kalkan_yonu, arena, karsi_acik)
 	if sonuc == Sonuc.BLOK and ok.isirik and ok.esi_bloklandi:
 		return Sonuc.VURUS if mesafe <= arena.kalp_yaricapi else Sonuc.DEVAM

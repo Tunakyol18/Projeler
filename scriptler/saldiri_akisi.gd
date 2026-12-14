@@ -163,21 +163,40 @@ func ilerle(delta: float, t: float) -> Array:
 
 
 # Oku şimdi doğurmayı dener. Varışı adilse olayı ekler ve 0 döner; değilse gereken
-# ertelemeyi döner (olay eklenmez).
-func _uyari_dene(yon: int, sure: float, t: float, olaylar: Array, yol := OkYolu.DUZ, sapma := 0.0, yalanci := false, aldatmaca := false, mavi: bool = false, pingpong_ses: String = "") -> float:
-	var varis := _saat + UYARI_SURESI + Zorluk.varis_suresi(t) * sure * Arena.KALP_YOL_ORANI
-	var gecikme := Saldiri.gereken_gecikme(varis, yon, _varislar, mavi)
+# ertelemeyi döner (olay eklenmez). Bumerang oku hem ilk hem ikinci varışını kaydeder.
+func _uyari_dene(yon: int, sure: float, t: float, olaylar: Array, yol := OkYolu.DUZ, sapma := 0.0, yalanci := false, aldatmaca := false, mavi: bool = false, pingpong_ses: String = "", bumerang: bool = false) -> float:
+	var bumerang_aktif := bumerang and not mavi
+	var ok_varis := Zorluk.varis_suresi(t) * sure
+	var varis := _saat + UYARI_SURESI + ok_varis * Arena.KALP_YOL_ORANI
+	var varis2 := _saat + UYARI_SURESI + Bumerang.ikinci_varis_suresi(ok_varis) if bumerang_aktif else varis
+	var gecikme := 0.0
+	if bumerang_aktif:
+		var ikinci_fark := varis2 - varis
+		while true:
+			var g1 := Saldiri.gereken_gecikme(varis + gecikme, yon, _varislar, false)
+			if g1 > 0.0:
+				gecikme += g1
+				continue
+			var g2 := Saldiri.gereken_gecikme(varis + gecikme + ikinci_fark, yon, _varislar, false)
+			if g2 > 0.0:
+				gecikme += g2
+				continue
+			break
+	else:
+		gecikme = Saldiri.gereken_gecikme(varis, yon, _varislar, mavi)
 	if gecikme > 0.0:
 		return gecikme
 	_varislar.append({ "an": varis, "yon": yon, "mavi": mavi })
+	if bumerang_aktif:
+		_varislar.append({ "an": varis2, "yon": yon, "mavi": false })
 	if mavi:
 		_mavi_varis = varis
 		_mavi_soguma_bitis = _saat + MAVI_SOGUMA
 	if asama == Asama.SALDIRI or asama == Asama.DUYURU:
-		_saldiri_son_varis = maxf(_saldiri_son_varis, varis)
+		_saldiri_son_varis = maxf(_saldiri_son_varis, varis2 if bumerang_aktif else varis)
 	olaylar.append({
 		"tur": "uyari", "yon": yon, "sure": sure, "yol": yol, "sapma": sapma, "yalanci": yalanci,
-		"aldatmaca": aldatmaca, "mavi": mavi, "pingpong_ses": pingpong_ses,
+		"aldatmaca": aldatmaca, "mavi": mavi, "pingpong_ses": pingpong_ses, "bumerang": bumerang_aktif,
 	})
 	return 0.0
 
@@ -351,7 +370,7 @@ func _saldiri_ilerle(delta: float, t: float, olaylar: Array) -> void:
 					_sayac = AYNA_YOKLAMA
 					break
 		var gecikme := _isirik_dene(adim, t, olaylar) if adim["isirik"] \
-			else _uyari_dene(adim["yon"], adim["sure"], t, olaylar, adim["yol"], adim["sapma"], adim["yalanci"], adim["aldatmaca"], false, String(adim.get("pingpong_ses", "")))
+			else _uyari_dene(adim["yon"], adim["sure"], t, olaylar, adim["yol"], adim["sapma"], adim["yalanci"], adim["aldatmaca"], false, String(adim.get("pingpong_ses", "")), bool(adim.get("bumerang", false)))
 		if gecikme > 0.0:
 			_sayac = gecikme
 			break

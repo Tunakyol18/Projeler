@@ -748,6 +748,8 @@ func oyunu_bitir() -> void:
 	# Biten görevler artık kendiliğinden toplanmaz: oyuncu ödülleri Görevler'den elle toplar; bitiş
 	# ekranı yalnızca bu koşuda bitenleri "Görev Tamam" kuyruğuyla gösterir (2026-12-12).
 	var no := _geri_sayim_no
+	if not is_inside_tree():
+		return
 	await get_tree().create_timer(BITIS_ACILIS).timeout
 	if no != _geri_sayim_no or durum != Durum.BITTI:
 		return
@@ -820,8 +822,9 @@ func _olum_sesi() -> void:
 # Kalbe ok değdi: kalp kırılma canlandırmasına geçer, sarsıntı _process'te uygulanır.
 func _kaybetmeyi_baslat() -> void:
 	arena_cizim.kalp_gorunur = false
+	var merkez: Vector2 = get_viewport_rect().size / 2.0 if is_inside_tree() else arena.merkez
 	kaybetme.baslat(arena_cizim.kalp_noktalari(arena.merkez, arena.kalp_yaricapi), arena.merkez,
-		arena.kisa_kenar, get_viewport_rect().size / 2.0, Kayit.skin)
+		arena.kisa_kenar, merkez, Kayit.skin)
 
 
 # Sarsıntı dönüşümü oyun görüntüsüne ve arayüz katmanına uygulanır.
@@ -1326,50 +1329,8 @@ func _process(delta: float) -> void:
 		hud.seviye_ilerleme(bolum_akisi.seviye_ilerleme())
 	cifte.ilerle(od)
 	_karsi_kalkani_guncelle()
-	for ok: Ok in oklar.get_children():
-		if ok.is_queued_for_deletion():
-			continue
-		ok.ilerle(od)
-		var mesafe: float = ok.mesafe(arena)
-		match Carpisma.ok_kontrol(ok, mesafe, kalkan.yon, arena, cifte.acik):
-			Carpisma.Sonuc.BLOK:
-				_blok_efekti(ok)
-				ok.queue_free()
-				_blok_say(ok.pingpong_ses, ok.yon, _kil_payi_dene(ok, mesafe))
-				if ok.isirik:
-					_esini_isaretle(ok)
-			Carpisma.Sonuc.KARSI_BLOK:
-				_blok_efekti(ok)
-				ok.queue_free()
-				cifte.karsi_blok()
-				_karsi_kalkani_guncelle()
-				_blok_say(ok.pingpong_ses, ok.yon, _kil_payi_dene(ok, mesafe))
-			Carpisma.Sonuc.VURUS:
-				if ok.mavi:
-					_mavi_ok_topla(ok)
-				else:
-					ok.queue_free()
-					if cifte.hakki_kullan():
-						arena_cizim.halka_kirildi()
-						Ses.an_cal("ayna_kir")
-						var eski_katman: int = seri.katman()
-						hud.seri_sifirla(seri.sifirla())  # Ok kaçtı: seri bozulur (PLAN.md §47).
-						if eski_katman >= 1:
-							Ses.seri_kirildi()
-							if izgara != null:
-								izgara.cokus_baslat()
-						if _gorev_sayilir():
-							_gorev_bitti(Kayit.sayac_ekle("tam_kalkan", 1, false))
-					elif bolum_adi != "":
-						_bolum_bitir(false)
-						return
-					else:
-						oyunu_bitir()
-						return
-			_:
-				if mesafe <= arena.kalkan_yaricapi:
-					ok.son_an = true  # İçeri girdi ama kalkan bakmıyordu: dönerse kıl payı adayı.
-				ok.guncelle(arena)
+	if not _oklari_ilerlet(od):
+		return
 	uretici.varis_suresi = Zorluk.varis_suresi(t)
 	uretici.ilerle(od, t)
 	var aktif_kademe: int = HizOku.kademe_bul(gecen_sure) if bolum_adi == "" else HizOku.kademe_bul(bolum_akisi.hiz_saniyesi())
@@ -1381,6 +1342,71 @@ func _process(delta: float) -> void:
 		ogretici.ilerle(delta, hayalet.bitti())
 		_ogretici_durumu_uygula()
 		_ogretici_bitisini_isle()
+
+
+# Sahnede aktif okları ilerletir ve çarpışmaları işler; vuruşla oyun/bölüm biterse false döner.
+func _oklari_ilerlet(od: float) -> bool:
+	for ok: Ok in oklar.get_children():
+		if ok.is_queued_for_deletion():
+			continue
+		ok.ilerle(od)
+		var mesafe: float = ok.mesafe(arena)
+		match Carpisma.ok_kontrol(ok, mesafe, kalkan.yon, arena, cifte.acik):
+			Carpisma.Sonuc.BLOK:
+				_blok_efekti(ok)
+				var kil_payi_puani: int = _kil_payi_dene(ok, mesafe)
+				if ok.bumerang_ruzgarli_mi():
+					ok.sek()
+					ok.guncelle(arena)
+				else:
+					ok.queue_free()
+				_blok_say(ok.pingpong_ses, ok.yon, kil_payi_puani)
+				if ok.isirik:
+					_esini_isaretle(ok)
+			Carpisma.Sonuc.KARSI_BLOK:
+				_blok_efekti(ok)
+				var kil_payi_puani: int = _kil_payi_dene(ok, mesafe)
+				if ok.bumerang_ruzgarli_mi():
+					ok.sek()
+					ok.guncelle(arena)
+				else:
+					ok.queue_free()
+				cifte.karsi_blok()
+				_karsi_kalkani_guncelle()
+				_blok_say(ok.pingpong_ses, ok.yon, kil_payi_puani)
+			Carpisma.Sonuc.VURUS:
+				if ok.mavi:
+					_mavi_ok_topla(ok)
+				else:
+					if cifte.hakki_kullan():
+						if ok.bumerang_ruzgarli_mi():
+							ok.sek()
+							ok.guncelle(arena)
+						else:
+							ok.queue_free()
+						arena_cizim.halka_kirildi()
+						Ses.an_cal("ayna_kir")
+						var eski_katman: int = seri.katman()
+						hud.seri_sifirla(seri.sifirla())  # Ok kaçtı: seri bozulur (PLAN.md §47).
+						if eski_katman >= 1:
+							Ses.seri_kirildi()
+							if izgara != null:
+								izgara.cokus_baslat()
+						if _gorev_sayilir():
+							_gorev_bitti(Kayit.sayac_ekle("tam_kalkan", 1, false))
+					elif bolum_adi != "":
+						ok.queue_free()
+						_bolum_bitir(false)
+						return false
+					else:
+						ok.queue_free()
+						oyunu_bitir()
+						return false
+			_:
+				if not ok.bumerang_carpisma_kapali_mi() and mesafe <= arena.kalkan_yaricapi:
+					ok.son_an = true  # İçeri girdi ama kalkan bakmıyordu: dönerse kıl payı adayı.
+				ok.guncelle(arena)
+	return true
 
 
 # Menüde arkada kendi kendine oynayan demo: skora/rekora/hakka sayılmaz, ölüm yok.
@@ -1397,7 +1423,11 @@ func _demo_ilerle(delta: float) -> void:
 		match Carpisma.ok_kontrol(ok, ok.mesafe(arena), kalkan.yon, arena, false):
 			Carpisma.Sonuc.BLOK:
 				_blok_efekti(ok)
-				ok.queue_free()
+				if ok.bumerang_ruzgarli_mi():
+					ok.sek()
+					ok.guncelle(arena)
+				else:
+					ok.queue_free()
 				if skinler_ekrani != null and skinler_ekrani.visible:
 					pass  # Mağazada demo sesleri susar: dinletilen ok/çekirdek öne çıkar.
 				elif ok.pingpong_ses != "":
