@@ -67,7 +67,8 @@ func _process(delta: float) -> bool:
 	match asama:
 		"blok":
 			# Ayna hakkı artık blokla kazanılmaz (§43); halka 50 blokta dolar.
-			if sahne.skor >= CifteKalkan.HALKA_BLOK_YAVAS and sahne.cifte.halka_var:
+			# Kıskaç sürerken kaçırma: ısırık iki ok, halka yalnız birini yutar (rastgele kalma, 2026-12-14).
+			if sahne.skor >= CifteKalkan.HALKA_BLOK_YAVAS and sahne.cifte.halka_var and not sahne.kiskac_aktif():
 				_dogrula(sahne.arena_cizim.halka_var, "halka dolunca çizimde görünmeli")
 				otomatik = false
 				asama = "ilk_kacis"
