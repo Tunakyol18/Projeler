@@ -710,14 +710,15 @@ func test_bumerang_250_500_tek_figur_ve_uc_figur_gorulur() -> void:
 		var rng := _sabit_rng(tohum)
 		var v: Dictionary = Saldiri.varyant(tanim, 260.0, rng)
 		var adimlar: Array = Saldiri.ac(v, rng.randi_range(0, 3), rng.randi_range(0, 1) == 0, rng)
-		dogrula(adimlar.size() == 4, "tohum %d: 250–500 tek figür 4 adımdan oluşmalı, %d" % [tohum, adimlar.size()])
-		if adimlar.size() != 4:
+		# 2026-12-15: 250–500'de 2–3 figür zinciri (Kuşatma kadar kalkan hareketi); şekil ilk figürde denetlenir.
+		dogrula(adimlar.size() % 4 == 0 and adimlar.size() / 4 >= 2 and adimlar.size() / 4 <= 3,
+			"tohum %d: 250–500 2–3 figür (8 ya da 12 adım) olmalı, %d" % [tohum, adimlar.size()])
+		if adimlar.size() < 4:
 			continue
 		var fig: String = String(adimlar[0].get("figur", ""))
 		dogrula(fig in ["A", "B", "C"], "tohum %d: figür A/B/C olmalı, '%s'" % [tohum, fig])
 		gorulen_figurler[fig] = true
 		for a: Dictionary in adimlar:
-			dogrula(int(a.get("figur_no", -1)) == 0, "250–500'de tek figür (figur_no == 0) olmalı")
 			dogrula(not bool(a.get("yalanci", false)) and not bool(a.get("aldatmaca", false)),
 				"BUMERANG saldırısında sarı dürüst (yalanci=false, aldatmaca=false) olmalı")
 		var y0: int = int(adimlar[0]["yon"])
@@ -754,11 +755,11 @@ func test_bumerang_500_sonrasi_iki_uc_figur_zincir() -> void:
 		var v: Dictionary = Saldiri.varyant(tanim, 520.0, rng)
 		var adimlar: Array = Saldiri.ac(v, rng.randi_range(0, 3), rng.randi_range(0, 1) == 0, rng)
 		var figur_sayisi: int = adimlar.size() / 4
-		dogrula(adimlar.size() % 4 == 0 and figur_sayisi >= 2 and figur_sayisi <= 3,
-			"500+: 2 veya 3 figür zinciri (8 veya 12 adım) olmalı, %d adım" % adimlar.size())
+		dogrula(adimlar.size() % 4 == 0 and figur_sayisi >= 3 and figur_sayisi <= 4,
+			"500+: 3 veya 4 figür zinciri (12 veya 16 adım) olmalı, %d adım" % adimlar.size())
 		zincir_boylari[figur_sayisi] = true
-	dogrula(zincir_boylari.has(2) and zincir_boylari.has(3),
-		"500+: hem 2 hem 3 figürlü zincirler görülmeli: %s" % str(zincir_boylari.keys()))
+	dogrula(zincir_boylari.has(3) and zincir_boylari.has(4),
+		"500+: hem 3 hem 4 figürlü zincirler görülmeli: %s" % str(zincir_boylari.keys()))
 
 
 func test_bumerang_figurler_adillik_ihlali_yok_30_ve_60_fps() -> void:

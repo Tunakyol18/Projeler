@@ -44,7 +44,7 @@ const CESITLI_BASLANGIC: float = 500.0
 const PINGPONG_500 := { "kenar": "dort", "adet": [4, 6], "duyuru": 0.34 }
 const GIRDAP_500 := { "adet": [7, 11], "ara": [0.48, 0.62], "sure": [1.3, 1.45] }
 const ALDATMACA_500 := { "tur": [2, 3], "hizli": [3, 4], "ara": [0.28, 0.34], "yavas": [2.8, 3.4] }
-const BUMERANG_500 := { "figur": [2, 3] }
+const BUMERANG_500 := { "figur": [3, 4] }
 
 # Bölümler dizisindeki zorluk sırası (kullanıcı, PLAN.md §20).
 const SIRA := ["YAGMUR", "FIRTINA", "PINGPONG", "GIRDAP", "ALDATMACA", "KISKAC", "KUSATMA"]
@@ -126,7 +126,7 @@ const LISTE := [
 		# 250–500 tek figür; 500+ 2–3 figür zincir (sıra, başlangıç kenarı ve yön rastgele). Sarı dürüst.
 		"ad": "BUMERANG", "giris": 250.0, "agirlik": 1.0,
 		"cesitli_den": CESITLI_BASLANGIC,
-		"bumerang_figur_sayisi": [1, 1],
+		"bumerang_figur_sayisi": [2, 3],
 	},
 ]
 

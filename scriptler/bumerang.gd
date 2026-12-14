@@ -8,10 +8,10 @@ enum Durum { RUZGARLI, SEKIYOR, DONUYOR }
 const SEKME_ORANI := 0.92         # Sekip döndüğü tepe oran (doğma çemberine yakın).
 const DONUS_GECIKMESI := 0.85     # sn: kesintisiz sekme + dönüş tepe noktasına ulaşma süresi (her bumerangda aynı).
 const DONUS_SURE_CARPANI := 1.20  # Dönüşte ilk gelişinden biraz yavaş (süre uzar).
-const ORGU_ARASI := 0.56          # sn: Figür B (Örgü) karşılıklı iki bumerang arası.
-const YANKI_ARASI := 0.36         # sn: Figür C (Yankı) aynı kenardan peş peşe iki bumerang arası.
-const FIGUR_TEKRAR_PAYI := 0.56   # sn: figür içi 1. yarı son dönüşten 2. yarı başlangıcına nefes payı.
-const FIGUR_ARASI_PAY := 0.65     # sn: 500+ zincirde ardışık figürler arası nefes payı.
+const ORGU_ARASI := 0.46          # sn: Figür B (Örgü) karşılıklı iki bumerang arası.
+const YANKI_ARASI := 0.30         # sn: Figür C (Yankı) aynı kenardan peş peşe iki bumerang arası.
+const FIGUR_TEKRAR_PAYI := 0.36   # sn: figür içi 1. yarı son dönüşten 2. yarı başlangıcına nefes payı.
+const FIGUR_ARASI_PAY := 0.36     # sn: 500+ zincirde ardışık figürler arası nefes payı.
 const FIGUR_CARPAN := 1.40        # Adım tablosu varsayılan bekleme çarpanı.
 const SOLUK_ALFA_TABAN := 0.42    # Seken bumerangın sıradaki rengindeki taban saydamlığı.
 const SOLUK_ALFA_NABIZ := 0.12    # Düşük nabız genliği (taban ± nabız).
