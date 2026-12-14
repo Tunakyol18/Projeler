@@ -44,7 +44,15 @@ okun iki kez geldiğini bilmeli — en kritik nokta), çizim, testler (çift vur
 çevre kalkanı, aynı anda çok bumerang). Uygulama sırası: önce ok döngüsü + testler,
 saldırı tanımı en son.
 
-## 3. 500. sn kilometre taşı: oyun durur, oyuncuyla konuşur, sürpriz
+## 3. 500. sn kilometre taşı — **RAFTA (2026-12-14)**
+Kullanıcı: 500'deki metin ve yetenek seçimi şimdilik ertelendi. Notlar ileride için:
+- Yavaşlama: saldırı bitince oyun tamamen durmaz, çok yavaşlar; "öğrenme aşamasını geride bıraktın".
+- Diyalog durumları: 500'e 1./2./3+ geliş, 1 / 2+ kalkan kaybı, bazı skinlere özel, son yenilen
+  boss, rekor.
+- Sürpriz = yetenek seçimi (2 rastgele seçenek). Kullanıcının fikirleri: çevre kalkanı 2 ok tutar,
+  zaman yavaşlatma, mavi ok ×3, oyunun devamından 1 saldırıyı kaldırma (bu mağazaya konmaz).
+
+Eski not:
 - Genel **kilometre taşı sistemi** (500, 1000, sonra yenileri tek satırla).
 - Akış: o anki saldırı biter → yeni ok çıkmaz → merkezde yazılar → (gerekirse) 2–3
   seçenek → sürpriz → oyun sürer.
