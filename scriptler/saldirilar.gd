@@ -39,6 +39,12 @@ const RASTGELE := -1
 const R := RASTGELE
 const EKSEN := -2  # Saldırının A tarafı ya da karşısı, her adımda rastgele.
 
+# 500. saniyeden sonra sonsuz modda çeşitlenen saldırıların ayarları (bölüm orta kademeleri civarı).
+const CESITLI_BASLANGIC: float = 500.0
+const PINGPONG_500 := { "kenar": "dort", "adet": [4, 6], "duyuru": 0.34 }
+const GIRDAP_500 := { "adet": [7, 11], "ara": [0.48, 0.62], "sure": [1.3, 1.45] }
+const ALDATMACA_500 := { "tur": [2, 3], "hizli": [3, 4], "ara": [0.28, 0.34], "yavas": [2.8, 3.4] }
+
 # Bölümler dizisindeki zorluk sırası (kullanıcı, PLAN.md §20).
 const SIRA := ["YAGMUR", "FIRTINA", "PINGPONG", "GIRDAP", "ALDATMACA", "KISKAC", "KUSATMA"]
 
@@ -59,11 +65,11 @@ const LISTE := [
 		],
 	},
 	{
-		"ad": "GIRDAP", "giris": 35.0, "agirlik": 1.0, "yol": OkYolu.SARMAL,
+		"ad": "GIRDAP", "giris": 35.0, "agirlik": 1.0, "yol": OkYolu.SARMAL, "cesitli_den": CESITLI_BASLANGIC,
 		"adimlar": [[0, 0.7, 1.5], [1, 0.7, 1.5], [2, 0.7, 1.5], [3, 0.7, 1.5], [0, 0.7, 1.5], [1, 0.7, 1.5]],
 	},
 	{
-		"ad": "PINGPONG", "giris": 35.0, "agirlik": 1.0, "duyuru": true, "adet": [3, 5],
+		"ad": "PINGPONG", "giris": 35.0, "agirlik": 1.0, "duyuru": true, "adet": [3, 5], "cesitli_den": CESITLI_BASLANGIC,
 		"adimlar": [
 			[EKSEN, 0.45, 0.65], [EKSEN, 0.4, 0.65], [EKSEN, 0.35, 0.65],
 			[EKSEN, 0.3, 0.65], [EKSEN, 0.25, 0.65],
@@ -101,7 +107,7 @@ const LISTE := [
 		# 1/4'ündeyken onu sollayan normal hızda 3 ok (ilki aynı taraftan). 2. yavaş ok, 1. yavaş
 		# ok kalbe vardığında yolun 1/4'ünde olacak anda (1. ok yolun 3/4'ündeyken) karşıdan çıkar;
 		# böylece 1. yavaş ok çarparken 2. turun hızlıları yola çıkar.
-		"ad": "ALDATMACA", "giris": 40.0, "agirlik": 1.0, "yalanci_sari": true,
+		"ad": "ALDATMACA", "giris": 40.0, "agirlik": 1.0, "yalanci_sari": true, "cesitli_den": CESITLI_BASLANGIC,
 		"adimlar": [
 			[0, 0.0, 3.2], [0, 0.35, 1.0, [0, 0.25]], [2, 0.35, 1.0], [1, 0.0, 1.0],
 			[2, 0.0, 3.2, [0, 0.75]], [2, 0.35, 1.0, [4, 0.25]], [0, 0.35, 1.0], [3, 0.0, 1.0],

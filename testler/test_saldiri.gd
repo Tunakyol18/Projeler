@@ -521,3 +521,114 @@ func test_kiskac_tam_90_derece_dik() -> void:
 				"Kıskaç okları düz (90°) eksenden gelmeli, yol=%s" % adim["yol"])
 			dogrula(is_equal_approx(float(adim["sapma"]), 0.0),
 				"Kıskaç oklarında açı sapması 0.0 olmalı, sapma=%.4f" % float(adim["sapma"]))
+
+
+# 2026-12-14 (Uzun oyun madde 4): 500. sn öncesi Ping-Pong, Girdap ve Aldatmaca bugünkü gibi kalır.
+func test_500_oncesi_uc_saldiri_degismez() -> void:
+	var s = _betik(SALDIRI)
+	if s == null:
+		return
+	if not s.has_method("varyant"):
+		dogrula(false, "Saldiri.varyant() yok")
+		return
+	for ad: String in ["PINGPONG", "GIRDAP", "ALDATMACA"]:
+		var temel := _tanim(ad)
+		var sonuc: Dictionary = s.varyant(s.hal(temel, 499.0), 499.0, _rng())
+		dogrula(sonuc == temel, "499. sn'de %s değişmemeli" % ad)
+
+
+# 500. sn sonrası Ping-Pong 4 kenardan gelir; duyuru ışıkları ve ping/pong sesleri tutarlıdır.
+func test_500_sonrasi_pingpong_dort_kenar_ve_duyuru() -> void:
+	var s = _betik(SALDIRI)
+	var temel := _tanim("PINGPONG")
+	if s == null or temel.is_empty():
+		return
+	if not s.has_method("varyant"):
+		dogrula(false, "Saldiri.varyant() yok")
+		return
+	var gorulen := {}
+	for tohum in 60:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 100 + tohum
+		var tanim: Dictionary = s.varyant(s.hal(temel, 500.0), 500.0, rng)
+		var adimlar: Array = s.ac(tanim, Yon.SAG, true, rng)
+		for adim: Dictionary in adimlar:
+			gorulen[adim["yon"]] = true
+			var beklenen_ses: String = "ping" if adim["yon"] == Yon.SAG else "pong"
+			dogrula(adim.get("pingpong_ses", "") == beklenen_ses,
+				"500+ Ping-Pong ses anahtarı tutarlı olmalı: %s vs %s" % [beklenen_ses, adim.get("pingpong_ses", "")])
+	dogrula(gorulen.size() == 4, "500+ Ping-Pong 4 kenarı da kullanmalı, %s" % [gorulen.keys()])
+	# SaldiriAkisi üzerinden duyuru olayları da 4 kenarı göstermeli.
+	var akis_betik = _betik("res://scriptler/saldiri_akisi.gd")
+	var duyuru_yonler := {}
+	for tohum in 30:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 300 + tohum
+		var akis = akis_betik.new(rng)
+		akis.saldiri_kur(temel, 500.0)
+		for _i in 120:
+			for o in akis.ilerle(0.05, 500.0):
+				if o["tur"] == "duyuru":
+					duyuru_yonler[o["yon"]] = true
+			if akis.asama == akis.Asama.SALDIRI:
+				break
+	dogrula(duyuru_yonler.size() == 4, "500+ Ping-Pong duyuru ışıkları 4 kenarda da yanmalı, %s" % [duyuru_yonler.keys()])
+
+
+# 500. sn sonrası Girdap çeşitlenir (adım sayısı değişir) ama tek saldırı boyunca dönüş yönü değişmez.
+func test_500_sonrasi_girdap_yon_degistirmez_ve_cesitlenir() -> void:
+	var s = _betik(SALDIRI)
+	var temel := _tanim("GIRDAP")
+	if s == null or temel.is_empty():
+		return
+	if not s.has_method("varyant"):
+		dogrula(false, "Saldiri.varyant() yok")
+		return
+	var adetler := {}
+	for tohum in 40:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 200 + tohum
+		var tanim: Dictionary = s.varyant(s.hal(temel, 500.0), 500.0, rng)
+		var saat_yonu: bool = tohum % 2 == 0
+		var adimlar: Array = s.ac(tanim, tohum % 4, saat_yonu, rng)
+		adetler[adimlar.size()] = true
+		dogrula(adimlar.size() >= 7, "500+ Girdap en az 7 adım olmalı, %d" % adimlar.size())
+		var beklenen_fark: int = 1 if saat_yonu else 3
+		for i in adimlar.size() - 1:
+			var fark: int = posmod(int(adimlar[i + 1]["yon"]) - int(adimlar[i]["yon"]), 4)
+			dogrula(fark == beklenen_fark,
+				"500+ Girdap tohum %d adım %d: ardışık yön farkı hep %d olmalı, %d geldi" % [tohum, i, beklenen_fark, fark])
+	dogrula(adetler.size() >= 3, "500+ Girdap adım sayısı çeşitlenmeli, %s" % [adetler.keys()])
+
+
+# 500. sn sonrası Aldatmaca her gelişte çeşitlenir; her varyantta yavaş ok(lar) ve sollayan hızlı oklar var.
+func test_500_sonrasi_aldatmaca_cesitli_ve_sollamali() -> void:
+	var s = _betik(SALDIRI)
+	var temel := _tanim("ALDATMACA")
+	if s == null or temel.is_empty():
+		return
+	if not s.has_method("varyant"):
+		dogrula(false, "Saldiri.varyant() yok")
+		return
+	var imzalar := {}
+	for tohum in 30:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 400 + tohum
+		var tanim: Dictionary = s.varyant(s.hal(temel, 500.0), 500.0, rng)
+		var adimlar: Array = s.ac(tanim, Yon.YUKARI, true, rng)
+		var yavas_indeksler := []
+		var sollayan_sayisi := 0
+		var imza := ""
+		for i in adimlar.size():
+			var a: Dictionary = adimlar[i]
+			imza += "%d:%.2f," % [int(a["yon"]), float(a["sure"])]
+			if float(a["sure"]) > 1.0:
+				yavas_indeksler.append(i)
+				dogrula(a.get("yalanci", false), "500+ Aldatmaca yavaş ok yalancı olmalı")
+			elif a.get("capa") != null and yavas_indeksler.has(int(a["capa"][0])):
+				sollayan_sayisi += 1
+		imzalar[imza] = true
+		dogrula(yavas_indeksler.size() >= 2, "500+ Aldatmaca en az 2 yavaş ok içermeli, %d" % yavas_indeksler.size())
+		dogrula(sollayan_sayisi >= yavas_indeksler.size(),
+			"500+ Aldatmaca her yavaş oku sollayan hızlı ok olmalı (%d/%d)" % [sollayan_sayisi, yavas_indeksler.size()])
+	dogrula(imzalar.size() >= 5, "500+ Aldatmaca farklı tohumlarda farklı adımlar üretmeli, %d varyant" % imzalar.size())

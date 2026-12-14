@@ -286,6 +286,7 @@ func _serbest_ilerle(delta: float, t: float, olaylar: Array) -> void:
 func saldiri_kur(tanim: Dictionary, t: float) -> Array:
 	_bekleyen_tanim = {}
 	tanim = Saldiri.hal(tanim, t)
+	tanim = Saldiri.varyant(tanim, t, _rng)
 	# Kıskaç ayna hakkını verir; başka bir saldırıya geçilince kullanılmamış hak silinir (§43).
 	var yeni_ad := String(tanim["ad"])
 	if _ayna != null and aktif_ad == "KISKAC" and yeni_ad != "KISKAC":
