@@ -486,3 +486,140 @@ func test_oyun_bumerang_kalkan_yokken_olum() -> void:
 	s2._oklari_ilerlet(0.05)
 	dogrula(s2.durum == Durum.BITTI, "dönen bumerang çekirdeğe değince oyun bitmeli")
 	_oyun_sahnesi_kapat(b2)
+
+
+# --- Görev 5b: Sarı / okunurluk testleri ---
+
+func test_bumerang_yalanci_sari_hizli_oku_saklar() -> void:
+	var b = load(OK_BETIK)
+	var bm = _bumerang_ok(Yon.SAG, 1.6)
+	var hizli = ornek_olustur(OK_BETIK)
+	if bm == null or hizli == null or not b.has_method("siradaki_isaretle"):
+		dogrula(false, "Ok.siradaki_isaretle() yok")
+		if bm != null:
+			bm.free()
+		if hizli != null:
+			hizli.free()
+		return
+	bm.yalanci = true
+	bm.aldatmaca = true
+	hizli.yon = Yon.SAG
+	hizli.varis_suresi = 0.8
+	hizli.aldatmaca = true
+	hizli.oran = 0.5  # ~0.31 sn, bumerangdan çok önce varır.
+	# 1) Bumerang beklerken: sarı bumerangda (soluk), hızlı düz ok beyaz kalır.
+	bm.oran = Arena.KALKAN_VARIS_ORANI
+	bm.sek()
+	while bm.bumerang_durum == b.BumerangDurum.SEKIYOR:
+		bm.ilerle(0.02)
+	dogrula(b.siradaki([bm, hizli]) == bm, "yalancı bumerang varken siradaki() bumerang olmalı")
+	b.siradaki_isaretle([bm, hizli], 3)
+	dogrula(not hizli.siradaki_mi and not hizli.soluk_siradaki_mi, "sollayan hızlı düz ok beyaz kalmalı")
+	dogrula(bm.soluk_siradaki_mi and not bm.siradaki_mi, "bekleyen bumerang soluk sarı olmalı")
+	dogrula(bm.renk_anahtari() == "siradaki_ok_3", "bekleyen bumerang kademe rengini kullanmalı")
+	# 2) Bumerang dönerken (DONUYOR): yalancı kuralı sürer, dönen bumerang tam parlak sarı olur.
+	while bm.bumerang_durum != b.BumerangDurum.DONUYOR:
+		bm.ilerle(0.02)
+	b.siradaki_isaretle([bm, hizli], 3)
+	dogrula(bm.siradaki_mi and not bm.soluk_siradaki_mi, "dönen yalancı bumerang tam parlak sarı olmalı")
+	dogrula(not hizli.siradaki_mi, "dönen yalancı bumerang varken aynı saldırının hızlı oku beyaz kalmalı")
+	bm.free()
+	hizli.free()
+
+
+func test_bumerang_yalanci_baska_saldiri_okunu_saklamaz() -> void:
+	var b = load(OK_BETIK)
+	var bm = _bumerang_ok(Yon.SAG, 1.6)
+	var serbest = ornek_olustur(OK_BETIK)
+	if bm == null or serbest == null or not b.has_method("siradaki_isaretle"):
+		dogrula(false, "Ok.siradaki_isaretle() yok")
+		if bm != null:
+			bm.free()
+		if serbest != null:
+			serbest.free()
+		return
+	bm.yalanci = true
+	bm.aldatmaca = true
+	bm.oran = Arena.KALKAN_VARIS_ORANI
+	bm.sek()
+	serbest.yon = Yon.SOL
+	serbest.varis_suresi = 0.8
+	serbest.oran = 0.5  # aldatmaca = false; bumerangdan önce varır.
+	dogrula(b.siradaki([bm, serbest]) == serbest, "başka saldırı/serbest oku önce varacaksa sarı dürüst olmalı")
+	b.siradaki_isaretle([bm, serbest], 2)
+	dogrula(serbest.siradaki_mi and not serbest.soluk_siradaki_mi, "önce varan serbest ok tam parlak sarı olmalı")
+	dogrula(bm.soluk_siradaki_mi and not bm.siradaki_mi, "seken/bekleyen bumerang aynı anda soluk sarı kalmalı")
+	bm.free()
+	serbest.free()
+
+
+func test_bekleyen_bumerang_soluk_hareket_eden_tam_parlak() -> void:
+	var b = load(OK_BETIK)
+	var b1 = _bumerang_ok(Yon.YUKARI, 1.6)
+	var b2 = _bumerang_ok(Yon.SAG, 1.6)
+	var hareketli = _bumerang_ok(Yon.ASAGI, 1.6)
+	if b1 == null or not b.has_method("siradaki_isaretle") or not b1.has_method("cizim_alfasi"):
+		dogrula(false, "Ok.siradaki_isaretle() veya Ok.cizim_alfasi() yok")
+		for ok in [b1, b2, hareketli]:
+			if ok != null:
+				ok.free()
+		return
+	b1.oran = Arena.KALKAN_VARIS_ORANI
+	b1.sek()
+	b2.oran = Arena.KALKAN_VARIS_ORANI
+	b2.sek()
+	while b2.bumerang_durum == b.BumerangDurum.SEKIYOR:
+		b2.ilerle(0.02)
+	hareketli.oran = 0.7  # RUZGARLI ve en kısa sürede varacak.
+	b.siradaki_isaretle([b1, b2, hareketli], 4)
+	dogrula(hareketli.siradaki_mi and not hareketli.soluk_siradaki_mi, "hareket eden sıradaki ok tam parlak olmalı")
+	dogrula(is_equal_approx(hareketli.cizim_alfasi(), 1.0), "tam parlak okun alfası 1.0 olmalı")
+	dogrula(b1.soluk_siradaki_mi and not b1.siradaki_mi, "SEKIYOR bumerang soluk sarı olmalı")
+	dogrula(b2.soluk_siradaki_mi and not b2.siradaki_mi, "BEKLIYOR bumerang soluk sarı olmalı")
+	dogrula(b1.cizim_alfasi() < 0.8 and b2.cizim_alfasi() < 0.8,
+		"soluk bumerangların alfası düşük olmalı: %.2f, %.2f" % [b1.cizim_alfasi(), b2.cizim_alfasi()])
+	dogrula(b1.renk_anahtari() == "siradaki_ok_4" and b2.renk_anahtari() == "siradaki_ok_4",
+		"soluk bumeranglar tema sıradaki anahtarını kullanmalı")
+	for ok in [b1, b2, hareketli]:
+		ok.free()
+
+
+func test_yalanci_kapali_bumerang_normal_siralanir() -> void:
+	var b = load(OK_BETIK)
+	var bm = _bumerang_ok(Yon.SAG, 1.6)
+	var normal = ornek_olustur(OK_BETIK)
+	if bm == null or normal == null or not b.has_method("siradaki_isaretle"):
+		dogrula(false, "Ok.siradaki_isaretle() yok")
+		if bm != null:
+			bm.free()
+		if normal != null:
+			normal.free()
+		return
+	bm.yalanci = false
+	bm.aldatmaca = false
+	bm.oran = 0.9
+	normal.yon = Yon.SOL
+	normal.varis_suresi = 1.0
+	normal.oran = 0.5
+	dogrula(b.siradaki([bm, normal]) == normal, "yalancı kapalıyken önce varacak ok seçilmeli")
+	b.siradaki_isaretle([bm, normal], 2)
+	dogrula(normal.siradaki_mi and not bm.siradaki_mi, "yalancı kapalı bumerang sıradaki oku gizlememeli")
+	bm.free()
+	normal.free()
+
+
+func test_saldiri_ac_bumerang_yalanci_sari() -> void:
+	var tanim := {
+		"ad": "BUMERANG_Y_TEST",
+		"giris": 0.0,
+		"bumerang": true,
+		"yalanci_sari": true,
+		"adimlar": [[0, 1.0], [1, 1.0]],
+	}
+	var adimlar: Array = Saldiri.ac(tanim, Yon.YUKARI, true, _sabit_rng(7))
+	dogrula(adimlar.size() == 2, "2 adım açılmalı")
+	for adim: Dictionary in adimlar:
+		dogrula(bool(adim.get("bumerang", false)), "bumerang bayrağı açık olmalı")
+		dogrula(bool(adim.get("yalanci", false)), "yalanci_sari=true bumerang adımları yalanci=true olmalı")
+		dogrula(bool(adim.get("aldatmaca", false)), "yalanci_sari=true bumerang adımları aldatmaca=true olmalı")
+

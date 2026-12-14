@@ -75,7 +75,7 @@ static func ac(tanim: Dictionary, a_tarafi: int, saat_yonu: bool, rng: RandomNum
 		var yol_sapma := _yol_ve_sapma(tanim.get("yol", OkYolu.DUZ), saat_yonu, rng, isirik)
 		sonuc.append({
 			"yon": yon, "carpan": float(adim[1]), "sure": sure, "yol": yol_sapma[0],
-			"sapma": yol_sapma[1], "yalanci": yalanci_sari and sure > 1.0, "aldatmaca": yalanci_sari,
+			"sapma": yol_sapma[1], "yalanci": yalanci_sari and (sure > 1.0 or bumerang), "aldatmaca": yalanci_sari,
 			"capa": adim[3] if adim.size() > 3 else null, "isirik": isirik, "bumerang": bumerang,
 		})
 		if isirik:  # Eş ok karşıdan, tam 90° dik eksende karşılıklı.

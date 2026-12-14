@@ -1628,11 +1628,7 @@ func _siradaki_oku_isaretle(kademe: int) -> void:
 	for ok: Ok in oklar.get_children():
 		if not ok.is_queued_for_deletion():
 			yoldakiler.append(ok)
-	var siradaki := Ok.siradaki(yoldakiler)
-	for ok: Ok in yoldakiler:
-		ok.siradaki_mi = ok == siradaki
-		if ok.siradaki_mi:
-			ok.hiz_kademesi = kademe
+	Ok.siradaki_isaretle(yoldakiler, kademe)
 
 
 func _ok_dogdu(ok: Ok) -> void:

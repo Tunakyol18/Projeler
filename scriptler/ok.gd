@@ -40,6 +40,11 @@ var siradaki_mi := false:  # Kalbe ilk varacak ok hız kademesine göre renkli �
 		if deger != siradaki_mi:
 			siradaki_mi = deger
 			queue_redraw()
+var soluk_siradaki_mi := false:  # Bekleyen/seken bumerang sıradaki rengini soluk taşır.
+	set(deger):
+		if deger != soluk_siradaki_mi:
+			soluk_siradaki_mi = deger
+			queue_redraw()
 var hiz_kademesi: int = 1:  # 1: yeşil, 2: sarı, 3: turuncu, 4: kırmızı.
 	set(deger):
 		var sinirli: int = clampi(deger, 1, 4)
@@ -183,6 +188,19 @@ static func siradaki(oklar: Array) -> Ok:
 	return en_yakin
 
 
+# Sahnede aktif okların sıradaki / soluk sıradaki bayraklarını ve hız kademesini işaretler.
+# Bekleyen/seken bumeranglar soluk sarı taşır; hareket eden sıradaki ok tam parlaktır.
+static func siradaki_isaretle(oklar: Array, kademe: int) -> Ok:
+	var s := siradaki(oklar)
+	for ok: Ok in oklar:
+		var bekleyen: bool = ok.bumerang_carpisma_kapali_mi()
+		ok.siradaki_mi = (ok == s) and not bekleyen
+		ok.soluk_siradaki_mi = bekleyen
+		if ok.siradaki_mi or ok.soluk_siradaki_mi:
+			ok.hiz_kademesi = kademe
+	return s
+
+
 func mesafe(arena: Arena) -> float:
 	return oran * arena.dogma_yaricapi
 
@@ -210,14 +228,21 @@ func guncelle(arena: Arena) -> void:
 func renk_anahtari() -> String:
 	if mavi:
 		return "mavi_ok"
-	if siradaki_mi:
+	if siradaki_mi or soluk_siradaki_mi:
 		return "siradaki_ok_%d" % hiz_kademesi
 	return "su_ok" if skin == "su" else "ok"
 
 
+func cizim_alfasi() -> float:
+	if soluk_siradaki_mi:
+		return clampf(Bumerang.SOLUK_ALFA_TABAN + Bumerang.SOLUK_ALFA_NABIZ * sin(_yas * Bumerang.SOLUK_NABIZ_HIZI), 0.1, 0.9)
+	return 1.0
+
+
 func _draw() -> void:
 	var renk := Tema.renk(renk_anahtari())
-	var isima := Tema.efekt("isima")
+	renk.a *= cizim_alfasi()
+	var isima := Tema.efekt("isima") * (Bumerang.SOLUK_ISIMA_CARPANI if soluk_siradaki_mi else 1.0)
 	var kalinlik := _kisa_kenar * KALINLIK_ORANI
 	var k := olcek()
 	var uc := _kisa_kenar * UC_ORANI * k
@@ -293,7 +318,7 @@ func _iz_ciz(renk: Color, kalinlik: float, isima: float, kuyruk: Vector2) -> voi
 	for i in sayi:
 		var kalan := 1.0 - float(i) / bolen  # Oka yakın 1, uçta 0.
 		var c := renk
-		c.a = 0.6 * kalan * ok_olcegi
+		c.a = 0.6 * kalan * ok_olcegi * renk.a
 		_iz_renkler[i] = c
 		if hale_var:
 			c.a *= 0.55 * isima
