@@ -30,9 +30,13 @@ const KUTU_ORAN := 0.30      # Kutu boyu / eni (hız oku gizli; sayılar tam yü
 const AD_ARALIGI := 0.065    # Saldırı adının satırı: kutunun altından (yatayda).
 const AD_UST_ASGARI := 0.12  # Dikeyde üst boşluk bu orandan darsa sol moda düşer.
 const DURAKLAT_BOY := 0.122
-const SERI_EN := 0.3          # Seri sayacı kutusu (PLAN.md §47): sağda, duraklatın altı hizasında.
-const SERI_BOY := 0.17
-const SERI_YATAY := 0.3       # Dikeyde sayacın merkezi ekran ortasının bu × kısa kenar sağında.
+const SERI_EN := 0.28          # Seri sayacı kutusu (PLAN.md §47, yenileme 2026-12-14).
+const SERI_BOY := 0.16
+const SERI_DIKEY_X := 0.72     # Dikeyde sayacın yatay merkezi (ekran eni oranı; biraz sola çekilmiş).
+const SERI_DIKEY_UST := 0.065  # Dikeyde doğma çemberinin bu × s üstünde (biraz aşağı çekilmiş).
+const SERI_YATAY_Y := 0.53     # Yatayda sayacın dikey merkezi (ekran boyu oranı; orta hiza).
+const SERI_YATAY_X := 0.45     # Yatayda çember ile sağ kenar arasındaki boşlukta yatay pay.
+const KIL_DIKEY_X := 0.26      # Dikeyde Kıl Payı'nın yatay merkezi (sol üstte eski yeri).
 const SERI_ARA := 0.02
 # Bölüm seviye çizgisi: üstte soldan duraklat düğmesine kadar uzanan ince şerit (kısa kenarın oranı).
 const SEVIYE_CIZGI_KALINLIK := 0.011
@@ -132,16 +136,31 @@ static func hud(ekran: Vector2) -> Dictionary:
 	var arena_ust: float = ekran.y * 0.5 - Arena.DOGMA_ORANI * s
 	var ad_ustte: bool = ekran.y > ekran.x and (arena_ust - ust_sinir) >= AD_UST_ASGARI * s
 	var ad_alani: Rect2 = Rect2(kenar, ust_sinir, ekran.x - 2.0 * kenar, arena_ust - ust_sinir) if ad_ustte else Rect2()
-	# Seri sayacı sağda, duraklat satırının altında ve ortaya doğru; kıl payı yazısı tam simetriğinde,
-	# solda (2026-12-13). Yatayda çemberin hemen dışında durur.
+	# Seri sayacı (yenileme 2026-12-14): dikeyde çemberin üst-sağında biraz aşağı ve sola çekilmiş,
+	# yatayda çemberin sağ orta hizasında; Kıl Payı eski sol-üst yerinde (skor kutusu altında).
 	var seri_en: float = SERI_EN * s
 	var seri_boy: float = SERI_BOY * s
-	var seri_cx: float = ekran.x * 0.5 + SERI_YATAY * s
+	var ust_alt: float = ust + d + SERI_ARA * s
+	var seri_cx: float
+	var seri_cy: float
+	var kil_cx: float
 	if ekran.x >= ekran.y:
-		seri_cx = ekran.x * 0.5 + Arena.DOGMA_ORANI * s + SERI_ARA * s + seri_en * 0.5
-	seri_cx = minf(seri_cx, ekran.x - kenar - seri_en * 0.5)
-	var seri := Rect2(seri_cx - seri_en * 0.5, ust + d + SERI_ARA * s, seri_en, seri_boy)
-	var kil_payi := Rect2(ekran.x - seri.end.x, seri.position.y, seri_en, seri_boy)
+		var sag_sol: float = ekran.x * 0.5 + Arena.DOGMA_ORANI * s
+		seri_cx = clampf(sag_sol + (ekran.x - kenar - sag_sol) * SERI_YATAY_X,
+			sag_sol + SERI_ARA * s + seri_en * 0.5, ekran.x - kenar - seri_en * 0.5)
+		seri_cy = clampf(ekran.y * SERI_YATAY_Y, ust_alt + seri_boy * 0.5, ekran.y - kenar - seri_boy * 0.5)
+		var sol_sag: float = ekran.x * 0.5 - Arena.DOGMA_ORANI * s
+		kil_cx = clampf(kenar + (sol_sag - kenar) * 0.5,
+			kenar + seri_en * 0.5, sol_sag - SERI_ARA * s - seri_en * 0.5)
+	else:
+		var yol: float = 0.1 * s
+		seri_cx = clampf(ekran.x * SERI_DIKEY_X,
+			ekran.x * 0.5 + yol + seri_en * 0.5 + 0.01 * s, ekran.x - kenar - seri_en * 0.5)
+		seri_cy = maxf(arena_ust - SERI_DIKEY_UST * s, ust_alt + seri_boy * 0.5)
+		kil_cx = clampf(ekran.x * KIL_DIKEY_X,
+			kenar + seri_en * 0.5, ekran.x * 0.5 - yol - seri_en * 0.5)
+	var seri := Rect2(seri_cx - seri_en * 0.5, seri_cy - seri_boy * 0.5, seri_en, seri_boy)
+	var kil_payi := Rect2(kil_cx - seri_en * 0.5, ust_alt, seri_en, seri_boy)
 	return {
 		"kutu": kutu,
 		"seri": seri,

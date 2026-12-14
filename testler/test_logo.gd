@@ -1,6 +1,7 @@
 extends TestTemel
 
-# Logo ve uygulama ikonu (Neon Arma Kalkan): altıgen cam kalkan + merkez cam kalp + tepe yıldızı.
+# Logo ve uygulama ikonu (A2 — Arena Izgarası & Sekme):
+# fasetli Ruh Kristali + incelen yay kalkan + sekme çizgileri + kırılan ok.
 
 const LOGO_YOLU := "res://scriptler/logo.gd"
 const IKON_YOLU := "res://araclar/ikon_uret.gd"
@@ -20,26 +21,19 @@ func _sinir_kutusu(noktalar: PackedVector2Array) -> Rect2:
 	return kutu
 
 
-func test_kalp_kalkanin_icinde() -> void:
+func test_kristal_kalkan_ve_ok_yerlesimi() -> void:
 	var logo = _betik(LOGO_YOLU)
 	if logo == null:
 		return
 	var sekil: Dictionary = logo.isaret(200.0)
+	var kristal_kutu := _sinir_kutusu(sekil["kristal"])
 	var kalkan_kutu := _sinir_kutusu(sekil["kalkan"])
-	var kalp_kutu := _sinir_kutusu(sekil["kalp"])
-	dogrula(kalkan_kutu.encloses(kalp_kutu), "kalp tamamen kalkan armasının içinde olmalı")
-	dogrula(sekil["kalkan"].size() >= 20, "kalkan kıvrımlı noktalarla çizilmeli")
-
-
-func test_tepe_yildizi_kalkan_tepesinde() -> void:
-	var logo = _betik(LOGO_YOLU)
-	if logo == null:
-		return
-	var sekil: Dictionary = logo.isaret(200.0)
-	var tepe: Vector2 = sekil["kalkan"][0]
-	var yildiz_m: Vector2 = sekil["tepe_yildiz_merkez"]
-	dogrula(tepe.distance_to(yildiz_m) < 4.0, "tepe yıldızı kalkanın üst ucunda olmalı")
-	dogrula(sekil["tepe_yildiz"].size() == 8, "tepe yıldızı 4 köşeli (8 noktalı) olmalı")
+	var ok_bas_kutu := _sinir_kutusu(sekil["ok_bas"])
+	var ok_govde_kutu := _sinir_kutusu(sekil["ok_govde"])
+	dogrula(kristal_kutu.end.x < kalkan_kutu.end.x, "kristal kalkanın gerisinde korunmalı")
+	dogrula(ok_bas_kutu.position.x > kalkan_kutu.end.x - 4.0, "kırık ok başı kalkanın dış yüzeyinde olmalı")
+	dogrula(ok_govde_kutu.position.x > ok_bas_kutu.position.x, "ok gövdesi ok başının sağında olmalı")
+	dogrula(sekil["kalkan"].size() >= 40, "incelen yay kalkan pürüzsüz noktalı olmalı")
 
 
 func test_geometri_k_ile_oranli() -> void:
@@ -49,12 +43,13 @@ func test_geometri_k_ile_oranli() -> void:
 	var s1: Dictionary = logo.isaret(100.0)
 	var s2: Dictionary = logo.isaret(200.0)
 	dogrula((s1["merkez"] * 2.0).is_equal_approx(s2["merkez"]), "merkez k ile oranlı olmalı")
-	dogrula(is_equal_approx(float(s1["kalinlik"]) * 2.0, float(s2["kalinlik"])), "kalınlık k ile oranlı olmalı")
-	dogrula(s1["kalp"].size() == s2["kalp"].size() and s1["kalp"].size() >= 16, "kalp noktaları dolu olmalı")
-	for i in s1["kalp"].size():
-		dogrula((s1["kalp"][i] * 2.0).is_equal_approx(s2["kalp"][i]), "kalp noktası %d k ile oranlı olmalı" % i)
-	for i in s1["kalkan"].size():
-		dogrula((s1["kalkan"][i] * 2.0).is_equal_approx(s2["kalkan"][i]), "kalkan noktası %d k ile oranlı olmalı" % i)
+	dogrula(is_equal_approx(float(s1["izgara_adim"]) * 2.0, float(s2["izgara_adim"])), "ızgara adımı k ile oranlı olmalı")
+	for anahtar in ["kristal", "kalkan", "ok_govde", "ok_bas"]:
+		var a: PackedVector2Array = s1[anahtar]
+		var b: PackedVector2Array = s2[anahtar]
+		dogrula(a.size() == b.size() and a.size() >= 4, "%s noktaları dolu olmalı" % anahtar)
+		for i in a.size():
+			dogrula((a[i] * 2.0).is_equal_approx(b[i]), "%s[%d] k ile oranlı olmalı" % [anahtar, i])
 
 
 func test_svg_uretir_ve_renkleri_icerir() -> void:
@@ -65,6 +60,6 @@ func test_svg_uretir_ve_renkleri_icerir() -> void:
 	dogrula(metin.begins_with("<svg"), "SVG metni '<svg' ile başlamalı")
 	var tema = ornek_olustur("res://autoload/tema.gd")
 	var neon: Dictionary = tema.RENKLER
-	for anahtar in ["arka_plan", "kalp", "kalkan", "mavi_ok", "ok"]:
+	for anahtar in ["arka_plan", "arka_plan_ic", "kalkan", "mavi_ok", "siradaki_ok", "ok"]:
 		dogrula(metin.contains(neon[anahtar]), "SVG '%s' rengini (%s) içermeli" % [anahtar, neon[anahtar]])
 	tema.free()

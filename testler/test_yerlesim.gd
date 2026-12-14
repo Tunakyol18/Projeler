@@ -273,12 +273,13 @@ func test_hud_saldiri_ad_alani() -> void:
 	dogrula(kare_dikey["ad_ustte"] == false, "dar üst boşluklu dikey ekranda sol moda düşmeli")
 
 
-# Seri sayacı (PLAN.md §47): ekranda, skor kutusuna, duraklata ve ok yollarına binmez.
+# Seri sayacı ve Kıl Payı (PLAN.md §47, yenileme 2026-12-14): ekranda, skor kutusuna, duraklata ve ok
+# yollarına binmez. Seri dikeyde çemberin üst-sağında, yatayda sağ orta hizadadır; Kıl Payı sol üsttedir.
 func test_hud_seri_sayaci_yeri() -> void:
 	var y = _betik()
 	if y == null:
 		return
-	for ekran in [Vector2(1280, 800), Vector2(800, 1280), Vector2(2400, 1080), Vector2(1080, 2400), Vector2(720, 1600)]:
+	for ekran in [Vector2(1280, 800), Vector2(800, 1280), Vector2(2400, 1080), Vector2(1080, 2400), Vector2(720, 1600), Vector2(540, 1200)]:
 		var h: Dictionary = y.hud(ekran)
 		var seri: Rect2 = h["seri"]
 		dogrula(Rect2(Vector2.ZERO, ekran).encloses(seri), "%s: seri ekran dışında, %s" % [ekran, seri])
@@ -287,10 +288,18 @@ func test_hud_seri_sayaci_yeri() -> void:
 		var kil: Rect2 = h["kil_payi"]
 		dogrula(Rect2(Vector2.ZERO, ekran).encloses(kil), "%s: kıl payı ekran dışında, %s" % [ekran, kil])
 		dogrula(not kil.intersects(h["kutu"]), "%s: kıl payı skor kutusuna biniyor" % ekran)
-		dogrula(is_equal_approx(kil.get_center().x + seri.get_center().x, ekran.x), "%s: kıl payı sayacın simetriği olmalı" % ekran)
-		# Oklar yalnız dört yönden gelir: sayaç dikey ve yatay ok yollarına binmemeli (köşede kalabilir).
+		dogrula(kil.get_center().x < ekran.x * 0.5, "%s: kıl payı sol yarıda olmalı" % ekran)
+		dogrula(seri.get_center().x > ekran.x * 0.5, "%s: seri sağ yarıda olmalı" % ekran)
+		# Oklar yalnız dört yönden gelir: sayaç dikey ve yatay ok yollarına binmemeli.
 		var merkez: Vector2 = ekran / 2.0
-		var yol: float = 0.1 * minf(ekran.x, ekran.y)
-		var dogma: float = 0.45 * minf(ekran.x, ekran.y)
+		var s: float = minf(ekran.x, ekran.y)
+		var yol: float = 0.1 * s
+		var dogma: float = Arena.DOGMA_ORANI * s
 		dogrula(seri.position.x > merkez.x + yol or seri.end.y < merkez.y - dogma, "%s: seri dikey ok yoluna biniyor" % ekran)
 		dogrula(seri.end.y < merkez.y - yol or seri.position.x > merkez.x + dogma, "%s: seri yatay ok yoluna biniyor" % ekran)
+		if ekran.x >= ekran.y:
+			dogrula(absf(seri.get_center().y - ekran.y * 0.53) < s * 0.08,
+				"%s: yatayda seri orta hizada olmalı, y=%.1f" % [ekran, seri.get_center().y])
+		else:
+			dogrula(seri.get_center().y < merkez.y - dogma,
+				"%s: dikeyde seri doğma çemberinin üstünde olmalı" % ekran)

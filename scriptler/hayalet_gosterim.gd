@@ -47,6 +47,7 @@ var _mavi_toplandi: bool = false
 var _mavi_efekt: float = 1.0
 var _mavi_son: float = 0.0
 var _gecen := 0.0
+var _toplam_sure := 0.0
 var _dokunus_t := -1.0
 var _parmak_yon := Yon.YOK
 var _parmak_gecen := 0.0
@@ -93,6 +94,7 @@ func baslat(ad: String, t: float, arena_: Arena) -> void:
 		_halka_kirildi = false
 		_halka_kirilma = 0.0
 		_halka_son = 0.0
+		_toplam_sure = HalkaAkis.OK_ANI + SaldiriAkisi.UYARI_SURESI + Zorluk.varis_suresi(t) + HalkaCizim.KIRILMA_SURESI + HALKA_SON_BEKLEME
 	elif ad == "MAVI_OK":
 		_akis = MaviOkAkis.new(Yon.SAG)
 		_kalkan_sabit = true
@@ -101,9 +103,11 @@ func baslat(ad: String, t: float, arena_: Arena) -> void:
 		_mavi_toplandi = false
 		_mavi_efekt = 0.0
 		_mavi_son = 0.0
+		_toplam_sure = MaviOkAkis.OK_ANI + SaldiriAkisi.UYARI_SURESI + Zorluk.varis_suresi(t) * SaldiriAkisi.MAVI_SURE_CARPANI + MAVI_EFEKT_SURESI + MAVI_SON_BEKLEME
 	elif ad == "TEMEL":
 		_akis = TemelAkis.new()
 		_kalkan_sabit = false
+		_toplam_sure = TemelAkis.ILK_OK + TemelAkis.ARALIK * float(TemelAkis.OK_SAYISI - 1) + SaldiriAkisi.UYARI_SURESI + TemelAkis.VARIS_SURESI
 	else:
 		var tanim := Saldirilar.bul(ad)
 		if ad == "KISKAC":
@@ -111,6 +115,7 @@ func baslat(ad: String, t: float, arena_: Arena) -> void:
 			_ayna.hak_ver()
 		_rng.randomize()
 		_akis = HayaletAkis.new(_rng, tanim, t, _ayna)
+		_toplam_sure = Ogretici.AZAMI_GOSTERIM
 	uretici.baslat(_akis)
 	kalkan.sifirla()
 	if _mavi_modu:
@@ -239,6 +244,15 @@ func parmak_ipucu_aktif() -> bool:
 	return _parmak_yon != Yon.YOK
 
 
+func ilerleme() -> float:
+	if _akis == null:
+		return 0.0
+	if bitti():
+		return 1.0
+	var toplam: float = _toplam_sure if _toplam_sure > 0.0 else Ogretici.AZAMI_GOSTERIM
+	return clampf(_gecen / toplam, 0.0, 1.0)
+
+
 func bitti() -> bool:
 	if _akis == null:
 		return true
@@ -278,6 +292,7 @@ func durdur() -> void:
 	_mavi_efekt = 1.0
 	_mavi_son = 0.0
 	_gecen = 0.0
+	_toplam_sure = 0.0
 	_dokunus_t = -1.0
 	_parmak_yon = Yon.YOK
 	_parmak_gecen = 0.0

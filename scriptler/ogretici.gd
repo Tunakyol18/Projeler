@@ -113,6 +113,30 @@ func deneme_yapilan() -> Array:
 	return _deneme_yapilan.duplicate()
 
 
+func deneme_sayisi() -> int:
+	return _deneme_yapilan.size()
+
+
+# O anki adımın 1 tabanlı sırası; SIRA_SENDE ve YOK sayılmaz (0 döner).
+func adim_no() -> int:
+	if asama == Asama.YOK or asama == Asama.SIRA_SENDE:
+		return 0
+	var no := 0
+	for i in range(mini(_adim + 1, _adimlar.size())):
+		if _adimlar[i] != Asama.SIRA_SENDE:
+			no += 1
+	return no
+
+
+# SIRA_SENDE dışındaki toplam adım sayısı (TEMEL: 4, diğerleri: 2).
+func adim_sayisi() -> int:
+	var toplam := 0
+	for a: int in _adimlar:
+		if a != Asama.SIRA_SENDE:
+			toplam += 1
+	return toplam
+
+
 func hiz_carpani() -> float:
 	return 0.0 if aktif() else 1.0
 

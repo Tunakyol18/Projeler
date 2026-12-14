@@ -1,6 +1,6 @@
 extends TestTemel
 
-const ANAHTARLAR := ["arka_plan", "kilavuz", "kalp", "kalkan", "ok", "siradaki_ok", "siradaki_ok_1", "siradaki_ok_2", "siradaki_ok_3", "siradaki_ok_4", "uyari", "halka", "yazi", "vurgu", "rekor", "seri_1", "seri_2", "seri_3", "seri_4"]
+const ANAHTARLAR := ["arka_plan", "kilavuz", "kalp", "kalkan", "ok", "siradaki_ok", "siradaki_ok_1", "siradaki_ok_2", "siradaki_ok_3", "siradaki_ok_4", "uyari", "halka", "yazi", "vurgu", "rekor", "seri_1", "seri_2", "seri_3", "seri_4", "seri_5", "seri_6", "seri_7", "seri_8"]
 
 
 func test_tum_anahtarlar() -> void:
@@ -167,4 +167,19 @@ func test_mavi_ok_renkleri_var() -> void:
 		return
 	for anahtar: String in ["mavi_ok", "mavi_ok_parilti", "mavi_ok_cekirdek"]:
 		dogrula(tema.RENKLER.has(anahtar), "temada '%s' yok" % anahtar)
+	tema.free()
+
+
+func test_seri_sekiz_renk_benzersiz() -> void:
+	var tema = ornek_olustur("res://autoload/tema.gd")
+	if tema == null:
+		return
+	var renkler: Array[Color] = []
+	for i in range(1, 9):
+		var anahtar := "seri_%d" % i
+		dogrula(tema.RENKLER.has(anahtar), "temada '%s' yok" % anahtar)
+		if tema.RENKLER.has(anahtar):
+			var c: Color = tema.renk(anahtar)
+			dogrula(not renkler.has(c), "%s rengi benzersiz olmalı" % anahtar)
+			renkler.append(c)
 	tema.free()

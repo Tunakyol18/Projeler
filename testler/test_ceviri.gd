@@ -118,8 +118,9 @@ func test_her_saldirinin_adi_cevrilmis() -> void:
 
 func test_eski_ogretici_anahtarlari_kalkti() -> void:
 	var tablo := _tabloyu_oku()
-	dogrula(not tablo.has("OGRETICI_IZLE"), "OGRETICI_IZLE çeviri tablosundan kalkmalı")
 	dogrula(not tablo.has("OGRETICI_AYNA"), "OGRETICI_AYNA çeviri tablosundan kalkmalı")
+	for anahtar: String in ["OGRETICI_ETIKET", "OGRETICI_DENE", "OGRETICI_IZLE", "OGRETICI_DEVAM"]:
+		dogrula(tablo.has(anahtar), "%s çeviri tablosunda olmalı" % anahtar)
 
 
 func test_ceviriler_projeye_kayitli() -> void:

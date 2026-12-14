@@ -939,8 +939,8 @@ func _mavi_ogretici_baslat() -> void:
 		Ses.an_cal("kart")
 
 
-# Açık öğreticinin kartını o anki sayfaya göre gösterir; "Geç" tuşu kartın altına gelir.
-func _ogretici_karti_goster(ust: bool) -> void:
+# Açık öğreticinin kartını o anki sayfaya göre üstte gösterir.
+func _ogretici_karti_goster() -> void:
 	var baslik: String
 	var metin: String
 	var gorev := ""
@@ -959,7 +959,17 @@ func _ogretici_karti_goster(ust: bool) -> void:
 	else:
 		baslik = tr("SALDIRI_" + ogretici.ad)
 		metin = tr("ACIKLAMA_" + ogretici.ad)
-	hud.tanitim_goster(baslik, metin, gorev, ust)
+	var etiket: String
+	match ogretici.asama:
+		Ogretici.Asama.DENEME:
+			etiket = tr("OGRETICI_DENE")
+		Ogretici.Asama.GOSTERIM:
+			etiket = tr("OGRETICI_IZLE")
+		_:
+			etiket = tr("OGRETICI_ETIKET")
+	hud.tanitim_goster(baslik, metin, etiket, ogretici.adim_no(), ogretici.adim_sayisi(), gorev)
+	if ogretici.asama == Ogretici.Asama.DENEME:
+		hud.gorev_sayaci(ogretici.deneme_sayisi(), Ogretici.DENEME_YON_SAYISI)
 
 
 # "Geç" tuşu / Enter: kartı ya da gösterimi atlar; adım değişimini hemen uygular.
@@ -971,41 +981,49 @@ func _ogretici_gec() -> void:
 		_ogretici_bitisini_isle()
 
 
-# Öğretici adımına göre kartı, hayalet gösterimi, "Sıra sende!"yi ve "Geç" tuşunu ayarlar.
+# Öğretici adımına göre kartı, hayalet gösterimi, "Sıra sende!"yi ve alt düğmeyi ayarlar.
 func _ogretici_durumu_uygula() -> void:
 	var asama := ogretici.asama
 	var sayfa := ogretici.sayfa
 	var degisti: bool = asama != _ogretici_asama or sayfa != _ogretici_sayfa
 	_ogretici_asama = asama
 	_ogretici_sayfa = sayfa
+	if degisti and ogretici.adim_no() > 1:
+		Ses.cubuk_tiki(ogretici.adim_no())  # Adım değişimi: yükselen kısa nota (PLAN.md §51).
 	if degisti:
 		match asama:
 			Ogretici.Asama.TANITIM:
-				_ogretici_karti_goster(false)
-				hud.gec_goster(true)
+				_ogretici_karti_goster()
+				hud.alt_dugme_goster(true)
 				_deneme_gorsellerini_kapat()
 			Ogretici.Asama.DENEME:
-				_ogretici_karti_goster(true)
-				hud.gec_goster(false)
+				_ogretici_karti_goster()
+				hud.alt_dugme_goster(false)
 				_deneme_isaretlerini_guncelle()
 			Ogretici.Asama.GOSTERIM:
-				hud.tanitim_gizle()
+				if hud.tanitim.visible:
+					hud.tanitim_etiketi(tr("OGRETICI_IZLE"), ogretici.adim_no())
+				else:
+					_ogretici_karti_goster()
+					hud.tanitim_ilerleme(0.0)
 				_gosterimi_baslat(ogretici.ad)
-				hud.gec_goster(false)
+				hud.alt_dugme_goster(false)
 				_deneme_gorsellerini_kapat()
 			Ogretici.Asama.SIRA_SENDE:
 				_sira_sende()
 				hud.gec_gizle()
 				_deneme_gorsellerini_kapat()
 			_:
+				hud.tanitim_gizle()
 				hud.gec_gizle()
 				_deneme_gorsellerini_kapat()
 	hud.gec_etkin(ogretici.gec_etkin())
 
 
-# "Kalkanı Çevir" adımında yön işaretlerini ve tamamlanmamış ilk yöne parmak ipucunu ayarlar.
+# "Kalkanı Çevir" adımında yön işaretlerini, görev sayacını ve tamamlanmamış ilk yöne parmak ipucunu ayarlar.
 func _deneme_isaretlerini_guncelle() -> void:
 	var yapilan: Array = ogretici.deneme_yapilan()
+	hud.gorev_sayaci(ogretici.deneme_sayisi(), Ogretici.DENEME_YON_SAYISI)
 	if isaretler != null:
 		isaretler.goster(yapilan)
 	var yon := Yon.YOK
@@ -1429,6 +1447,7 @@ func _process(delta: float) -> void:
 	if ogretici.aktif():
 		if ogretici.asama == Ogretici.Asama.GOSTERIM:
 			hayalet.ilerle(delta, t)
+			hud.tanitim_ilerleme(hayalet.ilerleme())
 		ogretici.ilerle(delta, hayalet.bitti())
 		_ogretici_durumu_uygula()
 		_ogretici_bitisini_isle()

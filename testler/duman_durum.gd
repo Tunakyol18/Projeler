@@ -280,6 +280,7 @@ func _kayan_listeye_dokunus_takmaz() -> void:
 	await _tanitim_suresiz_ve_gec()
 	await _gec_tusu_kalkani_cevirmez()
 	await _ogretici_kart_tasmaz()
+	await _ogretici_tek_duzen_ve_kalkan_ustu()
 	await _halka_ogreticisi()
 	await _halka_ve_kiskac_hologrami_karismaz()
 	_halka_kirildiysa_ogretici_yok()
@@ -2020,9 +2021,11 @@ func _ogretici_kart_tasmaz() -> void:
 			await process_frame
 			var alan := Rect2(Vector2.ZERO, ekran)
 			for anahtar: String in ["ACIKLAMA_KISKAC", "ACIKLAMA_MAVI_OK"]:
-				for kart_altinda: bool in [true, false]:
-					sahne.hud.tanitim_goster(tr("SALDIRI_KISKAC"), tr(anahtar), tr("TEMEL_2_GOREV"), kart_altinda == false)
-					sahne.hud.gec_goster(kart_altinda)
+				for devam_mi: bool in [true, false]:
+					var etiket: String = tr("OGRETICI_ETIKET" if devam_mi else "OGRETICI_DENE")
+					sahne.hud.tanitim_goster(tr("SALDIRI_KISKAC"), tr(anahtar), etiket, 2, 4, tr("TEMEL_2_GOREV"))
+					sahne.hud.gorev_sayaci(2, 4)
+					sahne.hud.alt_dugme_goster(devam_mi)
 					await process_frame
 					await process_frame
 					var kart: Rect2 = sahne.hud.tanitim_zemini.get_global_rect()
@@ -2036,9 +2039,55 @@ func _ogretici_kart_tasmaz() -> void:
 						"%s/%s/%s: başlık, açıklama ve görev kart zemininin içinde olmalı" % [dil, ekran, anahtar])
 					_dogrula(not tus.intersects(kart), "%s/%s/%s: Geç kartla çakışmamalı" % [dil, ekran, anahtar])
 					_dogrula(not tus.intersects(aciklama), "%s/%s/%s: Geç açıklamayla çakışmamalı" % [dil, ekran, anahtar])
+	# Cila (§51): dört yön bitince sayaç metni kalkar (yerine ✓ çizilir), yeni öğreticide geri gelir.
+	sahne.hud.gorev_sayaci(4, 4)
+	_dogrula(sahne.hud.tanitim_gorev_sayac.text == "", "görev tamamlanınca sayaç metni yerine ✓ çizilmeli")
+	sahne.hud.gorev_sayaci(0, 4)
+	_dogrula(sahne.hud.tanitim_gorev_sayac.text == "0/4", "yeni öğreticide sayaç 0/4'e dönmeli")
 	sahne.hud.tanitim_gizle()
 	sahne.hud.gec_gizle()
 	TranslationServer.set_locale(eski_dil)
+	sahne.ana_menuye_don()
+	kayit.ogretilen.assign(yedek)
+
+
+# Öğretici yenilemesi §3.5: 720×1559, 1559×720 ve 1280×800 ekranlarda tüm adımlarda kartın alt kenarı
+# kalkan çemberinin üst ucunun (merkez.y - kalkan_yaricapi) üstünde kalmalı; alt düğme yeri sabit olmalı.
+func _ogretici_tek_duzen_ve_kalkan_ustu() -> void:
+	var yedek: Array[String] = kayit.ogretilen.duplicate()
+	kayit.ogretilen.assign(["TEMEL"])
+	for ekran: Vector2 in [Vector2(720, 1559), Vector2(1559, 720), Vector2(1280, 800)]:
+		sahne.oyunu_baslat()
+		sahne.hud.yerlesimi_uygula(ekran)
+		await process_frame
+		var arena := Arena.new(ekran)
+		var kalkan_ust: float = arena.merkez.y - arena.kalkan_yaricapi
+		var ilk_tus_konum := Vector2(-1.0, -1.0)
+		var adimlar: Array = [
+			[tr("TEMEL_1_BASLIK"), tr("TEMEL_1_METIN"), tr("OGRETICI_ETIKET"), 1, 4, "", true],
+			[tr("TEMEL_2_BASLIK"), tr("TEMEL_2_METIN"), tr("OGRETICI_DENE"), 2, 4, tr("TEMEL_2_GOREV"), false],
+			[tr("TEMEL_3_BASLIK"), tr("TEMEL_3_METIN"), tr("OGRETICI_ETIKET"), 3, 4, "", true],
+			[tr("TEMEL_3_BASLIK"), tr("TEMEL_3_METIN"), tr("OGRETICI_IZLE"), 4, 4, "", false],
+			[tr("SALDIRI_KISKAC"), tr("ACIKLAMA_KISKAC"), tr("OGRETICI_ETIKET"), 1, 2, "", true],
+		]
+		for a: Array in adimlar:
+			sahne.hud.tanitim_goster(a[0], a[1], a[2], a[3], a[4], a[5])
+			if not String(a[5]).is_empty():
+				sahne.hud.gorev_sayaci(2, 4)
+			sahne.hud.alt_dugme_goster(a[6])
+			await process_frame
+			await process_frame
+			var kart_alt: float = sahne.hud.tanitim_zemini.get_global_rect().end.y
+			_dogrula(kart_alt < kalkan_ust,
+				"%s adım %d/%d: kart altı (%.1f) kalkan üstünün (%.1f) üstünde olmalı" % [ekran, a[3], a[4], kart_alt, kalkan_ust])
+			var tus_konum: Vector2 = sahne.hud.gec_butonu.position
+			if ilk_tus_konum.x < 0.0:
+				ilk_tus_konum = tus_konum
+			else:
+				_dogrula(tus_konum.is_equal_approx(ilk_tus_konum),
+					"%s adım %d/%d: alt düğme konumu sabit olmalı (%s != %s)" % [ekran, a[3], a[4], tus_konum, ilk_tus_konum])
+	sahne.hud.tanitim_gizle()
+	sahne.hud.gec_gizle()
 	sahne.ana_menuye_don()
 	kayit.ogretilen.assign(yedek)
 
