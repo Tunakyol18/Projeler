@@ -237,6 +237,15 @@ func satir_topla_butonu(id: String) -> Button:
 	return _satir_topla.get(id)
 
 
+func grup_basliklari() -> Array[String]:
+	if sekme != "basarim":
+		return []
+	var sonuc: Array[String] = []
+	for g: String in Gorevler.BASARIM_GRUPLARI:
+		sonuc.append(tr(Gorevler.basarim_grup_basligi(g)))
+	return sonuc
+
+
 func sekme_sec(ad: String) -> void:
 	if not (ad in sekmeler()):
 		return
@@ -365,9 +374,35 @@ func _satirlari_kur() -> void:
 	_satir_ad.clear()
 	_satir_topla.clear()
 	var taban: float = maxf(Yerlesim.ui_taban(_ekran), 200.0)
-	for id: String in satir_idleri():
-		satirlar_kutusu.add_child(_satir_kur(id, taban))
+	if sekme == "basarim":
+		for g_idx in Gorevler.BASARIM_GRUPLARI.size():
+			var grup_adi: String = Gorevler.BASARIM_GRUPLARI[g_idx]
+			var idler: Array[String] = Gorevler.basarim_grup_idleri(grup_adi)
+			if idler.is_empty():
+				continue
+			satirlar_kutusu.add_child(_grup_basligi_kur(grup_adi, taban, g_idx > 0))
+			for id: String in idler:
+				satirlar_kutusu.add_child(_satir_kur(id, taban))
+	else:
+		for id: String in satir_idleri():
+			satirlar_kutusu.add_child(_satir_kur(id, taban))
 	_fareyi_kapat(satirlar_kutusu)
+
+
+func _grup_basligi_kur(grup_adi: String, taban: float, ust_bosluk: bool) -> Control:
+	var kutu := VBoxContainer.new()
+	kutu.name = "Grup_" + grup_adi
+	kutu.add_theme_constant_override("separation", 0)
+	if ust_bosluk:
+		var bos := Control.new()
+		bos.custom_minimum_size = Vector2(0.0, taban * 0.016)
+		kutu.add_child(bos)
+	var etiket := Label.new()
+	etiket.name = "Baslik"
+	etiket.text = tr(Gorevler.basarim_grup_basligi(grup_adi))
+	ArayuzStil.yazi(etiket, maxi(int(taban * 0.032), 12), true, "vurgu")
+	kutu.add_child(etiket)
+	return kutu
 
 
 # Satırların hiçbir parçası dokunmayı yutmaz: kaydırma ve ödül dokunuşu _input'ta çözülür.
@@ -506,11 +541,15 @@ func _satir_kur(id: String, taban: float) -> Control:
 			odul_id = k
 			break
 	var gizli: bool = bool(tanim.get("gizli", false)) and not tamam
+	var yakinda: bool = Gorevler.yakinda_mi(id)
 	var patron: bool = id == "BASARIM_PATRON"
+	var toplanabilir_satir: bool = not yakinda and not toplandi and Kayit.gorev_toplanabilir(odul_id)
 
 	var panel := PanelContainer.new()
 	panel.name = "Satir_" + id
-	panel.add_theme_stylebox_override("panel", _satir_stili(taban, patron))
+	panel.add_theme_stylebox_override("panel", _satir_stili(taban, patron, toplandi, toplanabilir_satir))
+	if yakinda:
+		panel.modulate.a = 0.62
 	var satir := HBoxContainer.new()
 	satir.add_theme_constant_override("separation", int(taban * 0.026))
 	panel.add_child(satir)
@@ -524,7 +563,7 @@ func _satir_kur(id: String, taban: float) -> Control:
 	var ad := Label.new()
 	ad.name = "Ad"
 	ad.text = "???" if gizli else tr(Gorevler.ceviri_ad(id))
-	ArayuzStil.yazi(ad, maxi(int(taban * 0.036), 13), true, "vurgu" if patron else "yazi")
+	ArayuzStil.yazi(ad, maxi(int(taban * 0.036), 13), true, "vurgu" if (patron or toplanabilir_satir) else ("siradaki_ok_1" if toplandi else "yazi"))
 	metin.add_child(ad)
 	_satir_ad[id] = ad
 
@@ -546,33 +585,42 @@ func _satir_kur(id: String, taban: float) -> Control:
 			en_iyi.modulate.a = 0.6
 			metin.add_child(en_iyi)
 
-	var alt := HBoxContainer.new()
-	alt.name = "Ilerleme"
-	alt.add_theme_constant_override("separation", int(taban * 0.010))
-	metin.add_child(alt)
-	var cubuk := IlerlemeCubugu.new()
-	cubuk.name = "Cubuk"
-	cubuk.custom_minimum_size = Vector2(0.0, maxf(taban * 0.018, 6.0))
-	cubuk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cubuk.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var simdiki: int = Gorevler.ilerleme(id, Kayit.gorev_sayaclari)
-	var hedef: int = maxi(int(tanim["hedef"]), 1)
-	cubuk.oran = float(simdiki) / float(hedef)
-	cubuk.kademe_sayisi = kademeler.size()
-	cubuk.biten = mini(biten, kademeler.size() - 1) if biten >= kademeler.size() else biten
-	alt.add_child(cubuk)
-	var sayi := Label.new()
-	sayi.name = "Sayi"
-	sayi.text = "%d / %d" % [simdiki, hedef]
-	ArayuzStil.yazi(sayi, maxi(int(taban * 0.023), 9), false, "yazi")
-	sayi.modulate.a = 0.8
-	alt.add_child(sayi)
+	if not yakinda and not gizli:
+		var alt := HBoxContainer.new()
+		alt.name = "Ilerleme"
+		alt.add_theme_constant_override("separation", int(taban * 0.010))
+		metin.add_child(alt)
+		var cubuk := IlerlemeCubugu.new()
+		cubuk.name = "Cubuk"
+		cubuk.custom_minimum_size = Vector2(0.0, maxf(taban * 0.018, 6.0))
+		cubuk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cubuk.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var simdiki: int = Gorevler.ilerleme(id, Kayit.gorev_sayaclari)
+		var hedef: int = maxi(int(tanim["hedef"]), 1)
+		cubuk.oran = float(simdiki) / float(hedef)
+		cubuk.kademe_sayisi = kademeler.size()
+		cubuk.biten = mini(biten, kademeler.size() - 1) if biten >= kademeler.size() else biten
+		alt.add_child(cubuk)
+		var sayi := Label.new()
+		sayi.name = "Sayi"
+		sayi.text = "%d / %d" % [simdiki, hedef]
+		ArayuzStil.yazi(sayi, maxi(int(taban * 0.023), 9), false, "yazi")
+		sayi.modulate.a = 0.8
+		alt.add_child(sayi)
 
-	if toplandi:
+	if yakinda:
+		var yakinda_etiket := Label.new()
+		yakinda_etiket.name = "Yakinda"
+		yakinda_etiket.text = tr("YAKINDA")
+		ArayuzStil.yazi(yakinda_etiket, maxi(int(taban * 0.026), 10), true, "yazi")
+		yakinda_etiket.modulate.a = 0.7
+		yakinda_etiket.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		satir.add_child(yakinda_etiket)
+	elif toplandi:
 		var tik := Label.new()
 		tik.name = "Toplandi"
 		tik.text = CARPI
-		ArayuzStil.yazi(tik, maxi(int(taban * 0.046), 16), true, "dugme")
+		ArayuzStil.yazi(tik, maxi(int(taban * 0.046), 16), true, "siradaki_ok_1")
 		tik.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		satir.add_child(tik)
 	else:
@@ -606,15 +654,26 @@ func _satir_kur(id: String, taban: float) -> Control:
 	return panel
 
 
-func _satir_stili(taban: float, patron: bool) -> StyleBoxFlat:
+func _satir_stili(taban: float, patron: bool, toplandi: bool = false, toplanabilir: bool = false) -> StyleBoxFlat:
 	var kutu := StyleBoxFlat.new()
 	var zemin := Tema.renk("arka_plan_ic")
-	zemin.a = SATIR_ALFA
+	zemin.a = SATIR_ALFA * (1.25 if toplanabilir else 1.0)
 	kutu.bg_color = zemin
-	var kenar := Tema.renk("rekor") if patron else Tema.renk("kilavuz")
-	kenar.a = 0.9 if patron else 0.45
+	var kenar: Color
+	if toplanabilir:
+		kenar = Tema.renk("oyna")
+		kenar.a = 0.95
+	elif patron:
+		kenar = Tema.renk("rekor")
+		kenar.a = 0.9
+	elif toplandi:
+		kenar = Tema.renk("siradaki_ok_1")
+		kenar.a = 0.72
+	else:
+		kenar = Tema.renk("kilavuz")
+		kenar.a = 0.45
 	kutu.border_color = kenar
-	kutu.set_border_width_all(maxi(1, roundi(taban * 0.0025)))
+	kutu.set_border_width_all(maxi(2 if toplanabilir else 1, roundi(taban * (0.004 if toplanabilir else 0.0025))))
 	kutu.anti_aliasing = true
 	kutu.set_corner_radius_all(maxi(6, roundi(taban * 0.022)))
 	kutu.content_margin_left = taban * 0.028

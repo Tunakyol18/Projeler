@@ -36,7 +36,7 @@ func test_kuyruk_sirayla_akar() -> void:
 		k.free()
 		return
 	dogrula(k.GORUNEN_EN_FAZLA == 2, "aynı anda en fazla 2 kutu görünmeli")
-	var idler: Array[String] = ["GOREV_SKORK_1", "GOREV_ADIM_1", "GOREV_YON"]
+	var idler: Array[String] = ["GOREV_SKOR_1", "GOREV_ADIM_1", "GOREV_KOSU_1"]
 	k.baslat(idler, 1000.0)
 	dogrula(k.aktif(), "kuyruk başlatılınca etkin olmalı")
 	dogrula(k.gorunen_kutu_sayisi() == 0, "başlangıç gecikmesi dolmadan kutu görünmemeli")

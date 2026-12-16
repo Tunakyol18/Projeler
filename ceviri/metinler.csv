@@ -143,24 +143,50 @@ BASARIM_KISKAC,Squeeze Harder,Sıkıysa Sık
 BASARIM_KISKAC_ACIKLAMA,Defeat the Pincer boss,Kıskaç boss'unu yen
 BASARIM_KUSATMA,Bring the Army,İsterse Ordu Gelsin
 BASARIM_KUSATMA_ACIKLAMA,Defeat the Siege boss,Kuşatma boss'unu yen
+BASARIM_BUMERANG,Right Back at You,Gidip Gelir
+BASARIM_BUMERANG_ACIKLAMA,Defeat the Boomerang boss,Bumerang boss'unu yen
 BASARIM_PATRON,Who's the Boss?,Kimmiş Patron?
-BASARIM_PATRON_ACIKLAMA,Defeat all seven bosses,Yedi boss'un hepsini yen
-GOREV_SKOR_1,Sharpening Reflexes,Gelişen Refleksler
-GOREV_SKOR_1_ACIKLAMA,Score 250 in one game,Tek oyunda 250 puan yap
-GOREV_SKOR_2,Don't Blink,Gözünü Kırpma
-GOREV_SKOR_2_ACIKLAMA,Score 500 in one game,Tek oyunda 500 puan yap
-GOREV_SKOR_3,Hacker,Hacker
-GOREV_SKOR_3_ACIKLAMA,Score 1000 in one game,Tek oyunda 1000 puan yap
-GOREV_SKOR_4,Touch Grass,Çimlere Dokun
-GOREV_SKOR_4_ACIKLAMA,Score 2000 in one game,Tek oyunda 2000 puan yap
-GOREV_KALKAN_1,Crack!,Çıt!
-GOREV_KALKAN_1_ACIKLAMA,Break the full shield 20 times,Tam kalkanı toplam 20 kez kır
-GOREV_KALKAN_2,Battered,Kırık Dökük
-GOREV_KALKAN_2_ACIKLAMA,Break the full shield 100 times,Tam kalkanı toplam 100 kez kır
-GOREV_KALKAN_3,Demolition Crew,Yıkım Ekibi
-GOREV_KALKAN_3_ACIKLAMA,Break the full shield 200 times,Tam kalkanı toplam 200 kez kır
-GOREV_KALKAN_4,Shield Graveyard,Kalkan Mezarlığı
-GOREV_KALKAN_4_ACIKLAMA,Break the full shield 500 times,Tam kalkanı toplam 500 kez kır
+BASARIM_PATRON_ACIKLAMA,Defeat all eight bosses,Sekiz boss'un hepsini yen
+BASARIM_LEVEL_5,Fifth Milestone,Beşinci Durak
+BASARIM_LEVEL_5_ACIKLAMA,Clear Level 5,5. leveli geç
+BASARIM_LEVEL_10,Halfway There,Yarı Yol
+BASARIM_LEVEL_10_ACIKLAMA,Clear Level 10,10. leveli geç
+BASARIM_LEVEL_15,No Turning Back,Geri Dönüş Yok
+BASARIM_LEVEL_15_ACIKLAMA,Clear Level 15,15. leveli geç
+BASARIM_LEVEL_20,Master of Memory,Ezber Ustası
+BASARIM_LEVEL_20_ACIKLAMA,Clear Level 20,20. leveli geç
+BASARIM_SERI_200,Untouchable,Dokunulmaz
+BASARIM_SERI_200_ACIKLAMA,Reach a 200 streak in one game,Tek oyunda 200 seri yap
+BASARIM_SERI_500,Living Legend,Yaşayan Efsane
+BASARIM_SERI_500_ACIKLAMA,Reach a 500 streak in one game,Tek oyunda 500 seri yap
+BASARIM_SERI_1000,Impossible,İmkânsız
+BASARIM_SERI_1000_ACIKLAMA,Reach a 1000 streak in one game,Tek oyunda 1000 seri yap
+BASARIM_KALKAN_500,Shield Graveyard,Kalkan Mezarlığı
+BASARIM_KALKAN_500_ACIKLAMA,Break the full shield 500 times,Tam kalkanı toplam 500 kez kır
+BASARIM_ILK_OK,Unlucky,Talihsiz
+BASARIM_ILK_OK_ACIKLAMA,Die to the very first arrow,İlk okta öl
+BASARIM_KISKAC_50,Vise Regular,Mengene Müdavimi
+BASARIM_KISKAC_50_ACIKLAMA,Die 50 times to the Pincer,Kıskaç'ta 50 kez öl
+BASARIM_KUSATMA_50,White Flag,Beyaz Bayrak
+BASARIM_KUSATMA_50_ACIKLAMA,Die 50 times to the Siege,Kuşatma'da 50 kez öl
+GRUP_USTALIK,Mastery,Ustalık
+GRUP_LEVELLER,Levels,Leveller
+GRUP_EFSANE,Legend,Efsane
+GRUP_GIZLI,Secret,Gizli
+GOREV_SKOR_1,Keeping Up,Ayak Uydur
+GOREV_SKOR_1_ACIKLAMA,Score 30 in one game,Tek oyunda 30 puan yap
+GOREV_SKOR_2,Heating Up,Isınıyorsun
+GOREV_SKOR_2_ACIKLAMA,Score 75 in one game,Tek oyunda 75 puan yap
+GOREV_SKOR_3,Speeding Up,Hızlanıyorsun
+GOREV_SKOR_3_ACIKLAMA,Score 125 in one game,Tek oyunda 125 puan yap
+GOREV_SKOR_4,On the Edge,Eşikte
+GOREV_SKOR_4_ACIKLAMA,Score 200 in one game,Tek oyunda 200 puan yap
+GOREV_SKOR_5,Don't Blink,Gözünü Kırpma
+GOREV_SKOR_5_ACIKLAMA,Score 500 in one game,Tek oyunda 500 puan yap
+GOREV_SKOR_6,Hacker,Hacker
+GOREV_SKOR_6_ACIKLAMA,Score 1000 in one game,Tek oyunda 1000 puan yap
+GOREV_SKOR_7,Touch Grass,Çimlere Dokun
+GOREV_SKOR_7_ACIKLAMA,Score 2000 in one game,Tek oyunda 2000 puan yap
 GOREV_MAVI_1,First Loot,İlk Ganimet
 GOREV_MAVI_1_ACIKLAMA,Collect 10 blue arrows,Toplam 10 mavi ok topla
 GOREV_MAVI_2,Worth Saving,Biriktirmeye Değer
@@ -169,31 +195,22 @@ GOREV_MAVI_3,Blue Treasure,Mavi Hazine
 GOREV_MAVI_3_ACIKLAMA,Collect 50 blue arrows,Toplam 50 mavi ok topla
 GOREV_MAVI_4,MORE!,DAHA FAZLA!
 GOREV_MAVI_4_ACIKLAMA,Collect 100 blue arrows,Toplam 100 mavi ok topla
-GOREV_KISKAC_1,Squeezed,Sıkıştım
-GOREV_KISKAC_1_ACIKLAMA,Die 5 times to the Pincer,Kıskaç'ta 5 kez öl
-GOREV_KISKAC_2,Can't Breathe,Nefes Alamıyorum
-GOREV_KISKAC_2_ACIKLAMA,Die 20 times to the Pincer,Kıskaç'ta 20 kez öl
-GOREV_KISKAC_3,Vise Regular,Mengene Müdavimi
-GOREV_KISKAC_3_ACIKLAMA,Die 50 times to the Pincer,Kıskaç'ta 50 kez öl
-GOREV_KISKAC_4,Checkmate,Şah Mat
-GOREV_KISKAC_4_ACIKLAMA,Die 100 times to the Pincer,Kıskaç'ta 100 kez öl
-GOREV_KUSATMA_1,Surrounded,Kuşatıldım
-GOREV_KUSATMA_1_ACIKLAMA,Die 5 times to the Siege,Kuşatma'da 5 kez öl
-GOREV_KUSATMA_2,No Escape,Kaçış Yok
-GOREV_KUSATMA_2_ACIKLAMA,Die 20 times to the Siege,Kuşatma'da 20 kez öl
-GOREV_KUSATMA_3,White Flag,Beyaz Bayrak
-GOREV_KUSATMA_3_ACIKLAMA,Die 50 times to the Siege,Kuşatma'da 50 kez öl
-GOREV_KUSATMA_4,SURROUNDED,KUŞATILDIM
-GOREV_KUSATMA_4_ACIKLAMA,Die 100 times to the Siege,Kuşatma'da 100 kez öl
-GOREV_ILK_OK,Unlucky,Talihsiz
-GOREV_ILK_OK_ACIKLAMA,Die to the very first arrow,İlk okta öl
+GOREV_LEVEL_1,First Level,İlk Level
+GOREV_LEVEL_1_ACIKLAMA,Clear 1 level,1 level geç
+GOREV_LEVEL_2,Getting Sharp,Keskinleşiyorsun
+GOREV_LEVEL_2_ACIKLAMA,Clear 3 levels,3 level geç
+GOREV_LEVEL_3,Pattern Finder,Desen Avcısı
+GOREV_LEVEL_3_ACIKLAMA,Clear 5 levels,5 level geç
+GOREV_LEVEL_4,Memory Trained,Ezber Gücü
+GOREV_LEVEL_4_ACIKLAMA,Clear 10 levels,10 level geç
+GOREV_LEVEL_5,All Cleared,Hepsi Tamam
+GOREV_LEVEL_5_ACIKLAMA,Clear 20 levels,20 level geç
 GOREVLER,Quests,Görevler
 BASARIMLAR,Achievements,Başarımlar
 GOREVLER_SEKME,Quests,Görevler
 TOPLA,Claim,Topla
-GIZLI_GOREV,Secret quest,Gizli görev
+GIZLI_GOREV,Secret achievement,Gizli başarım
 EN_IYI_SEVIYE,best: level %d,en iyi: %d. seviye
-GOREV_TAMAM,Quest complete,Görev tamamlandı
 ODUL_SKIN,special shield,özel kalkan
 BU_OYUNDA,This run,Bu oyunda
 TUM_GOREVLER,All quests,Tüm görevler
@@ -206,8 +223,6 @@ GOREV_ADIM_3,Getting Used to It,Alıştın Bile
 GOREV_ADIM_3_ACIKLAMA,Block 50 arrows in total,Toplam 50 ok blokla
 GOREV_ADIM_4,Century,Yüzlük
 GOREV_ADIM_4_ACIKLAMA,Block 100 arrows in total,Toplam 100 ok blokla
-GOREV_YON,All Sides,Dört Bir Yan
-GOREV_YON_ACIKLAMA,Block arrows from all four sides in one game,Bir oyunda dört yönden de ok blokla
 GOREV_KOSU_1,Warm-Up,Isınma Turu
 GOREV_KOSU_1_ACIKLAMA,Play 3 games,Toplam 3 oyun oyna
 GOREV_KOSU_2,One More Round,Bir El Daha
@@ -224,20 +239,6 @@ GOREV_SERI_3,Like a Wall,Duvar Gibi
 GOREV_SERI_3_ACIKLAMA,Reach a 70 streak in one game,Tek oyunda 70 seri yap
 GOREV_SERI_4,Impenetrable,Geçilmez
 GOREV_SERI_4_ACIKLAMA,Reach a 100 streak in one game,Tek oyunda 100 seri yap
-GOREV_SERI_5,Untouchable,Dokunulmaz
-GOREV_SERI_5_ACIKLAMA,Reach a 200 streak in one game,Tek oyunda 200 seri yap
-GOREV_SERI_6,Living Legend,Yaşayan Efsane
-GOREV_SERI_6_ACIKLAMA,Reach a 500 streak in one game,Tek oyunda 500 seri yap
-GOREV_SERI_7,Impossible,İmkânsız
-GOREV_SERI_7_ACIKLAMA,Reach a 1000 streak in one game,Tek oyunda 1000 seri yap
-GOREV_SKORK_1,Keeping Up,Ayak Uydur
-GOREV_SKORK_1_ACIKLAMA,Score 30 in one game,Tek oyunda 30 puan yap
-GOREV_SKORK_2,Heating Up,Isınıyorsun
-GOREV_SKORK_2_ACIKLAMA,Score 75 in one game,Tek oyunda 75 puan yap
-GOREV_SKORK_3,Speeding Up,Hızlanıyorsun
-GOREV_SKORK_3_ACIKLAMA,Score 125 in one game,Tek oyunda 125 puan yap
-GOREV_SKORK_4,On the Edge,Eşikte
-GOREV_SKORK_4_ACIKLAMA,Score 200 in one game,Tek oyunda 200 puan yap
 GOREV_SALDIRI_1,First Attack,İlk Saldırı
 GOREV_SALDIRI_1_ACIKLAMA,Face an attack,Bir saldırıyla karşılaş
 GOREV_SALDIRI_2,Introductions,Tanışma
@@ -245,21 +246,9 @@ GOREV_SALDIRI_2_ACIKLAMA,Face 3 different attacks,3 farklı saldırıyla karşı
 GOREV_SALDIRI_3,Collector,Koleksiyoncu
 GOREV_SALDIRI_3_ACIKLAMA,Face 5 different attacks,5 farklı saldırıyla karşılaş
 GOREV_SALDIRI_4,Seen Them All,Hepsini Gördüm
-GOREV_SALDIRI_4_ACIKLAMA,Face 7 different attacks,7 farklı saldırıyla karşılaş
-GOREV_SATIN_1,New Look,Yeni Görünüm
+GOREV_SALDIRI_4_ACIKLAMA,Face 8 different attacks,8 farklı saldırıyla karşılaş
+GOREV_SATIN_1,First Purchase,İlk Alışveriş
 GOREV_SATIN_1_ACIKLAMA,Buy something in the shop,Mağazadan bir şey al
-GOREV_SATIN_2,Wardrobe,Gardırop
-GOREV_SATIN_2_ACIKLAMA,Buy 3 things in the shop,Mağazadan toplam 3 şey al
-GOREV_SATIN_3,Shopping Spree,Alışveriş Turu
-GOREV_SATIN_3_ACIKLAMA,Buy 6 things in the shop,Mağazadan toplam 6 şey al
-GOREV_SATIN_4,Collection,Koleksiyon
-GOREV_SATIN_4_ACIKLAMA,Buy 10 things in the shop,Mağazadan toplam 10 şey al
-GOREV_KADEME_1,Shift Up,Vites Yükselt
-GOREV_KADEME_1_ACIKLAMA,Reach speed level 2 in one game,Bir oyunda 2. hız kademesine ulaş
-GOREV_KADEME_2,Floor It,Gaza Bas
-GOREV_KADEME_2_ACIKLAMA,Reach speed level 3 in one game,Bir oyunda 3. hız kademesine ulaş
-GOREV_KADEME_3,Top Gear,Son Vites
-GOREV_KADEME_3_ACIKLAMA,Reach speed level 4 in one game,Bir oyunda 4. hız kademesine ulaş
 GOREV_HALKA_1,Extra Guard,Ek Koruma
 GOREV_HALKA_1_ACIKLAMA,Earn a full shield,Tam kalkan kazan
 GOREV_HALKA_2,Armored,Zırhlı

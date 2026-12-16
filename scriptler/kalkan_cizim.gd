@@ -9,7 +9,7 @@ const FIYATLAR: Dictionary = {
 	"kalp": 0, "tel": 5, "alev": 12, "kristal": 30, "sarmasik": 35,
 	"reaktor": 40, "nova": 50, "hilal": 50, "simsek": 55, "kanat": 65,
 	"patron": -1,  # Satılmaz: yalnızca "Kimmiş Patron?" başarımı toplanınca açılır (PLAN.md §41).
-	"katana": -1,  # Satılmaz: tek oyunda 1000 seri görevi (GOREV_SERI_7) toplanınca açılır (§48 B).
+	"katana": -1,  # Satılmaz: tek oyunda 1000 seri başarımı (BASARIM_SERI_1000) toplanınca açılır (§48 B).
 }
 # Tel kalkanının kendi kimlik rengi (CLAUDE.md deri istisnası): tek ince neon tel.
 const TEL_RENK: String = "#B388FF"

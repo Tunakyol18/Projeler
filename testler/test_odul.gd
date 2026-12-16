@@ -190,17 +190,17 @@ func test_olum_biten_gorevleri_toplanmaz() -> void:
 	o._kosu_basi_rekor = 100
 	o.skor = 30
 	o._gorev_bitti(Kayit.sayac_en_az("skor_tek", 30, false))
-	dogrula(o._kosuda_bitenler.has("GOREV_SKORK_1"),
+	dogrula(o._kosuda_bitenler.has("GOREV_SKOR_1"),
 		"koşuda biten görev listede olmalı: %s" % [o._kosuda_bitenler])
 	Kayit.mavi_ok = 1  # Bu ölümde yalnızca çubuktan 1 mavi ok geldi.
 	o._son_cubuk = {"kazanilan": 1}
 	var s: Dictionary = o._bitis_hazirla()
 	dogrula(int(s["bakiye_once"]) == 0,
 		"bakiye_once yalnız çubuk kazancını düşmeli, %d" % int(s["bakiye_once"]))
-	dogrula(not Kayit.toplanan_gorevler.has("GOREV_SKORK_1"),
+	dogrula(not Kayit.toplanan_gorevler.has("GOREV_SKOR_1"),
 		"ölümde görev kendiliğinden toplanmamalı: %s" % [Kayit.toplanan_gorevler])
 	var bitenler: Array = s["biten_gorevler"]
-	dogrula(bitenler.has("GOREV_SKORK_1"), "biten görevler seçeneklerde olmalı: %s" % [bitenler])
+	dogrula(bitenler.has("GOREV_SKOR_1"), "biten görevler seçeneklerde olmalı: %s" % [bitenler])
 	dogrula(not s.has("gorev_odulleri"), "gorev_odulleri anahtarı kalkmalı")
 	o.free()
 	_kayit_sifirla()
@@ -212,11 +212,11 @@ func test_yeni_kosu_bitenleri_temizler() -> void:
 	_kayit_sifirla()
 	var o := _oyun()
 	o._kosu_basi_rekor = 100
-	var bitenler: Array[String] = ["GOREV_SKORK_1"]
+	var bitenler: Array[String] = ["GOREV_SKOR_1"]
 	o._kosuda_bitenler = bitenler
 	o._son_cubuk = {"kazanilan": 0}
 	var s: Dictionary = o._bitis_hazirla()
-	dogrula((s["biten_gorevler"] as Array).has("GOREV_SKORK_1"),
+	dogrula((s["biten_gorevler"] as Array).has("GOREV_SKOR_1"),
 		"devam eden koşuda bitenler korunmalı: %s" % [s["biten_gorevler"]])
 	o._yeni_kosu_temizle()
 	dogrula(o._kosuda_bitenler.is_empty(), "yeni koşuda bitenler temizlenmeli: %s" % [o._kosuda_bitenler])

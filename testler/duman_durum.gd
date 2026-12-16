@@ -3134,7 +3134,7 @@ func _gorevler_ekrani_menu() -> void:
 	_dogrula(menu.gorevler_butonu != null and menu.gorevler_butonu.text == tr("GOREVLER"),
 		"ana menüde Görevler düğmesi olmalı, '%s'" % (menu.gorevler_butonu.text if menu.gorevler_butonu else ""))
 	_dogrula(not menu.gorev_noktasi.visible, "toplanacak ödül yokken nokta gizli olmalı")
-	kayit.gorev_sayaclari = {"skor_tek": 250}  # Yalnızca GOREV_SKOR_1 biter.
+	kayit.gorev_sayaclari = {"skor_tek": 30}  # Yalnızca GOREV_SKOR_1 biter.
 	menu.nokta_guncelle()
 	await process_frame
 	_dogrula(menu.gorev_noktasi.visible, "toplanacak ödül varken pembe nokta görünmeli")
@@ -3144,14 +3144,15 @@ func _gorevler_ekrani_menu() -> void:
 	await process_frame
 	_dogrula(sahne.gorevler_ekrani.visible and sahne.durum == Durum.MENU, "Görevler düğmesi ekranı açmalı")
 	_dogrula(not menu.sutun.visible, "görevler açıkken ana menü düğmeleri gizlenmeli")
-	_dogrula(sahne.gorevler_ekrani.sekme == "basarim" and sahne.gorevler_ekrani.satir_idleri().size() == 8,
-		"Görevler ekranı Başarımlar sekmesiyle (8 satır) açılmalı, '%s' / %d" % [sahne.gorevler_ekrani.sekme, sahne.gorevler_ekrani.satir_idleri().size()])
+	_dogrula(sahne.gorevler_ekrani.sekme == "basarim" and sahne.gorevler_ekrani.satir_idleri().size() == 20,
+		"Görevler ekranı Başarımlar sekmesiyle (20 satır) açılmalı, '%s' / %d" % [sahne.gorevler_ekrani.sekme, sahne.gorevler_ekrani.satir_idleri().size()])
+	_dogrula(sahne.gorevler_ekrani.grup_basliklari().size() == 4, "Başarımlar sekmesinde 4 grup başlığı olmalı")
 	sahne.gorevler_ekrani.sekme_sec("basarim")
 	await process_frame
-	_dogrula(sahne.gorevler_ekrani.satir_idleri().size() == 8, "Başarımlar sekmesi (8 satır) olmalı")
+	_dogrula(sahne.gorevler_ekrani.satir_idleri().size() == 20, "Başarımlar sekmesi (20 satır) olmalı")
 	sahne.gorevler_ekrani.sekme_sec("gorev")
 	await process_frame
-	_dogrula(sahne.gorevler_ekrani.satir_idleri().size() == 16, "görev sekmesinde kademe grubu başına 1, toplam 16 satır olmalı")
+	_dogrula(sahne.gorevler_ekrani.satir_idleri().size() == 10, "görev sekmesinde kademe grubu başına 1, toplam 10 satır olmalı")
 	sahne._geri_tusu()
 	await process_frame
 	_dogrula(not sahne.gorevler_ekrani.visible and sahne.durum == Durum.MENU and menu.sutun.visible,
@@ -3172,8 +3173,8 @@ func _gorevler_duraklatmadan() -> void:
 	_dogrula(panel != null and panel.visible, "duraklatmada görev paneli görünmeli")
 	_dogrula(sahne.pause_ekrani.gorev_baslik.text == tr("BU_OYUNDA"),
 		"panel başlığı 'Bu oyunda' olmalı, '%s'" % sahne.pause_ekrani.gorev_baslik.text)
-	_dogrula(sahne.pause_ekrani.gorev_ilerleme_metni("GOREV_SKOR_1").contains("100 / 250"),
-		"panelde GOREV_SKOR_1 '100 / 250' yazmalı, '%s'" % sahne.pause_ekrani.gorev_ilerleme_metni("GOREV_SKOR_1"))
+	_dogrula(sahne.pause_ekrani.gorev_ilerleme_metni("GOREV_SKOR_3").contains("100 / 125"),
+		"panelde GOREV_SKOR_3 '100 / 125' yazmalı, '%s'" % sahne.pause_ekrani.gorev_ilerleme_metni("GOREV_SKOR_3"))
 	sahne.pause_ekrani.tum_gorevler_butonu.pressed.emit()
 	await process_frame
 	_dogrula(sahne.gorevler_ekrani.visible and not sahne.pause_ekrani.visible,
@@ -3190,13 +3191,13 @@ func _bitis_ekrani_gorev_satiri() -> void:
 	_gorev_sayaclarini_sifirla()
 	sahne.oyunu_baslat()
 	sahne.skor = 412
-	# Bir blok anında görev sayacı işlenmiş gibi: 412 skor GOREV_SKOR_1'i bitirir (hedef 250).
+	# Bir blok anında görev sayacı işlenmiş gibi: 412 skor GOREV_SKOR_1..4'ü bitirir (hedef 200).
 	sahne._gorev_bitti(kayit.sayac_en_az("skor_tek", 412, false))
 	sahne.oyunu_bitir()
 	await create_timer(sahne.kaybetme.TOPLAM + sahne.KAYBETME_SONRASI + 0.2).timeout
 	_dogrula(sahne.bitis_ekrani.visible, "bitiş ekranı açılmalı")
 	# Biten görevler yalnız oyun içinde bildirilir; ölüm ekranında kuyruk yok (2026-12-13).
-	_dogrula(sahne._kosuda_bitenler.has("GOREV_SKOR_1"), "koşuda biten görev kaydedilmeli")
+	_dogrula(sahne._kosuda_bitenler.has("GOREV_SKOR_4"), "koşuda biten görev kaydedilmeli")
 	_dogrula(not sahne.bitis_ekrani.gorev_kuyrugu.aktif(), "ölüm ekranında görev kuyruğu olmamalı")
 	sahne.ana_menuye_don()
 

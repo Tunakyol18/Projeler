@@ -30,18 +30,22 @@ func test_sekmeler() -> void:
 	dogrula(ekran.sekme == "basarim", "ekran Başarımlar sekmesinde açılmalı, '%s'" % ekran.sekme)
 	dogrula(ekran.sekmeler() == ["basarim", "gorev"], "iki sekme olmalı (Başarımlar / Görevler): %s" % [ekran.sekmeler()])
 	var basarimlar: Array[String] = ekran.satir_idleri()
-	dogrula(basarimlar.size() == 8, "Başarımlar sekmesinde 8 satır olmalı, %d" % basarimlar.size())
-	if basarimlar.size() == 8:
+	dogrula(basarimlar.size() == 20, "Başarımlar sekmesinde 20 satır olmalı, %d" % basarimlar.size())
+	if basarimlar.size() == 20:
 		dogrula(basarimlar[0] == "BASARIM_YAGMUR", "ilk başarım BASARIM_YAGMUR olmalı, '%s'" % basarimlar[0])
-		dogrula(basarimlar[7] == "BASARIM_PATRON", "son başarım BASARIM_PATRON olmalı, '%s'" % basarimlar[7])
+		dogrula(basarimlar[7] == "BASARIM_BUMERANG", "8. başarım BASARIM_BUMERANG olmalı, '%s'" % basarimlar[7])
+		dogrula(basarimlar[8] == "BASARIM_PATRON", "9. başarım BASARIM_PATRON olmalı, '%s'" % basarimlar[8])
+		dogrula(basarimlar[19] == "BASARIM_KUSATMA_50", "son başarım BASARIM_KUSATMA_50 olmalı, '%s'" % basarimlar[19])
+	dogrula(ekran.grup_basliklari().size() == 4, "Başarımlar 4 grup başlığına sahip olmalı")
 	ekran.sekme_sec("gorev")
 	var gorevler: Array[String] = ekran.satir_idleri()
-	dogrula(gorevler.size() == 16, "Görevler sekmesinde kademe grubu başına 1, toplam 16 satır olmalı, %d" % gorevler.size())
-	if gorevler.size() == 16:
+	dogrula(gorevler.size() == 10, "Görevler sekmesinde kademe grubu başına 1, toplam 10 satır olmalı, %d" % gorevler.size())
+	if gorevler.size() == 10:
 		dogrula(gorevler[0] == "GOREV_ADIM_1", "ilk satır GOREV_ADIM_1 olmalı, '%s'" % gorevler[0])
-		dogrula(gorevler[1] == "GOREV_YON", "ikinci satır GOREV_YON olmalı, '%s'" % gorevler[1])
-		dogrula(gorevler[7] == "GOREV_SERI_1", "sekizinci satır GOREV_SERI_1 olmalı, '%s'" % gorevler[7])
-		dogrula(gorevler[9] == "GOREV_BOLUM_1", "onuncu satır GOREV_BOLUM_1 olmalı, '%s'" % gorevler[9])
+		dogrula(gorevler[1] == "GOREV_KOSU_1", "ikinci satır GOREV_KOSU_1 olmalı, '%s'" % gorevler[1])
+		dogrula(gorevler[2] == "GOREV_SKOR_1", "üçüncü satır GOREV_SKOR_1 olmalı, '%s'" % gorevler[2])
+		dogrula(gorevler[8] == "GOREV_LEVEL_1", "dokuzuncu satır GOREV_LEVEL_1 olmalı, '%s'" % gorevler[8])
+		dogrula(gorevler[9] == "GOREV_SATIN_1", "onuncu satır GOREV_SATIN_1 olmalı, '%s'" % gorevler[9])
 	ekran.free()
 
 
@@ -74,18 +78,17 @@ func test_kademeli_satir() -> void:
 		return
 	ekran.sekme_sec("gorev")
 	var idler: Array[String] = ekran.satir_idleri()
-	dogrula(idler.has("GOREV_SKOR_2") and not idler.has("GOREV_SKOR_1") and not idler.has("GOREV_SKOR_3"),
-		"300 puanda skor satırı 2. kademeyi göstermeli: %s" % [idler])
-	dogrula(idler.has("GOREV_KALKAN_1"), "hiç kırılmamışken kalkan satırı 1. kademede olmalı: %s" % [idler])
-	dogrula(ekran.ad_metni("GOREV_SKOR_2") == tr("GOREV_SKOR_2"), "satır şu anki kademenin adını göstermeli")
-	var topla_dugme: Button = ekran.satir_topla_butonu("GOREV_SKOR_2")
+	dogrula(idler.has("GOREV_SKOR_5") and not idler.has("GOREV_SKOR_1") and not idler.has("GOREV_SKOR_6"),
+		"300 puanda skor satırı 5. kademeyi (500) göstermeli: %s" % [idler])
+	dogrula(ekran.ad_metni("GOREV_SKOR_5") == tr("GOREV_SKOR_5"), "satır şu anki kademenin adını göstermeli")
+	var topla_dugme: Button = ekran.satir_topla_butonu("GOREV_SKOR_5")
 	var rozet: OdulRozeti = topla_dugme.get_node_or_null("Rozet") if topla_dugme != null else null
-	dogrula(rozet != null and rozet.metin() == "+2" and rozet.ikonlu(),
-		"1. kademenin ödülü (+2) 2. kademe satırında toplanabilmeli")
+	dogrula(rozet != null and rozet.metin() == "+1" and rozet.ikonlu(),
+		"1. kademenin ödülü (+1) 5. kademe satırında toplanabilmeli")
 	dogrula(ekran.topla("GOREV_SKOR_1"), "1. kademe toplanabilmeli")
 	Kayit.gorev_sayaclari = {"skor_tek": 2500}
 	ekran.sekme_sec("gorev")
-	dogrula(ekran.satir_idleri().has("GOREV_SKOR_4"), "hepsi bitince satır son kademede kalmalı")
+	dogrula(ekran.satir_idleri().has("GOREV_SKOR_7"), "hepsi bitince satır son kademede (7) kalmalı")
 	ekran.free()
 	_gorevleri_sifirla()
 
@@ -97,11 +100,11 @@ func test_topla_bakiyeyi_artirir() -> void:
 	var ekran := _ekran_olustur()
 	if ekran == null:
 		return
-	dogrula(ekran.topla("GOREV_SKOR_2"), "biten görev toplanabilmeli")
-	dogrula(Kayit.mavi_ok == 4, "toplama 4 mavi ok vermeli, %d" % Kayit.mavi_ok)
-	dogrula(not ekran.topla("GOREV_SKOR_2"), "aynı görev ikinci kez toplanamamalı")
-	dogrula(Kayit.mavi_ok == 4, "ikinci toplama bakiyeyi değiştirmemeli, %d" % Kayit.mavi_ok)
-	dogrula(not ekran.topla("GOREV_SKOR_3"), "bitmemiş görev toplanamamalı")
+	dogrula(ekran.topla("GOREV_SKOR_5"), "biten görev toplanabilmeli")
+	dogrula(Kayit.mavi_ok == 8, "toplama 8 mavi ok vermeli, %d" % Kayit.mavi_ok)
+	dogrula(not ekran.topla("GOREV_SKOR_5"), "aynı görev ikinci kez toplanamamalı")
+	dogrula(Kayit.mavi_ok == 8, "ikinci toplama bakiyeyi değiştirmemeli, %d" % Kayit.mavi_ok)
+	dogrula(not ekran.topla("GOREV_SKOR_6"), "bitmemiş görev toplanamamalı")
 	ekran.free()
 	_gorevleri_sifirla()
 
@@ -111,13 +114,13 @@ func test_gizli_gorev_ad_gizli() -> void:
 	var ekran := _ekran_olustur()
 	if ekran == null:
 		return
-	ekran.sekme_sec("gorev")
-	dogrula(ekran.ad_metni("GOREV_ILK_OK") == "???", "bitmemiş gizli görevin adı '???' olmalı, '%s'" % ekran.ad_metni("GOREV_ILK_OK"))
-	dogrula(ekran.ad_metni("GOREV_SKOR_1") == tr("GOREV_SKOR_1"), "gizli olmayan görev adı çevrilmiş olmalı")
+	ekran.sekme_sec("basarim")
+	dogrula(ekran.ad_metni("BASARIM_ILK_OK") == "???", "bitmemiş gizli başarımın adı '???' olmalı, '%s'" % ekran.ad_metni("BASARIM_ILK_OK"))
+	dogrula(ekran.ad_metni("BASARIM_YAGMUR") == tr("BASARIM_YAGMUR"), "gizli olmayan başarım adı çevrilmiş olmalı")
 	Kayit.sayac_en_az("ilk_ok_olum", 1)
-	ekran.sekme_sec("gorev")
-	dogrula(ekran.ad_metni("GOREV_ILK_OK") == tr("GOREV_ILK_OK"),
-		"biten gizli görevin adı görünmeli, '%s'" % ekran.ad_metni("GOREV_ILK_OK"))
+	ekran.sekme_sec("basarim")
+	dogrula(ekran.ad_metni("BASARIM_ILK_OK") == tr("BASARIM_ILK_OK"),
+		"biten gizli başarımın adı görünmeli, '%s'" % ekran.ad_metni("BASARIM_ILK_OK"))
 	ekran.free()
 	_gorevleri_sifirla()
 
@@ -160,9 +163,9 @@ func test_topla_hap_degeri_bakiyeye_ulasir() -> void:
 		dogrula(false, "GorevlerEkrani.toplama yok")
 		ekran.free()
 		return
-	dogrula(ekran.topla("GOREV_SKOR_2"), "biten görev toplanabilmeli")
+	dogrula(ekran.topla("GOREV_SKOR_5"), "biten görev toplanabilmeli")
 	var hedef: int = Kayit.mavi_ok
-	dogrula(hedef == 4, "GOREV_SKOR_2 ödülü 4 mavi ok olmalı, %d" % hedef)
+	dogrula(hedef == 8, "GOREV_SKOR_5 ödülü 8 mavi ok olmalı, %d" % hedef)
 	for i in 200:
 		ekran.toplama._process(0.02)
 		if not ekran.toplama.aktif():
@@ -182,7 +185,7 @@ func test_toplanamayan_gorevde_gosteri_yok() -> void:
 	var ekran := _ekran_olustur()
 	if ekran == null:
 		return
-	dogrula(not ekran.topla("GOREV_SKOR_3"), "bitmemiş görev toplanamamalı")
+	dogrula(not ekran.topla("GOREV_SKOR_6"), "bitmemiş görev toplanamamalı")
 	if ekran.toplama != null:
 		dogrula(not ekran.toplama.aktif(), "toplanamayan görevde gösteri başlamamalı")
 	ekran.free()
@@ -210,7 +213,7 @@ func test_duraklatma_paneli_en_yakin_gorevleri_gosterir() -> void:
 	var adlar: Array[String] = []
 	for satir in sahne.gorev_satirlari.get_children():
 		adlar.append(String(satir.name).trim_prefix("Gorev_"))
-	dogrula(adlar == ["GOREV_ADIM_1", "GOREV_YON", "GOREV_KOSU_1"], "panel en yakın görevleri göstermeli: %s" % [adlar])
+	dogrula(adlar == ["GOREV_ADIM_1", "GOREV_KOSU_1", "GOREV_SKOR_1"], "panel en yakın görevleri göstermeli: %s" % [adlar])
 	sahne.free()
 	_gorevleri_sifirla()
 

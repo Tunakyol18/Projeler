@@ -13,19 +13,38 @@ const OK_SKINLERI: Array[String] = [
 	"alev", "kristal", "reaktor", "nova", "hilal",
 ]
 const EN_YUKSEK_KADEME := 4  # Eski hız kademesi kaydı (yalnızca bölüm kilidi için okunur).
-# Eski kayıttaki çaylak görev id'leri yeni ilk kademe id'lerine taşınır: ödül ikinci kez alınamaz
+const GOREV_SURUMU: int = 2
+# Eski kayıttaki görev/çaylak id'leri yeni yapıdaki karşılıklarına taşınır: ödül ikinci kez alınamaz
 # (PLAN.md §44). Kaynakta düz yazılmaz; yalnızca eski dosyaları yeni tabloya taşımak için kullanılır.
 const ESKI_GOREV_IDLERI := {
 	"CAYLAK_BLOK": "GOREV_ADIM_1",
-	"CAYLAK_YON": "GOREV_YON",
 	"CAYLAK_KOSU": "GOREV_KOSU_1",
-	"CAYLAK_SKOR_30": "GOREV_SKORK_1",
-	"CAYLAK_SKOR_75": "GOREV_SKORK_2",
+	"CAYLAK_SKOR_30": "GOREV_SKOR_1",
+	"CAYLAK_SKOR_75": "GOREV_SKOR_2",
 	"CAYLAK_SALDIRI": "GOREV_SALDIRI_1",
 	"CAYLAK_SATIN": "GOREV_SATIN_1",
-	"CAYLAK_KADEME": "GOREV_KADEME_1",
 	"CAYLAK_HALKA": "GOREV_HALKA_1",
 	"CAYLAK_BOLUM": "GOREV_BOLUM_1",
+	"GOREV_SKORK_1": "GOREV_SKOR_1",
+	"GOREV_SKORK_2": "GOREV_SKOR_2",
+	"GOREV_SKORK_3": "GOREV_SKOR_3",
+	"GOREV_SKORK_4": "GOREV_SKOR_4",
+	"GOREV_SERI_5": "BASARIM_SERI_200",
+	"GOREV_SERI_6": "BASARIM_SERI_500",
+	"GOREV_SERI_7": "BASARIM_SERI_1000",
+	"GOREV_KALKAN_4": "BASARIM_KALKAN_500",
+	"GOREV_ILK_OK": "BASARIM_ILK_OK",
+	"GOREV_KISKAC_3": "BASARIM_KISKAC_50",
+	"GOREV_KISKAC_4": "BASARIM_KISKAC_50",
+	"GOREV_KUSATMA_3": "BASARIM_KUSATMA_50",
+	"GOREV_KUSATMA_4": "BASARIM_KUSATMA_50",
+}
+# Sürüm 1'deki GOREV_SKOR_1..4 (250/500/1000/2000), sürüm 2'de tek skor grubunda GOREV_SKOR_4..7 oldu.
+const ESKI_SKOR_SURUM_1 := {
+	"GOREV_SKOR_1": "GOREV_SKOR_4",
+	"GOREV_SKOR_2": "GOREV_SKOR_5",
+	"GOREV_SKOR_3": "GOREV_SKOR_6",
+	"GOREV_SKOR_4": "GOREV_SKOR_7",
 }
 # Eski kayıttaki tema adı (başka bir oyuna ait karakter adı taşıdığı için yeniden adlandırıldı).
 # Kaynakta düz yazılmaz; yalnızca eski dosyaları yeni ada taşımak için kullanılır.
@@ -342,14 +361,20 @@ func yukle() -> void:
 			var deger = okunan_sayaclar[ad]
 			if typeof(ad) == TYPE_STRING and typeof(deger) == TYPE_INT and int(deger) >= 0:
 				gorev_sayaclari[String(ad)] = int(deger)
+	var gorev_surumu: int = int(dosya.get_value("gorevler", "surum", 1))
 	var okunan_toplanan = dosya.get_value("gorevler", "toplanan", [])
 	if typeof(okunan_toplanan) == TYPE_ARRAY:
 		for oge in okunan_toplanan:
 			if typeof(oge) != TYPE_STRING:
 				continue
-			# Eski çaylak id'si yeni ilk kademenin id'sine çevrilir; yinelenen id eklenmez.
-			var id := String(ESKI_GOREV_IDLERI.get(String(oge), String(oge)))
-			if not toplanan_gorevler.has(id):
+			var ham := String(oge)
+			var id: String = ham
+			if gorev_surumu < GOREV_SURUMU and ESKI_SKOR_SURUM_1.has(ham):
+				id = String(ESKI_SKOR_SURUM_1[ham])
+			elif ESKI_GOREV_IDLERI.has(ham):
+				id = String(ESKI_GOREV_IDLERI[ham])
+			# Kaldırılan görev id'leri sessizce atlanır; geçerli karşılıklar yinelenmeden korunur.
+			if not Gorevler.bul(id).is_empty() and not toplanan_gorevler.has(id):
 				toplanan_gorevler.append(id)
 	# Ödül çubuğu: bozuk değerler varsayılana, taşan dolum hedefin bir eksiğine kırpılır.
 	var okunan_cubuk_sayi = dosya.get_value("cubuk", "sayi", 0)
@@ -405,6 +430,7 @@ func kaydet() -> void:
 	dosya.set_value("bolumler", "ilerleme", bolum_ilerleme)
 	dosya.set_value("ogretici", "gorulen", ogretilen)
 	dosya.set_value("ogretici", "kiskac_hatirlatma", kiskac_hatirlatma)
+	dosya.set_value("gorevler", "surum", GOREV_SURUMU)
 	dosya.set_value("gorevler", "sayaclar", gorev_sayaclari)
 	dosya.set_value("gorevler", "toplanan", toplanan_gorevler)
 	dosya.set_value("cubuk", "dolum", cubuk_dolum)
@@ -619,7 +645,7 @@ func sayac_en_az(ad: String, deger: int, kaydet_: bool = true) -> Array[String]:
 
 
 func gorev_toplanabilir(id: String) -> bool:
-	if Gorevler.bul(id).is_empty() or toplanan_gorevler.has(id):
+	if Gorevler.bul(id).is_empty() or Gorevler.yakinda_mi(id) or toplanan_gorevler.has(id):
 		return false
 	return Gorevler.tamam_mi(id, gorev_sayaclari)
 
@@ -712,6 +738,15 @@ func _gorevleri_geriye_donuk_tamamla() -> void:
 			if sayac("boss_" + String(ad)) < 1:
 				gorev_sayaclari["boss_" + String(ad)] = 1
 	gorev_sayaclari["boss_hepsi"] = _yenilen_boss_sayisi()
+	_level_sayaclarini_esitle()
+
+
+func _level_sayaclarini_esitle() -> void:
+	if level_gecildi.size() > sayac("level_gec"):
+		gorev_sayaclari["level_gec"] = level_gecildi.size()
+	for no: int in [5, 10, 15, 20]:
+		if level_gecildi.has(no - 1) and sayac("level_%d" % no) < 1:
+			gorev_sayaclari["level_%d" % no] = 1
 
 
 # --- Leveller ---
@@ -736,6 +771,7 @@ func level_gec(i: int) -> bool:
 		level_acik_en_yuksek = i + 1
 		degisti = true
 	if degisti:
+		_level_sayaclarini_esitle()
 		kaydet()
 	return ilk_gecis
 

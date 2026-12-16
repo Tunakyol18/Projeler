@@ -454,7 +454,7 @@ func _alan(e: Control, ad: String, s: float) -> Rect2:
 # bitmese de ekran aynı yerleşimde.
 func test_olumde_gorev_kuyrugu_yok() -> void:
 	var e := _kur()
-	var bitenler: Array[String] = ["GOREV_SKORK_1", "GOREV_YON"]
+	var bitenler: Array[String] = ["GOREV_SKOR_1", "GOREV_ADIM_1"]
 	e.goster(120, 500, false, {
 		"tur": "normal", "eski_rekor": 500, "soz_metni": "İyi direndin.",
 		"cubuk": Odul.hesapla(0, 0, 30), "bakiye_once": 4, "biten_gorevler": bitenler,

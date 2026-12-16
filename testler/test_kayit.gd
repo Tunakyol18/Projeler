@@ -527,7 +527,7 @@ func test_bolum_ilerleme_kaydedilip_yuklenir() -> void:
 
 # --- Görevler ve başarımlar (PLAN.md §41) ---
 
-const BOSS_ADLARI := ["YAGMUR", "FIRTINA", "PINGPONG", "GIRDAP", "ALDATMACA", "KISKAC", "KUSATMA"]
+const BOSS_ADLARI := ["YAGMUR", "FIRTINA", "PINGPONG", "GIRDAP", "ALDATMACA", "KISKAC", "KUSATMA", "BUMERANG"]
 
 
 func test_sayac_ekle_yeni_bitenleri_doner() -> void:
@@ -540,15 +540,15 @@ func test_sayac_ekle_yeni_bitenleri_doner() -> void:
 		kayit.free()
 		_dosyayi_sil()
 		return
-	kayit.gorev_sayaclari = {"tam_kalkan": 19}
-	var yeni: Array[String] = kayit.sayac_ekle("tam_kalkan")
-	var beklenen: Array[String] = ["GOREV_KALKAN_1"]
-	dogrula(yeni == beklenen, "20. tam kalkan GOREV_KALKAN_1'i bitirmeli, %s" % [yeni])
-	dogrula(kayit.sayac("tam_kalkan") == 20, "sayaç 20 olmalı, %d" % kayit.sayac("tam_kalkan"))
-	dogrula(kayit.sayac_ekle("tam_kalkan").is_empty(), "bitmiş görev yeniden dönmemeli")
-	dogrula(kayit.sayac("tam_kalkan") == 21, "sayaç 21'e çıkmalı, %d" % kayit.sayac("tam_kalkan"))
-	dogrula(kayit.sayac_en_az("tam_kalkan", 5).is_empty(), "düşük değer sayacı geri almamalı")
-	dogrula(kayit.sayac("tam_kalkan") == 21, "en_az düşük değerde sayacı değiştirmemeli")
+	kayit.gorev_sayaclari = {"blok_toplam": 9}
+	var yeni: Array[String] = kayit.sayac_ekle("blok_toplam")
+	var beklenen: Array[String] = ["GOREV_ADIM_1"]
+	dogrula(yeni == beklenen, "10. blok GOREV_ADIM_1'i bitirmeli, %s" % [yeni])
+	dogrula(kayit.sayac("blok_toplam") == 10, "sayaç 10 olmalı, %d" % kayit.sayac("blok_toplam"))
+	dogrula(kayit.sayac_ekle("blok_toplam").is_empty(), "bitmiş görev yeniden dönmemeli")
+	dogrula(kayit.sayac("blok_toplam") == 11, "sayaç 11'e çıkmalı, %d" % kayit.sayac("blok_toplam"))
+	dogrula(kayit.sayac_en_az("blok_toplam", 5).is_empty(), "düşük değer sayacı geri almamalı")
+	dogrula(kayit.sayac("blok_toplam") == 11, "en_az düşük değerde sayacı değiştirmemeli")
 	kayit.free()
 	_dosyayi_sil()
 
@@ -565,16 +565,14 @@ func test_gorev_topla_bir_kez() -> void:
 		return
 	kayit.gorev_sayaclari = {"skor_tek": 500}
 	kayit.mavi_ok = 0
-	dogrula(kayit.gorev_toplanabilir("GOREV_SKOR_2"), "500 puanda GOREV_SKOR_2 toplanabilir olmalı")
-	dogrula(kayit.gorev_topla("GOREV_SKOR_2"), "toplama true dönmeli")
-	dogrula(kayit.mavi_ok == 4, "4 mavi ok eklenmeli, %d geldi" % kayit.mavi_ok)
-	dogrula(not kayit.gorev_topla("GOREV_SKOR_2"), "aynı görev ikinci kez toplanamamalı")
-	dogrula(kayit.mavi_ok == 4, "ikinci toplama bakiyeyi değiştirmemeli, %d" % kayit.mavi_ok)
-	dogrula(not kayit.gorev_toplanabilir("GOREV_SKOR_3"), "bitmemiş görev toplanabilir olmamalı")
-	dogrula(kayit.toplanacak_var(), "GOREV_SKOR_1 hâlâ toplanabilir olmalı")
-	kayit.gorev_topla("GOREV_SKOR_1")
-	# Aynı sayacı (skor_tek) paylaşan kolay skor grubu da doldu: hepsi toplanınca toplanacak kalmaz.
-	for id: String in ["GOREV_SKORK_1", "GOREV_SKORK_2", "GOREV_SKORK_3", "GOREV_SKORK_4"]:
+	dogrula(kayit.gorev_toplanabilir("GOREV_SKOR_5"), "500 puanda GOREV_SKOR_5 toplanabilir olmalı")
+	dogrula(kayit.gorev_topla("GOREV_SKOR_5"), "toplama true dönmeli")
+	dogrula(kayit.mavi_ok == 8, "8 mavi ok eklenmeli, %d geldi" % kayit.mavi_ok)
+	dogrula(not kayit.gorev_topla("GOREV_SKOR_5"), "aynı görev ikinci kez toplanamamalı")
+	dogrula(kayit.mavi_ok == 8, "ikinci toplama bakiyeyi değiştirmemeli, %d" % kayit.mavi_ok)
+	dogrula(not kayit.gorev_toplanabilir("GOREV_SKOR_6"), "bitmemiş görev toplanabilir olmamalı")
+	dogrula(kayit.toplanacak_var(), "GOREV_SKOR_1..4 hâlâ toplanabilir olmalı")
+	for id: String in ["GOREV_SKOR_1", "GOREV_SKOR_2", "GOREV_SKOR_3", "GOREV_SKOR_4"]:
 		dogrula(kayit.gorev_topla(id), "%s da toplanabilmeli" % id)
 	dogrula(not kayit.toplanacak_var(), "toplanacak kalmayınca false dönmeli")
 	kayit.free()
@@ -593,8 +591,8 @@ func test_patron_toplaninca_kalkan_acilir() -> void:
 		return
 	for ad: String in BOSS_ADLARI:
 		kayit.sayac_en_az("boss_" + ad, 1)
-	dogrula(kayit.sayac("boss_hepsi") == 7, "yedi boss boss_hepsi'ni 7 yapmalı, %d" % kayit.sayac("boss_hepsi"))
-	dogrula(Gorevler.tamam_mi("BASARIM_PATRON", kayit.gorev_sayaclari), "yedi boss'ta Kimmiş Patron tamam olmalı")
+	dogrula(kayit.sayac("boss_hepsi") == 8, "sekiz boss boss_hepsi'ni 8 yapmalı, %d" % kayit.sayac("boss_hepsi"))
+	dogrula(Gorevler.tamam_mi("BASARIM_PATRON", kayit.gorev_sayaclari), "sekiz boss'ta Kimmiş Patron tamam olmalı")
 	dogrula(not kayit.skin_acik("kalkan", "patron"), "patron kalkanı toplanmadan açık olmamalı")
 	kayit.kalkan_skin_sec("patron")
 	dogrula(kayit.kalkan_skin != "patron", "toplanmadan patron kalkanı seçilememeli")
@@ -620,12 +618,12 @@ func test_eski_kayit_geriye_donuk() -> void:
 		return
 	kayit.yukle()
 	dogrula(kayit.sayac("skor_tek") == 1200, "rekor skor_tek sayacına geçmeli, %d" % kayit.sayac("skor_tek"))
-	dogrula(Gorevler.tamam_mi("GOREV_SKOR_3", kayit.gorev_sayaclari), "1200 rekorla GOREV_SKOR_3 tamam olmalı")
-	dogrula(not Gorevler.tamam_mi("GOREV_SKOR_4", kayit.gorev_sayaclari), "1200 rekorla GOREV_SKOR_4 bitmemeli")
+	dogrula(Gorevler.tamam_mi("GOREV_SKOR_6", kayit.gorev_sayaclari), "1200 rekorla GOREV_SKOR_6 tamam olmalı")
+	dogrula(not Gorevler.tamam_mi("GOREV_SKOR_7", kayit.gorev_sayaclari), "1200 rekorla GOREV_SKOR_7 bitmemeli")
 	dogrula(Gorevler.tamam_mi("BASARIM_PINGPONG", kayit.gorev_sayaclari), "yenilmiş boss başarımı tamam sayılmalı")
 	dogrula(not Gorevler.tamam_mi("BASARIM_PATRON", kayit.gorev_sayaclari), "tek boss Kimmiş Patron'u bitirmemeli")
-	dogrula(not kayit.toplanan_gorevler.has("GOREV_SKOR_3"), "geriye dönük tamamlanan toplanmamış olmalı")
-	dogrula(kayit.gorev_toplanabilir("GOREV_SKOR_3"), "geriye dönük tamamlanan toplanabilmeli")
+	dogrula(not kayit.toplanan_gorevler.has("GOREV_SKOR_6"), "geriye dönük tamamlanan toplanmamış olmalı")
+	dogrula(kayit.gorev_toplanabilir("GOREV_SKOR_6"), "geriye dönük tamamlanan toplanabilmeli")
 	kayit.free()
 	_dosyayi_sil()
 
@@ -640,9 +638,9 @@ func test_gorevler_kaydet_yukle() -> void:
 		kayit.free()
 		_dosyayi_sil()
 		return
-	kayit.gorev_sayaclari = {"tam_kalkan": 120, "mavi_ok": 3, "boss_PINGPONG": 1, "boss_hepsi": 1}
+	kayit.gorev_sayaclari = {"tam_kalkan": 120, "mavi_ok": 25, "boss_PINGPONG": 1, "boss_hepsi": 1}
 	kayit.mavi_ok = 10
-	kayit.gorev_topla("GOREV_KALKAN_2")
+	kayit.gorev_topla("GOREV_MAVI_2")
 	kayit.kaydet()
 	var toplanan: Array[String] = kayit.toplanan_gorevler.duplicate()
 	kayit.free()
@@ -650,10 +648,10 @@ func test_gorevler_kaydet_yukle() -> void:
 	var yeni = _yeni_kayit()
 	yeni.yukle()
 	dogrula(yeni.sayac("tam_kalkan") == 120, "sayaç kalıcı olmalı, %d" % yeni.sayac("tam_kalkan"))
-	dogrula(yeni.sayac("mavi_ok") == 3, "mavi ok sayacı kalıcı olmalı, %d" % yeni.sayac("mavi_ok"))
+	dogrula(yeni.sayac("mavi_ok") == 25, "mavi ok sayacı kalıcı olmalı, %d" % yeni.sayac("mavi_ok"))
 	dogrula(yeni.toplanan_gorevler == toplanan, "toplananlar kalıcı olmalı, %s" % [yeni.toplanan_gorevler])
-	dogrula(yeni.mavi_ok == 16, "toplanan ödül de kalıcı olmalı (10+6=16), %d" % yeni.mavi_ok)
-	dogrula(not yeni.gorev_toplanabilir("GOREV_KALKAN_2"), "toplanmış görev yeniden toplanabilir olmamalı")
+	dogrula(yeni.mavi_ok == 13, "toplanan ödül de kalıcı olmalı (10+3=13), %d" % yeni.mavi_ok)
+	dogrula(not yeni.gorev_toplanabilir("GOREV_MAVI_2"), "toplanmış görev yeniden toplanabilir olmamalı")
 
 	var bozuk := ConfigFile.new()
 	bozuk.set_value("gorevler", "sayaclar", 5)
@@ -934,8 +932,8 @@ func test_eski_caylak_toplananlari_tasinir() -> void:
 	kayit.mavi_ok = 0
 	kayit.yukle()
 	dogrula(kayit.toplanan_gorevler.has("GOREV_ADIM_1"), "CAYLAK_BLOK GOREV_ADIM_1'e taşınmalı: %s" % [kayit.toplanan_gorevler])
-	dogrula(kayit.toplanan_gorevler.has("GOREV_YON"), "CAYLAK_YON GOREV_YON'a taşınmalı")
-	dogrula(kayit.toplanan_gorevler.has("GOREV_SKORK_2"), "CAYLAK_SKOR_75 GOREV_SKORK_2'ye taşınmalı")
+	dogrula(not kayit.toplanan_gorevler.has("GOREV_YON"), "kaldırılan CAYLAK_YON / GOREV_YON listede kalmamalı")
+	dogrula(kayit.toplanan_gorevler.has("GOREV_SKOR_2"), "CAYLAK_SKOR_75 GOREV_SKOR_2'ye taşınmalı: %s" % [kayit.toplanan_gorevler])
 	dogrula(not kayit.toplanan_gorevler.has("CAYLAK_BLOK"), "eski id listede kalmamalı: %s" % [kayit.toplanan_gorevler])
 	dogrula(kayit.toplanan_gorevler.count("GOREV_ADIM_1") == 1, "taşınan id yinelenmemeli: %s" % [kayit.toplanan_gorevler])
 	dogrula(not kayit.gorev_topla("GOREV_ADIM_1"), "taşınan görevin ödülü ikinci kez alınamamalı")
@@ -970,9 +968,9 @@ func test_eski_kayitta_kolay_skor_gorunur() -> void:
 	if kayit == null:
 		return
 	kayit.yukle()
-	dogrula(Gorevler.tamam_mi("GOREV_SKORK_1", kayit.gorev_sayaclari), "rekor 80 ile 30 hedefi tamam olmalı")
-	dogrula(Gorevler.tamam_mi("GOREV_SKORK_2", kayit.gorev_sayaclari), "rekor 80 ile 75 hedefi tamam olmalı")
-	dogrula(kayit.gorev_toplanabilir("GOREV_SKORK_1"), "kolay skor ödülü toplanabilir görünmeli")
+	dogrula(Gorevler.tamam_mi("GOREV_SKOR_1", kayit.gorev_sayaclari), "rekor 80 ile 30 hedefi tamam olmalı")
+	dogrula(Gorevler.tamam_mi("GOREV_SKOR_2", kayit.gorev_sayaclari), "rekor 80 ile 75 hedefi tamam olmalı")
+	dogrula(kayit.gorev_toplanabilir("GOREV_SKOR_1"), "kolay skor ödülü toplanabilir görünmeli")
 	kayit.free()
 	_dosyayi_sil()
 
@@ -995,7 +993,7 @@ func test_eski_kayitta_saldiri_cesit_geriye_donuk() -> void:
 	_dosyayi_sil()
 
 
-# 1000 seri görevi (GOREV_SERI_7) toplanınca Katana kalkanı açılır; mağazada satılmaz (§48 B).
+# 1000 seri başarımı (BASARIM_SERI_1000) toplanınca Katana kalkanı açılır; mağazada satılmaz (§48 B).
 func test_katana_bin_seride_acilir() -> void:
 	_dosyayi_sil()
 	var kayit = _yeni_kayit()
@@ -1003,10 +1001,10 @@ func test_katana_bin_seride_acilir() -> void:
 		return
 	dogrula(KalkanCizim.gorev_skini_mi("katana"), "katana kalkanı satılmamalı")
 	kayit.gorev_sayaclari["seri_tek"] = 999
-	dogrula(not kayit.gorev_toplanabilir("GOREV_SERI_7"), "999 seride İmkânsız bitmemeli")
+	dogrula(not kayit.gorev_toplanabilir("BASARIM_SERI_1000"), "999 seride İmkânsız bitmemeli")
 	kayit.gorev_sayaclari["seri_tek"] = 1000
 	dogrula(not kayit.skin_acik("kalkan", "katana"), "toplanmadan katana açık olmamalı")
-	dogrula(kayit.gorev_topla("GOREV_SERI_7"), "İmkânsız toplanabilmeli")
+	dogrula(kayit.gorev_topla("BASARIM_SERI_1000"), "İmkânsız toplanabilmeli")
 	dogrula(kayit.skin_acik("kalkan", "katana"), "toplanınca katana kalkanı açık olmalı")
 	kayit.free()
 	_dosyayi_sil()
@@ -1171,4 +1169,73 @@ func test_eski_kayit_bolum_ilerleme_gocu() -> void:
 	dogrula(yeni.bolum_seviyesi("BUMERANG") == 4 and yeni.saldiri_acik("BUMERANG"),
 		"BUMERANG seviye ilerlemesi ve eski kilitler kalıcı olmalı")
 	yeni.free()
+	_dosyayi_sil()
+
+
+# Eski (sürüm 1) görev kaydı göçü: ödüller ve skinler korunur, karşılığı olanlar taşınır ve tekrar verilmez.
+func test_gorev_surum_2_eski_kayit_gocu() -> void:
+	_dosyayi_sil()
+	var d := ConfigFile.new()
+	d.set_value("oyun", "mavi_ok", 50)
+	d.set_value("oyun", "rekor", 600)
+	d.set_value("skinler", "kalkan", ["kalp", "patron", "katana"])
+	d.set_value("gorevler", "toplanan", [
+		"GOREV_SKORK_1", "GOREV_SKOR_1", "GOREV_SKOR_2",
+		"GOREV_SERI_5", "GOREV_SERI_7", "GOREV_KALKAN_4",
+		"GOREV_ILK_OK", "GOREV_KISKAC_3", "GOREV_KUSATMA_3",
+		"GOREV_YON", "GOREV_KADEME_1", "GOREV_KALKAN_1",
+	])
+	d.set_value("gorevler", "sayaclar", {
+		"skor_tek": 600, "seri_tek": 1000, "tam_kalkan": 500,
+		"ilk_ok_olum": 1, "olum_KISKAC": 50, "olum_KUSATMA": 50,
+	})
+	d.save(TEST_YOLU)
+
+	var k = _yeni_kayit()
+	if k == null:
+		return
+	k.yukle()
+	dogrula(k.mavi_ok == 50, "eski mavi ok bakiyesi korunmalı, %d" % k.mavi_ok)
+	dogrula(k.skin_acik("kalkan", "patron") and k.skin_acik("kalkan", "katana"),
+		"önceden kazanılmış skinler geri alınmamalı")
+	for beklenen: String in [
+		"GOREV_SKOR_1", "GOREV_SKOR_4", "GOREV_SKOR_5",
+		"BASARIM_SERI_200", "BASARIM_SERI_1000", "BASARIM_KALKAN_500",
+		"BASARIM_ILK_OK", "BASARIM_KISKAC_50", "BASARIM_KUSATMA_50",
+	]:
+		dogrula(k.toplanan_gorevler.has(beklenen), "%s yeni yapıda toplanmış sayılmalı" % beklenen)
+		dogrula(not k.gorev_topla(beklenen), "%s ödülü tekrar verilmemeli" % beklenen)
+	for silinen: String in ["GOREV_YON", "GOREV_KADEME_1", "GOREV_KALKAN_1", "GOREV_SKORK_1"]:
+		dogrula(not k.toplanan_gorevler.has(silinen), "kaldırılan %s listede olmamalı" % silinen)
+	dogrula(k.mavi_ok == 50, "tekrar toplama denemeleri bakiyeyi değiştirmemeli, %d" % k.mavi_ok)
+	dogrula(k.sayac("seri_tek") == 1000 and k.sayac("tam_kalkan") == 500 and k.sayac("olum_KISKAC") == 50,
+		"eski sayaçlar korunmalı")
+	# Kaydedip tekrar yükleyince sürüm 2 olduğu için GOREV_SKOR_1 tekrar GOREV_SKOR_4'e kaymamalı.
+	k.kaydet()
+	k.free()
+
+	var k2 = _yeni_kayit()
+	k2.yukle()
+	dogrula(k2.toplanan_gorevler.has("GOREV_SKOR_1"), "sürüm 2 kaydında GOREV_SKOR_1 yerinde kalmalı")
+	dogrula(k2.toplanan_gorevler.has("GOREV_SKOR_4") and k2.toplanan_gorevler.has("GOREV_SKOR_5"),
+		"sürüm 2 kaydında GOREV_SKOR_4/5 yerinde kalmalı")
+	k2.free()
+	_dosyayi_sil()
+
+
+func test_level_gec_sayaci_ve_yakinda_basarimi() -> void:
+	_dosyayi_sil()
+	var k = _yeni_kayit()
+	if k == null:
+		return
+	k.level_gec(0)
+	dogrula(k.sayac("level_gec") == 1, "level_gec(0) sonrası sayaç 1 olmalı, %d" % k.sayac("level_gec"))
+	dogrula(Gorevler.tamam_mi("GOREV_LEVEL_1", k.gorev_sayaclari), "1 level geçince GOREV_LEVEL_1 tamam olmalı")
+	dogrula(k.gorev_toplanabilir("GOREV_LEVEL_1"), "GOREV_LEVEL_1 toplanabilir olmalı")
+	# Henüz 5. level tanımlı değil: BASARIM_LEVEL_5 yakında ve toplanamaz.
+	k.gorev_sayaclari["level_5"] = 1
+	dogrula(Gorevler.yakinda_mi("BASARIM_LEVEL_5"), "5. level tanımlı değilken yakında olmalı")
+	dogrula(not k.gorev_toplanabilir("BASARIM_LEVEL_5"), "yakında başarım toplanabilir olmamalı")
+	dogrula(not k.gorev_topla("BASARIM_LEVEL_5"), "yakında başarım toplanamamalı")
+	k.free()
 	_dosyayi_sil()
