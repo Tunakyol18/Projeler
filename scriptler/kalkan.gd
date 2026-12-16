@@ -11,6 +11,8 @@ const DONUS_SURESI := 0.08     # Görünen dönüş (oynanışı etkilemez).
 const PARLAMA_SURESI := 0.18   # Blok parlamasının sönme süresi.
 const PARLAMA_SISME := 0.35    # Parlarken kalınlık bu oranda artar.
 const KIL_PARLAMA_SURESI := 0.30  # Kıl payı ve seri basamağı renkli kalkan parlaması süresi (sn).
+const GERI_TEPME_ORAN := 0.012    # Blokta çekirdeğe doğru itme mesafesi (kısa kenar oranı).
+const GERI_TEPME_SURESI := 0.12   # Geri tepme çıkış + yaylanarak dönüş süresi (sn).
 
 var arena: Arena
 var skin: String = KalkanCizim.VARSAYILAN:
@@ -30,6 +32,8 @@ var _zaman: float = 0.0
 var _donus_bas := gorunen_aci
 var _donus_hedef := gorunen_aci
 var _donus_gecen := DONUS_SURESI
+var _tepme := 0.0           # 1 = blok anı, 0 = söndü (yalnız görüntü).
+var _tepme_yonu: int = Yon.YOK
 
 
 # Görünen açıdan hedef yöne gidilecek açı: en kısa yoldan; tam karşıya giderken saat yönünde
@@ -66,6 +70,8 @@ func sifirla() -> void:
 	_donus_bas = gorunen_aci
 	_donus_hedef = gorunen_aci
 	_donus_gecen = DONUS_SURESI
+	_tepme = 0.0
+	_tepme_yonu = Yon.YOK
 	queue_redraw()
 
 
@@ -85,6 +91,13 @@ func karsi_goster(oran: float) -> void:
 
 func parla() -> void:
 	parlama = 1.0
+	queue_redraw()
+
+
+# Blok anında kalkanı okun geldiği yönün tersine (çekirdeğe doğru) kısa iter; art arda bloklarda yeniden başlar.
+func geri_tep(ok_yonu: int) -> void:
+	_tepme = 1.0
+	_tepme_yonu = ok_yonu
 	queue_redraw()
 
 
@@ -120,15 +133,40 @@ func gorunum_ilerle(delta: float) -> void:
 	if kil_parlama > 0.0:
 		kil_parlama = maxf(kil_parlama - delta / KIL_PARLAMA_SURESI, 0.0)
 		degisti = true
+	if _tepme > 0.0:
+		_tepme = maxf(_tepme - delta / GERI_TEPME_SURESI, 0.0)
+		degisti = true
 	if degisti:
 		queue_redraw()
+
+
+func _tepme_miktari() -> float:
+	if _tepme <= 0.0 or arena == null:
+		return 0.0
+	var x := 1.0 - _tepme
+	# İlk %30'da hızlı çıkış, kalan %70'te yumuşak dönüş.
+	var m: float
+	if x < 0.3:
+		m = x / 0.3
+	else:
+		var t := (x - 0.3) / 0.7
+		m = (1.0 - t) * (1.0 - t)
+	return m * GERI_TEPME_ORAN * arena.kisa_kenar
 
 
 func _draw() -> void:
 	if arena == null:
 		return
+	var ana_merkez := arena.merkez
+	var karsi_merkez := arena.merkez
+	if _tepme > 0.0 and _tepme_yonu != Yon.YOK:
+		var ofset := -Yon.vektor(_tepme_yonu) * _tepme_miktari()
+		if _tepme_yonu == Yon.ters(yon) and karsi_oran > 0.0:
+			karsi_merkez += ofset
+		else:
+			ana_merkez += ofset
 	var kalinlik := arena.kisa_kenar * KALINLIK_ORANI * (1.0 + PARLAMA_SISME * maxf(parlama, kil_parlama))
-	KalkanCizim.ciz(self, skin, arena.merkez, arena.kalkan_yaricapi, gorunen_aci, kalinlik, parlama, _zaman, 1.0)
+	KalkanCizim.ciz(self, skin, ana_merkez, arena.kalkan_yaricapi, gorunen_aci, kalinlik, parlama, _zaman, 1.0)
 	if kil_parlama > 0.0:
 		var renk: Color = _kil_parlama_renk if _kil_parlama_renk.a > 0.0 else Tema.renk("vurgu")
 		var bas := gorunen_aci - YAY_GENISLIGI * 0.5
@@ -137,10 +175,10 @@ func _draw() -> void:
 		if isima > 0.0:
 			var hale := renk
 			hale.a = 0.65 * isima * kil_parlama
-			Isima.yay(self, arena.merkez, arena.kalkan_yaricapi, bas, son, NOKTA_SAYISI, hale, kalinlik * 3.4)
+			Isima.yay(self, ana_merkez, arena.kalkan_yaricapi, bas, son, NOKTA_SAYISI, hale, kalinlik * 3.4)
 		var ust := renk.lerp(Color.WHITE, 0.35 * kil_parlama)
 		ust.a = clampf(kil_parlama * 0.92, 0.0, 1.0)
-		draw_arc(arena.merkez, arena.kalkan_yaricapi, bas, son, NOKTA_SAYISI, ust, kalinlik * 1.15, true)
+		draw_arc(ana_merkez, arena.kalkan_yaricapi, bas, son, NOKTA_SAYISI, ust, kalinlik * 1.15, true)
 	if karsi_oran > 0.0:
-		KalkanCizim.ciz(self, skin, arena.merkez, arena.kalkan_yaricapi, gorunen_aci + PI,
+		KalkanCizim.ciz(self, skin, karsi_merkez, arena.kalkan_yaricapi, gorunen_aci + PI,
 			kalinlik * (0.5 + 0.5 * karsi_oran), parlama * 0.5, _zaman, 0.35 + 0.65 * karsi_oran)

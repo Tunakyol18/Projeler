@@ -29,6 +29,7 @@ var durum: int = Durum.MENU
 var skor := 0
 var gecen_sure := 0.0  # Yalnızca OYUN durumunda artar; zorluk buna bağlı.
 var cifte := CifteKalkan.new()
+var kurtarici := Kurtarici.new()
 var seri := SeriSayaci.new()  # Kaçırmadan blok serisi (PLAN.md §47); yalnız ana oyunda sayar.
 var _donma_kalan := 0.0       # Kıl payının kısa donması (sn).
 var _zaman_olcegi := 1.0      # Kıl payı ağır çekim ölçeği (yalnızca oklar ve üretici).
@@ -183,6 +184,7 @@ func _ready() -> void:
 	uretici.zafer.connect(_zafer)
 	uretici.hak_verildi.connect(_hak_ver)
 	uretici.duyuru_yandi.connect(func(a: bool): Ses.an_cal("ping" if a else "pong"))
+	arena_cizim.halka_birlesti.connect(kalkan.kil_parla)
 	hud.duraklat_istendi.connect(duraklat)
 	hud.ogretici_gec_istendi.connect(_ogretici_gec)
 	pause_ekrani.devam_istendi.connect(devam_et)
@@ -224,7 +226,7 @@ func durum_degistir(yeni: int) -> void:
 	hud.visible = durum == Durum.OYUN or durum == Durum.DURAKLADI
 	hud.duraklat_butonu_goster(durum == Durum.OYUN)
 	if izgara != null:
-		izgara.canli = bolum_adi == "" and not _level_modunda() and (durum == Durum.OYUN or durum == Durum.DURAKLADI)
+		izgara.canli = not _level_modunda() and (durum == Durum.OYUN or durum == Durum.DURAKLADI)
 
 
 # Her ekran geçişinin ortak hazırlığı: yarıda kalan koşu kaydedilir, bekleyen geri sayım ve
@@ -638,10 +640,11 @@ func _hak_ver() -> void:
 	_halkayi_goster()
 
 
-# Halka çizimi CifteKalkan.halka_var'ı izler; yeni dolduysa büyüyerek belirir.
+# Halka çizimi CifteKalkan.halka_var'ı izler; yeni dolduysa 4 parça birleşir.
 func _halkayi_goster() -> void:
 	if cifte.halka_var and not arena_cizim.halka_var:
 		arena_cizim.halka_kazanildi()
+	arena_cizim.halka_guclu = cifte.guclu_mu()
 
 
 func duraklat() -> void:
@@ -1386,6 +1389,7 @@ func _sahneyi_temizle() -> void:
 	uretici.durdur()
 	_oklari_temizle()
 	kalkan.sifirla()
+	kurtarici.sifirla()
 	arena_cizim.halka_sifirla()
 	hud.temizle()
 
@@ -1405,10 +1409,12 @@ func _oklari_temizle(parcala := false) -> void:
 func _blok_efekti(ok: Ok) -> void:
 	if ok.bumerang_ruzgarli_mi():
 		kalkan.parla()  # Rüzgarlı bumerang kırılmaz; kendi rüzgar dağılması + kalkan parlaması yeter.
+		kalkan.geri_tep(ok.yon)
 		return
 	efektler.blok(ok.konum(arena), ok.aci(), int(Tema.efekt("kivilcim")), arena.kisa_kenar,
 		ok.renk_anahtari(), ok.skin, Kayit.kalkan_skin)
 	kalkan.parla()
+	kalkan.geri_tep(ok.yon)
 
 
 # Mavi ok toplama: çekirdeğe değince toplanır.
@@ -1641,9 +1647,15 @@ func _process(delta: float) -> void:
 	else:
 		t = bolum_akisi.hiz_saniyesi()
 		Zorluk.asiri = bolum_akisi.asiri()
+		if izgara != null:
+			izgara.sure_ayarla(0.0)
 		hud.seviye_ilerleme(bolum_akisi.seviye_ilerleme())
 	cifte.ilerle(od)
 	_karsi_kalkani_guncelle()
+	if kurtarici.aktif:
+		var kurtarici_r := kurtarici.ilerle(od)
+		arena_cizim.halka_patlama_guncelle(kurtarici_r, kurtarici.oran(), kurtarici.aktif)
+		_kurtarici_oklari_temizle(kurtarici_r)
 	if not _oklari_ilerlet(od):
 		return
 	uretici.varis_suresi = Zorluk.varis_suresi(t)
@@ -1709,18 +1721,26 @@ func _oklari_ilerlet(od: float) -> bool:
 					_level_bitir(false)
 					return false
 				else:
+					var gucluydu: bool = cifte.guclu_mu()
 					if cifte.hakki_kullan():
 						if ok.bumerang_ruzgarli_mi():
 							ok.sek()
 							ok.guncelle(arena)
 						else:
 							ok.queue_free()
-						arena_cizim.halka_kirildi()
+						if gucluydu:
+							arena_cizim.halka_patlat()
+							kurtarici.baslat(arena.halka_yaricapi, get_viewport_rect().size)
+							_donma_kalan = Carpisma.KIL_PAYI_DONMA
+							_titrestir(TITRESIM_KIL_PAYI_MS)
+						else:
+							arena_cizim.halka_kirildi()
 						Ses.an_cal("ayna_kir")
 						var eski_katman: int = seri.katman()
-						hud.seri_sifirla(seri.sifirla())  # Ok kaçtı: seri bozulur (PLAN.md §47).
+						hud.seri_sifirla(seri.sifirla() and bolum_adi == "")  # Ok kaçtı: seri bozulur (§47); Ustalıkta sayı görünmediği için animasyon yok.
 						if eski_katman >= 1:
-							Ses.seri_kirildi()
+							if bolum_adi == "":
+								Ses.seri_kirildi()
 							if izgara != null:
 								izgara.cokus_baslat()
 						if _gorev_sayilir():
@@ -1777,11 +1797,11 @@ func _demo_ilerle(delta: float) -> void:
 	_siradaki_oku_isaretle(HizOku.kademe_bul(Demo.HIZ_SANIYESI))
 
 
-# Kıl payı (PLAN.md §47): yalnız ana oyunda, öğretici dışında. Tetiklenirse kısa
-# donma, çekirdek çevresinde parlama ve sayacın üstüne "Kıl payı!" düşer; ok seriye KIL_PAYI_PUANI sayar.
+# Kıl payı (PLAN.md §47, §58): ana oyunda ve Ustalıklarda, level ve öğretici dışında. Tetiklenirse kısa
+# donma, çekirdek çevresinde parlama ve sol üste "Kıl payı!" düşer; ok seriye KIL_PAYI_PUANI sayar.
 # Döndürülen değer bloğun seri puanıdır.
 func _kil_payi_dene(ok: Ok, mesafe: float) -> int:
-	if bolum_adi != "" or _level_modunda() or ogretici.aktif():
+	if _level_modunda() or ogretici.aktif():
 		return 1
 	if not ok.son_an or not Carpisma.kil_payi_mi(mesafe, arena):
 		return 1
@@ -1820,7 +1840,8 @@ func _blok_say(ses_anahtari: String = "", yon: int = Yon.YOK, seri_puani: int = 
 		if level_akisi != null and not level_akisi.tamamlandi and skor >= level_akisi.hedef():
 			_level_zafer()
 		return
-	if bolum_adi != "":  # Bölümde skor ve blokla hak kazanma yok (PLAN.md §14.4).
+	if bolum_adi != "":  # Bölümde skor, seri sayısı, görev ve blokla hak kazanma yok (PLAN.md §14.4, §58).
+		_ustalik_blok_say(seri_puani)
 		return
 	skor += 1
 	hud.skor_goster(skor)
@@ -1857,11 +1878,44 @@ func _blok_say(ses_anahtari: String = "", yon: int = Yon.YOK, seri_puani: int = 
 			_gorev_bitti(Kayit.sayac_en_az("dort_yon", _kosu_yonleri.size(), false))
 	var kazanc := cifte.blok_kaydet(HizOku.kademe_bul(gecen_sure))
 	if kazanc != 0:
-		_halkayi_goster()
-		Ses.an_cal("hak")
-		# "Tam kalkan kazan" görevi her kazanımı toplar (PLAN.md §44).
-		if _gorev_sayilir() and (kazanc & CifteKalkan.KAZANC_HALKA) != 0:
-			_gorev_bitti(Kayit.sayac_ekle("halka_kazan", 1, false))
+		if (kazanc & CifteKalkan.KAZANC_HALKA) != 0:
+			_halkayi_goster()
+			Ses.an_cal("hak")
+			# "Tam kalkan kazan" görevi her kazanımı toplar (PLAN.md §44).
+			if _gorev_sayilir():
+				_gorev_bitti(Kayit.sayac_ekle("halka_kazan", 1, false))
+		if (kazanc & CifteKalkan.KAZANC_GUCLU) != 0:
+			arena_cizim.halka_guclendi()
+			kalkan.kil_parla()
+			Ses.an_cal("hak")
+
+
+# Kurtarıcı patlamasında 4 çeyrek parçanın geçtiği normal ve bumerang okları temizlenir; mavi oklar kalır.
+func _kurtarici_oklari_temizle(yaricap: float) -> void:
+	for ok: Ok in oklar.get_children():
+		if ok.is_queued_for_deletion():
+			continue
+		if Kurtarici.temizlenir_mi(ok.konum(arena), arena.merkez, yaricap, ok.mavi):
+			efektler.blok(ok.konum(arena), ok.aci(), int(Tema.efekt("kivilcim")), arena.kisa_kenar,
+				ok.renk_anahtari(), ok.skin, Kayit.kalkan_skin)
+			ok.queue_free()
+
+
+# Ustalıklarda iç seri baştan sayar ve arka halkalar + blok dalgası çalışır; skor, HUD seri sayısı ve müzik katmanı yok.
+func _ustalik_blok_say(seri_puani: int) -> void:
+	var eski_katman: int = seri.katman()
+	var yeni_basamak: int = seri.blok(SeriSayaci.BASLANGIC_KADEMESI, seri_puani)
+	var yeni_katman: int = seri.katman()
+	var katman_yukseldi: bool = yeni_katman > eski_katman
+	var dalga_gucu: float = 2.0 if seri_puani >= SeriSayaci.KIL_PAYI_PUANI else 1.0
+	if katman_yukseldi:
+		dalga_gucu = 2.5
+	elif yeni_basamak > 0:
+		dalga_gucu = maxf(dalga_gucu, 1.6)
+	if izgara != null:
+		izgara.dalga_baslat(dalga_gucu)
+		if yeni_katman != eski_katman:
+			izgara.katman = yeni_katman
 
 
 # Seri katmanı değiştiğinde (tatmin paketi): arka halkalar ve müzik katmanı güncellenir.

@@ -131,6 +131,22 @@ func _process(delta: float) -> bool:
 			if sahne.gecen_sure >= 3.0 or sahne.durum != Durum.OYUN:
 				_dogrula(sahne.durum == Durum.OYUN and sahne.skor >= 1,
 					"level 1 en az 1 ok bloklayarak sürmeli (durum=%d, skor=%d)" % [sahne.durum, sahne.skor])
+				# Ustalık duman adımı (§58): arka halkalar ve kıl payı çalışır, skor ve HUD seri sayısı 0 kalır.
+				sahne.bolumu_baslat("YAGMUR", 0)
+				_dogrula(sahne.izgara.canli, "Ustalıkta izgara.canli açık olmalı")
+				_dogrula(sahne.izgara.sure_kademe == 0, "Ustalıkta süre kademe etkisi kapalı olmalı")
+				var sahte_ok = load("res://scriptler/ok.gd").new()
+				sahte_ok.son_an = true
+				var kp: int = sahne._kil_payi_dene(sahte_ok, sahne.arena.kalp_yaricapi + 1.0)
+				sahte_ok.free()
+				_dogrula(kp == SeriSayaci.KIL_PAYI_PUANI, "Ustalıkta kıl payı tetiklenmeli (%d)" % kp)
+				_dogrula(sahne.hud.seri_gostergesi._kil_dusus >= 0.0, "Ustalıkta kıl payı yazısı görünmeli")
+				for _i in range(10):
+					sahne._blok_say("", Yon.YUKARI, 1)
+				_dogrula(sahne.izgara.katman >= 1, "Ustalıkta 10 blokta arka halka katmanı artmalı (%d)" % sahne.izgara.katman)
+				_dogrula(sahne.skor == 0, "Ustalıkta skor 0 kalmalı (%d)" % sahne.skor)
+				_dogrula(sahne.hud.seri_gostergesi.deger == 0, "Ustalıkta seri sayısı ekranda gösterilmemeli")
+				_dogrula(sahne.cifte.halka_sayac == 0, "Ustalıkta blokla tam kalkan sayacı artmamalı")
 				asama = "bitti"
 	if asama == "bitti" or gecen > ZAMAN_ASIMI:
 		_dogrula(asama == "bitti", "zaman aşımı, kalan aşama: " + asama)

@@ -2,10 +2,16 @@ extends Node2D
 
 # Kalbi ve koruma halkasını çizer. Boyutlar Arena'dan, renkler Tema'dan gelir.
 
+signal halka_birlesti
+
 const KALP_NOKTA_SAYISI := 48
 const UNLEM_ARA_ORANI := 0.045       # Kıskaç ünleminin kalkan üst çeperinden uzaklığı (kısa kenar oranı).
 const UNLEM_BOY_ORANI := 0.075       # Ünlemin toplam yüksekliği.
 const UNLEM_KALINLIK_ORANI := 0.017  # Ünlem çizgisi kalınlığı.
+const KAZANMA_BIRLESME := 0.35       # 4 çeyrek yayın kenarlardan gelip birleşme süresi (sn).
+const KAZANMA_DALGA := 0.4           # Birleşme anında dışa yayılan ışık dalgası süresi (sn).
+const GUCLENME_NABIZ := 0.3          # Güçlenme anındaki kısa şişme nabzı süresi (sn).
+const CEYREK_NOKTA := 20             # Çeyrek yay çizim segment sayısı.
 
 var arena: Arena
 var skin: String = CekirdekCizim.VARSAYILAN:
@@ -26,6 +32,11 @@ var hiz_kademesi: int = 1:
 		if sinirli != hiz_kademesi:
 			hiz_kademesi = sinirli
 var halka_var := false
+var halka_guclu := false:  # Kurtarıcı (güçlenmiş) tam kalkan kalıcı parıltısı (PLAN.md §58).
+	set(deger):
+		if deger != halka_guclu:
+			halka_guclu = deger
+			queue_redraw()
 var halka_gizli := false:  # Hayalet "HALKA" gösteriminde gerçek halka geçici olarak gizlenir.
 	set(deger):
 		if deger != halka_gizli:
@@ -50,13 +61,38 @@ var zafer_parilti := 0.0:  # 0→1: boss zaferinde merkezden büyüyüp sönen �
 			queue_redraw()
 var _halka_belirme := 1.0   # 0→1: halka yeni kazanılınca büyüyerek belirir
 var _kirilma := 1.0         # 0→1: halka kırılınca parçalara ayrılıp kaybolur (1 = efekt yok)
+var _kazanma_t := -1.0      # 0..KAZANMA_BIRLESME: 4 çeyrek kenarlardan merkeze gelir (<0 yok)
+var _dalga_t := -1.0        # 0..KAZANMA_DALGA: birleşme ışık dalgası (<0 yok)
+var _guclenme_t := -1.0     # 0..GUCLENME_NABIZ: güçlenme şişme nabzı (<0 yok)
+var _patlama_yaricap := -1.0  # >0: Kurtarıcı patlamasında 4 çeyreğin o anki yarıçapı
+var _patlama_oran := 0.0    # 0..1: Kurtarıcı patlaması ilerleme oranı
 var _zaman := 0.0           # Nabız ve dönen ışık için geçen süre (yalnızca halka varken/kırılırken akar)
 var _halka_tween: Tween
 
 
 func _process(delta: float) -> void:
-	if kalp_gorunur or halka_var or _kirilma < 1.0 or zafer_parilti > 0.0:
+	var ciz := false
+	if _kazanma_t >= 0.0:
+		_kazanma_t += delta
+		if _kazanma_t >= KAZANMA_BIRLESME:
+			_kazanma_t = -1.0
+			_dalga_t = 0.0
+			halka_birlesti.emit()
+		ciz = true
+	if _dalga_t >= 0.0:
+		_dalga_t += delta
+		if _dalga_t >= KAZANMA_DALGA:
+			_dalga_t = -1.0
+		ciz = true
+	if _guclenme_t >= 0.0:
+		_guclenme_t += delta
+		if _guclenme_t >= GUCLENME_NABIZ:
+			_guclenme_t = -1.0
+		ciz = true
+	if kalp_gorunur or halka_var or _kirilma < 1.0 or zafer_parilti > 0.0 or _patlama_yaricap > 0.0:
 		_zaman += delta
+		ciz = true
+	if ciz:
 		queue_redraw()
 
 
@@ -69,27 +105,74 @@ func halka_kazanildi() -> void:
 	if _halka_tween:
 		_halka_tween.kill()
 	halka_var = true
-	_halka_belirme = 0.0
+	halka_guclu = false
+	_halka_belirme = 1.0
 	_kirilma = 1.0
-	_halka_tween = create_tween()
-	_halka_tween.tween_method(_belirme_ayarla, 0.0, 1.0, HalkaCizim.BELIRME_SURESI).set_trans(Tween.TRANS_LINEAR)
+	_kazanma_t = 0.0
+	_dalga_t = -1.0
+	_guclenme_t = -1.0
+	_patlama_yaricap = -1.0
+	_patlama_oran = 0.0
+	queue_redraw()
+
+
+func halka_guclendi() -> void:
+	halka_guclu = true
+	_guclenme_t = 0.0
+	queue_redraw()
 
 
 func halka_kirildi() -> void:
 	if _halka_tween:
 		_halka_tween.kill()
 	halka_var = false
+	halka_guclu = false
+	_kazanma_t = -1.0
+	_dalga_t = -1.0
+	_guclenme_t = -1.0
+	_patlama_yaricap = -1.0
+	_patlama_oran = 0.0
 	_kirilma = 0.0
 	_halka_tween = create_tween()
 	_halka_tween.tween_method(_kirilma_ayarla, 0.0, 1.0, HalkaCizim.KIRILMA_SURESI)
+
+
+func halka_patlat() -> void:
+	if _halka_tween:
+		_halka_tween.kill()
+	halka_var = false
+	halka_guclu = false
+	_kazanma_t = -1.0
+	_dalga_t = -1.0
+	_guclenme_t = -1.0
+	_kirilma = 1.0
+	_patlama_yaricap = arena.halka_yaricapi if arena != null else 1.0
+	_patlama_oran = 0.0
+	queue_redraw()
+
+
+func halka_patlama_guncelle(yaricap_: float, oran_: float, aktif: bool) -> void:
+	if not aktif:
+		_patlama_yaricap = -1.0
+		_patlama_oran = 0.0
+	else:
+		_patlama_yaricap = yaricap_
+		_patlama_oran = clampf(oran_, 0.0, 1.0)
+	queue_redraw()
 
 
 func halka_sifirla() -> void:
 	if _halka_tween:
 		_halka_tween.kill()
 	halka_var = false
+	halka_guclu = false
 	_halka_belirme = 1.0
 	_kirilma = 1.0
+	_kazanma_t = -1.0
+	_dalga_t = -1.0
+	_guclenme_t = -1.0
+	_patlama_yaricap = -1.0
+	_patlama_oran = 0.0
 	zafer_parilti = 0.0
 	queue_redraw()
 
@@ -128,14 +211,118 @@ func _draw() -> void:
 		_unlem_ciz(isima)
 	if not halka_gizli:
 		if halka_var:
-			HalkaCizim.ciz(self, arena.merkez, arena.halka_yaricapi, _zaman, _halka_belirme, 0.0, halka_stil)
+			if _kazanma_t >= 0.0:
+				_kazanma_birlesmesi_ciz(isima)
+			else:
+				var nabiz_ek: float = sin(clampf(_guclenme_t / GUCLENME_NABIZ, 0.0, 1.0) * PI) * 0.16 if _guclenme_t >= 0.0 else 0.0
+				var ciz_r: float = arena.halka_yaricapi * (1.0 + nabiz_ek)
+				HalkaCizim.ciz(self, arena.merkez, ciz_r, _zaman, _halka_belirme, 0.0, halka_stil)
+				if halka_guclu:
+					_guclu_parilti_ciz(ciz_r, isima)
 		elif _kirilma < 1.0:
 			HalkaCizim.ciz(self, arena.merkez, arena.halka_yaricapi, _zaman, 1.0, _kirilma, halka_stil)
+		if _dalga_t >= 0.0:
+			_kazanma_dalgasi_ciz(isima)
+		if _patlama_yaricap > 0.0:
+			_kurtarici_patlama_ciz(isima)
 	if zafer_parilti > 0.0:
 		var yaricap := arena.kisa_kenar * lerpf(0.15, 0.9, zafer_parilti)
 		var renk := Tema.renk("vurgu")
 		renk.a = 1.0 - zafer_parilti
 		Isima.parilti(self, arena.merkez, yaricap, renk)
+
+
+# 4 çeyrek yay ekranın 4 kenarından gelip halka_yaricapi'nda birleşir (PLAN.md §58).
+func _kazanma_birlesmesi_ciz(isima: float) -> void:
+	var t: float = clampf(_kazanma_t / KAZANMA_BIRLESME, 0.0, 1.0)
+	var e: float = 1.0 - pow(1.0 - t, 3.0)  # Ease-out: hızlı gelir, yumuşak oturur.
+	var ekran: Vector2 = get_viewport_rect().size
+	var r: float = arena.halka_yaricapi
+	var kalinlik: float = HalkaCizim.KALINLIK * r
+	var renk: Color = HalkaCizim.ana_renk(halka_stil)
+	renk.a = clampf(0.35 + 0.65 * e, 0.0, 1.0)
+	for y: int in Yon.HEPSI:
+		var uzaklik: float = _kenar_uzakligi(y, ekran)
+		var ofset: Vector2 = Yon.vektor(y) * (uzaklik * (1.0 - e))
+		var merkez: Vector2 = arena.merkez + ofset
+		var orta: float = Yon.aci(y)
+		var bas: float = orta - PI * 0.25
+		var son: float = orta + PI * 0.25
+		if isima > 0.0:
+			var hale := renk
+			hale.a = HalkaCizim.ISIMA_ALFA * isima * renk.a
+			Isima.yay(self, merkez, r, bas, son, CEYREK_NOKTA, hale, HalkaCizim.ISIMA_KATI * kalinlik)
+		draw_arc(merkez, r, bas, son, CEYREK_NOKTA, renk, kalinlik, true)
+
+
+func _kenar_uzakligi(y: int, ekran: Vector2) -> float:
+	match y:
+		Yon.YUKARI:
+			return maxf(arena.merkez.y, arena.kisa_kenar * 0.5)
+		Yon.ASAGI:
+			return maxf(ekran.y - arena.merkez.y, arena.kisa_kenar * 0.5)
+		Yon.SOL:
+			return maxf(arena.merkez.x, arena.kisa_kenar * 0.5)
+		Yon.SAG:
+			return maxf(ekran.x - arena.merkez.x, arena.kisa_kenar * 0.5)
+	return arena.kisa_kenar * 0.5
+
+
+# Birleşme anında halkadan dışa genişleyip sönen ince ışık dalgası.
+func _kazanma_dalgasi_ciz(isima: float) -> void:
+	var t: float = clampf(_dalga_t / KAZANMA_DALGA, 0.0, 1.0)
+	var e: float = 1.0 - (1.0 - t) * (1.0 - t)
+	var r: float = lerpf(arena.halka_yaricapi, arena.halka_yaricapi + arena.kisa_kenar * 0.22, e)
+	var renk: Color = Tema.renk("vurgu")
+	renk.a = (1.0 - t) * 0.85
+	var kal: float = maxf(arena.kisa_kenar * 0.008 * (1.0 - t * 0.5), 1.2)
+	if isima > 0.0:
+		var hale := renk
+		hale.a = renk.a * 0.5 * isima
+		Isima.yay(self, arena.merkez, r, 0.0, TAU, HalkaCizim.HALKA_NOKTA, hale, kal * 2.8)
+	draw_arc(arena.merkez, r, 0.0, TAU, HalkaCizim.HALKA_NOKTA, renk, kal, true)
+
+
+# Güçlenmiş (Kurtarıcı) tam kalkan üstüne binen nefes alan vurgu halesi + dönen 4 parlak nokta.
+func _guclu_parilti_ciz(ciz_r: float, isima: float) -> void:
+	var nefes_r: float = ciz_r * HalkaCizim.nefes(_zaman)
+	var kalinlik: float = HalkaCizim.KALINLIK * ciz_r
+	var vurgu: Color = Tema.renk("vurgu")
+	var nefes_a: float = 0.35 + 0.20 * sin(_zaman * 3.2)
+	if isima > 0.0:
+		var hale := vurgu
+		hale.a = nefes_a * isima
+		Isima.yay(self, arena.merkez, nefes_r, 0.0, TAU, HalkaCizim.HALKA_NOKTA, hale, kalinlik * 2.2)
+	else:
+		var ince := vurgu
+		ince.a = nefes_a * 0.65
+		draw_arc(arena.merkez, nefes_r, 0.0, TAU, HalkaCizim.HALKA_NOKTA, ince, maxf(kalinlik * 0.55, 1.2), true)
+	var nokta_r: float = maxf(kalinlik * 0.36, 2.0)
+	for i in 4:
+		var a: float = _zaman * 0.85 + float(i) * (PI * 0.5)
+		var p: Vector2 = arena.merkez + Vector2.from_angle(a) * nefes_r
+		if isima > 0.0:
+			var nh := vurgu
+			nh.a = 0.6 * isima
+			Isima.parilti(self, p, nokta_r * 2.6, nh)
+		draw_circle(p, nokta_r, vurgu, true, -1.0, true)
+
+
+# Kurtarıcı patlaması: halka 4 çeyreğe ayrılıp kendi yönlerinde ekran kenarına uçar.
+func _kurtarici_patlama_ciz(isima: float) -> void:
+	var r: float = _patlama_yaricap
+	var kalinlik: float = maxf(HalkaCizim.KALINLIK * arena.halka_yaricapi * (1.15 - 0.35 * _patlama_oran), 1.5)
+	var renk: Color = HalkaCizim.ana_renk(halka_stil).lerp(Tema.renk("vurgu"), 0.45)
+	renk.a = clampf(1.0 - _patlama_oran * 0.55, 0.0, 1.0)
+	for y: int in Yon.HEPSI:
+		var orta: float = Yon.aci(y)
+		var bas: float = orta - PI * 0.23
+		var son: float = orta + PI * 0.23
+		if isima > 0.0:
+			var hale := Tema.renk("vurgu")
+			hale.a = 0.55 * isima * renk.a
+			Isima.yay(self, arena.merkez, r, bas, son, CEYREK_NOKTA, hale, HalkaCizim.ISIMA_KATI * kalinlik)
+		draw_arc(arena.merkez, r, bas, son, CEYREK_NOKTA, renk, kalinlik, true)
 
 
 # Kıskaç uyarısı ünlemi: kalkanın hemen üstünde, yuvarlak uçlu gövde + altta nokta.

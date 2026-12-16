@@ -2,6 +2,8 @@
 
 Undyne savaşından ilham alan Android refleks oyunu (Godot 4.7, GL Compatibility).
 Tasarım, kararlar ve ilerleme: **[docs/PLAN.md](docs/PLAN.md)** — işe başlamadan oku.
+Bitmiş bölümler (§10 eski liste, §11–47, §49, §50) [docs/PLAN-arsiv.md](docs/PLAN-arsiv.md)'de; numaralar aynı.
+Yalnız gerekince oku; güncel kurallar PLAN.md §10a "Kalıcı kararlar özeti"nde. Yeni bölüm PLAN.md'nin sonuna eklenir.
 
 ## Çalışma şekli
 - Her seferinde küçük, ayrı test edilebilir bir adım. Adım bitince kullanıcıya **nasıl test

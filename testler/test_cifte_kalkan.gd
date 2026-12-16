@@ -161,3 +161,62 @@ func test_hak_vurusu_yutar() -> void:
 		c.blok_kaydet(1)
 	dogrula((c.blok_kaydet(1) & c.KAZANC_HALKA) != 0, "yuttuktan sonra 50. blokta halka geri gelmeli")
 	dogrula(c.halka_var == true, "50 blokta halka dolmalı")
+
+
+func test_guclenme_halka_yokken_sayilmaz() -> void:
+	var c = _kalkan()
+	if c == null or not "guclu" in c:
+		dogrula(false, "CifteKalkan.guclu yok")
+		return
+	for i in 49:
+		c.blok_kaydet(1)
+	dogrula(c.guclenme_sayac == 0 and not c.guclu, "halka yokken güçlenme sayacı artmamalı")
+
+
+func test_guclenme_yavasta_50_hizlida_25() -> void:
+	var c = _kalkan()
+	if c == null or not "guclu" in c:
+		dogrula(false, "CifteKalkan.guclu yok")
+		return
+	# Önce halkayı doldur.
+	for i in 50:
+		c.blok_kaydet(1)
+	dogrula(c.halka_var and not c.guclu, "halka yeni dolduğunda henüz güçlü olmamalı")
+	for i in 49:
+		dogrula(c.blok_kaydet(1) == 0, "kademe 1'de %d. güçlenme bloğunda kazanç olmamalı" % (i + 1))
+	var k1: int = c.blok_kaydet(1)
+	dogrula((k1 & c.KAZANC_GUCLU) != 0 and c.guclu and c.guclenme_sayac == 0,
+		"kademe 1'de 50. blokta KAZANC_GUCLU dönüp güçlü olmalı")
+	# Güçlüyken sayaç durur.
+	for i in 10:
+		dogrula(c.blok_kaydet(1) == 0, "güçlüyken ek blok kazanç vermemeli")
+	dogrula(c.guclenme_sayac == 0, "güçlüyken guclenme_sayac 0 kalmalı")
+	# Kademe 3'te 25 blokta güçlenme.
+	var c3 = _kalkan()
+	for i in 25:
+		c3.blok_kaydet(3)
+	for i in 24:
+		dogrula(c3.blok_kaydet(3) == 0, "kademe 3'te %d. güçlenme bloğunda kazanç olmamalı" % (i + 1))
+	var k3: int = c3.blok_kaydet(3)
+	dogrula((k3 & c3.KAZANC_GUCLU) != 0 and c3.guclu, "kademe 3'te 25. blokta güçlenmeli")
+
+
+func test_hakki_kullan_sifirlar_hak_ver_korur() -> void:
+	var c = _kalkan()
+	if c == null or not "guclu" in c:
+		dogrula(false, "CifteKalkan.guclu yok")
+		return
+	for i in 50:
+		c.blok_kaydet(3)
+	dogrula(c.guclu, "50 blokta (kademe 3: 25+25) güçlü olmalı")
+	dogrula(c.hakki_kullan() == true, "hakki_kullan başarılı olmalı")
+	dogrula(not c.guclu and c.guclenme_sayac == 0, "hakki_kullan güçlüyü ve sayacı sıfırlamalı")
+	# Halka yokken hak_ver yeni (güçsüz) halka verir.
+	c.hak_ver()
+	dogrula(c.halka_var and not c.guclu and c.guclenme_sayac == 0, "halka yokken hak_ver güçsüz halka vermeli")
+	# Halka varken hak_ver (Kıskaç) güçlenmeyi silmez.
+	for i in 25:
+		c.blok_kaydet(3)
+	dogrula(c.guclu, "tekrar güçlü olmalı")
+	c.hak_ver()
+	dogrula(c.halka_var and c.guclu, "halka varken hak_ver güçlüyü korumalı")

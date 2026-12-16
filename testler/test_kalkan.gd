@@ -121,3 +121,26 @@ func test_karsi_goster_cok_kucuk_orandan_sifira_iner() -> void:
 	k.karsi_goster(-0.1)
 	dogrula(k.karsi_oran == 0.0, "negatif oran da karsi_oran'ı tam 0.0 yapmalı, %.9f kaldı" % k.karsi_oran)
 	k.free()
+
+
+func test_geri_tepme_soner_ve_birikmez() -> void:
+	var k = ornek_olustur(BETIK)
+	if k == null or not k.has_method("geri_tep"):
+		dogrula(false, "Kalkan.geri_tep() yok")
+		if k != null:
+			k.free()
+		return
+	k.cevir(Yon.SAG)
+	k.geri_tep(Yon.SAG)
+	dogrula(is_equal_approx(k._tepme, 1.0), "geri_tep sonrası _tepme 1.0 olmalı")
+	dogrula(k.yon == Yon.SAG, "geri_tep çarpışma yönünü değiştirmemeli")
+	k.gorunum_ilerle(k.GERI_TEPME_SURESI * 0.5)
+	dogrula(k._tepme > 0.0 and k._tepme < 1.0, "yarı sürede _tepme azalmalı")
+	k.geri_tep(Yon.SAG)
+	dogrula(k._tepme <= 1.0 and is_equal_approx(k._tepme, 1.0), "art arda çağrı 1'i aşmamalı, yeniden başlamalı")
+	k.gorunum_ilerle(k.GERI_TEPME_SURESI + 0.01)
+	dogrula(k._tepme == 0.0, "GERI_TEPME_SURESI sonunda _tepme 0'a dönmeli")
+	k.geri_tep(Yon.SOL)
+	k.sifirla()
+	dogrula(k._tepme == 0.0, "sifirla() _tepme'yi sıfırlamalı")
+	k.free()

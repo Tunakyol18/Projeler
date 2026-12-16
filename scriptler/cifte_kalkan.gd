@@ -13,12 +13,15 @@ const HALKA_BLOK_YAVAS := 50
 const HALKA_BLOK_HIZLI := 25
 const HALKA_HIZLI_KADEME := 3
 const KAZANC_HALKA := 2
+const KAZANC_GUCLU := 4
 const SURE := 8.0         # Kullanıcı (2026-12-06): ok toleransı uzatıldı (5 → 8 sn, 3 → 6 ok).
 const AZAMI_BLOK := 6
 
 var halka_sayac := 0
+var guclenme_sayac := 0
 var hak_var := false    # Ayna hakkı (çift dokunuş / Boşluk). Yalnız Kıskaç verir.
 var halka_var := false  # Yedek can (kalbin etrafındaki tam kalkan).
+var guclu := false      # Kurtarıcı (güçlenmiş) tam kalkan (PLAN.md §58).
 var acik := false
 var kalan_sure := 0.0
 var kalan_blok := 0
@@ -28,10 +31,17 @@ static func halka_gereken(kademe: int) -> int:
 	return HALKA_BLOK_HIZLI if kademe >= HALKA_HIZLI_KADEME else HALKA_BLOK_YAVAS
 
 
-# Bu blokla kazanılanların bit maskesini döner (0 = yok, KAZANC_HALKA). Ayna hakkı blokla
-# kazanılmaz; onu yalnızca Kıskaç verir.
+# Bu blokla kazanılanların bit maskesini döner (0 = yok, KAZANC_HALKA, KAZANC_GUCLU). Ayna hakkı
+# blokla kazanılmaz; onu yalnızca Kıskaç verir.
 func blok_kaydet(kademe: int) -> int:
 	if halka_var:
+		if guclu:
+			return 0
+		guclenme_sayac += 1
+		if guclenme_sayac >= halka_gereken(kademe):
+			guclu = true
+			guclenme_sayac = 0
+			return KAZANC_GUCLU
 		return 0
 	halka_sayac += 1
 	if halka_sayac >= halka_gereken(kademe):
@@ -44,8 +54,15 @@ func blok_kaydet(kademe: int) -> int:
 # Ayna hakkını ve tam kalkanı doldurur (Kıskaç kartı ve bölümün verdiği hak).
 func hak_ver() -> void:
 	hak_var = true
+	if not halka_var:  # Halka zaten varsa güçlenme ve sayacı korunur (Kıskaç güçlü kalkanı silmesin).
+		guclu = false
+		guclenme_sayac = 0
 	halka_var = true
 	halka_sayac = 0
+
+
+func guclu_mu() -> bool:
+	return halka_var and guclu
 
 
 # Kullanılmamış ayna hakkını siler; açık ayna kapatılmaz (oyuncu açtığı aynayı kaybetmez).
@@ -92,6 +109,8 @@ func hakki_kullan() -> bool:
 	if not halka_var:
 		return false
 	halka_var = false
+	guclu = false
+	guclenme_sayac = 0
 	return true
 
 
