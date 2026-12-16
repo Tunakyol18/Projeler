@@ -97,3 +97,75 @@ func test_devam_bedelleri() -> void:
 	dogrula(b.devam_bedeli("PINGPONG", 3) == 2, "4. seviye bedeli 2 olmalı")
 	dogrula(b.devam_bedeli("PINGPONG", 7) == 3, "8. seviye bedeli 3 olmalı")
 	dogrula(b.devam_bedeli("PINGPONG", 8) == 4, "boss bedeli 4 olmalı")
+
+
+func test_bumerang_elle_yazilmis_8_seviye_ve_boss() -> void:
+	var b = _betik()
+	if b == null:
+		return
+	dogrula(Saldirilar.SIRA[-1] == "BUMERANG", "BUMERANG SIRA'da en sonda olmalı")
+	dogrula(b.seviye_sayisi("BUMERANG") == 8, "BUMERANG 8 seviye olmalı, %d" % b.seviye_sayisi("BUMERANG"))
+	dogrula(b.boss_var("BUMERANG"), "BUMERANG'ın boss'u olmalı (varsayilan_tablo'ya düşmemeli)")
+	var tablo: Dictionary = b.tablo("BUMERANG")
+	var boss_asamalar: Array = tablo["boss"]["asamalar"]
+	dogrula(boss_asamalar.size() == 3, "BUMERANG boss 3 aşama olmalı")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 42
+	for i in 8:
+		var satir: Dictionary = tablo["seviyeler"][i]
+		var tanim: Dictionary = b.saldiri_tanimi("BUMERANG", satir["saldiri"])
+		var adimlar: Array = Saldiri.ac(tanim, 0, true, rng)
+		dogrula(adimlar.size() >= 4, "BUMERANG seviye %d en az 1 figür (4 adım) üretmeli" % (i + 1))
+	for a_idx in boss_asamalar.size():
+		for dalga in boss_asamalar[a_idx]["dalgalar"]:
+			var tanim: Dictionary = b.saldiri_tanimi("BUMERANG", dalga)
+			var adimlar: Array = Saldiri.ac(tanim, 0, true, rng)
+			dogrula(adimlar.size() >= 12, "BUMERANG boss aşama %d dalgası en az 3 figür olmalı" % (a_idx + 1))
+
+
+func test_pingpong_ve_girdap_mantik_korunur() -> void:
+	var b = _betik()
+	if b == null:
+		return
+	var pp: Dictionary = b.tablo("PINGPONG")
+	var pp_tum: Array = []
+	for s_item in pp["seviyeler"]:
+		pp_tum.append(s_item["saldiri"])
+	for asama in pp["boss"]["asamalar"]:
+		pp_tum.append_array(asama["dalgalar"])
+	for d: Dictionary in pp_tum:
+		dogrula(not bool(d.get("duyuru_serbest", false)), "PINGPONG'da duyuru_serbest=true olmamalı")
+		dogrula(float(d.get("duyuru_araligi", 0.4)) >= 0.26 - 0.0001,
+			"PINGPONG duyuru aralığı >= 0.26 olmalı, %.3f geldi" % float(d.get("duyuru_araligi", 0.4)))
+
+	var gr: Dictionary = b.tablo("GIRDAP")
+	var gr_tum: Array = []
+	for s_item in gr["seviyeler"]:
+		gr_tum.append(s_item["saldiri"])
+	for asama in gr["boss"]["asamalar"]:
+		gr_tum.append_array(asama["dalgalar"])
+	for d: Dictionary in gr_tum:
+		var adimlar: Array = d.get("adimlar", [])
+		for i in adimlar.size():
+			dogrula(float(adimlar[i][1]) >= 0.45 - 0.0001,
+				"GIRDAP ara çarpanı >= 0.45 olmalı, %.3f geldi" % float(adimlar[i][1]))
+			if i > 0:
+				var fark: int = posmod(int(adimlar[i][0]) - int(adimlar[i - 1][0]), 4)
+				dogrula(fark == 1 or fark == 3,
+					"GIRDAP zikzak atlama yapmamalı (komşu kenar sarmalı): %d -> %d" % [int(adimlar[i - 1][0]), int(adimlar[i][0])])
+
+	var yg: Dictionary = b.tablo("YAGMUR")
+	var yg_tum: Array = []
+	for i in yg["seviyeler"].size():
+		yg_tum.append({ "d": yg["seviyeler"][i]["saldiri"], "tek": i < 6 })
+	for asama in yg["boss"]["asamalar"]:
+		for dalga in asama["dalgalar"]:
+			yg_tum.append({ "d": dalga, "tek": false })
+	for oge: Dictionary in yg_tum:
+		var yonler := {}
+		for adim in oge["d"].get("adimlar", []):
+			var y: int = int(adim[0])
+			yonler[y] = true
+			dogrula(y == 0 or (not oge["tek"] and y == 2),
+				"YAGMUR yalnızca tek taraf (0) veya en zor/boss'ta karşı taraf (0, 2) olmalı, %d geldi" % y)
+		dogrula(yonler.size() <= (1 if oge["tek"] else 2), "YAGMUR yön sayısı sınırı aşıldı: %s" % [yonler.keys()])

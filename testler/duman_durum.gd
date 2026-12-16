@@ -265,6 +265,7 @@ func _kayan_listeye_dokunus_takmaz() -> void:
 		await _bitis_ekrani_gorev_satiri()
 	else:
 		_dogrula(false, "Kayit görev API'si yok (sayac)")
+	await _level_modu_akisi()
 	root.get_node("Ses").acik_ayarla(false)  # Çıkışta çalan ses akışı kalmasın (başsızda sızıntı uyarısı).
 	await create_timer(0.7).timeout  # Bekleyen await'ler bitsin, çıkışta sızıntı kalmasın.
 	for h in hatalar:
@@ -3197,4 +3198,67 @@ func _bitis_ekrani_gorev_satiri() -> void:
 	# Biten görevler yalnız oyun içinde bildirilir; ölüm ekranında kuyruk yok (2026-12-13).
 	_dogrula(sahne._kosuda_bitenler.has("GOREV_SKOR_1"), "koşuda biten görev kaydedilmeli")
 	_dogrula(not sahne.bitis_ekrani.gorev_kuyrugu.aktif(), "ölüm ekranında görev kuyruğu olmamalı")
+	sahne.ana_menuye_don()
+
+
+# Level modu: hedef göstergesi, pause + geri tuşu, tek darbede bitis_ekrani olmadan kayıp + Tekrar, zafer.
+func _level_modu_akisi() -> void:
+	sahne.level_baslat(0)
+	await process_frame
+	_dogrula(sahne.durum == Durum.OYUN and sahne.level_no == 0, "level 1 OYUN durumunda başlamalı")
+	_dogrula(sahne.hud.level_gostergesi.visible and not sahne.hud.skor_kutusu.visible,
+		"levelde hedef göstergesi görünür, skor kutusu gizli olmalı")
+	# Geri tuşu pause açar, tekrar basınca geri sayıma geçer.
+	sahne._geri_tusu()
+	await process_frame
+	_dogrula(sahne.durum == Durum.DURAKLADI and sahne.pause_ekrani.visible, "levelde geri tuşu pause açmalı")
+	sahne._geri_tusu()
+	await process_frame
+	_dogrula(not sahne.pause_ekrani.visible, "level pause'ta geri tuşu devam ettirmeli")
+	# Tek darbede kayıp: bitis_ekrani açılmaz, level_sonu_ekrani açılır.
+	sahne.level_baslat(0)
+	await process_frame
+	var ok = load("res://scriptler/ok.gd").new()
+	ok.yon = (sahne.kalkan.yon + 2) % 4
+	ok.varis_suresi = 1.0
+	ok.oran = 0.01
+	sahne.oklar.add_child(ok)
+	ok.guncelle(sahne.arena)
+	sahne._oklari_ilerlet(0.05)
+	_dogrula(sahne.durum == Durum.BITTI, "levelde tek darbe oyunu bitirmeli")
+	await create_timer(sahne.BITIS_ACILIS + 0.15).timeout
+	_dogrula(not sahne.bitis_ekrani.visible, "level kaybında bitis_ekrani açılmamalı")
+	_dogrula(sahne.level_sonu_ekrani.visible and not sahne.level_sonu_ekrani.zafer_mi(),
+		"level kaybında level_sonu_ekrani kayıp modunda açılmalı")
+	# Tekrar aynı leveli sıfırdan başlatır.
+	sahne.level_sonu_ekrani.ana_buton.pressed.emit()
+	await process_frame
+	_dogrula(sahne.durum == Durum.OYUN and sahne.level_no == 0 and sahne.skor == 0,
+		"Tekrar aynı leveli sıfırdan başlatmalı")
+	# Hedefe ulaşınca zafer paneli açılır, bitis_ekrani açılmaz, ilk geçişte mavi ok ödülü verilir; geri tuşu Bölümler'e döner.
+	var onceki_mavi: int = kayit.mavi_ok
+	var beklenen_odul: int = LevelTablolari.odul(0)
+	var hedef: int = sahne.level_akisi.hedef()
+	for i in hedef:
+		sahne._blok_say()
+	_dogrula(sahne.level_akisi.tamamlandi, "hedefe ulaşınca level tamamlanmalı")
+	await create_timer(1.8).timeout
+	_dogrula(not sahne.bitis_ekrani.visible, "level zaferinde bitis_ekrani açılmamalı")
+	_dogrula(sahne.level_sonu_ekrani.visible and sahne.level_sonu_ekrani.zafer_mi(),
+		"level zaferinde level_sonu_ekrani zafer modunda açılmalı")
+	_dogrula(kayit.mavi_ok == onceki_mavi + beklenen_odul,
+		"ilk geçişte +%d mavi ok verilmeli (%d -> %d)" % [beklenen_odul, onceki_mavi, kayit.mavi_ok])
+	_dogrula(kayit.level_acik_mi(1), "level 1 geçilince level 2 açılmalı")
+	sahne._geri_tusu()
+	await process_frame
+	_dogrula(sahne.durum == Durum.BOLUMLER and sahne.bolumler_ekrani.leveller_acik_mi(),
+		"level sonu ekranında geri tuşu Bölümler Durum B'ye (Leveller) dönmeli")
+	# Durum B'de geri tuşu önce Durum A'ya döner, sonra Ana Menü'ye.
+	sahne._geri_tusu()
+	await create_timer(0.45).timeout
+	_dogrula(sahne.durum == Durum.BOLUMLER and not sahne.bolumler_ekrani.leveller_acik_mi(),
+		"Durum B'de geri tuşu önce Durum A'ya dönmeli")
+	sahne._geri_tusu()
+	await process_frame
+	_dogrula(sahne.durum == Durum.MENU, "Durum A'da geri tuşu Ana Menü'ye dönmeli")
 	sahne.ana_menuye_don()

@@ -193,18 +193,45 @@ func _firtina() -> void:
 	_gelen(87.0, 75.0, {"iz": 2, "op": 0.7})
 
 
-# Bumerang: kenarlarda bekleyen soluk sarı oklar; sağdan dönen bumerangı hızlı beyaz oklar sollar.
+# Bumerang: çekirdek + kalkan, sağdan rüzgarlı gelen ok ve kalkandan sekip geniş U-yayıyla
+# geri dönen ok hareketi (solda dengeleyici ikinci soluk dönüş yayı).
 func _bumerang() -> void:
 	_kalp()
 	_yay(0.0)
-	# Diğer üç kenarda bekleyen soluk sarı bumeranglar.
-	for aci in [90.0, 180.0, -90.0]:
-		_gelen(82.0, aci, {"renk": "siradaki_ok", "op": 0.45, "isiksiz": true})
-	# Sağ kenardan dönen sarı bumerang ve önündeki rüzgar yayı simgesi + sollayan 2 hızlı beyaz ok.
-	_gelen(80.0, 0.0, {"renk": "siradaki_ok", "iz": 4})
-	draw_arc(_n(_pol(76.0, 0.0)), 11.0 * _k, PI - 0.9, PI + 0.9, 12, _renk("ruzgar", 0.65), 2.0 * _k, true)
-	_gelen(42.0, 0.0, {"hiz": true, "iz": 2})
-	_gelen(60.0, 0.0, {"hiz": true, "iz": 2})
+	# Sol tarafta daha soluk ikinci bumerang dönüş yayı (dairesel denge).
+	_bumerang_donus_yayi(-1.0, 0.35)
+	_ok(_pol(68.0, 166.0), -14.0, {"renk": "siradaki_ok", "op": 0.45, "iz": 2, "isiksiz": true})
+	# Sağ tarafta ana gidiş-dönüş hareketi:
+	# 1) Kalkandan dışa sekip yukarıdan geri kıvrılan dönüş yayı.
+	_bumerang_donus_yayi(1.0, 0.85)
+	# 2) Alt kolda rüzgar kalkanıyla gelen bumerang oku + kıvrımlı rüzgar yayı.
+	var gelen_uc := _pol(44.0, 16.0)
+	_ok(gelen_uc, 196.0, {"renk": "siradaki_ok", "iz": 3})
+	var ruzgar_merkez := gelen_uc + Vector2.from_angle(deg_to_rad(16.0)) * 4.0
+	draw_arc(_n(ruzgar_merkez), 10.5 * _k, deg_to_rad(196.0 - 52.0), deg_to_rad(196.0 + 52.0),
+		12, _renk("ruzgar", 0.78), 2.2 * _k, true)
+	# 3) Üst kolda geri dönen parlak ok (ikinci geliş).
+	_ok(_pol(52.0, -18.0), 162.0, {"renk": "ok", "iz": 3})
+
+
+# yon_x: +1 sağ, -1 sol. Kalkandan sekip dış çembere açılarak geri dönen kesintisiz U-yayı.
+func _bumerang_donus_yayi(yon_x: float, op: float) -> void:
+	var noktalar := PackedVector2Array()
+	var parca := 18
+	for i in parca + 1:
+		var u := float(i) / float(parca)  # 0 (alt gidiş) -> 0.5 (tepe dönüş) -> 1.0 (üst dönüş)
+		var aci := lerpf(0.28, -0.32, u)
+		var rad := lerpf(40.0, 82.0, sin(u * PI))
+		var p := Vector2(MERKEZ.x + yon_x * cos(aci) * rad, MERKEZ.y + sin(aci) * rad)
+		noktalar.append(_n(p))
+	var renk := _renk("ruzgar", 0.65 * op)
+	if _isima > 0.0 and op > 0.5:
+		for i in noktalar.size() - 1:
+			var t := float(i) / float(noktalar.size() - 1)
+			Isima.cizgi(self, noktalar[i], noktalar[i + 1], _renk("kalkan", 0.22 * _isima * op * t), 5.0 * _k)
+	for i in noktalar.size() - 1:
+		var t := 0.25 + 0.75 * (float(i) / float(noktalar.size() - 1))
+		draw_line(noktalar[i], noktalar[i + 1], _alfali(renk, t), (1.4 + 1.2 * t) * _k, true)
 
 
 # --- Parçalar (birimler 200'lük kutuda) ---

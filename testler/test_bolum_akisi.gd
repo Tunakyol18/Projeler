@@ -244,3 +244,58 @@ func test_baslangic_boss() -> void:
 			"ilk olay {seviye 8, boss} olmalı: %s" % olaylar[0])
 		dogrula(olaylar[1]["tur"] == "boss_asama" and olaylar[1]["asama"] == 0,
 			"ikinci olay boss_asama 0 olmalı: %s" % olaylar[1])
+
+
+# Her ustalık seviyesinde ve boss'ta üretilen okların kalbe varışları Saldiri adillik sınırlarını
+# (aynı yön >= 0.12 sn, farklı yön >= 0.25 sn; ısırık çiftleri hariç) ihlal etmemeli.
+func test_tum_ustaliklar_imkansiz_an_yok() -> void:
+	var eski_asiri: float = Zorluk.asiri
+	for ad in Saldirilar.SIRA:
+		var bolum = _bolum(ad, 0)
+		if bolum == null:
+			Zorluk.asiri = eski_asiri
+			return
+		var ayna := CifteKalkan.new()
+		bolum.ayna_bagla(ayna)
+		var saat: float = 0.0
+		var dt: float = 0.05
+		var varislar: Array = []  # { "an": float, "yon": int, "cift": int }
+		var ihlal := ""
+		var adim := 0
+		while not bolum.tamamlandi and adim < 20000:
+			adim += 1
+			Zorluk.asiri = bolum.asiri()
+			var hiz: float = bolum.hiz_saniyesi()
+			var olaylar: Array = bolum.ilerle(dt, 0.0)
+			for o: Dictionary in olaylar:
+				if o["tur"] == "hak":
+					ayna.hak_ver()
+					ayna.ac()
+				elif o["tur"] == "uyari":
+					var ok_varis: float = Zorluk.varis_suresi(hiz) * float(o.get("sure", 1.0))
+					var v1: float = saat + SaldiriAkisi.UYARI_SURESI + ok_varis * Arena.KALP_YOL_ORANI
+					var yon: int = int(o["yon"])
+					var cift: int = int(o.get("cift", -1))
+					var kontrol_listesi: Array = [v1]
+					if bool(o.get("bumerang", false)):
+						kontrol_listesi.append(saat + SaldiriAkisi.UYARI_SURESI + Bumerang.ikinci_varis_suresi(ok_varis))
+					for v_an: float in kontrol_listesi:
+						for eski: Dictionary in varislar:
+							if cift > 0 and int(eski["cift"]) == cift:
+								continue
+							var sinir: float = Saldiri.ASGARI_AYNI_YON if int(eski["yon"]) == yon else Saldiri.ASGARI_FARKLI_YON
+							if absf(v_an - float(eski["an"])) < sinir - 0.002:
+								ihlal = "%s: %.3f vs %.3f (yön %d/%d, sınır %.2f)" % [ad, v_an, float(eski["an"]), yon, int(eski["yon"]), sinir]
+								break
+						if ihlal != "":
+							break
+						varislar.append({ "an": v_an, "yon": yon, "cift": cift })
+				if ihlal != "":
+					break
+			if ihlal != "":
+				break
+			ayna.ilerle(dt)
+			saat += dt
+			varislar = varislar.filter(func(v): return float(v["an"]) >= saat - 0.5)
+		dogrula(ihlal == "", "imkânsız an bulundu: " + ihlal)
+	Zorluk.asiri = eski_asiri

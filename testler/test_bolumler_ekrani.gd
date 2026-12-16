@@ -203,3 +203,126 @@ func test_sayfa_oyna_ve_secici_butonlarla_cakismaz() -> void:
 				"%s ekranda ipucu sağ alt butonlarla çakışmamalı: %s / %s" % [ekran, ipucu_r, geri_r])
 		e.test_modu = false
 	_ekran_temizle(e)
+
+
+func test_akordeon_durum_a_ve_b_gecisi() -> void:
+	var e := _ekran_kur()
+	e.yerlesimi_uygula(Vector2(1280, 800))
+	dogrula(not e.leveller_acik_mi() and is_equal_approx(e.acilma, 0.0), "varsayılan Durum A olmalı")
+	dogrula(e._level_arka.visible and not e._level_izgarasi.visible, "Durum A'da Leveller bandı görünür, ızgara gizli olmalı")
+	dogrula(is_equal_approx(e._level_arka.position.x, 0.0) and is_equal_approx(e._level_arka.position.y, 0.0),
+		"Durum A'da Leveller bandı üst kenara yapışık olmalı: %s" % e._level_arka.position)
+	dogrula(is_equal_approx(e._level_arka.size.x, 1280.0), "Durum A'da Leveller bandı tam genişlikte olmalı")
+	dogrula(not e._ustalik_bandi.visible, "Durum A'da alt bant gizli olmalı")
+	var boy_a: float = e._level_arka.size.y
+	# Üst güvenli alan bant yüksekliğini artırır.
+	e.guvenli_alan_uygula(0.0, 50.0, 0.0, 40.0)
+	dogrula(is_equal_approx(e._level_arka.size.y, boy_a + 50.0), "üst güvenli alan üst bandın boyuna eklenmeli")
+	e.guvenli_alan_uygula(0.0, 0.0, 0.0, 0.0)
+	# Leveller kutusuna dokunma → Durum B (ağaç dışında anında geçer).
+	e.dokun(e._level_arka.get_rect().get_center())
+	dogrula(e.leveller_acik_mi() and is_equal_approx(e.acilma, 1.0), "Leveller kutusuna dokununca Durum B olmalı")
+	dogrula(e._level_arka.size.y > boy_a * 2.0, "Durum B'de Leveller kutusu aşağı uzamalı")
+	dogrula(e._level_izgarasi.visible and e._ustalik_bandi.visible, "Durum B'de ızgara ve alt bant görünmeli")
+	dogrula(not e._kartlar[0].visible, "Durum B'de Ustalıklar kartları gizli olmalı")
+	# Geri tuşu Durum B'de önce Durum A'ya döner.
+	dogrula(e.geri() == true, "Durum B'de geri() true dönmeli")
+	dogrula(not e.leveller_acik_mi(), "geri() sonrası Durum A'ya dönmeli")
+	dogrula(e.geri() == false, "Durum A'da geri() false dönmeli")
+	_ekran_temizle(e)
+
+
+func test_level_izgarasi_yerlesim_ve_dokunma() -> void:
+	var e := _ekran_kur()
+	var eski_acik: int = Kayit.level_acik_en_yuksek
+	Kayit.level_acik_en_yuksek = 0
+	e.yerlesimi_uygula(Vector2(1280, 800))
+	e.levelleri_ac(true)
+	dogrula(e._level_izgarasi.sutun_satir(Vector2(1280, 800)) == Vector2i(5, 4), "yatayda 5x4 ızgara")
+	dogrula(e._level_izgarasi.sutun_satir(Vector2(540, 1200)) == Vector2i(4, 5), "dikeyde 4x5 ızgara")
+	var secilen := []
+	e.level_secildi.connect(func(lv: int): secilen.append(lv))
+	# Açık level 1 (indeks 0) dokunma yayar; kilitli level 2 (indeks 1) yaymaz.
+	var k0: Rect2 = e._level_izgarasi.kutu_rect(0)
+	var k1: Rect2 = e._level_izgarasi.kutu_rect(1)
+	e.dokun(e._level_izgarasi.position + k0.get_center())
+	e.dokun(e._level_izgarasi.position + k1.get_center())
+	dogrula(secilen == [0], "yalnız açık level 0 seçilmeli, gelen: %s" % [secilen])
+	# Alt banda dokununca Durum A'ya döner.
+	e.dokun(e._ustalik_bandi.get_rect().get_center())
+	dogrula(not e.leveller_acik_mi(), "alt banda dokununca Durum A'ya dönmeli")
+	Kayit.level_acik_en_yuksek = eski_acik
+	_ekran_temizle(e)
+
+
+func test_animasyon_sirasinda_dokunus_yok_sayilir() -> void:
+	var e := _ekran_kur()
+	e.yerlesimi_uygula(Vector2(1280, 800))
+	e._akordeon_animasyon = true
+	e.dokun(e._level_arka.get_rect().get_center())
+	dogrula(is_equal_approx(e.acilma, 0.0), "animasyon sırasında dokunuş yok sayılmalı")
+	dogrula(e.geri() == true and is_equal_approx(e.acilma, 0.0), "animasyon sırasında geri() ekranı kapatmamalı")
+	_ekran_temizle(e)
+
+
+func test_bumerang_sira_sonunda_kart() -> void:
+	var b = load(YOL)
+	var adlar: Array = b.kart_adlari()
+	var son_saldiri_idx: int = Saldirilar.SIRA.size() - 1
+	dogrula(adlar[son_saldiri_idx] == "BUMERANG",
+		"BUMERANG son saldırı kartı olmalı, '%s' geldi" % adlar[son_saldiri_idx])
+
+
+func test_ustalik_kaldigin_yerden_devam() -> void:
+	var e := _ekran_kur()
+	var eski_ilerleme: Dictionary = Kayit.bolum_ilerleme.duplicate(true)
+	Kayit.bolum_ilerleme.erase("PINGPONG")
+	e.sayfa_acik = true
+	e.sayfa_adi = "PINGPONG"
+	e.yerlesimi_uygula(Vector2(1280, 800))
+	dogrula(not e.devam_butonu().visible, "ilerleme 0 iken devam butonu gizli olmalı")
+	dogrula(e.oyna_butonu().text == tr("OYNA"), "ilerleme 0 iken ana buton 'Oyna' olmalı")
+	# Seviye 4'e (indeks 3) ulaşıldığında: "Devam et (Seviye 4)" + "Baştan başla".
+	Kayit.bolum_ilerleme["PINGPONG"] = { "seviye": 3, "boss": false }
+	e.yerlesimi_uygula(Vector2(1280, 800))
+	dogrula(e.devam_butonu().visible, "ilerleme > 0 iken devam butonu görünmeli")
+	dogrula(e.devam_butonu().text == tr("DEVAM_ET_SEVIYE") % 4,
+		"devam metni '%s' olmalı, '%s' geldi" % [tr("DEVAM_ET_SEVIYE") % 4, e.devam_butonu().text])
+	dogrula(e.oyna_butonu().text == tr("BASTAN_BASLA"), "ikinci buton 'Baştan başla' olmalı")
+	var yayin := []
+	e.bolum_secildi.connect(func(ad: String, seviye: int): yayin.append([ad, seviye]))
+	e.devam_butonu().pressed.emit()
+	e.oyna_butonu().pressed.emit()
+	dogrula(yayin == [["PINGPONG", 3], ["PINGPONG", 0]],
+		"Devam 3, Baştan başla 0 yaymalı, gelen: %s" % [yayin])
+	var menu_r: Rect2 = e.ana_menu_butonu.get_rect()
+	var geri_r: Rect2 = e.geri_butonu.get_rect()
+	var devam_r: Rect2 = e.devam_butonu().get_rect()
+	dogrula(not devam_r.intersects(menu_r) and not devam_r.intersects(geri_r),
+		"devam butonu sağ alt butonlarla çakışmamalı")
+	# Boss'a ulaşıldığında (indeks 8): "Devam et (Boss)".
+	Kayit.bolum_ilerleme["PINGPONG"] = { "seviye": 8, "boss": false }
+	e.yerlesimi_uygula(Vector2(1280, 800))
+	dogrula(e.devam_butonu().text == tr("DEVAM_ET_BOSS"),
+		"boss seviyesinde devam metni '%s' olmalı" % tr("DEVAM_ET_BOSS"))
+	Kayit.bolum_ilerleme = eski_ilerleme
+	_ekran_temizle(e)
+
+
+func test_kart_dizisi_ilerleme_durumlari() -> void:
+	var b = load(YOL)
+	var bos: Dictionary = b.kart_ilerleme_durumu("YAGMUR", true, 0, 8, true, false)
+	dogrula(bos["tur"] == "" and bos["metin"] == "", "başlanmadıysa rozet boş olmalı")
+	var kilitli: Dictionary = b.kart_ilerleme_durumu("YAGMUR", false, 3, 8, true, false)
+	dogrula(kilitli["tur"] == "", "kilitli kartta rozet olmamalı")
+	var yakinda: Dictionary = b.kart_ilerleme_durumu("YAKINDA", true, 3, 8, true, false)
+	dogrula(yakinda["tur"] == "", "Yakında kartında rozet olmamalı")
+	var devam: Dictionary = b.kart_ilerleme_durumu("PINGPONG", true, 3, 8, true, false)
+	dogrula(devam["tur"] == "devam" and devam["metin"] == tr("SEVIYE_ILERLEME") % [4, 8],
+		"devam rozeti 'Seviye 4 / 8' olmalı, '%s' geldi" % devam["metin"])
+	var boss: Dictionary = b.kart_ilerleme_durumu("PINGPONG", true, 8, 8, true, false)
+	dogrula(boss["tur"] == "boss" and boss["metin"] == tr("BOSS"),
+		"boss rozeti '%s' olmalı, '%s' geldi" % [tr("BOSS"), boss["metin"]])
+	var tamam: Dictionary = b.kart_ilerleme_durumu("PINGPONG", true, 8, 8, true, true)
+	dogrula(tamam["tur"] == "tamam" and tamam["metin"] == tr("TAMAMLANDI"),
+		"tamamlandı rozeti '%s' olmalı, '%s' geldi" % [tr("TAMAMLANDI"), tamam["metin"]])

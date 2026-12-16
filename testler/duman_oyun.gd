@@ -100,34 +100,40 @@ func _process(delta: float) -> bool:
 				asama = "ikinci_kacis"
 		"ikinci_kacis":
 			if sahne.durum == Durum.BITTI:
+				var kayit_ara := root.get_node_or_null("Kayit")
+				_dogrula(kayit_ara != null and kayit_ara.rekor >= CifteKalkan.HALKA_BLOK_YAVAS, "rekor kaydedilmeli")
+				_dogrula(saldiri_sayisi >= 1, "en az bir saldırı görülmeli")
+				_dogrula(kayit_ara.sayac("blok_toplam") >= CifteKalkan.HALKA_BLOK_YAVAS,
+					"blok_toplam en az 50 olmalı, %d" % kayit_ara.sayac("blok_toplam"))
+				_dogrula(kayit_ara.sayac("dort_yon") == 4, "dört yönden de bloklanmalı, %d" % kayit_ara.sayac("dort_yon"))
+				_dogrula(kayit_ara.sayac("kosu") >= 1, "ilk ölüm bir oyun saymalı, %d" % kayit_ara.sayac("kosu"))
+				_dogrula(kayit_ara.sayac("saldiri_cesit") >= 1, "farklı saldırı sayacı artmalı, %d" % kayit_ara.sayac("saldiri_cesit"))
+				# Halka Kıskaç'ın verdiği hakla gelmiş olabilir: blokla kazanım yolunu burada ayrıca sına.
+				var kademe: int = sahne.arena_cizim.hiz_kademesi
+				sahne.cifte.halka_var = false
+				sahne.cifte.halka_sayac = CifteKalkan.halka_gereken(kademe) - 1
+				var onceki_halka: int = kayit_ara.sayac("halka_kazan")
+				sahne._blok_say("", Yon.SAG)
+				_dogrula(kayit_ara.sayac("halka_kazan") == onceki_halka + 1,
+					"blokla kazanılan halka sayılmalı: %d → %d" % [onceki_halka, kayit_ara.sayac("halka_kazan")])
+				sahne.cifte.halka_var = false
+				sahne.cifte.halka_sayac = CifteKalkan.halka_gereken(kademe) - 1
+				sahne._blok_say("", Yon.SOL)
+				_dogrula(kayit_ara.sayac("halka_kazan") == onceki_halka + 2,
+					"ikinci kazanılan halka da toplama eklenmeli: %d → %d" % [onceki_halka, kayit_ara.sayac("halka_kazan")])
+				_dogrula(kayit_ara.sayac("kademe_en") == sahne.arena_cizim.hiz_kademesi,
+					"kademe_en son kademeye eşit olmalı: %d / %d" % [kayit_ara.sayac("kademe_en"), sahne.arena_cizim.hiz_kademesi])
+				# Level 1 duman adımı: başlatıp birkaç saniye ilerlet (hata yok).
+				sahne.level_baslat(0)
+				otomatik = true
+				asama = "level"
+		"level":
+			if sahne.gecen_sure >= 3.0 or sahne.durum != Durum.OYUN:
+				_dogrula(sahne.durum == Durum.OYUN and sahne.skor >= 1,
+					"level 1 en az 1 ok bloklayarak sürmeli (durum=%d, skor=%d)" % [sahne.durum, sahne.skor])
 				asama = "bitti"
 	if asama == "bitti" or gecen > ZAMAN_ASIMI:
 		_dogrula(asama == "bitti", "zaman aşımı, kalan aşama: " + asama)
-		var kayit := root.get_node_or_null("Kayit")
-		_dogrula(kayit != null and kayit.rekor >= CifteKalkan.HALKA_BLOK_YAVAS, "rekor kaydedilmeli")
-		_dogrula(saldiri_sayisi >= 1, "en az bir saldırı görülmeli")
-		# Çaylak görev kancaları (PLAN.md §44): 50 blok, dört yön, bir oyun, bir saldırı, bir halka.
-		_dogrula(kayit.sayac("blok_toplam") >= CifteKalkan.HALKA_BLOK_YAVAS,
-			"blok_toplam en az 50 olmalı, %d" % kayit.sayac("blok_toplam"))
-		_dogrula(kayit.sayac("dort_yon") == 4, "dört yönden de bloklanmalı, %d" % kayit.sayac("dort_yon"))
-		_dogrula(kayit.sayac("kosu") >= 1, "ilk ölüm bir oyun saymalı, %d" % kayit.sayac("kosu"))
-		_dogrula(kayit.sayac("saldiri_cesit") >= 1, "farklı saldırı sayacı artmalı, %d" % kayit.sayac("saldiri_cesit"))
-		# Halka Kıskaç'ın verdiği hakla gelmiş olabilir: blokla kazanım yolunu burada ayrıca sına.
-		var kademe: int = sahne.arena_cizim.hiz_kademesi
-		sahne.cifte.halka_var = false
-		sahne.cifte.halka_sayac = CifteKalkan.halka_gereken(kademe) - 1
-		var onceki_halka: int = kayit.sayac("halka_kazan")
-		sahne._blok_say("", Yon.SAG)
-		_dogrula(kayit.sayac("halka_kazan") == onceki_halka + 1,
-			"blokla kazanılan halka sayılmalı: %d → %d" % [onceki_halka, kayit.sayac("halka_kazan")])
-		# İkinci tam kalkan da toplam sayaca eklenir (artık hepsi sayılır; PLAN.md §44).
-		sahne.cifte.halka_var = false
-		sahne.cifte.halka_sayac = CifteKalkan.halka_gereken(kademe) - 1
-		sahne._blok_say("", Yon.SOL)
-		_dogrula(kayit.sayac("halka_kazan") == onceki_halka + 2,
-			"ikinci kazanılan halka da toplama eklenmeli: %d → %d" % [onceki_halka, kayit.sayac("halka_kazan")])
-		_dogrula(kayit.sayac("kademe_en") == sahne.arena_cizim.hiz_kademesi,
-			"kademe_en son kademeye eşit olmalı: %d / %d" % [kayit.sayac("kademe_en"), sahne.arena_cizim.hiz_kademesi])
 		print("DUMAN: skor=%d asama=%s saldiri=%d %s" % [sahne.skor, asama, saldiri_sayisi, saldirilar])
 		for h in hatalar:
 			print("  - " + h)

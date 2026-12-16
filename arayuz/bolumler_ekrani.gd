@@ -9,6 +9,7 @@ extends Control
 # algılayıcısı bu ekranda yalnızca ok tuşlarını iletir). Ölçüler kısa kenar S'ye göre.
 
 signal bolum_secildi(ad: String, kademe: int)
+signal level_secildi(level_no: int)
 signal ana_menu_istendi
 
 const YAKINDA := "YAKINDA"
@@ -48,6 +49,11 @@ const KOSE_DUGME_BOY := 0.072
 const KOSE_ARA := 0.02
 const BASLIK_YAZI := 0.055
 const KOSE := 0.04
+# Akordeon (Leveller üst bandı ↔ Ustalıklar alt bandı)
+const AKORDEON_SURESI := 0.35
+const BANT_BOY := 0.11         # Üst Leveller bandı (Durum A) ve alt Ustalıklar bandı (Durum B) yüksekliği / kısa kenar.
+const LEVEL_BASLIK_YAZI := 0.044
+const LEVEL_OZET_YAZI := 0.032
 
 @onready var sutun: PanelContainer = $Sutun
 
@@ -65,7 +71,17 @@ var _ad := Label.new()
 var _ipucu := Label.new()
 var _sayfa_gorseli := SaldiriGorseli.new()
 var oyna_dugmesi := Button.new()
+var devam_dugmesi := Button.new()
 var test_dugmesi: Button
+var acilma: float = 0.0        # Akordeon durumu: 0.0 = Durum A (Ustalıklar açık), 1.0 = Durum B (Leveller açık).
+var _akordeon_animasyon := false
+var _akordeon_tween: Tween
+var _level_arka := Control.new()      # Leveller kutusu arka plan katmanı (ayrı _draw, ileride hareketli süs).
+var _level_baslik := Label.new()
+var _level_ozet := Label.new()
+var _level_izgarasi := LevelIzgarasi.new()
+var _ustalik_bandi := Control.new()   # Durum B'de alttaki ince tam genişlikte Ustalıklar bandı.
+var _ustalik_bant_yazi := Label.new()
 var _seviye_cizgisi := SeviyeCizgisi.new()
 var _seciciler: Array = []         # Test modu seviye düğmeleri (en çok 9).
 var _secici_sayisi := 0
@@ -89,6 +105,23 @@ static func kart_adlari() -> Array:
 	for i in YAKINDA_SAYISI:
 		adlar.append(YAKINDA)
 	return adlar
+
+
+# Ustalıklar kart dizisinde kartın ilerleme rozeti metni ve türü:
+#   "" (başlanmadı / kilitli), "devam", "boss", "tamam".
+static func kart_ilerleme_durumu(ad: String, acik: bool, ulasilan: int, seviye_sayisi: int, boss_var: bool, boss_yenildi: bool) -> Dictionary:
+	if ad == YAKINDA or not acik:
+		return { "tur": "", "metin": "" }
+	if boss_yenildi:
+		return { "tur": "tamam", "metin": TranslationServer.translate("TAMAMLANDI") }
+	if ulasilan <= 0:
+		return { "tur": "", "metin": "" }
+	if boss_var and ulasilan >= seviye_sayisi:
+		return { "tur": "boss", "metin": TranslationServer.translate("BOSS") }
+	return {
+		"tur": "devam",
+		"metin": TranslationServer.translate("SEVIYE_ILERLEME") % [mini(ulasilan + 1, seviye_sayisi), seviye_sayisi],
+	}
 
 
 static func odak_sinirla(i: int, kart_sayisi: int) -> int:
@@ -141,6 +174,11 @@ func _ready() -> void:
 	oyna_dugmesi.text = tr("OYNA")
 	oyna_dugmesi.pressed.connect(func(): bolum_secildi.emit(sayfa_adi, 0))
 	add_child(oyna_dugmesi)
+	devam_dugmesi.name = "DevamDugmesi"
+	devam_dugmesi.focus_mode = Control.FOCUS_NONE
+	devam_dugmesi.visible = false
+	devam_dugmesi.pressed.connect(func(): bolum_secildi.emit(sayfa_adi, _devam_seviyesi()))
+	add_child(devam_dugmesi)
 	for i in 9:
 		var secici := Button.new()
 		secici.focus_mode = Control.FOCUS_NONE
@@ -154,6 +192,26 @@ func _ready() -> void:
 		test_dugmesi.text = tr("TEST_TUMU")
 		test_dugmesi.pressed.connect(_test_modunu_degistir)
 		add_child(test_dugmesi)
+	_level_arka.name = "LevelArka"
+	_level_arka.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_level_arka.draw.connect(_level_arka_ciz)
+	add_child(_level_arka)
+	for etiket: Label in [_level_baslik, _level_ozet]:
+		etiket.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		etiket.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		etiket.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		add_child(etiket)
+	_level_izgarasi.name = "LevelIzgarasi"
+	add_child(_level_izgarasi)
+	_ustalik_bandi.name = "UstalikBandi"
+	_ustalik_bandi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ustalik_bandi.draw.connect(_ustalik_bandi_ciz)
+	add_child(_ustalik_bandi)
+	_ustalik_bant_yazi.name = "UstalikBantYazi"
+	_ustalik_bant_yazi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ustalik_bant_yazi.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ustalik_bant_yazi.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_ustalik_bandi.add_child(_ustalik_bant_yazi)
 	for dugme in [ana_menu_butonu, geri_butonu]:
 		dugme.focus_mode = Control.FOCUS_NONE
 		add_child(dugme)
@@ -161,8 +219,12 @@ func _ready() -> void:
 	geri_butonu.pressed.connect(geri)
 
 
-# odak_ad verilirse o saldırının sayfası açılır; yoksa dizi son odakta.
-func goster(odak_ad := "") -> void:
+# odak_ad verilirse o saldırının sayfası açılır; leveller_acik ise Durum B (Leveller) ile açılır.
+func goster(odak_ad := "", leveller_acik := false) -> void:
+	if _akordeon_tween:
+		_akordeon_tween.kill()
+	_akordeon_animasyon = false
+	acilma = 1.0 if (leveller_acik and odak_ad == "") else 0.0
 	if odak_ad != "":
 		var i := kart_adlari().find(odak_ad)
 		if i >= 0:
@@ -177,7 +239,49 @@ func goster(odak_ad := "") -> void:
 
 func gizle() -> void:
 	visible = false
+	if _akordeon_tween:
+		_akordeon_tween.kill()
+	_akordeon_animasyon = false
 	_suruklemeyi_iptal_et()
+
+
+func leveller_acik_mi() -> bool:
+	return acilma >= 0.5
+
+
+func acilma_ayarla(deger: float) -> void:
+	acilma = clampf(deger, 0.0, 1.0)
+	_gorunumu_guncelle()
+
+
+func levelleri_ac(aninda := false) -> void:
+	if sayfa_acik or _akordeon_animasyon:
+		return
+	_akordeon_gecis(1.0, aninda)
+
+
+func ustaliklara_don(aninda := false) -> void:
+	if sayfa_acik or _akordeon_animasyon:
+		return
+	_akordeon_gecis(0.0, aninda)
+
+
+func _akordeon_gecis(hedef: float, aninda: bool) -> void:
+	if _akordeon_tween:
+		_akordeon_tween.kill()
+	if aninda or not is_inside_tree():
+		_akordeon_animasyon = false
+		acilma_ayarla(hedef)
+		return
+	_suruklemeyi_iptal_et()
+	_akordeon_animasyon = true
+	_akordeon_tween = create_tween()
+	_akordeon_tween.tween_method(acilma_ayarla, acilma, hedef, AKORDEON_SURESI) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_akordeon_tween.finished.connect(func():
+		_akordeon_animasyon = false
+		acilma_ayarla(hedef)
+	)
 
 
 # Odağı canlandırmasız kurar.
@@ -222,9 +326,22 @@ func _suruklemeyi_iptal_et() -> void:
 		odak_ayarla(roundi(_kayma))
 
 
-# Ekrandaki bir noktaya dokunuş: odaktaki açık karta → sayfası; yandaki karta → ona kayar.
+# Ekrandaki bir noktaya dokunuş: Durum A'da Leveller kutusu → Durum B, açık karta → sayfası,
+# yandaki karta → ona kayar. Durum B'de alt bant → Durum A, açık level kutusu → level_secildi.
 func dokun(konum: Vector2) -> void:
-	if sayfa_acik:
+	if sayfa_acik or _akordeon_animasyon:
+		return
+	if acilma >= 0.5:
+		if _ustalik_bandi.visible and _ustalik_bandi.get_rect().has_point(konum):
+			ustaliklara_don()
+			return
+		if _level_izgarasi.visible and _level_izgarasi.get_rect().has_point(konum):
+			var idx: int = _level_izgarasi.kutu_bul(konum - _level_izgarasi.position)
+			if idx >= 0 and idx < LevelTablolari.sayi() and Kayit.level_acik_mi(idx):
+				level_secildi.emit(idx)
+		return
+	if _level_arka.visible and _level_arka.get_rect().has_point(konum):
+		levelleri_ac()
 		return
 	for i in _kartlar.size():
 		var kart: Control = _kartlar[i]
@@ -237,17 +354,35 @@ func dokun(konum: Vector2) -> void:
 		return
 
 
-# Telefon geri tuşu / Geri butonu: sayfa açıksa diziye döner ve true; dizideyse false.
+# Telefon geri tuşu / Geri butonu: sayfa açıksa diziye, Durum B'deyse Durum A'ya döner ve true;
+# Durum A dizideyse false (ekranı kapatır).
 func geri() -> bool:
-	if not sayfa_acik:
-		return false
-	sayfa_acik = false
-	_gorunumu_guncelle()
-	return true
+	if _akordeon_animasyon:
+		return true
+	if sayfa_acik:
+		sayfa_acik = false
+		_gorunumu_guncelle()
+		return true
+	if acilma >= 0.5:
+		ustaliklara_don()
+		return true
+	return false
 
 
 func oyna_butonu() -> Button:
 	return oyna_dugmesi
+
+
+func devam_butonu() -> Button:
+	return devam_dugmesi
+
+
+func _devam_seviyesi() -> int:
+	if sayfa_adi == "":
+		return 0
+	var seviye_sayisi: int = BolumTablolari.seviye_sayisi(sayfa_adi)
+	var en_yuksek: int = seviye_sayisi if BolumTablolari.boss_var(sayfa_adi) else maxi(seviye_sayisi - 1, 0)
+	return clampi(Kayit.bolum_seviyesi(sayfa_adi), 0, en_yuksek)
 
 
 # Test modunda seviye seçici düğmesi (0–7 seviyeler, boss varsa sonuncusu boss).
@@ -313,9 +448,14 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	ana_menu_butonu.position = Vector2(ekran.x - sag_pay - kose_boyut.x, ekran.y - alt_pay - kose_boyut.y)
 	geri_butonu.position = Vector2(ana_menu_butonu.position.x, ana_menu_butonu.position.y - ara - kose_boyut.y)
 	ArayuzStil.yazi(_baslik, int(BASLIK_YAZI * b), true)
-	_baslik.text = tr("BOLUMLER")
+	_baslik.text = tr("USTALIKLAR")
 	_baslik.size = Vector2(ekran.x, kose_boyut.y)
 	_baslik.position = Vector2(0.0, ust_pay)
+	ArayuzStil.yazi(_level_baslik, int(LEVEL_BASLIK_YAZI * b), true, "yazi")
+	ArayuzStil.yazi(_level_ozet, maxi(int(LEVEL_OZET_YAZI * b), 12), true, "vurgu")
+	ArayuzStil.yazi(_ustalik_bant_yazi, int(clampf(b * 0.04, 15.0, 32.0)), true, "yazi")
+	_level_baslik.text = tr("LEVELLER")
+	_ustalik_bant_yazi.text = tr("USTALIKLAR")
 	ArayuzStil.yazi(_ad, int(AD_YAZI * b), true)
 	ArayuzStil.yazi(_ipucu, maxi(int(IPUCU_YAZI * b), 10))
 	_ipucu.modulate.a = 0.7
@@ -349,6 +489,9 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	var oyna_y := icerik_y + (secici_boy + AD_ARASI * b if test_modu else 0.0)
 	oyna_y = minf(oyna_y, geri_butonu.position.y - AD_ARASI * b - oyna_boy.y)
 	oyna_dugmesi.position = Vector2((ekran.x - oyna_boy.x) / 2.0, oyna_y)
+	devam_dugmesi.custom_minimum_size = oyna_boy
+	devam_dugmesi.size = oyna_boy
+	devam_dugmesi.position = oyna_dugmesi.position
 	if test_dugmesi != null:
 		var test_boy := Vector2(TEST_BOY.x * b, TEST_BOY.y * b)
 		test_dugmesi.size = test_boy
@@ -382,34 +525,195 @@ func _kaymayi_ayarla(deger: float) -> void:
 
 func _gorunumu_guncelle() -> void:
 	geri_butonu.visible = sayfa_acik
-	_baslik.visible = not sayfa_acik
 	_sayfa_gorseli.visible = sayfa_acik
 	oyna_dugmesi.visible = sayfa_acik
+	devam_dugmesi.visible = false
 	_seviye_cizgisi.visible = sayfa_acik
 	if test_dugmesi != null:
 		test_dugmesi.visible = sayfa_acik
 	for i in _seciciler.size():
 		_seciciler[i].visible = sayfa_acik and test_modu and i < _secici_sayisi
-	_diziyi_yerlestir()  # Sayfa açıkken kartları gizler.
+	_akordeon_yerlestir()
+	_diziyi_yerlestir()  # Sayfa açıkken veya Durum B'deyken kartları gizler.
 	if sayfa_acik:
 		_sayfayi_yerlestir()
 	_cerceve.size = _ekran
 	_cerceve.queue_redraw()
 
 
-func _diziyi_yerlestir() -> void:
+func _ust_ve_alt_pay() -> Dictionary:
+	var s := minf(_ekran.x, _ekran.y)
+	var telefon: bool = maxf(_ekran.x, _ekran.y) / maxf(s, 1.0) > Yerlesim.TELEFON_ORANI
+	var kenar: float = KENAR * s
+	return {
+		"s": s,
+		"kenar": kenar,
+		"sol": kenar + _guvenli_sol,
+		"sag": kenar + _guvenli_sag,
+		"ust": kenar + (Yerlesim.TELEFON_UST * s if telefon else 0.0) + _guvenli_ust,
+		"alt": kenar + (Yerlesim.TELEFON_ALT * s if telefon else 0.0) + _guvenli_alt,
+	}
+
+
+# Tek acilma (0 = Durum A, 1 = Durum B) değerinden Leveller kutusu, ızgara ve Ustalıklar bandını yerleştirir.
+func _akordeon_yerlestir() -> void:
 	if sayfa_acik:
+		_level_arka.visible = false
+		_level_baslik.visible = false
+		_level_ozet.visible = false
+		_level_izgarasi.visible = false
+		_ustalik_bandi.visible = false
+		_baslik.visible = false
+		ana_menu_butonu.visible = true
+		ana_menu_butonu.modulate.a = 1.0
+		return
+	var p := _ust_ve_alt_pay()
+	var s: float = p["s"]
+	var kenar: float = p["kenar"]
+	var ust_pay: float = p["ust"]
+	var sol_pay: float = p["sol"]
+	var sag_pay: float = p["sag"]
+	var ust_bant_h: float = BANT_BOY * s + _guvenli_ust
+	var bant_h: float = BANT_BOY * s + _guvenli_alt
+	var bant_y_b: float = _ekran.y - bant_h
+	var kutu_en_b: float = maxf(_ekran.x - sol_pay - sag_pay, s * 0.4)
+	var boy_b: float = maxf(bant_y_b - ust_pay - kenar * 0.4, ust_bant_h)
+
+	# Simetrik akordeon: Durum A'da üst kenara yapışık tam genişlikte bant, Durum B'de ızgara alanı.
+	var kutu_x: float = lerpf(0.0, sol_pay, acilma)
+	var kutu_y: float = lerpf(0.0, ust_pay, acilma)
+	var kutu_en: float = lerpf(_ekran.x, kutu_en_b, acilma)
+	var kutu_h: float = lerpf(ust_bant_h, boy_b, acilma)
+
+	_level_arka.visible = true
+	_level_arka.position = Vector2(kutu_x, kutu_y)
+	_level_arka.size = Vector2(kutu_en, kutu_h)
+	_level_arka.queue_redraw()
+
+	var gecilen: int = Kayit.level_gecildi.size()
+	var ozet_metin := "%d / %d" % [gecilen, LevelIzgarasi.TOPLAM_KUTU]
+	_level_ozet.text = ozet_metin
+	var bant_ic_boy: float = BANT_BOY * s
+	var baslik_serit_h_b: float = bant_ic_boy * 0.95
+	# Durum A'da tek satırda ortalı "Leveller" ve sağ yanında küçük "0 / 20"; Durum B'de üst başlık şeridi.
+	var baslik_h_a: float = bant_ic_boy
+	var baslik_y_a: float = _guvenli_ust
+	var baslik_y_b: float = ust_pay + baslik_serit_h_b * 0.08
+	var baslik_h_b: float = baslik_serit_h_b * 0.56
+	_level_baslik.visible = true
+	_level_baslik.position = Vector2(kutu_x, lerpf(baslik_y_a, baslik_y_b, acilma))
+	_level_baslik.size = Vector2(kutu_en, lerpf(baslik_h_a, baslik_h_b, acilma))
+	_level_ozet.visible = true
+	var ozet_x_a: float = kutu_x + kutu_en * 0.5 + _level_baslik.get_minimum_size().x * 0.5 + s * 0.025
+	var ozet_en_a: float = maxf(kutu_en * 0.25, _level_ozet.get_minimum_size().x + s * 0.02)
+	var ozet_pos_a := Vector2(minf(ozet_x_a, _ekran.x - sag_pay - ozet_en_a), _guvenli_ust)
+	var ozet_pos_b := Vector2(kutu_x, _level_baslik.position.y + baslik_h_b * 0.85)
+	_level_ozet.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if acilma < 0.5 else HORIZONTAL_ALIGNMENT_CENTER
+	_level_ozet.position = ozet_pos_a.lerp(ozet_pos_b, acilma)
+	_level_ozet.size = Vector2(lerpf(ozet_en_a, kutu_en, acilma), lerpf(bant_ic_boy, baslik_serit_h_b * 0.36, acilma))
+
+	var iz_alfa: float = clampf((acilma - 0.3) / 0.7, 0.0, 1.0)
+	_level_izgarasi.visible = iz_alfa > 0.01
+	_level_izgarasi.modulate.a = iz_alfa
+	var ic_pay: float = kenar * 0.6
+	var iz_ust: float = ust_pay + baslik_serit_h_b + ic_pay * 0.5
+	var iz_boy: float = maxf(ust_pay + boy_b - iz_ust - ic_pay, 0.0)
+	_level_izgarasi.position = Vector2(sol_pay + ic_pay, iz_ust)
+	_level_izgarasi.size = Vector2(maxf(kutu_en_b - ic_pay * 2.0, 0.0), iz_boy)
+	if _level_izgarasi.visible:
+		_level_izgarasi.kutulari_hesapla(_ekran)
+
+	var ustalik_alfa: float = clampf(1.0 - acilma * 1.8, 0.0, 1.0)
+	_baslik.visible = ustalik_alfa > 0.01
+	_baslik.modulate.a = ustalik_alfa
+	_baslik.position = Vector2(0.0, ust_bant_h + kenar * 0.45 + acilma * s * 0.25)
+
+	var bant_y: float = lerpf(_ekran.y, bant_y_b, acilma)
+	_ustalik_bandi.visible = acilma > 0.02
+	_ustalik_bandi.modulate.a = clampf(acilma * 1.5, 0.0, 1.0)
+	_ustalik_bandi.position = Vector2(0.0, bant_y)
+	_ustalik_bandi.size = Vector2(_ekran.x, bant_h)
+	_ustalik_bandi.queue_redraw()
+	_ustalik_bant_yazi.position = Vector2(0.0, 0.0)
+	_ustalik_bant_yazi.size = Vector2(_ekran.x, BANT_BOY * s)
+
+	ana_menu_butonu.visible = acilma < 0.5
+	ana_menu_butonu.modulate.a = clampf(1.0 - acilma * 2.0, 0.0, 1.0)
+
+
+func _level_arka_ciz() -> void:
+	var r := Rect2(Vector2.ZERO, _level_arka.size)
+	if r.size.x <= 0.0 or r.size.y <= 0.0:
+		return
+	var s := minf(_ekran.x, _ekran.y)
+	var kutu := StyleBoxFlat.new()
+	kutu.bg_color = Color(Tema.renk("arka_plan_ic"), lerpf(0.96, 0.88, acilma))
+	kutu.border_color = Color(Tema.renk("kalkan"), lerpf(0.75, 0.72, acilma))
+	var kalinlik := maxi(roundi(s * 0.004), 2)
+	var ust_yan := roundi(lerpf(0.0, float(kalinlik), acilma))
+	kutu.border_width_bottom = kalinlik
+	kutu.border_width_top = ust_yan
+	kutu.border_width_left = ust_yan
+	kutu.border_width_right = ust_yan
+	var alt_kose := maxi(roundi(KOSE * s * lerpf(0.8, 1.0, acilma)), 8)
+	var ust_kose := roundi(lerpf(0.0, float(alt_kose), acilma))
+	kutu.corner_radius_bottom_left = alt_kose
+	kutu.corner_radius_bottom_right = alt_kose
+	kutu.corner_radius_top_left = ust_kose
+	kutu.corner_radius_top_right = ust_kose
+	kutu.anti_aliasing = true
+	_level_arka.draw_style_box(kutu, r)
+	# Durum A'da alt kenarda küçük tutamak çizgisi (alttaki Ustalıklar bandının dikey ayna görüntüsü).
+	var tutamak_alfa: float = clampf(1.0 - acilma * 2.5, 0.0, 1.0)
+	if tutamak_alfa > 0.01:
+		var tutamak_en: float = s * 0.12
+		var tutamak_h: float = maxf(s * 0.006, 3.0)
+		var tutamak := Rect2((r.size.x - tutamak_en) * 0.5, r.size.y - s * 0.012 - tutamak_h, tutamak_en, tutamak_h)
+		_level_arka.draw_rect(tutamak, Color(Tema.renk("yazi"), 0.45 * tutamak_alfa), true)
+
+
+func _ustalik_bandi_ciz() -> void:
+	var r := Rect2(Vector2.ZERO, _ustalik_bandi.size)
+	if r.size.x <= 0.0 or r.size.y <= 0.0:
+		return
+	var s := minf(_ekran.x, _ekran.y)
+	var kutu := StyleBoxFlat.new()
+	kutu.bg_color = Color(Tema.renk("arka_plan_ic"), 0.96)
+	kutu.border_color = Color(Tema.renk("kalkan"), 0.75)
+	kutu.border_width_top = maxi(roundi(s * 0.004), 2)
+	var kose_r := maxi(roundi(KOSE * s * 0.8), 8)
+	kutu.corner_radius_top_left = kose_r
+	kutu.corner_radius_top_right = kose_r
+	kutu.anti_aliasing = true
+	_ustalik_bandi.draw_style_box(kutu, r)
+	# Üst kenarda küçük yukarı tutamak çizgisi (bildirim bandı hissi).
+	var tutamak_en: float = s * 0.12
+	var tutamak_h: float = maxf(s * 0.006, 3.0)
+	var tutamak := Rect2((r.size.x - tutamak_en) * 0.5, s * 0.012, tutamak_en, tutamak_h)
+	_ustalik_bandi.draw_rect(tutamak, Color(Tema.renk("yazi"), 0.45), true)
+
+
+func _diziyi_yerlestir() -> void:
+	var ustalik_alfa: float = clampf(1.0 - acilma * 1.8, 0.0, 1.0)
+	if sayfa_acik or ustalik_alfa <= 0.01:
 		for kart in _kartlar:
 			kart.visible = false
+		if not sayfa_acik:
+			_ad.visible = false
+			_ipucu.visible = false
 		return
 	var s := Yerlesim.ui_taban(_ekran)
-	var merkez := Vector2(_ekran.x / 2.0, _ekran.y * KART_Y)
+	var p := _ust_ve_alt_pay()
+	var ust_bant_h: float = BANT_BOY * float(p["s"]) + _guvenli_ust
+	var ust_sinir: float = ust_bant_h + float(p["kenar"]) * 0.45 + _baslik.size.y
+	var kart_y: float = lerpf(ust_sinir, _ekran.y - float(p["alt"]), 0.46) + acilma * float(p["s"]) * 0.35
+	var merkez := Vector2(_ekran.x / 2.0, kart_y)
 	var adlar := kart_adlari()
 	for i in _kartlar.size():
 		var kart: SaldiriGorseli = _kartlar[i]
 		var uzaklik := absf(i - _kayma)
 		var yakin := minf(uzaklik, 1.0)
-		var alfa := lerpf(1.0, YAN_ALFA, yakin) * clampf(2.0 - uzaklik, 0.0, 1.0)
+		var alfa := lerpf(1.0, YAN_ALFA, yakin) * clampf(2.0 - uzaklik, 0.0, 1.0) * ustalik_alfa
 		kart.visible = alfa > 0.01
 		if not kart.visible:
 			continue
@@ -424,7 +728,7 @@ func _diziyi_yerlestir() -> void:
 	var ad: String = adlar[en_yakin]
 	_ad.text = tr(YAKINDA) if ad == YAKINDA else tr("SALDIRI_" + ad)
 	_ipucu.text = tr("KILITLI_IPUCU") if ad != YAKINDA and not Kayit.saldiri_acik(ad) else ""
-	var gorunurluk := clampf(1.0 - 2.0 * absf(_kayma - en_yakin), 0.0, 1.0)
+	var gorunurluk := clampf(1.0 - 2.0 * absf(_kayma - en_yakin), 0.0, 1.0) * ustalik_alfa
 	var ad_y := merkez.y + BUYUK * s / 2.0 + AD_ARASI * s
 	_yaziyi_yerlestir(_ad, ad_y, gorunurluk)
 	_yaziyi_yerlestir(_ipucu, ad_y + _ad.size.y, gorunurluk * 0.7)
@@ -460,10 +764,60 @@ func _sayfayi_yerlestir() -> void:
 		else:
 			_seciciler[i].visible = false
 	var acik := Kayit.saldiri_acik(sayfa_adi) or test_modu
+	var ulasilan: int = _devam_seviyesi()
+	var devam_var: bool = ulasilan > 0
+	var b := Yerlesim.ui_taban(_ekran)
+	var oyna_boy := Vector2(OYNA_BOY.x * b, OYNA_BOY.y * b)
+	var buton_yazi := int(clampf(b * 0.044, 15.0, 34.0))
+	if devam_var:
+		var boss_mu_devam: bool = boss and ulasilan >= seviye_sayisi
+		devam_dugmesi.text = tr("DEVAM_ET_BOSS") if boss_mu_devam else (tr("DEVAM_ET_SEVIYE") % (ulasilan + 1))
+		oyna_dugmesi.text = tr("BASTAN_BASLA")
+		ArayuzStil.vurgulu_buton(devam_dugmesi, buton_yazi)
+		ArayuzStil.buton(oyna_dugmesi, int(clampf(b * 0.038, 14.0, 30.0)))
+		var devam_en: float = maxf(oyna_boy.x, devam_dugmesi.get_minimum_size().x + b * 0.04)
+		var bastan_en: float = maxf(oyna_boy.x, oyna_dugmesi.get_minimum_size().x + b * 0.04)
+		var ikisi_ara: float = AD_ARASI * b * 0.6
+		var alt_sinir: float = geri_butonu.position.y - AD_ARASI * b
+		var taban_y: float = _seviye_cizgisi.position.y + _seviye_cizgisi.size.y + AD_ARASI * b * 1.2
+		if test_modu:
+			taban_y += SECICI_BOY * b + AD_ARASI * b
+		if taban_y + oyna_boy.y * 2.0 + ikisi_ara <= alt_sinir:
+			devam_dugmesi.custom_minimum_size = Vector2(devam_en, oyna_boy.y)
+			devam_dugmesi.size = Vector2(devam_en, oyna_boy.y)
+			devam_dugmesi.position = Vector2((_ekran.x - devam_en) * 0.5, taban_y)
+			oyna_dugmesi.custom_minimum_size = Vector2(bastan_en, oyna_boy.y * 0.88)
+			oyna_dugmesi.size = Vector2(bastan_en, oyna_boy.y * 0.88)
+			oyna_dugmesi.position = Vector2((_ekran.x - bastan_en) * 0.5, taban_y + oyna_boy.y + ikisi_ara)
+		else:
+			# Dar/yatay ekranda yan yana yerleştir; sağ alt butonlarla çakışmasın.
+			var azami_en: float = maxf(geri_butonu.position.x - AD_ARASI * b * 2.0, b * 0.5)
+			var toplam_en: float = devam_en + bastan_en + ikisi_ara
+			var olcek: float = minf(1.0, azami_en / maxf(toplam_en, 1.0))
+			devam_en *= olcek
+			bastan_en *= olcek
+			toplam_en = devam_en + bastan_en + ikisi_ara
+			var bas_x: float = minf((_ekran.x - toplam_en) * 0.5, geri_butonu.position.x - AD_ARASI * b - toplam_en)
+			var y_tek: float = minf(taban_y, alt_sinir - oyna_boy.y)
+			devam_dugmesi.custom_minimum_size = Vector2(devam_en, oyna_boy.y)
+			devam_dugmesi.size = Vector2(devam_en, oyna_boy.y)
+			devam_dugmesi.position = Vector2(maxf(bas_x, KENAR * b), y_tek)
+			oyna_dugmesi.custom_minimum_size = Vector2(bastan_en, oyna_boy.y)
+			oyna_dugmesi.size = Vector2(bastan_en, oyna_boy.y)
+			oyna_dugmesi.position = Vector2(devam_dugmesi.position.x + devam_en + ikisi_ara, y_tek)
+		devam_dugmesi.visible = true
+		devam_dugmesi.disabled = not acik
+		devam_dugmesi.modulate.a = 1.0 if acik else 0.4
+	else:
+		devam_dugmesi.visible = false
+		oyna_dugmesi.text = tr("OYNA")
+		ArayuzStil.vurgulu_buton(oyna_dugmesi, int(clampf(b * 0.05, 18.0, 38.0)))
 	oyna_dugmesi.disabled = not acik
 	oyna_dugmesi.modulate.a = 1.0 if acik else 0.4
 	_ipucu.text = "" if acik else tr("KILITLI_IPUCU")
-	var ip_y := oyna_dugmesi.position.y + oyna_dugmesi.size.y + AD_ARASI * s
+	var alt_buton_y: float = maxf(oyna_dugmesi.position.y + oyna_dugmesi.size.y,
+		devam_dugmesi.position.y + devam_dugmesi.size.y if devam_var else 0.0)
+	var ip_y := alt_buton_y + AD_ARASI * s
 	_yaziyi_yerlestir(_ipucu, ip_y, 0.7)
 
 
@@ -482,11 +836,28 @@ func _cerceveleri_ciz() -> void:
 	if sayfa_acik:
 		_cerceve_ciz(_sayfa_gorseli.position + _sayfa_gorseli.size / 2.0, SAYFA_GORSEL * s, 1.0, s)
 		return
+	var ustalik_alfa: float = clampf(1.0 - acilma * 1.8, 0.0, 1.0)
+	if ustalik_alfa <= 0.01:
+		return
+	var adlar := kart_adlari()
 	for i in _kartlar.size():
 		var kart: Control = _kartlar[i]
-		var yakinlik := 1.0 - minf(absf(i - _kayma), 1.0)
+		var yakinlik := (1.0 - minf(absf(i - _kayma), 1.0)) * ustalik_alfa
 		if kart.visible and yakinlik > 0.0:
-			_cerceve_ciz(kart.position + kart.size / 2.0, kart.size.x / GORSEL_PAY, yakinlik, s)
+			var merkez := kart.position + kart.size / 2.0
+			var kenar := kart.size.x / GORSEL_PAY
+			_cerceve_ciz(merkez, kenar, yakinlik, s)
+			var ad: String = adlar[i]
+			var durum: Dictionary = kart_ilerleme_durumu(
+				ad,
+				ad != YAKINDA and Kayit.saldiri_acik(ad),
+				Kayit.bolum_seviyesi(ad) if ad != YAKINDA else 0,
+				BolumTablolari.seviye_sayisi(ad) if ad != YAKINDA else 0,
+				BolumTablolari.boss_var(ad) if ad != YAKINDA else false,
+				Kayit.boss_yenildi_mi(ad) if ad != YAKINDA else false
+			)
+			if not String(durum["tur"]).is_empty():
+				_kart_rozeti_ciz(merkez, kenar, String(durum["tur"]), String(durum["metin"]), kart.modulate.a, s)
 
 
 func _cerceve_ciz(merkez: Vector2, kenar: float, alfa: float, s: float) -> void:
@@ -501,6 +872,53 @@ func _cerceve_ciz(merkez: Vector2, kenar: float, alfa: float, s: float) -> void:
 	_cerceve.draw_style_box(kutu, Rect2(merkez - Vector2.ONE * kenar / 2.0, Vector2.ONE * kenar))
 
 
+# Kart çerçevesinin üst kenarına ortalı küçük ilerleme/tamamlandı rozeti (ana çizimi kapatmaz).
+func _kart_rozeti_ciz(merkez: Vector2, kenar: float, tur: String, metin: String, alfa: float, _s: float) -> void:
+	if alfa <= 0.05 or kenar <= 20.0:
+		return
+	var font: Font = ArayuzStil.BASLIK_FONTU
+	var yazi_boy: int = maxi(roundi(kenar * 0.072), 10)
+	var olcu: Vector2 = font.get_string_size(metin, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy)
+	var tik_pay: float = float(yazi_boy) * 1.1 if tur == "tamam" else 0.0
+	var yatay_pay: float = float(yazi_boy) * 0.7
+	var dikey_pay: float = float(yazi_boy) * 0.35
+	var rozet_en: float = minf(olcu.x + tik_pay + yatay_pay * 2.0, kenar * 0.92)
+	var rozet_boy: float = float(yazi_boy) * 1.25 + dikey_pay * 2.0
+	var rozet_rect := Rect2(merkez.x - rozet_en * 0.5, merkez.y - kenar * 0.5 - rozet_boy * 0.45, rozet_en, rozet_boy)
+
+	var kutu := StyleBoxFlat.new()
+	kutu.set_corner_radius_all(maxi(roundi(rozet_boy * 0.5), 4))
+	kutu.set_border_width_all(maxi(roundi(kenar * 0.008), 1))
+	kutu.anti_aliasing = true
+	var yazi_renk: Color = Tema.renk("yazi")
+	match tur:
+		"tamam":
+			kutu.bg_color = Color(Tema.renk("arka_plan_ic"), 0.94 * alfa)
+			kutu.border_color = Color(Tema.renk("siradaki_ok_1"), 0.95 * alfa)
+			yazi_renk = Color(Tema.renk("siradaki_ok_1"), alfa)
+		"boss":
+			kutu.bg_color = Color(Tema.renk("arka_plan_ic"), 0.94 * alfa)
+			kutu.border_color = Color(Tema.renk("uyari"), 0.95 * alfa)
+			yazi_renk = Color(Tema.renk("vurgu"), alfa)
+		_:
+			kutu.bg_color = Color(Tema.renk("arka_plan_ic"), 0.90 * alfa)
+			kutu.border_color = Color(Tema.renk("kalkan"), 0.78 * alfa)
+			yazi_renk = Color(Tema.renk("yazi"), 0.92 * alfa)
+	_cerceve.draw_style_box(kutu, rozet_rect)
+
+	var icerik_en: float = olcu.x + tik_pay
+	var bas_x: float = rozet_rect.position.x + (rozet_rect.size.x - icerik_en) * 0.5
+	var orta_y: float = rozet_rect.get_center().y
+	if tur == "tamam":
+		var tm := Vector2(bas_x + tik_pay * 0.35, orta_y)
+		var tb := float(yazi_boy) * 0.42
+		var tk := maxf(float(yazi_boy) * 0.14, 1.8)
+		_cerceve.draw_line(tm + Vector2(-tb * 0.6, 0.0), tm + Vector2(-tb * 0.1, tb * 0.5), yazi_renk, tk, true)
+		_cerceve.draw_line(tm + Vector2(-tb * 0.1, tb * 0.5), tm + Vector2(tb * 0.7, -tb * 0.45), yazi_renk, tk, true)
+	var taban_y: float = orta_y + font.get_ascent(yazi_boy) * 0.36
+	_cerceve.draw_string(font, Vector2(bas_x + tik_pay, taban_y), metin, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boy, yazi_renk)
+
+
 func _buton_icinde_mi(konum: Vector2) -> bool:
 	for dugme: Button in [ana_menu_butonu, geri_butonu]:
 		if dugme.visible and dugme.get_rect().has_point(konum):
@@ -509,12 +927,17 @@ func _buton_icinde_mi(konum: Vector2) -> bool:
 
 
 # Dizide parmakla sürükleme (parmağı birebir takip eder), fiske ve dokunma (PLAN.md §24).
+# Akordeon animasyonu sırasında dokunuşlar yok sayılır; Durum B'de yalnızca dokunma (ızgara/bant) işlenir.
 func _input(olay: InputEvent) -> void:
-	if not is_visible_in_tree() or sayfa_acik:
+	if not is_visible_in_tree() or sayfa_acik or _akordeon_animasyon:
 		return
 	var s := minf(_ekran.x, _ekran.y)
 	if olay is InputEventScreenTouch:
 		var konum: Vector2 = make_input_local(olay).position
+		if acilma >= 0.5:
+			if not olay.pressed:
+				dokun(konum)
+			return
 		if olay.pressed:
 			if _buton_icinde_mi(konum):
 				return
@@ -537,14 +960,14 @@ func _input(olay: InputEvent) -> void:
 				if sayfa_acik:
 					if not is_equal_approx(_kayma, float(odak)):
 						odak_ayarla(odak)
-				elif not is_equal_approx(_kayma, float(odak)) \
+				elif acilma < 0.5 and not _akordeon_animasyon and not is_equal_approx(_kayma, float(odak)) \
 						and (_kayma_tween == null or not _kayma_tween.is_running()):
 					_oturt(birakma_hedefi(_kayma, 0.0, _kartlar.size()), KAYMA_SURESI)
 			else:
 				var hedef := birakma_hedefi(_kayma, _son_hiz / maxf(s, 1.0), _kartlar.size())
 				var sure := KAYMA_SURESI + COKLU_KAYMA_EK * maxi(absi(hedef - roundi(_bas_kayma)) - 1, 0)
 				_oturt(hedef, sure)
-	elif olay is InputEventScreenDrag and _dokunus_var and olay.index == _dokunus_index:
+	elif olay is InputEventScreenDrag and _dokunus_var and olay.index == _dokunus_index and acilma < 0.5:
 		var konum: Vector2 = make_input_local(olay).position
 		var fark: float = konum.x - _dokunus_bas.x
 		if not _kaydirildi and absf(fark) >= KAYDIRMA_ESIGI * s:

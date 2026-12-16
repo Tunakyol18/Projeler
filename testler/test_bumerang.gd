@@ -693,11 +693,12 @@ func test_bumerang_ruzgar_rengi_tum_temalarda_var() -> void:
 # --- Görev 5d / Adım 10: BUMERANG figür saldırısı testleri ---
 
 func test_bumerang_havuzda_250_sonrasi() -> void:
-	var adlar_249: Array = Saldiri.havuz(249.9, true).map(func(t): return t["ad"])
-	var adlar_250: Array = Saldiri.havuz(250.0, true).map(func(t): return t["ad"])
-	dogrula(not adlar_249.has("BUMERANG"), "t < 250 iken BUMERANG havuzda olmamalı")
-	dogrula(adlar_250.has("BUMERANG"), "t >= 250 iken BUMERANG havuzda olmalı")
-	dogrula(not Saldirilar.SIRA.has("BUMERANG"), "BUMERANG Bölümler sırasına (SIRA) eklenmemeli")
+	var adlar_199: Array = Saldiri.havuz(199.9, true).map(func(t): return t["ad"])
+	var adlar_200: Array = Saldiri.havuz(200.0, true).map(func(t): return t["ad"])
+	dogrula(not adlar_199.has("BUMERANG"), "t < 200 iken BUMERANG havuzda olmamalı")
+	dogrula(adlar_200.has("BUMERANG"), "t >= 200 iken BUMERANG havuzda olmalı")
+	dogrula(Saldirilar.SIRA.has("BUMERANG") and Saldirilar.SIRA[-1] == "BUMERANG",
+		"BUMERANG Bölümler sırasının (SIRA) en sonunda olmalı")
 
 
 func test_bumerang_250_500_tek_figur_ve_uc_figur_gorulur() -> void:

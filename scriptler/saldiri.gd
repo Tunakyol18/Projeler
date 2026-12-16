@@ -49,8 +49,8 @@ static func varyant(tanim: Dictionary, t: float, rng: RandomNumberGenerator) -> 
 # Göreli yönleri A tarafı ve dönüş yönüne göre gerçek yönlere çevirir.
 # Yon değerleri saat yönünde sıralı olduğundan (üst, sağ, alt, sol) "bir sonraki" = +1.
 static func ac(tanim: Dictionary, a_tarafi: int, saat_yonu: bool, rng: RandomNumberGenerator) -> Array:
-	if tanim.has("bumerang_figur_sayisi"):
-		return _bumerang_figurler(tanim["bumerang_figur_sayisi"], a_tarafi, saat_yonu, rng)
+	if tanim.has("bumerang_figur_sayisi") or tanim.has("bumerang_sira"):
+		return _bumerang_figurler(tanim, a_tarafi, saat_yonu, rng)
 	var sonuc := []
 	var adimlar: Array = _saganaklar(tanim["saganak"], rng) if tanim.has("saganak") else tanim["adimlar"]
 	if tanim.has("adet"):
@@ -116,17 +116,30 @@ static func _saganaklar(saganak: Dictionary, rng: RandomNumberGenerator) -> Arra
 	return adimlar
 
 
-# Bumerang figürleri (A Çağrı/cevap, B Örgü, C Yankı). 250–500: tek figür; 500+: 2–3 figür zincir.
-# Her figür 4 adımdan oluşur; sarı dürüsttür (yalanci=false, aldatmaca=false).
-static func _bumerang_figurler(figur_aralik: Array, a_tarafi: int, saat_yonu: bool, rng: RandomNumberGenerator) -> Array:
-	var figurler: Array[String] = ["A", "B", "C"]
-	var adet: int = rng.randi_range(int(figur_aralik[0]), int(figur_aralik[1]))
+# Bumerang figürleri (A Çağrı/cevap, B Örgü, C Yankı). 250–500: 2–3 figür; 500+: 3–4 figür.
+# Bölüm tablosu isteğe bağlı "bumerang_sira", "bumerang_figurler" ve "bumerang_aralik_carpani" verebilir.
+static func _bumerang_figurler(tanim: Dictionary, a_tarafi: int, saat_yonu: bool, rng: RandomNumberGenerator) -> Array:
+	var sabit_sira: Array = tanim.get("bumerang_sira", [])
+	var figurler: Array[String] = []
+	for f in tanim.get("bumerang_figurler", ["A", "B", "C"]):
+		figurler.append(String(f))
+	if figurler.is_empty():
+		figurler = ["A", "B", "C"]
+	var aralik_carpani: float = clampf(float(tanim.get("bumerang_aralik_carpani", 1.0)), 0.7, 1.5)
+	var adet: int = sabit_sira.size() if not sabit_sira.is_empty() else rng.randi_range(
+		int(tanim["bumerang_figur_sayisi"][0]), int(tanim["bumerang_figur_sayisi"][1]))
 	var sonuc: Array = []
 	var onceki_figur := ""
 	var son_bumerang_indis := -1
 	for f_no in adet:
-		var secenekler: Array[String] = figurler.filter(func(f: String) -> bool: return f != onceki_figur)
-		var fig: String = secenekler[rng.randi_range(0, secenekler.size() - 1)]
+		var fig: String
+		if not sabit_sira.is_empty():
+			fig = String(sabit_sira[f_no])
+		else:
+			var secenekler: Array[String] = figurler.filter(func(f: String) -> bool: return f != onceki_figur)
+			if secenekler.is_empty():
+				secenekler = figurler
+			fig = secenekler[rng.randi_range(0, secenekler.size() - 1)]
 		onceki_figur = fig
 		var bas_kenar: int = a_tarafi if f_no == 0 else rng.randi_range(0, 3)
 		var yon_saat: bool = saat_yonu if f_no == 0 else (rng.randi_range(0, 1) == 0)
@@ -143,20 +156,20 @@ static func _bumerang_figurler(figur_aralik: Array, a_tarafi: int, saat_yonu: bo
 			"A":  # Çağrı/cevap: y0(B) → y1(düz) → y2(B) → y0 döner → y3(düz) → y2 döner (iç içe).
 				sonuc.append(_bumerang_adimi(y0, true, fig, f_no, bas_zaman))
 				sonuc.append(_bumerang_adimi(y1, false, fig, f_no, { "tur": "orta", "ref": taban }))
-				sonuc.append(_bumerang_adimi(y2, true, fig, f_no, { "tur": "aralik", "sure": Bumerang.HIBRIT_ARASI }))
+				sonuc.append(_bumerang_adimi(y2, true, fig, f_no, { "tur": "aralik", "sure": Bumerang.HIBRIT_ARASI * aralik_carpani }))
 				sonuc.append(_bumerang_adimi(y3, false, fig, f_no, { "tur": "orta", "ref": taban + 2 }))
 				son_bumerang_indis = taban + 2
 			"B":  # Örgü: y0, y2, y1, y3 bumerangları art arda; dönüşler aynı sırayla iç içe.
 				sonuc.append(_bumerang_adimi(y0, true, fig, f_no, bas_zaman))
-				sonuc.append(_bumerang_adimi(y2, true, fig, f_no, { "tur": "aralik", "sure": Bumerang.ORGU_ARASI }))
-				sonuc.append(_bumerang_adimi(y1, true, fig, f_no, { "tur": "aralik", "sure": Bumerang.ORGU_ARASI }))
-				sonuc.append(_bumerang_adimi(y3, true, fig, f_no, { "tur": "aralik", "sure": Bumerang.ORGU_ARASI }))
+				sonuc.append(_bumerang_adimi(y2, true, fig, f_no, { "tur": "aralik", "sure": Bumerang.ORGU_ARASI * aralik_carpani }))
+				sonuc.append(_bumerang_adimi(y1, true, fig, f_no, { "tur": "aralik", "sure": Bumerang.ORGU_ARASI * aralik_carpani }))
+				sonuc.append(_bumerang_adimi(y3, true, fig, f_no, { "tur": "aralik", "sure": Bumerang.ORGU_ARASI * aralik_carpani }))
 				son_bumerang_indis = taban + 3
 			"C":  # Yankı: y0(B), y0(B); onlar yoldayken yan kenar y1(B), y1(B).
 				sonuc.append(_bumerang_adimi(y0, true, fig, f_no, bas_zaman))
-				sonuc.append(_bumerang_adimi(y0, true, fig, f_no, { "tur": "aralik", "sure": Bumerang.YANKI_ARASI }))
+				sonuc.append(_bumerang_adimi(y0, true, fig, f_no, { "tur": "aralik", "sure": Bumerang.YANKI_ARASI * aralik_carpani }))
 				sonuc.append(_bumerang_adimi(y1, true, fig, f_no, { "tur": "orta", "ref": taban }))
-				sonuc.append(_bumerang_adimi(y1, true, fig, f_no, { "tur": "aralik", "sure": Bumerang.YANKI_ARASI }))
+				sonuc.append(_bumerang_adimi(y1, true, fig, f_no, { "tur": "aralik", "sure": Bumerang.YANKI_ARASI * aralik_carpani }))
 				son_bumerang_indis = taban + 3
 	return sonuc
 
@@ -216,11 +229,12 @@ static func bekleme(carpan: float, aralik: float, onceki_yon: int, yeni_yon: int
 	return maxf(carpan * aralik, sinir)
 
 
-# t. saniyede gelebilecek saldırılar. Ayna şartlı olanlar (Kıskaç) yalnızca ayna kalkanı hakkı
-# varken.
+# t. saniyede gelebilecek saldırılar (Saldirilar.AGIRLIK_KADEMELERI'nden okunur).
+# Ağırlığı olmayan/0 olan saldırı havuzda yoktur; ayna şartlı olanlar (Kıskaç) yalnızca hak varken.
 static func havuz(t: float, ayna_var := false) -> Array:
+	var oranlar: Dictionary = Saldirilar.kademe_agirliklari(t)
 	return Saldirilar.LISTE.filter(func(tanim):
-		return tanim["giris"] <= t and (ayna_var or not tanim.get("ayna_sart", false)))
+		return float(oranlar.get(tanim["ad"], 0.0)) > 0.0 and (ayna_var or not tanim.get("ayna_sart", false)))
 
 
 # Havuzdan ağırlığına göre rastgele bir saldırı; birden fazla aday varsa bir öncekiyle
@@ -229,12 +243,13 @@ static func sec(t: float, onceki_ad: String, rng: RandomNumberGenerator, ayna_va
 	var adaylar := havuz(t, ayna_var)
 	if adaylar.size() > 1:
 		adaylar = adaylar.filter(func(tanim): return tanim["ad"] != onceki_ad)
+	var oranlar: Dictionary = Saldirilar.kademe_agirliklari(t)
 	var toplam := 0.0
 	for tanim in adaylar:
-		toplam += float(hal(tanim, t).get("agirlik", 1.0))
+		toplam += float(oranlar.get(tanim["ad"], 0.0))
 	var cekilis := rng.randf() * toplam
 	for tanim in adaylar:
-		cekilis -= float(hal(tanim, t).get("agirlik", 1.0))
+		cekilis -= float(oranlar.get(tanim["ad"], 0.0))
 		if cekilis < 0.0:
 			return tanim
 	return adaylar[-1]

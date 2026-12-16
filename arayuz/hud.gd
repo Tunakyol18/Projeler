@@ -88,6 +88,7 @@ const GOREV_KUTU_EN_AZ := 0.36  # Görev kutusunun en dar hâli / kısa kenar.
 @onready var sira_sende: Label = $SiraSende
 
 var seviye_cizgisi: SeviyeCizgisi  # Bölümde skor kutusunun yerine; ana oyunda gizli.
+var level_gostergesi: LevelGostergesi  # Level modunda skor / hedef göstergesi.
 var kenar_uyarisi_cizimi: KenarUyarisi  # Boss'un son aşamasında ekran kenarı çerçevesi.
 var saldiri_adi: Label:
 	get:
@@ -144,6 +145,10 @@ func _ready() -> void:
 	seviye_cizgisi.name = "SeviyeCizgisi"
 	seviye_cizgisi.visible = false
 	add_child(seviye_cizgisi)
+	level_gostergesi = LevelGostergesi.new()
+	level_gostergesi.name = "LevelGostergesi"
+	level_gostergesi.visible = false
+	add_child(level_gostergesi)
 	kenar_uyarisi_cizimi = KenarUyarisi.new()
 	kenar_uyarisi_cizimi.name = "KenarUyarisi"
 	kenar_uyarisi_cizimi.visible = false
@@ -195,6 +200,8 @@ func stil_uygula() -> void:
 		gorev_bildirim.queue_redraw()
 	if seri_gostergesi != null:
 		seri_gostergesi.queue_redraw()
+	if level_gostergesi != null:
+		level_gostergesi.stil_uygula()
 	if gec_butonu != null:
 		gec_butonu.text = tr("OGRETICI_DEVAM" if _alt_dugme_devam else "OGRETICI_GEC")
 		_gec_stili(_son_hud_ekran)
@@ -249,6 +256,7 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	skor_kutusu.position = kutu.position
 	skor_kutusu.size = kutu.size
 	_seviye_cizgisi_yerlestir()
+	_level_gostergesi_yerlestir()
 	if kenar_uyarisi_cizimi != null:
 		kenar_uyarisi_cizimi.position = Vector2.ZERO
 		kenar_uyarisi_cizimi.size = ekran
@@ -391,6 +399,8 @@ func skor_goster(skor: int) -> void:
 	skor_kutusu.skor_goster(skor, Kayit.rekor)
 	if seviye_cizgisi != null:
 		seviye_cizgisi.visible = false
+	if level_gostergesi != null:
+		level_gostergesi.visible = false
 	if kenar_uyarisi_cizimi != null:
 		kenar_uyarisi_cizimi.guc = 0.0
 	if not tanitim.visible:
@@ -406,6 +416,8 @@ func hiz_kademesi(kademe: int, sesli: bool) -> void:
 func bolumde_goster(seviye_sayisi: int, boss: bool) -> void:
 	skor_kutusu.bolumde_goster()
 	skor_kutusu.visible = false
+	if level_gostergesi != null:
+		level_gostergesi.visible = false
 	if seviye_cizgisi == null:
 		return
 	seviye_cizgisi.seviye_sayisi = seviye_sayisi
@@ -418,6 +430,7 @@ func bolumde_goster(seviye_sayisi: int, boss: bool) -> void:
 	if kenar_uyarisi_cizimi != null:
 		kenar_uyarisi_cizimi.guc = 0.0
 	_seviye_cizgisi_yerlestir()
+	_level_gostergesi_yerlestir()
 
 
 func seviye_goster(seviye: int) -> void:
@@ -460,6 +473,36 @@ func _seviye_cizgisi_yerlestir() -> void:
 	seviye_cizgisi.size = alan.size
 
 
+func levelde_goster(level_no: int, hedef: int) -> void:
+	skor_kutusu.bolumde_goster()
+	skor_kutusu.visible = false
+	if seviye_cizgisi != null:
+		seviye_cizgisi.visible = false
+	if kenar_uyarisi_cizimi != null:
+		kenar_uyarisi_cizimi.guc = 0.0
+	if level_gostergesi == null:
+		return
+	level_gostergesi.ayarla(level_no, hedef)
+	level_gostergesi.visible = true
+	_level_gostergesi_yerlestir()
+
+
+func level_ilerleme(skor: int) -> void:
+	if level_gostergesi != null:
+		level_gostergesi.guncelle(skor)
+
+
+func _level_gostergesi_yerlestir() -> void:
+	if level_gostergesi == null or _son_hud.is_empty():
+		return
+	var alan: Rect2 = _son_hud["seviye_cizgisi"]
+	var s: float = minf(_son_hud_ekran.x, _son_hud_ekran.y)
+	var boy: float = maxf(alan.size.y * 2.4, s * 0.065)
+	level_gostergesi.position = Vector2(alan.position.x, maxf(alan.position.y - boy * 0.15, 0.0))
+	level_gostergesi.size = Vector2(alan.size.x, boy)
+	level_gostergesi.stil_uygula()
+
+
 func duraklat_butonu_goster(goster: bool) -> void:
 	duraklat_butonu.visible = goster
 	_process_guncelle()
@@ -482,6 +525,8 @@ func temizle() -> void:
 	skor_kutusu.sifirla()
 	if seviye_cizgisi != null:
 		seviye_cizgisi.visible = false
+	if level_gostergesi != null:
+		level_gostergesi.visible = false
 	if kenar_uyarisi_cizimi != null:
 		kenar_uyarisi_cizimi.guc = 0.0
 	skor_kutusu.visible = true

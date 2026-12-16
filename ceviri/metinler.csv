@@ -314,3 +314,14 @@ GERI_SAR,Again!,Tekrar!
 UYARI_CIFT_TEK,"Faster, twice!","Daha hızlı, iki kez!"
 UYARI_CIFT_KAYDIRMA,"Tap, don't swipe!","Kaydırma, dokun!"
 IPUCU_CIFT_DOKUN,"Double-tap!","Çift dokun!"
+USTALIKLAR,Masteries,Ustalıklar
+LEVELLER,Levels,Leveller
+LEVEL_ADI,Level %d,Level %d
+LEVEL_GECILDI,Level Complete!,Level geçildi!
+LEVEL_KAYBEDILDI,Try Again,Tekrar Dene
+SONRAKI_LEVEL,Next Level,Sonraki level
+HEDEF,Target,Hedef
+ODUL_MAVI_OK,+%d Blue Arrows,+%d Mavi Ok
+DEVAM_ET_SEVIYE,Continue (Level %d),Devam et (Seviye %d)
+DEVAM_ET_BOSS,Continue (Boss),Devam et (Boss)
+SEVIYE_ILERLEME,Level %d / %d,Seviye %d / %d

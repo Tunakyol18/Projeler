@@ -104,9 +104,9 @@ static func _seviye_tanimlari(ad: String) -> Array:
 	match ad:
 		"YAGMUR":
 			return [
-				_yagmur(9, 0.35, [0]), _yagmur(10, 0.33, [0]), _yagmur(12, 0.30, [0, 2]),
-				_yagmur(12, 0.28, [0, 1]), _yagmur(14, 0.26, [0, 2, 0]), _yagmur(14, 0.25, [0, 1, 2]),
-				_yagmur(16, 0.24, [0, 2, 1, 3]), _yagmur(18, 0.22, [0, 2, 1, 3, 0, 2]),
+				_yagmur(9, 0.35, [0]), _yagmur(11, 0.33, [0]), _yagmur(13, 0.30, [0]),
+				_yagmur(15, 0.28, [0]), _yagmur(17, 0.26, [0]), _yagmur(18, 0.25, [0]),
+				_yagmur(20, 0.24, [0, 2]), _yagmur(22, 0.22, [0, 2]),
 			]
 		"FIRTINA":
 			return [
@@ -117,15 +117,15 @@ static func _seviye_tanimlari(ad: String) -> Array:
 		"PINGPONG":
 			return [
 				_pingpong("eksen", 3, 3, 0.40), _pingpong("eksen", 4, 4, 0.40), _pingpong("eksen", 5, 6, 0.36),
-				_pingpong("dort", 4, 5, 0.36), _pingpong("dort", 5, 6, 0.32), _pingpong("dort", 6, 7, 0.30, true),
-				_pingpong("dort", 7, 8, 0.28, true), _pingpong("dort", 8, 10, 0.26, true),
+				_pingpong("dort", 4, 5, 0.36), _pingpong("dort", 5, 6, 0.32), _pingpong("dort", 6, 8, 0.30),
+				_pingpong("dort", 8, 9, 0.28), _pingpong("dort", 9, 10, 0.26),
 			]
 		"GIRDAP":
 			return [
 				_girdap(6, 0.70, 1.5, "sag"), _girdap(7, 0.65, 1.5, "sag"), _girdap(8, 0.60, 1.4, "sol"),
 				_girdap(9, 0.55, 1.4, "karisik"), _girdap(10, 0.50, 1.3, "karisik"),
-				_girdap(11, 0.45, 1.3, "karisik"), _girdap(12, 0.42, 1.25, "zikzak"),
-				_girdap(14, 0.38, 1.2, "zikzak"),
+				_girdap(12, 0.48, 1.3, "karisik"), _girdap(14, 0.46, 1.25, "karisik"),
+				_girdap(16, 0.45, 1.2, "karisik"),
 			]
 		"ALDATMACA":
 			return [
@@ -144,6 +144,17 @@ static func _seviye_tanimlari(ad: String) -> Array:
 				_kusatma(10, 0.58, 2.0, false), _kusatma(11, 0.55, 2.4, true), _kusatma(12, 0.52, 2.6, true),
 				_kusatma(13, 0.50, 2.8, true), _kusatma(14, 0.48, 3.0, true),
 			]
+		"BUMERANG":
+			return [
+				_bumerang(1, 1, ["A", "C"], 1.0),
+				_bumerang(1, 2, ["A", "B", "C"], 1.0),
+				_bumerang(2, 2, ["A", "B", "C"], 1.0),
+				_bumerang(2, 3, ["A", "B", "C"], 0.98),
+				_bumerang(3, 3, ["A", "B", "C"], 0.95),
+				_bumerang(3, 4, ["A", "B", "C"], 0.92),
+				_bumerang(4, 4, ["A", "B", "C"], 0.88),
+				_bumerang(4, 5, ["B", "C"], 0.85),
+			]
 	return []
 
 
@@ -152,10 +163,9 @@ static func _boss_tanimlari(ad: String) -> Array:
 	match ad:
 		"YAGMUR":
 			return [
-				[_yagmur(16, 0.26, [0, 2]), _yagmur(16, 0.26, [0, 1]), _yagmur(16, 0.26, [0, 3])],
-				[_yagmur(18, 0.24, [0, 1, 2, 3]), _yagmur(18, 0.24, [0, 2, 1, 3]), _yagmur(18, 0.24, [0, 3, 2, 1])],
-				[_yagmur(20, 0.22, [0, 2, 1, 3, 0]), _yagmur(20, 0.22, [0, 1, 2, 3, 2]),
-					_yagmur(24, 0.20, [0, 2, 1, 3, 2, 0])],
+				[_yagmur(18, 0.25, [0]), _yagmur(20, 0.25, [0, 2]), _yagmur(20, 0.24, [0, 2])],
+				[_yagmur(22, 0.23, [0, 2]), _yagmur(22, 0.23, [0]), _yagmur(24, 0.22, [0, 2])],
+				[_yagmur(24, 0.22, [0, 2]), _yagmur(26, 0.21, [0, 2]), _yagmur(30, 0.20, [0, 2])],
 			]
 		"FIRTINA":
 			return [
@@ -165,17 +175,15 @@ static func _boss_tanimlari(ad: String) -> Array:
 			]
 		"PINGPONG":
 			return [
-				[_pingpong("dort", 6, 7, 0.30), _pingpong("dort", 6, 7, 0.30), _pingpong("dort", 6, 7, 0.30)],
-				[_pingpong("dort", 7, 8, 0.28, true), _pingpong("dort", 7, 8, 0.28, true),
-					_pingpong("dort", 7, 8, 0.28, true)],
-				[_pingpong("dort", 8, 9, 0.26, true), _pingpong("dort", 8, 9, 0.26, true),
-					_pingpong("dort", 10, 10, 0.24, true)],
+				[_pingpong("dort", 7, 8, 0.30), _pingpong("dort", 7, 8, 0.30), _pingpong("dort", 7, 8, 0.30)],
+				[_pingpong("dort", 8, 9, 0.28), _pingpong("dort", 8, 9, 0.28), _pingpong("dort", 8, 9, 0.28)],
+				[_pingpong("dort", 9, 10, 0.26), _pingpong("dort", 9, 10, 0.26), _pingpong("dort", 11, 12, 0.26)],
 			]
 		"GIRDAP":
 			return [
-				[_girdap(12, 0.45, 1.3, "karisik"), _girdap(12, 0.45, 1.3, "sol"), _girdap(12, 0.45, 1.3, "karisik")],
-				[_girdap(14, 0.40, 1.25, "zikzak"), _girdap(14, 0.40, 1.25, "karisik"), _girdap(14, 0.40, 1.25, "zikzak")],
-				[_girdap(14, 0.38, 1.2, "zikzak"), _girdap(14, 0.38, 1.2, "karisik"), _girdap(18, 0.35, 1.2, "zikzak")],
+				[_girdap(12, 0.48, 1.3, "karisik"), _girdap(12, 0.48, 1.3, "sol"), _girdap(12, 0.48, 1.3, "karisik")],
+				[_girdap(14, 0.46, 1.25, "karisik"), _girdap(14, 0.46, 1.25, "sag"), _girdap(16, 0.46, 1.25, "karisik")],
+				[_girdap(16, 0.45, 1.2, "karisik"), _girdap(16, 0.45, 1.2, "sol"), _girdap(20, 0.45, 1.2, "karisik")],
 			]
 		"ALDATMACA":
 			return [
@@ -195,6 +203,12 @@ static func _boss_tanimlari(ad: String) -> Array:
 				[_kusatma(13, 0.50, 2.8, true), _kusatma(13, 0.50, 2.8, true), _kusatma(13, 0.50, 2.8, true)],
 				[_kusatma(14, 0.48, 3.0, true), _kusatma(14, 0.48, 3.0, true), _kusatma(18, 0.45, 3.0, true)],
 			]
+		"BUMERANG":
+			return [
+				[_bumerang_sira(["A", "B", "A"], 0.95), _bumerang_sira(["C", "B", "C"], 0.95), _bumerang_sira(["B", "A", "C", "B"], 0.92)],
+				[_bumerang_sira(["B", "C", "B", "C"], 0.90), _bumerang_sira(["C", "B", "A", "B"], 0.90), _bumerang_sira(["B", "B", "C", "B"], 0.88)],
+				[_bumerang_sira(["B", "C", "B", "C", "B"], 0.85), _bumerang_sira(["C", "B", "C", "B", "C"], 0.85), _bumerang_sira(["B", "C", "A", "B", "C", "B"], 0.82)],
+			]
 	return []
 
 
@@ -212,10 +226,10 @@ static func _firtina(sayi: int, en_az: int, en_cok: int, ici: float, arasi: floa
 	return {"saganak": {"sayi": sayi, "boyut": [en_az, en_cok], "ici": ici, "arasi": arasi}}
 
 
-# Ping-Pong: 10 eksen adımı (adet ilk N'ini seçer); kenar "dort" yönü dört kenara açar.
+# Ping-Pong: 12 eksen adımı (adet ilk N'ini seçer); kenar "dort" yönü dört kenara açar.
 static func _pingpong(kenar: String, en_az: int, en_cok: int, duyuru: float, serbest := false) -> Dictionary:
 	var adimlar := []
-	for ara in [0.45, 0.40, 0.35, 0.30, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25]:
+	for ara in [0.45, 0.40, 0.35, 0.30, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25]:
 		adimlar.append([E, ara, 0.65])
 	var tanim := {"adimlar": adimlar, "kenar": kenar, "adet": [en_az, en_cok], "duyuru_araligi": duyuru}
 	if serbest:
@@ -297,3 +311,20 @@ static func _kusatma(sayi: int, ara: float, sure: float, rastgele: bool) -> Dict
 	for i in sayi:
 		adimlar.append([R if rastgele else [0, 2, 1, 3][i % 4], ara, sure])
 	return {"adimlar": adimlar}
+
+
+# Bumerang: figür aralığı + izin verilen figür havuzu + aralık çarpanı (adillik her zaman korunur).
+static func _bumerang(en_az: int, en_cok: int, figurler: Array, aralik_carpani: float) -> Dictionary:
+	return {
+		"bumerang_figur_sayisi": [en_az, en_cok],
+		"bumerang_figurler": figurler,
+		"bumerang_aralik_carpani": aralik_carpani,
+	}
+
+
+# Bumerang boss dalgaları: sabit figür dizisi (ör. Örgü + Yankı + Çağrı/cevap).
+static func _bumerang_sira(sira: Array, aralik_carpani: float) -> Dictionary:
+	return {
+		"bumerang_sira": sira,
+		"bumerang_aralik_carpani": aralik_carpani,
+	}

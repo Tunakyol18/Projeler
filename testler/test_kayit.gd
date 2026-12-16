@@ -1060,3 +1060,115 @@ func test_eski_ses_ayari_gocu() -> void:
 		"yeni müzik/efekt düzeyleri kalıcı olmalı: %.2f / %.2f" % [yeni.muzik_duzeyi, yeni.efekt_duzeyi])
 	yeni.free()
 	_dosyayi_sil()
+
+
+func test_level_varsayilan_ve_acilma_sirasi() -> void:
+	_dosyayi_sil()
+	var k = _yeni_kayit()
+	if k == null:
+		return
+	if not k.has_method("level_acik_mi") or not k.has_method("level_gec"):
+		dogrula(false, "Kayit.level_acik_mi / level_gec metodu yok")
+		k.free()
+		return
+	dogrula(k.level_acik_en_yuksek == 0, "başlangıçta en yüksek açık level 0 olmalı")
+	dogrula(k.level_acik_mi(0) and not k.level_acik_mi(1), "yalnızca level 1 (indeks 0) açık olmalı")
+	dogrula(not k.level_gecildi_mi(0), "level 1 henüz geçilmemiş olmalı")
+	dogrula(k.level_gec(0) == true, "ilk geçiş true dönmeli")
+	dogrula(k.level_gecildi_mi(0), "level 1 geçildi işaretlenmeli")
+	dogrula(k.level_acik_mi(1) and not k.level_acik_mi(2), "level 1 geçilince yalnızca level 2 açılmalı")
+	dogrula(k.level_gec(0) == false, "ikinci geçiş false dönmeli (ödül bir kez)")
+	dogrula(k.level_acik_en_yuksek == 1, "tekrar geçiş en yüksek açık leveli bozmamalı")
+	k.free()
+	_dosyayi_sil()
+
+
+func test_level_kayit_kalici_ve_deneme_sayaci() -> void:
+	_dosyayi_sil()
+	var k = _yeni_kayit()
+	if k == null:
+		return
+	if not k.has_method("level_deneme_ekle"):
+		dogrula(false, "Kayit.level_deneme_ekle metodu yok")
+		k.free()
+		return
+	k.level_deneme_ekle(0)
+	k.level_deneme_ekle(0)
+	k.level_gec(0)
+	k.free()
+
+	var yeni = _yeni_kayit()
+	yeni.yukle()
+	dogrula(yeni.level_acik_en_yuksek == 1, "level_acik_en_yuksek kalıcı olmalı")
+	dogrula(yeni.level_gecildi_mi(0), "level_gecildi kalıcı olmalı")
+	dogrula(yeni.level_deneme_sayisi(0) == 2, "deneme sayacı kalıcı olmalı, %d geldi" % yeni.level_deneme_sayisi(0))
+	yeni.free()
+	_dosyayi_sil()
+
+
+func test_eski_kayit_level_alani_olmadan_acilir() -> void:
+	_dosyayi_sil()
+	var d := ConfigFile.new()
+	d.set_value("oyun", "rekor", 88)
+	d.set_value("oyun", "mavi_ok", 12)
+	d.save(TEST_YOLU)
+	var k = _yeni_kayit()
+	if k == null:
+		return
+	if not ("level_acik_en_yuksek" in k):
+		dogrula(false, "Kayit.level_acik_en_yuksek alanı yok")
+		k.free()
+		_dosyayi_sil()
+		return
+	k.yukle()
+	dogrula(k.rekor == 88 and k.mavi_ok == 12, "eski kayıt alanları korunmalı")
+	dogrula(k.level_acik_en_yuksek == 0 and k.level_gecildi.is_empty() and k.level_denemeleri.is_empty(),
+		"eski kayıtta level alanları varsayılan olmalı")
+	k.free()
+	_dosyayi_sil()
+
+
+func test_bozuk_level_kaydi_temizlenir() -> void:
+	_dosyayi_sil()
+	var d := ConfigFile.new()
+	d.set_value("leveller", "acik_en_yuksek", -5)
+	d.set_value("leveller", "gecildi", ["kotu", -1, 0, 0])
+	d.set_value("leveller", "denemeler", { "0": 3, "bozuk": "x", "1": -2 })
+	d.save(TEST_YOLU)
+	var k = _yeni_kayit()
+	if k == null:
+		return
+	if not ("level_acik_en_yuksek" in k):
+		dogrula(false, "Kayit.level_acik_en_yuksek alanı yok")
+		k.free()
+		_dosyayi_sil()
+		return
+	k.yukle()
+	dogrula(k.level_acik_en_yuksek == 0, "negatif acik_en_yuksek 0 olmalı")
+	dogrula(k.level_gecildi == [0], "bozuk ve yinelenen gecildi temizlenmeli: %s" % [k.level_gecildi])
+	dogrula(k.level_deneme_sayisi(0) == 3 and k.level_deneme_sayisi(1) == 0, "bozuk denemeler yok sayılmalı")
+	k.free()
+	_dosyayi_sil()
+
+
+func test_eski_kayit_bolum_ilerleme_gocu() -> void:
+	_dosyayi_sil()
+	var d := ConfigFile.new()
+	d.set_value("bolumler", "gorulen", { "YAGMUR": 2, "BUMERANG": 1 })
+	d.save(TEST_YOLU)
+	var k = _yeni_kayit()
+	if k == null:
+		return
+	k.yukle()
+	dogrula(k.saldiri_acik("YAGMUR") and k.saldiri_acik("BUMERANG"), "eski gorulen kilitleri korunmalı")
+	dogrula(k.bolum_seviyesi("YAGMUR") == 0 and k.bolum_seviyesi("BUMERANG") == 0,
+		"ilerleme anahtarı olmayan eski kayıtta seviye 0 olmalı")
+	k.bolum_seviye_ulasti("BUMERANG", 4)
+	k.free()
+
+	var yeni = _yeni_kayit()
+	yeni.yukle()
+	dogrula(yeni.bolum_seviyesi("BUMERANG") == 4 and yeni.saldiri_acik("BUMERANG"),
+		"BUMERANG seviye ilerlemesi ve eski kilitler kalıcı olmalı")
+	yeni.free()
+	_dosyayi_sil()

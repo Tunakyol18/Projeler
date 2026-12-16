@@ -67,6 +67,10 @@ var cubuk_sayisi: int = 0
 var cubuk_son_gun: String = ""
 # Mağaza noktasının söndüğü bakiye (PLAN.md §44; Task 6 kullanır).
 var magaza_gorulen_bakiye: int = 0
+# Ezber tabanlı leveller: en yüksek açık level (0 tabanlı), geçilen leveller ve deneme sayıları.
+var level_acik_en_yuksek: int = 0
+var level_gecildi: Array[int] = []
+var level_denemeleri: Dictionary = {}
 
 
 func _ready() -> void:
@@ -240,6 +244,9 @@ func yukle() -> void:
 	cubuk_sayisi = 0
 	cubuk_son_gun = ""
 	magaza_gorulen_bakiye = 0
+	level_acik_en_yuksek = 0
+	level_gecildi = []
+	level_denemeleri = {}
 	var dosya := ConfigFile.new()
 	if dosya.load(dosya_yolu) != OK:
 		return
@@ -357,6 +364,20 @@ func yukle() -> void:
 	var okunan_bakiye = dosya.get_value("magaza", "gorulen_bakiye", 0)
 	if typeof(okunan_bakiye) == TYPE_INT and int(okunan_bakiye) >= 0:
 		magaza_gorulen_bakiye = int(okunan_bakiye)
+	var okunan_lv_acik = dosya.get_value("leveller", "acik_en_yuksek", 0)
+	if typeof(okunan_lv_acik) == TYPE_INT and int(okunan_lv_acik) >= 0:
+		level_acik_en_yuksek = int(okunan_lv_acik)
+	var okunan_lv_gecildi = dosya.get_value("leveller", "gecildi", [])
+	if typeof(okunan_lv_gecildi) == TYPE_ARRAY:
+		for oge in okunan_lv_gecildi:
+			if typeof(oge) == TYPE_INT and int(oge) >= 0 and not level_gecildi.has(int(oge)):
+				level_gecildi.append(int(oge))
+	var okunan_lv_deneme = dosya.get_value("leveller", "denemeler", {})
+	if typeof(okunan_lv_deneme) == TYPE_DICTIONARY:
+		for anahtar in okunan_lv_deneme:
+			var deger = okunan_lv_deneme[anahtar]
+			if typeof(deger) == TYPE_INT and int(deger) >= 0:
+				level_denemeleri[String(anahtar)] = int(deger)
 	_gorevleri_geriye_donuk_tamamla()
 
 
@@ -390,6 +411,9 @@ func kaydet() -> void:
 	dosya.set_value("cubuk", "sayi", cubuk_sayisi)
 	dosya.set_value("cubuk", "son_gun", cubuk_son_gun)
 	dosya.set_value("magaza", "gorulen_bakiye", magaza_gorulen_bakiye)
+	dosya.set_value("leveller", "acik_en_yuksek", level_acik_en_yuksek)
+	dosya.set_value("leveller", "gecildi", level_gecildi)
+	dosya.set_value("leveller", "denemeler", level_denemeleri)
 	dosya.save(dosya_yolu)
 
 
@@ -688,3 +712,43 @@ func _gorevleri_geriye_donuk_tamamla() -> void:
 			if sayac("boss_" + String(ad)) < 1:
 				gorev_sayaclari["boss_" + String(ad)] = 1
 	gorev_sayaclari["boss_hepsi"] = _yenilen_boss_sayisi()
+
+
+# --- Leveller ---
+
+func level_acik_mi(i: int) -> bool:
+	return i >= 0 and i <= level_acik_en_yuksek
+
+
+func level_gecildi_mi(i: int) -> bool:
+	return level_gecildi.has(i)
+
+
+# Level geçilince çağrılır: sonraki leveli açar, ilk geçişse true döner (ödül yalnızca bir kez).
+func level_gec(i: int) -> bool:
+	if i < 0:
+		return false
+	var ilk_gecis: bool = not level_gecildi.has(i)
+	var degisti: bool = ilk_gecis
+	if ilk_gecis:
+		level_gecildi.append(i)
+	if i + 1 > level_acik_en_yuksek:
+		level_acik_en_yuksek = i + 1
+		degisti = true
+	if degisti:
+		kaydet()
+	return ilk_gecis
+
+
+func level_deneme_ekle(i: int) -> int:
+	if i < 0:
+		return 0
+	var anahtar := str(i)
+	var yeni: int = int(level_denemeleri.get(anahtar, 0)) + 1
+	level_denemeleri[anahtar] = yeni
+	kaydet()
+	return yeni
+
+
+func level_deneme_sayisi(i: int) -> int:
+	return int(level_denemeleri.get(str(i), 0))

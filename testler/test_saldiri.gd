@@ -58,7 +58,7 @@ func test_kiskac_yalniz_ayna_hakkiyla() -> void:
 	var s = _betik(SALDIRI)
 	if s == null:
 		return
-	for t in [30.0, 60.0, 200.0]:
+	for t in [75.0, 125.0, 200.0]:
 		var haksiz: Array = s.havuz(t).map(func(tanim): return tanim["ad"])
 		var hakli: Array = s.havuz(t, true).map(func(tanim): return tanim["ad"])
 		dogrula(not haksiz.has("KISKAC"), "%.0f. sn: hak yokken Kıskaç havuzda olmamalı" % t)
@@ -312,15 +312,16 @@ func test_havuz_kademeleri() -> void:
 			sonuc.append(tanim["ad"])
 		sonuc.sort()
 		return sonuc
-	# Kıskaç ayna şartlı: hak yokken havuzda değil (test_kiskac_yalniz_ayna_hakkiyla).
-	dogrula(adlar.call(0.0) == ["YAGMUR"], "0. sn havuzu (haksız) Yağmur olmalı, %s geldi" % [adlar.call(0.0)])
-	# Fırtına 8. saniyede girer: ilk saldırı (10. sn) Yağmur ya da Fırtına.
+	# 0. sn ve 10. sn (ilk saldırı) havuzu: Yağmur ve Fırtına.
+	dogrula(adlar.call(0.0) == ["FIRTINA", "YAGMUR"], "0. sn havuzu Yağmur ve Fırtına olmalı, %s geldi" % [adlar.call(0.0)])
 	dogrula(adlar.call(10.0) == ["FIRTINA", "YAGMUR"], "10. sn havuzu Yağmur ve Fırtına olmalı, %s geldi" % [adlar.call(10.0)])
-	# Kıskaç 30. saniyeden önce (hak olsa bile) gelmez.
-	dogrula(not s.havuz(29.0, true).any(func(tanim): return tanim["ad"] == "KISKAC"), "29. sn'de Kıskaç havuzda olmamalı")
-	dogrula(adlar.call(35.0).size() == 4, "35. sn havuzu 4 saldırı olmalı")
-	dogrula(adlar.call(40.0).size() == 6, "40. sn havuzu 6 saldırı olmalı (Kuşatma ve Aldatmaca dahil)")
-	dogrula(adlar.call(150.0).size() == 6, "150. sn'de yeni saldırı yok")
+	dogrula(adlar.call(25.0).size() == 3, "25. sn havuzu 3 saldırı olmalı (+Ping-Pong)")
+	dogrula(adlar.call(50.0).size() == 4, "50. sn havuzu 4 saldırı olmalı (+Aldatmaca)")
+	# Kıskaç 75. saniyeden önce (hak olsa bile) gelmez.
+	dogrula(not s.havuz(74.9, true).any(func(tanim): return tanim["ad"] == "KISKAC"), "74,9. sn'de Kıskaç havuzda olmamalı")
+	dogrula(s.havuz(75.0, true).size() == 5, "75. sn havuzu (haklı) 5 saldırı olmalı (+Kıskaç)")
+	dogrula(s.havuz(125.0, true).size() == 7, "125. sn havuzu (haklı) 7 saldırı olmalı (+Girdap, Kuşatma)")
+	dogrula(s.havuz(200.0, true).size() == 8, "200. sn havuzu (haklı) 8 saldırı olmalı (+Bumerang)")
 
 
 func test_agirliklar_tanimli() -> void:
@@ -332,26 +333,71 @@ func test_agirliklar_tanimli() -> void:
 		dogrula(tanim.get("agirlik", 0.0) > 0.0, "%s saldırısının ağırlığı pozitif olmalı" % tanim["ad"])
 
 
-# Ağırlık yarısı olan saldırı (Kuşatma 0,5) eşitlerinden belirgin şekilde seyrek gelmeli.
+# 10.000 çekilişlik simülasyonda her kademede oranlar beklenene yakın olmalı.
 func test_secim_agirliga_uyar() -> void:
 	var s = _betik(SALDIRI)
 	var liste = _betik(SALDIRILAR)
 	if s == null or liste == null:
 		return
-	var agirlik := {}
-	for tanim in liste.LISTE:
-		agirlik[tanim["ad"]] = float(s.hal(tanim, 200.0).get("agirlik", 1.0))
 	var rng := _rng()
-	var sayim := {}
-	var onceki := ""
-	for i in 8000:
-		var secilen: Dictionary = s.sec(200.0, onceki, rng)
-		onceki = secilen["ad"]
-		sayim[onceki] = sayim.get(onceki, 0) + 1
-	var oran := float(sayim.get("KUSATMA", 0)) / float(sayim.get("GIRDAP", 1))
-	var beklenen: float = agirlik["KUSATMA"] / agirlik["GIRDAP"]
-	dogrula(absf(oran - beklenen) < 0.15,
-		"Kuşatma/Girdap oranı ~%.2f olmalı, %.2f geldi" % [beklenen, oran])
+	for satir: Dictionary in liste.AGIRLIK_KADEMELERI:
+		var t: float = float(satir["den"])
+		var oranlar: Dictionary = satir["agirlik"]
+		# 1) Bağımsız 10.000 çekiliş: doğrudan tablo yüzdelerine yakınsar.
+		var bagimsiz := {}
+		for i in 10000:
+			var ad: String = s.sec(t, "", rng, true)["ad"]
+			bagimsiz[ad] = bagimsiz.get(ad, 0) + 1
+		for ad: String in oranlar:
+			var beklenen: float = float(oranlar[ad]) / 100.0
+			var gozlenen: float = float(bagimsiz.get(ad, 0)) / 10000.0
+			dogrula(absf(gozlenen - beklenen) < 0.025,
+				"t=%.0f bağımsız %s: beklenen %.2f, gözlenen %.3f" % [t, ad, beklenen, gozlenen])
+		# 2) Tekrar yasaklı zincirli 10.000 çekiliş: geniş toleransla oranlar tutarlı, tekrar yok.
+		var zincir := {}
+		var onceki := ""
+		for i in 10000:
+			var ad: String = s.sec(t, onceki, rng, true)["ad"]
+			if oranlar.size() > 1:
+				dogrula(ad != onceki, "t=%.0f tekrar yasağı bozuldu: %s" % [t, ad])
+			onceki = ad
+			zincir[ad] = zincir.get(ad, 0) + 1
+		if oranlar.size() >= 3:
+			for ad: String in oranlar:
+				var beklenen: float = float(oranlar[ad]) / 100.0
+				var gozlenen: float = float(zincir.get(ad, 0)) / 10000.0
+				dogrula(absf(gozlenen - beklenen) < 0.08,
+					"t=%.0f zincirli %s: beklenen ~%.2f, gözlenen %.3f" % [t, ad, beklenen, gozlenen])
+
+
+func test_agirlik_kademeleri_toplam_100_ve_giris_tutarli() -> void:
+	var liste = _betik(SALDIRILAR)
+	if liste == null:
+		return
+	var onceki_den := -1.0
+	var ilk_gorulen := {}
+	for satir: Dictionary in liste.AGIRLIK_KADEMELERI:
+		var den: float = float(satir["den"])
+		dogrula(den > onceki_den, "kademe zamanları artan olmalı: %.1f <= %.1f" % [den, onceki_den])
+		onceki_den = den
+		var oranlar: Dictionary = satir["agirlik"]
+		var toplam := 0
+		for ad: String in oranlar:
+			dogrula(not liste.bul(ad).is_empty(), "kademede bilinmeyen saldırı: %s" % ad)
+			var w: int = int(oranlar[ad])
+			dogrula(w > 0, "kademe %.0f %s ağırlığı pozitif olmalı" % [den, ad])
+			toplam += w
+			if not ilk_gorulen.has(ad):
+				ilk_gorulen[ad] = den
+		dogrula(toplam == 100, "kademe %.0f ağırlık toplamı 100 olmalı, %d geldi" % [den, toplam])
+	for tanim in liste.LISTE:
+		var ad: String = tanim["ad"]
+		dogrula(ilk_gorulen.has(ad), "%s hiçbir kademede yer almıyor" % ad)
+		dogrula(is_equal_approx(float(tanim["giris"]), float(ilk_gorulen.get(ad, -1.0))),
+			"%s giris (%.1f) tablodaki ilk kademeyle (%.1f) eşleşmeli" % [ad, float(tanim["giris"]), float(ilk_gorulen.get(ad, -1.0))])
+	# Basamaklı kontrol: ara değer yumuşatması yok (24.9 → 0.0 kademesi, 25.0 → 25.0 kademesi).
+	dogrula(liste.kademe_agirliklari(24.9) == liste.AGIRLIK_KADEMELERI[0]["agirlik"], "24,9. sn 0. sn kademesinde olmalı")
+	dogrula(liste.kademe_agirliklari(25.0) == liste.AGIRLIK_KADEMELERI[1]["agirlik"], "25,0. sn 25. sn kademesinde olmalı")
 
 
 func test_art_arda_ayni_saldiri_yok() -> void:
@@ -442,11 +488,9 @@ func test_sira_her_saldiriyi_bir_kez_icerir() -> void:
 	var liste = _betik(SALDIRILAR)
 	if liste == null:
 		return
-	dogrula(liste.SIRA == ["YAGMUR", "FIRTINA", "PINGPONG", "GIRDAP", "ALDATMACA", "KISKAC", "KUSATMA"],
+	dogrula(liste.SIRA == ["YAGMUR", "FIRTINA", "PINGPONG", "GIRDAP", "ALDATMACA", "KISKAC", "KUSATMA", "BUMERANG"],
 		"sıra kullanıcının verdiği gibi olmalı, %s" % [liste.get("SIRA")])
 	for tanim in liste.LISTE:
-		if tanim["ad"] == "BUMERANG":
-			continue  # Bumerang henüz Bölümler sırasına eklenmedi (uzun oyun 5d).
 		dogrula(liste.SIRA.count(tanim["ad"]) == 1, "%s sırada bir kez olmalı" % tanim["ad"])
 
 
@@ -465,29 +509,33 @@ func test_kusatma_ok_sayilari() -> void:
 
 func test_yagmur_agirligi_kademeyle_azalir() -> void:
 	var s = _betik(SALDIRI)
+	var liste = _betik(SALDIRILAR)
 	var tanim := _tanim("YAGMUR")
-	if s == null or tanim.is_empty():
+	if s == null or liste == null or tanim.is_empty():
 		return
-	var w1: float = float(s.hal(tanim, 0.0).get("agirlik", 1.0))
-	var w2: float = float(s.hal(tanim, 40.0).get("agirlik", 1.0))
-	var w3: float = float(s.hal(tanim, 100.0).get("agirlik", 1.0))
-	var w4: float = float(s.hal(tanim, 160.0).get("agirlik", 1.0))
-	dogrula(w1 > w2 and w2 > w3 and w3 > w4 and w4 > 0.0,
-		"Yağmur ağırlığı kademeyle azalmalı (w1=%.2f, w2=%.2f, w3=%.2f, w4=%.2f)" % [w1, w2, w3, w4])
-	# 4. kademede Yağmur, ağırlığı 1.0 olan Girdap'tan belirgin şekilde daha seyrek seçilmeli.
+	dogrula(tanim.get("haller", []).is_empty(), "Yağmur'un eski ağırlık halleri kaldırılmış olmalı")
+	var w0: float = liste.agirlik("YAGMUR", 0.0)
+	var w1: float = liste.agirlik("YAGMUR", 25.0)
+	var w2: float = liste.agirlik("YAGMUR", 50.0)
+	var w3: float = liste.agirlik("YAGMUR", 75.0)
+	var w4: float = liste.agirlik("YAGMUR", 125.0)
+	var w5: float = liste.agirlik("YAGMUR", 200.0)
+	dogrula(w0 > w1 and w1 > w2 and w2 > w3 and w3 > w4 and w4 > w5 and w5 > 0.0,
+		"Yağmur ağırlığı kademeyle azalmalı (%.0f>%.0f>%.0f>%.0f>%.0f>%.0f)" % [w0, w1, w2, w3, w4, w5])
+	# 200. sn'de Yağmur (%1), Girdap'tan (%17) çok daha seyrek seçilmeli.
 	var rng := _rng()
 	var yagmur := 0
 	var girdap := 0
 	var onceki := ""
 	for i in 6000:
-		var secilen: Dictionary = s.sec(180.0, onceki, rng)
+		var secilen: Dictionary = s.sec(200.0, onceki, rng, true)
 		onceki = secilen["ad"]
 		if onceki == "YAGMUR":
 			yagmur += 1
 		elif onceki == "GIRDAP":
 			girdap += 1
-	dogrula(yagmur < girdap * 0.45,
-		"4. kademede Yağmur Girdap'tan çok daha seyrek seçilmeli (yagmur=%d, girdap=%d)" % [yagmur, girdap])
+	dogrula(yagmur < girdap * 0.25,
+		"200. sn'de Yağmur Girdap'tan çok daha seyrek seçilmeli (yagmur=%d, girdap=%d)" % [yagmur, girdap])
 
 
 func test_pingpong_asla_tek_taraftan_gelmez() -> void:
