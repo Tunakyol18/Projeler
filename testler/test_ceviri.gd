@@ -19,29 +19,38 @@ const GEREKLI := [
 	"KALKAN_KALP", "KALKAN_ALEV", "KALKAN_KRISTAL", "KALKAN_REAKTOR", "KALKAN_NOVA", "KALKAN_HILAL",
 	"OK_KALP", "OK_SU", "OK_SONIK", "OK_GLITCH", "OK_KARADELIK", "OK_GUNES", "OK_DIKEN",
 	"OK_ALEV", "OK_KRISTAL", "OK_REAKTOR", "OK_NOVA", "OK_HILAL",
+	"GERI_SAR",
 ]
 
 
-# Temel öğreticinin (tasarım §4.1) yeni anahtarları: ikisi de dolu olmalı.
+# Temel öğreticinin (PLAN.md §57) yeni anahtarları: ikisi de dolu olmalı.
 const TEMEL_ANAHTARLARI := [
-	"TEMEL_1_BASLIK", "TEMEL_1_METIN", "TEMEL_2_BASLIK", "TEMEL_2_METIN",
-	"TEMEL_2_GOREV", "TEMEL_3_BASLIK", "TEMEL_3_METIN", "OGRETICI_GEC",
+	"TEMEL_BASLIK", "TEMEL_METIN", "TEMEL_2_GOREV", "TEMEL_4_GOREV", "OGRETICI_GEC",
 ]
 
-# Tasarım §4.1 tablosunun birebir karşılığı (TR / EN).
+# PLAN.md §57 tablosunun birebir karşılığı (TR / EN).
 const TEMEL_METINLERI := {
-	"TEMEL_1_BASLIK": ["Çekirdeği Koru", "Protect the Core"],
-	"TEMEL_1_METIN": ["Oklar çekirdeğe uçar. Hiçbirini değdirme.",
-		"Arrows fly at the core. Don't let one touch it."],
-	"TEMEL_2_BASLIK": ["Kalkanı Çevir", "Turn the Shield"],
-	"TEMEL_2_METIN": ["Kalkanı kaydırarak çevir.",
-		"Swipe to turn the shield."],
+	"TEMEL_BASLIK": ["Çekirdeği Koru", "Protect the Core"],
+	"TEMEL_METIN": ["Kalkanla çekirdeğe gelen okları karşıla.",
+		"Use the shield to block arrows heading for the core."],
 	"TEMEL_2_GOREV": ["Parlayan yöne kaydır", "Swipe to the lit side"],
-	"TEMEL_3_BASLIK": ["Önce Parlayan", "Glowing One First"],
-	"TEMEL_3_METIN": ["Parlayan ok önce gelir.",
-		"The glowing arrow lands first."],
+	"TEMEL_4_GOREV": ["Oku karşıla", "Block the arrow"],
 	"OGRETICI_GEC": ["Geç", "Skip"],
 }
+
+# Geri sarma yazısı (PLAN.md §57 B): "Tekrar!" / "Again!".
+func test_geri_sar_metni() -> void:
+	var tablo := _tabloyu_oku()
+	var satir: Dictionary = tablo.get("GERI_SAR", {})
+	dogrula(satir.get("tr", "") == "Tekrar!", "GERI_SAR TR 'Tekrar!' olmalı, '%s'" % satir.get("tr", ""))
+	dogrula(satir.get("en", "") == "Again!", "GERI_SAR EN 'Again!' olmalı, '%s'" % satir.get("en", ""))
+
+
+# Yeni öğretici akışında kalkanan eski temel anahtarları.
+const KALKAN_TEMEL_ANAHTARLARI := [
+	"TEMEL_1_BASLIK", "TEMEL_1_METIN", "TEMEL_2_BASLIK", "TEMEL_2_METIN",
+	"TEMEL_3_BASLIK", "TEMEL_3_METIN", "UYARI_YON",
+]
 
 # Öğretici açıklamalarının Türkçesi tasarım §4.2 tablosuyla birebir aynı olmalı.
 const ACIKLAMA_TR := {
@@ -121,6 +130,8 @@ func test_eski_ogretici_anahtarlari_kalkti() -> void:
 	dogrula(not tablo.has("OGRETICI_AYNA"), "OGRETICI_AYNA çeviri tablosundan kalkmalı")
 	for anahtar: String in ["OGRETICI_ETIKET", "OGRETICI_DENE", "OGRETICI_IZLE", "OGRETICI_DEVAM"]:
 		dogrula(tablo.has(anahtar), "%s çeviri tablosunda olmalı" % anahtar)
+	for anahtar: String in KALKAN_TEMEL_ANAHTARLARI:
+		dogrula(not tablo.has(anahtar), "%s çeviri tablosundan kalkmalı" % anahtar)
 
 
 func test_ceviriler_projeye_kayitli() -> void:

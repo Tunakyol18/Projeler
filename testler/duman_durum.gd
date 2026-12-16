@@ -1678,14 +1678,12 @@ func _hayalet_ilk_saldirida() -> void:
 	sahne.uretici.saldiri_basladi.emit("YAGMUR")
 	Engine.time_scale = 4.0
 	var kare := 0
-	while sahne.ogretici.asama == Ogretici.Asama.TANITIM and kare < 600:
+	while sahne.ogretici.asama == Ogretici.Asama.OKUMA and kare < 600:
 		await process_frame
 		kare += 1
-		if sahne.ogretici.gec_etkin():
-			_gec_bas()
 	Engine.time_scale = 1.0
 	await create_timer(0.1).timeout
-	_dogrula(sahne.ogretici.asama == Ogretici.Asama.GOSTERIM, "kart Geç ile kapanınca GOSTERIM aşamasına geçmeli, %d" % sahne.ogretici.asama)
+	_dogrula(sahne.ogretici.asama == Ogretici.Asama.GOSTERIM, "okuma süresi bitince GOSTERIM aşamasına geçmeli, %d" % sahne.ogretici.asama)
 	_dogrula(is_equal_approx(sahne.ogretici.hiz_carpani(), 0.0), "gösterimde hız çarpanı 0 olmalı")
 	_dogrula(sahne.hayalet.visible, "gösterimde hayalet görünür olmalı")
 	_dogrula(sahne.hayalet.get("_katman") != null and sahne.hayalet._katman is CanvasGroup and is_equal_approx(sahne.hayalet._katman.self_modulate.a, sahne.hayalet.HAYALET_ALFA),
@@ -1718,33 +1716,33 @@ func _hayalet_bitince_sira_sende() -> void:
 		return
 	sahne.uretici.saldiri_basladi.emit("YAGMUR")
 	Engine.time_scale = 4.0
-	var sira_gordu := false
-	var sira_yazi := false
-	var tanitim_gizli := false
-	var sira_kalkan := false
+	var deneme_gordu := false
+	var deneme_kalkan := false
 	var bitti := false
 	var kare := 0
-	while kare < 1500:
+	while kare < 2400:
 		await process_frame
 		kare += 1
-		if sahne.ogretici.asama == Ogretici.Asama.TANITIM and sahne.ogretici.gec_etkin():
-			_gec_bas()
-		if sahne.ogretici.asama == Ogretici.Asama.SIRA_SENDE:
-			sira_gordu = true
-			if sahne.hud.sira_sende.visible:
-				sira_yazi = true
-			if not sahne.hud.tanitim.visible:
-				tanitim_gizli = true
+		if sahne.ogretici.asama == Ogretici.Asama.DENEME:
+			deneme_gordu = true
 			if sahne.kalkan.visible:
-				sira_kalkan = true
-		if sira_gordu and sahne.ogretici.asama == Ogretici.Asama.YOK:
+				deneme_kalkan = true
+			var yoldakiler: Array = []
+			for o in sahne.hayalet.oklar.get_children():
+				if not o.is_queued_for_deletion():
+					yoldakiler.append(o)
+			var hedef := Demo.kalkan_yonu(yoldakiler)
+			if hedef != Yon.YOK:
+				sahne._yon_girdisi(hedef)
+		if deneme_gordu and sahne.ogretici.asama == Ogretici.Asama.YOK:
 			bitti = true
 			break
 	Engine.time_scale = 1.0
-	_dogrula(sira_gordu and sira_yazi and tanitim_gizli and sira_kalkan, "gösterim bitince SIRA_SENDE'de yazı ve kalkan görünmeli, tanıtım gizli olmalı")
-	_dogrula(bitti, "SIRA_SENDE sonrasında YOK aşamasına geçmeli")
-	_dogrula(kayit.ogretici_gorulmus("YAGMUR"), "tamamlanan gösterim kaydedilmeli")
+	_dogrula(deneme_gordu and deneme_kalkan, "gösterim bitince DENEME'de gerçek kalkan görünmeli")
+	_dogrula(bitti and not sahne.hud.tanitim.visible, "DENEME bitince doğrudan YOK aşamasına geçip tanıtım gizlenmeli")
+	_dogrula(kayit.ogretici_gorulmus("YAGMUR"), "tamamlanan öğretici kaydedilmeli")
 	_dogrula(is_equal_approx(sahne.ogretici.hiz_carpani(), 1.0), "sonrasında hız çarpanı 1 olmalı")
+	_dogrula(sahne.uretici.akis.asama == SaldiriAkisi.Asama.SERBEST, "öğretici bitince bekleyen saldırı iptal olup serbest aralıktan devam etmeli")
 	await create_timer(0.4).timeout
 	_dogrula(is_equal_approx(sahne.oklar.modulate.a, 1.0), "0,4 sn sonra gerçek oklar tam görünür olmalı, %.2f" % sahne.oklar.modulate.a)
 	sahne.ana_menuye_don()
@@ -1784,31 +1782,34 @@ func _hayalet_kiskac_aynasi() -> void:
 	sahne.uretici.saldiri_basladi.emit("KISKAC")
 	Engine.time_scale = 4.0
 	var kare := 0
-	while sahne.ogretici.asama == Ogretici.Asama.TANITIM and kare < 600:
+	while sahne.ogretici.asama == Ogretici.Asama.OKUMA and kare < 600:
 		await process_frame
 		kare += 1
-		if sahne.ogretici.gec_etkin():
-			_gec_bas()
 	Engine.time_scale = 1.0
 	await create_timer(1.0).timeout
 	_dogrula(sahne.hayalet._ayna != null and sahne.hayalet._ayna.acik, "Kıskaç hayaletinde 1 sn sonra hayalet ayna açık olmalı")
 	_dogrula(sahne.cifte.hak_var and not sahne.cifte.acik, "hayalet ayna gerçek cifte hakkına dokunmamalı")
 	Engine.time_scale = 4.0
-	var uyari_gordu := false
+	var deneme_gordu := false
 	kare = 0
-	while kare < 1000:
+	while kare < 2400:
 		await process_frame
 		kare += 1
-		if sahne.ogretici.asama == Ogretici.Asama.CIFT and not sahne.ogretici.zorunlu_tamam():
-			sahne.cifte_kalkan_ac()  # Zorunlu Çift Dokun adımı (§56).
-		if sahne.ogretici.asama == Ogretici.Asama.SIRA_SENDE:
-			if sahne.arena_cizim.uyari > 0.0:
-				uyari_gordu = true
-				break
+		if sahne.ogretici.asama == Ogretici.Asama.DENEME:
+			deneme_gordu = true
+			sahne.cifte_kalkan_ac()  # Kıskaç DENEME'de ayna çift dokunuşla açılır (§57 C).
+			var yoldakiler: Array = []
+			for o in sahne.hayalet.oklar.get_children():
+				if not o.is_queued_for_deletion():
+					yoldakiler.append(o)
+			var hedef := Demo.kalkan_yonu(yoldakiler)
+			if hedef != Yon.YOK:
+				sahne._yon_girdisi(hedef)
 		if sahne.ogretici.asama == Ogretici.Asama.YOK:
 			break
 	Engine.time_scale = 1.0
-	_dogrula(uyari_gordu, "Kıskaç hayaleti bitince SIRA_SENDE'de Kıskaç uyarısı başlamalı")
+	_dogrula(deneme_gordu and sahne.ogretici.asama == Ogretici.Asama.YOK and kayit.ogretici_gorulmus("KISKAC"),
+		"Kıskaç DENEME ayna + kalkanla geçilip bitmeli")
 	sahne.ana_menuye_don()
 	kayit.ogretilen.assign(yedek)
 
@@ -1844,7 +1845,7 @@ func _ogretici_alan_bos() -> void:
 	while kare < 2000:
 		await process_frame
 		kare += 1
-		if sahne.ogretici.asama == Ogretici.Asama.TANITIM:
+		if sahne.ogretici.asama == Ogretici.Asama.OKUMA:
 			tanitim_gordu = true
 			ok_sayisi = 0
 			for ok in sahne.oklar.get_children():
@@ -1865,14 +1866,14 @@ func _ogretici_alan_bos() -> void:
 	kayit.ogretilen.assign(yedek)
 
 
-# PLAN.md §26 / tasarım §5: Tanıtım kartı süreyle kapanmaz; "Geç" ilerletir, gösterim başlar.
+# PLAN.md §57 C: Saldırı kartı OKUMA (2,2 sn) sonra kendiliğinden GOSTERIM'e geçer.
 func _tanitim_karti() -> void:
 	var yedek: Array[String] = kayit.ogretilen.duplicate()
 	kayit.ogretilen.assign(["TEMEL"])
 	sahne.oyunu_baslat()
 	sahne.uretici.saldiri_basladi.emit("YAGMUR")
-	_dogrula(sahne.ogretici.asama == Ogretici.Asama.TANITIM, "görülmemiş saldırıda asama TANITIM olmalı, %d" % sahne.ogretici.asama)
-	_dogrula(sahne.hud.tanitim.visible, "TANITIM'de hud.tanitim görünür olmalı")
+	_dogrula(sahne.ogretici.asama == Ogretici.Asama.OKUMA, "görülmemiş saldırıda asama OKUMA olmalı, %d" % sahne.ogretici.asama)
+	_dogrula(sahne.hud.tanitim.visible, "OKUMA'da hud.tanitim görünür olmalı")
 	_dogrula(sahne.hud.tanitim_baslik.text == tr("SALDIRI_YAGMUR"),
 		"tanıtım başlığı SALDIRI_YAGMUR olmalı, '%s'" % sahne.hud.tanitim_baslik.text)
 	_dogrula(sahne.hud.tanitim_aciklama.text == tr("ACIKLAMA_YAGMUR"),
@@ -1880,7 +1881,7 @@ func _tanitim_karti() -> void:
 	_dogrula(not sahne.hud.saldiri_adi.visible, "öğretici olan saldırıda üstte ayrıca saldırı adı çıkmamalı")
 	sahne.cifte.hak_ver()
 	sahne.cifte_kalkan_ac()
-	_dogrula(not sahne.cifte.acik, "TANITIM'de çift dokunuş aynayı açmamalı")
+	_dogrula(not sahne.cifte.acik, "OKUMA'da çift dokunuş aynayı açmamalı")
 	Engine.time_scale = 4.0
 	var gosterim_gordu := false
 	var kare := 0
@@ -1890,15 +1891,13 @@ func _tanitim_karti() -> void:
 		if sahne.ogretici.asama == Ogretici.Asama.GOSTERIM:
 			gosterim_gordu = true
 			break
-		if sahne.ogretici.gec_etkin():
-			_gec_bas()
 	Engine.time_scale = 1.0
-	_dogrula(gosterim_gordu and sahne.hayalet.visible, "kart Geç ile kapanınca GOSTERIM'e geçip hayalet görünmeli")
+	_dogrula(gosterim_gordu and sahne.hayalet.visible, "okuma süresi bitince GOSTERIM'e geçip hayalet görünmeli")
 	sahne.ana_menuye_don()
 	kayit.ogretilen.assign(yedek)
 
 
-# Tasarım §5.1: kart süreyle kapanmaz, "Geç" ilk 0,6 sn etkisizdir, gösterimde de Geç vardır.
+# PLAN.md §57 C: OKUMA'da "Geç" ilk 0,6 sn etkisizdir; sonrasında saldırı öğreticisinin tamamını atlar.
 func _tanitim_suresiz_ve_gec() -> void:
 	var yedek: Array[String] = kayit.ogretilen.duplicate()
 	kayit.ogretilen.assign(["TEMEL"])
@@ -1908,31 +1907,18 @@ func _tanitim_suresiz_ve_gec() -> void:
 		sahne.ana_menuye_don()
 		kayit.ogretilen.assign(yedek)
 		return
-	sahne.uretici.saldiri_basladi.emit("YAGMUR")
-	_dogrula(sahne.ogretici.asama == Ogretici.Asama.TANITIM, "TANITIM başlamalı")
-	_dogrula(sahne.hud.tanitim.visible and sahne.hud.gec_butonu.visible, "kart ve Geç görünmeli")
-	await create_timer(3.0).timeout
-	_dogrula(sahne.ogretici.asama == Ogretici.Asama.TANITIM, "3 sn sonra kart hâlâ açık olmalı, %d" % sahne.ogretici.asama)
-	_dogrula(sahne.hud.tanitim.visible, "3 sn sonra kart görünür kalmalı")
-	sahne.ana_menuye_don()
-
-	# Yeni kart: ilk 0,6 sn tuş devre dışı ve Geç aşamayı değiştirmez.
-	kayit.ogretilen.assign(["TEMEL"])
-	sahne.oyunu_baslat()
 	sahne.uretici.saldiri_basladi.emit("GIRDAP")
+	_dogrula(sahne.ogretici.asama == Ogretici.Asama.OKUMA, "OKUMA başlamalı")
+	_dogrula(sahne.hud.tanitim.visible and sahne.hud.gec_butonu.visible, "kart ve Geç görünmeli")
 	_dogrula(sahne.hud.gec_butonu.disabled, "ilk 0,6 sn'de Geç devre dışı olmalı")
 	sahne.hud.gec_butonu.pressed.emit()
-	_dogrula(sahne.ogretici.asama == Ogretici.Asama.TANITIM, "ilk 0,6 sn'de Geç aşamayı değiştirmemeli")
+	_dogrula(sahne.ogretici.asama == Ogretici.Asama.OKUMA, "ilk 0,6 sn'de Geç aşamayı değiştirmemeli")
 	await create_timer(0.7).timeout
 	_dogrula(not sahne.hud.gec_butonu.disabled, "0,6 sn sonra Geç etkin olmalı")
 	_gec_bas()
-	_dogrula(sahne.ogretici.asama == Ogretici.Asama.GOSTERIM, "Geç gösterime geçirmeli, %d" % sahne.ogretici.asama)
-	_dogrula(sahne.hud.gec_butonu.visible, "gösterimde de Geç görünmeli")
-	_gec_bas()
-	_dogrula(sahne.ogretici.asama == Ogretici.Asama.SIRA_SENDE, "gösterimde Geç SIRA_SENDE'ye geçirmeli")
-	_dogrula(not sahne.hud.gec_butonu.visible, "SIRA_SENDE'de Geç gizlenmeli")
-	await create_timer(1.0).timeout
-	_dogrula(kayit.ogretici_gorulmus("GIRDAP"), "öğretici görülmüş sayılmalı")
+	_dogrula(sahne.ogretici.asama == Ogretici.Asama.YOK, "saldırıda Geç tüm öğreticiyi atlamalı, %d" % sahne.ogretici.asama)
+	_dogrula(not sahne.hud.gec_butonu.visible and not sahne.hud.tanitim.visible, "atlayınca Geç ve kart gizlenmeli")
+	_dogrula(kayit.ogretici_gorulmus("GIRDAP"), "Geç ile atlanan öğretici görülmüş sayılmalı")
 	sahne.ana_menuye_don()
 	kayit.ogretilen.assign(yedek)
 
@@ -2017,11 +2003,10 @@ func _ogretici_tek_duzen_ve_kalkan_ustu() -> void:
 		var kalkan_ust: float = arena.merkez.y - arena.kalkan_yaricapi
 		var ilk_tus_konum := Vector2(-1.0, -1.0)
 		var adimlar: Array = [
-			[tr("TEMEL_1_BASLIK"), tr("TEMEL_1_METIN"), tr("OGRETICI_ETIKET"), 1, 4, "", true],
-			[tr("TEMEL_2_BASLIK"), tr("TEMEL_2_METIN"), tr("OGRETICI_DENE"), 2, 4, tr("TEMEL_2_GOREV"), false],
-			[tr("TEMEL_3_BASLIK"), tr("TEMEL_3_METIN"), tr("OGRETICI_ETIKET"), 3, 4, "", true],
-			[tr("TEMEL_3_BASLIK"), tr("TEMEL_3_METIN"), tr("OGRETICI_IZLE"), 4, 4, "", false],
-			[tr("SALDIRI_KISKAC"), tr("ACIKLAMA_KISKAC"), tr("OGRETICI_ETIKET"), 1, 2, "", true],
+			[tr("TEMEL_BASLIK"), tr("TEMEL_METIN"), tr("OGRETICI_DENE"), 1, 2, tr("TEMEL_2_GOREV"), false],
+			[tr("TEMEL_BASLIK"), tr("TEMEL_METIN"), tr("OGRETICI_DENE"), 2, 2, tr("TEMEL_4_GOREV"), false],
+			[tr("SALDIRI_KISKAC"), tr("ACIKLAMA_KISKAC"), tr("OGRETICI_ETIKET"), 1, 3, "", false],
+			[tr("SALDIRI_KISKAC"), tr("ACIKLAMA_KISKAC"), tr("OGRETICI_DENE"), 3, 3, tr("CIFT_GOREV"), false],
 		]
 		for a: Array in adimlar:
 			sahne.hud.tanitim_goster(a[0], a[1], a[2], a[3], a[4], a[5])
@@ -2053,8 +2038,8 @@ func _halka_ogreticisi() -> void:
 	sahne.oyunu_baslat()
 	sahne.cifte.halka_var = true
 	sahne.uretici.saldiri_basladi.emit("YAGMUR")
-	_dogrula(sahne.ogretici.asama == Ogretici.Asama.TANITIM and sahne.ogretici.ad == "HALKA",
-		"halka varken sonraki kartta HALKA TANITIM başlamalı (asama=%d, ad=%s)" % [sahne.ogretici.asama, sahne.ogretici.ad])
+	_dogrula(sahne.ogretici.asama == Ogretici.Asama.OKUMA and sahne.ogretici.ad == "HALKA",
+		"halka varken sonraki kartta HALKA OKUMA başlamalı (asama=%d, ad=%s)" % [sahne.ogretici.asama, sahne.ogretici.ad])
 	_dogrula(sahne.hud.tanitim.visible and sahne.hud.tanitim_baslik.text == tr("HALKA_ADI"),
 		"HALKA tanıtım başlığı HALKA_ADI olmalı, '%s'" % sahne.hud.tanitim_baslik.text)
 	var sira := await _ogreticileri_bitir()
@@ -2065,31 +2050,31 @@ func _halka_ogreticisi() -> void:
 	kayit.ogretilen.assign(yedek)
 
 
-# Açık öğreticileri "Geç"e basarak sonuna kadar oynatır; sırayla görülen adları ve "Sıra sende!"
-# anındaki adı döner. "Sıra sende!" yalnızca son öğreticide görülmeli.
+# Açık öğreticileri yeni akışla (OKUMA → GOSTERIM → DENEME, bot girdisiyle) sonuna kadar oynatır.
 func _ogreticileri_bitir() -> Array:
 	var sira: Array = []
-	var sira_sende_adlari: Array = []
 	Engine.time_scale = 4.0
 	var kare := 0
-	while sahne.ogretici.aktif() and kare < 3000:
+	while sahne.ogretici.aktif() and kare < 4000:
 		var ad: String = sahne.ogretici.ad
 		if sira.is_empty() or sira[-1] != ad:
 			sira.append(ad)
-			_dogrula(sahne.hud.tanitim.visible or sahne.ogretici.asama != Ogretici.Asama.TANITIM,
+			_dogrula(sahne.hud.tanitim.visible or sahne.ogretici.asama != Ogretici.Asama.OKUMA,
 				"%s kartı görünür olmalı" % ad)
-		if sahne.ogretici.asama == Ogretici.Asama.SIRA_SENDE and not sira_sende_adlari.has(ad):
-			sira_sende_adlari.append(ad)
 		await process_frame
 		kare += 1
-		if sahne.ogretici.asama == Ogretici.Asama.TANITIM and sahne.ogretici.gec_etkin():
-			_gec_bas()
-		if sahne.ogretici.asama == Ogretici.Asama.CIFT and not sahne.ogretici.zorunlu_tamam():
-			sahne.cifte_kalkan_ac()
+		if sahne.ogretici.asama == Ogretici.Asama.DENEME:
+			if sahne.ogretici.ad == "KISKAC":
+				sahne.cifte_kalkan_ac()
+			var yoldakiler: Array = []
+			for o in sahne.hayalet.oklar.get_children():
+				if not o.is_queued_for_deletion():
+					yoldakiler.append(o)
+			var hedef := Demo.kalkan_yonu(yoldakiler)
+			if hedef != Yon.YOK:
+				sahne._yon_girdisi(hedef)
 	Engine.time_scale = 1.0
 	_dogrula(not sahne.ogretici.aktif(), "öğreticiler bitip YOK aşamasına dönmeli")
-	_dogrula(sira_sende_adlari.size() == 1 and sira_sende_adlari[0] == sira[-1],
-		"'Sıra sende!' yalnızca son öğreticide olmalı: %s / %s" % [sira_sende_adlari, sira])
 	return sira
 
 
@@ -2100,23 +2085,28 @@ func _halka_ve_kiskac_hologrami_karismaz() -> void:
 	sahne.cifte.hak_ver()
 	sahne._halkayi_goster()
 	sahne.uretici.saldiri_basladi.emit("KISKAC")
-	_dogrula(sahne.ogretici.asama == Ogretici.Asama.TANITIM and sahne.ogretici.ad == "KISKAC",
+	_dogrula(sahne.ogretici.asama == Ogretici.Asama.OKUMA and sahne.ogretici.ad == "KISKAC",
 		"halka varken KISKAC ilk kez gelirse KISKAC öğreticisi öncelikli olmalı (ad=%s)" % sahne.ogretici.ad)
 	Engine.time_scale = 4.0
 	var kare := 0
 	var gosterimde_halka_gizli := false
-	while sahne.ogretici.aktif() and sahne.ogretici.ad == "KISKAC" and kare < 1500:
+	while sahne.ogretici.aktif() and sahne.ogretici.ad == "KISKAC" and kare < 2400:
 		await process_frame
 		kare += 1
-		if sahne.ogretici.asama == Ogretici.Asama.TANITIM and sahne.ogretici.gec_etkin():
-			_gec_bas()
-		if sahne.ogretici.asama == Ogretici.Asama.CIFT and not sahne.ogretici.zorunlu_tamam():
-			sahne.cifte_kalkan_ac()  # Zorunlu Çift Dokun adımı (§56).
 		if sahne.ogretici.asama == Ogretici.Asama.GOSTERIM and sahne.arena_cizim.halka_gizli:
 			gosterimde_halka_gizli = true
+		if sahne.ogretici.asama == Ogretici.Asama.DENEME:
+			sahne.cifte_kalkan_ac()
+			var yoldakiler: Array = []
+			for o in sahne.hayalet.oklar.get_children():
+				if not o.is_queued_for_deletion():
+					yoldakiler.append(o)
+			var hedef := Demo.kalkan_yonu(yoldakiler)
+			if hedef != Yon.YOK:
+				sahne._yon_girdisi(hedef)
 	Engine.time_scale = 1.0
 	_dogrula(gosterimde_halka_gizli, "KISKAC hologram gösterimi sırasında oyuncunun gerçek tam kalkan halkası gizlenmeli")
-	_dogrula(sahne.ogretici.ad == "HALKA" and sahne.ogretici.asama == Ogretici.Asama.TANITIM,
+	_dogrula(sahne.ogretici.ad == "HALKA" and sahne.ogretici.asama == Ogretici.Asama.OKUMA,
 		"KISKAC'tan hemen sonra HALKA kartı açılmalı (ad=%s, asama=%d)" % [sahne.ogretici.ad, sahne.ogretici.asama])
 	_dogrula(not sahne.arena_cizim.halka_gizli and sahne.kalkan.visible and not sahne.hayalet.visible,
 		"öğreticiler arasında hologram kapanmalı, gerçek kalkan ve halka görünmeli")
@@ -2210,7 +2200,7 @@ func _ogretici_sifirla() -> void:
 	kayit.ogretilen.assign(yedek)
 
 
-# Tasarım §5.2: ilk ana oyunda oklar başlamadan üç sayfalı temel öğretici.
+# PLAN.md §57 A: ilk ana oyunda oklar başlamadan iki adımlı temel öğretici (CEVIR → PRATIK).
 func _temel_ogretici_akisi() -> void:
 	var yedek: Array[String] = kayit.ogretilen.duplicate()
 	kayit.ogretilen.assign([])
@@ -2218,31 +2208,27 @@ func _temel_ogretici_akisi() -> void:
 	await process_frame
 	await process_frame
 	_dogrula(sahne.ogretici.ad == "TEMEL", "ilk ana oyunda TEMEL başlamalı, ad='%s'" % sahne.ogretici.ad)
-	_dogrula(sahne.ogretici.asama == Ogretici.Asama.TANITIM and sahne.ogretici.sayfa == 1,
-		"1. sayfa kartı açılmalı (%d/%d)" % [sahne.ogretici.asama, sahne.ogretici.sayfa])
+	_dogrula(sahne.ogretici.asama == Ogretici.Asama.CEVIR,
+		"TEMEL CEVIR ile başlamalı (%d)" % sahne.ogretici.asama)
 	_dogrula(sahne.oklar.get_child_count() == 0, "temel öğreticide alanda ok olmamalı")
-	_dogrula(sahne.hud.tanitim_baslik.text == tr("TEMEL_1_BASLIK"),
-		"1. sayfa başlığı TEMEL_1_BASLIK olmalı, '%s'" % sahne.hud.tanitim_baslik.text)
-	var bas_sure: float = sahne.gecen_sure
-	await create_timer(5.0).timeout
-	_dogrula(sahne.ogretici.asama == Ogretici.Asama.TANITIM, "kart süreyle kapanmamalı")
-	_dogrula(sahne.oklar.get_child_count() == 0, "5 sn sonra hâlâ ok doğmamalı, %d ok var" % sahne.oklar.get_child_count())
-	_dogrula(is_equal_approx(sahne.gecen_sure, bas_sure), "öğreticide gecen_sure artmamalı")
-	_gec_bas()
-	_dogrula(sahne.ogretici.asama == Ogretici.Asama.DENEME and sahne.ogretici.sayfa == 2,
-		"Geç ile deneme adımına geçmeli (%d/%d)" % [sahne.ogretici.asama, sahne.ogretici.sayfa])
+	_dogrula(sahne.hud.tanitim_baslik.text == tr("TEMEL_BASLIK"),
+		"TEMEL başlığı TEMEL_BASLIK olmalı, '%s'" % sahne.hud.tanitim_baslik.text)
 	_dogrula(sahne.hud.tanitim.visible and sahne.hud.tanitim_gorev.visible, "kart ve görev satırı görünmeli")
 	_dogrula(sahne.hud.tanitim_gorev.text == tr("TEMEL_2_GOREV"),
 		"görev satırı TEMEL_2_GOREV olmalı, '%s'" % sahne.hud.tanitim_gorev.text)
-	_dogrula(sahne.hud.tanitim.position.y < sahne.get_viewport_rect().size.y * 0.5, "deneme kartı üst kısımda olmalı")
-	_dogrula(sahne.isaretler.gorunur, "dört yön işareti görünmeli")
+	_dogrula(sahne.hud.tanitim.position.y < sahne.get_viewport_rect().size.y * 0.5, "kart üst kısımda olmalı")
+	_dogrula(not sahne.hud.gec_butonu.visible, "TEMEL'de Geç görünmemeli")
+	var bas_sure: float = sahne.gecen_sure
+	await create_timer(Ogretici.OKUMA_SURESI + 0.15).timeout
+	_dogrula(sahne.ogretici.asama == Ogretici.Asama.CEVIR, "okuma sonrası hâlâ CEVIR olmalı")
+	_dogrula(sahne.oklar.get_child_count() == 0, "okuma sonrası hâlâ gerçek ok doğmamalı")
+	_dogrula(is_equal_approx(sahne.gecen_sure, bas_sure), "öğreticide gecen_sure artmamalı")
+	_dogrula(sahne.isaretler.gorunur, "istenen kenar yayı görünmeli")
 	_dogrula(sahne.hayalet.parmak_ipucu_aktif(), "hayalet parmak ipucu oynamalı")
-	_dogrula(not sahne.hud.gec_butonu.visible, "zorunlu deneme adımında Geç görünmemeli (§56)")
 	var ilk: int = sahne.ogretici.istenen_yon()
 	sahne._yon_girdisi(Yon.HEPSI[(Yon.HEPSI.find(ilk) + 1) % 4])
-	_dogrula(sahne.hud.uyari_acik() and sahne.hud.tanitim_gorev.text == tr("UYARI_YON"),
-		"yanlış yönde uyarı çıkmalı, '%s'" % sahne.hud.tanitim_gorev.text)
-	_dogrula(sahne.ogretici.deneme_sayisi() == 0, "yanlış yön sayılmamalı")
+	_dogrula(not sahne.hud.uyari_acik() and sahne.ogretici.deneme_sayisi() == 0,
+		"yanlış yön sessizce yok sayılmalı (uyarı yok, sayaç 0)")
 	for i in range(4):
 		var yon: int = sahne.ogretici.istenen_yon()
 		_dogrula(sahne.isaretler.istenen == yon, "işaret istenen yönü göstermeli")
@@ -2250,33 +2236,20 @@ func _temel_ogretici_akisi() -> void:
 		_dogrula(sahne.kalkan.yon == yon, "kalkan %d yönüne dönmeli, %d" % [yon, sahne.kalkan.yon])
 	_dogrula(sahne.ogretici.deneme_yapilan().size() == 4, "dört yön de sayılmalı, %d" % sahne.ogretici.deneme_yapilan().size())
 	await create_timer(0.5).timeout
-	_dogrula(sahne.ogretici.asama == Ogretici.Asama.PRATIK and sahne.ogretici.sayfa == 4,
-		"dört yön sonra Oku Durdur gelmeli (%d/%d)" % [sahne.ogretici.asama, sahne.ogretici.sayfa])
-	_dogrula(not sahne.isaretler.gorunur, "deneme bitince yön işaretleri kapanmalı")
-	_dogrula(not sahne.hayalet.parmak_ipucu_aktif(), "deneme bitince parmak ipucu durmalı")
+	_dogrula(sahne.ogretici.asama == Ogretici.Asama.PRATIK,
+		"dört yön sonra PRATIK gelmeli (%d)" % sahne.ogretici.asama)
+	_dogrula(not sahne.isaretler.gorunur, "CEVIR bitince yön işareti kapanmalı")
+	_dogrula(not sahne.hayalet.parmak_ipucu_aktif(), "CEVIR bitince parmak ipucu durmalı")
 	_dogrula(sahne.hayalet.pratik_aktif() and not sahne.hud.gec_butonu.visible, "pratik oku gelmeli, Geç yok")
+	Engine.time_scale = 4.0
 	var bekle := 0
-	while sahne.hayalet.oklar.get_child_count() == 0 and bekle < 120:
+	while sahne.ogretici.asama == Ogretici.Asama.PRATIK and bekle < 1200:
+		if sahne.hayalet.oklar.get_child_count() > 0:
+			sahne._yon_girdisi(sahne.hayalet.oklar.get_child(0).yon)
 		await process_frame
 		bekle += 1
-	_dogrula(sahne.hayalet.oklar.get_child_count() == 1, "pratikte tek ok olmalı")
-	if sahne.hayalet.oklar.get_child_count() > 0:
-		sahne._yon_girdisi(sahne.hayalet.oklar.get_child(0).yon)
-	bekle = 0
-	while sahne.ogretici.asama == Ogretici.Asama.PRATIK and bekle < 600:
-		await process_frame
-		bekle += 1
-	_dogrula(sahne.ogretici.asama == Ogretici.Asama.TANITIM and sahne.ogretici.sayfa == 3,
-		"ok bloklanınca 3. sayfa gelmeli (%d/%d)" % [sahne.ogretici.asama, sahne.ogretici.sayfa])
-	await create_timer(0.7).timeout
-	_gec_bas()
-	_dogrula(sahne.ogretici.asama == Ogretici.Asama.GOSTERIM, "3. sayfadan gösterime geçmeli")
-	_dogrula(sahne.hayalet.visible, "temel hayalet gösterimi görünmeli")
-	_gec_bas()
-	_dogrula(sahne.ogretici.asama == Ogretici.Asama.SIRA_SENDE, "gösterimden Sıra sende'ye geçmeli")
-	_dogrula(not sahne.hud.gec_butonu.visible, "Sıra sende'de Geç gizlenmeli")
-	await create_timer(1.2).timeout
-	_dogrula(not sahne.ogretici.aktif(), "TEMEL bitmeli")
+	Engine.time_scale = 1.0
+	_dogrula(not sahne.ogretici.aktif(), "3 pratik oku bloklanınca TEMEL doğrudan bitmeli")
 	_dogrula(kayit.ogretici_gorulmus("TEMEL"), "TEMEL görülmüş sayılmalı")
 	_dogrula(sahne.durum == Durum.OYUN and is_equal_approx(sahne.ogretici.hiz_carpani(), 1.0), "oyun sürmeli")
 	sahne.ana_menuye_don()
@@ -2318,9 +2291,8 @@ func _temel_duraklat_devam() -> void:
 	var yedek: Array[String] = kayit.ogretilen.duplicate()
 	kayit.ogretilen.assign([])
 	sahne.oyunu_baslat()
-	await create_timer(0.7).timeout
-	_gec_bas()
-	_dogrula(sahne.ogretici.asama == Ogretici.Asama.DENEME, "deneme adımına geçmeli")
+	await create_timer(Ogretici.OKUMA_SURESI + 0.15).timeout
+	_dogrula(sahne.ogretici.asama == Ogretici.Asama.CEVIR, "CEVIR adımında olmalı")
 	sahne._yon_girdisi(sahne.ogretici.istenen_yon())
 	sahne._yon_girdisi(sahne.ogretici.istenen_yon())
 	sahne.duraklat()
@@ -2328,8 +2300,7 @@ func _temel_duraklat_devam() -> void:
 	sahne.devam_et()
 	await create_timer(3.0).timeout
 	_dogrula(sahne.durum == Durum.OYUN, "geri sayımdan sonra oyun sürmeli, durum %d" % sahne.durum)
-	_dogrula(sahne.ogretici.asama == Ogretici.Asama.DENEME, "devam edince aynı adım sürmeli, %d" % sahne.ogretici.asama)
-	_dogrula(sahne.ogretici.sayfa == 2, "sayfa 2 korunmalı, %d" % sahne.ogretici.sayfa)
+	_dogrula(sahne.ogretici.asama == Ogretici.Asama.CEVIR, "devam edince aynı adım sürmeli, %d" % sahne.ogretici.asama)
 	_dogrula(sahne.ogretici.deneme_yapilan().size() == 2, "yapılan yönler korunmalı, %d" % sahne.ogretici.deneme_yapilan().size())
 	sahne.ana_menuye_don()
 	kayit.ogretilen.assign(yedek)
@@ -2580,7 +2551,8 @@ func _mavi_ok_toplama_ve_blok() -> void:
 	sahne.uretici.akis.aktif_ad = "KISKAC"
 	sahne._kiskac_uyarisi_sifirla()
 	sahne._mavi_ogretici_baslat()
-	sahne._sira_sende()
+	sahne.ogretici.ilerle(Ogretici.ASGARI_KART, false)
+	sahne._ogretici_gec()
 	_dogrula(sahne.kiskac_uyarisi.parlaklik() == 0.0,
 		"MAVI_OK öğreticisi bitince önceki KISKAC aktif_ad nedeniyle Kıskaç uyarısı yanmamalı")
 

@@ -18,6 +18,8 @@ const MAVI_SON_BEKLEME: float = 0.5    # Toplama sonrası bekleme süresi (sn).
 const PARMAK_KAYMA_SURESI := 1.6       # Kaydırma ipucunun bir turu (sn): belir, bastır, kay, kalk, sön.
 const EL_ORANI := 0.1955               # Öğretici elinin boyu (kısa kenar oranı; eski 0,17'nin 1,15 katı).
 const EL_ALT_PAYI := 0.4               # Çift dokunuş elinin ucu: çekirdek merkezinin bu × kalp yarıçapı altı.
+const EL_UZAKLIK := 0.12               # El ipucunun çekirdekten ters yöne başlangıç uzaklığı (kısa kenar oranı; yol 2× bu).
+const EL_YOL_PAYI := 0.025             # Kaydırma yolunun çekirdeği sıyırması için kalp yarıçapına eklenen pay.
 const CIFT_IPUCU_TURU := 1.8           # Çift dokunuş ipucunun döngü süresi (sn).
 const IZ_OK_UC := 0.04375              # Kaydırma izi ok başının yerden ileri ucu (kısa kenar oranı).
 const IZ_OK_GERI := 0.05               # Ok başı kanatlarının uçtan geriye boyu (kısa kenar oranı).
@@ -55,7 +57,8 @@ var _parmak_yon := Yon.YOK
 var _parmak_gecen := 0.0
 var _cift_dongu := false
 var _pratik := false
-var pratik_kalkan_yon := Yon.YOK  # Pratikte çarpışma oyuncunun gerçek kalkanına göre yapılır.
+var _deneme := false
+var pratik_kalkan_yon := Yon.YOK  # Pratik ve saldırı denemesinde çarpışma oyuncunun gerçek kalkanına göre yapılır.
 var _rng := RandomNumberGenerator.new()
 
 
@@ -157,6 +160,60 @@ func pratik_aktif() -> bool:
 	return _pratik
 
 
+# Saldırı öğreticisinin DENEME adımı (PLAN.md §57 C): saldırı deseni hologram akışıyla kurulur ama
+# hayalet kalkan yerine oyuncunun gerçek kalkanıyla (pratik_kalkan_yon) ve KISKAC'ta oyuncunun
+# açtığı ayna ile çarpışma yapılır; oklar tam opak çizilir.
+func deneme_baslat(ad: String, t: float, arena_: Arena) -> void:
+	durdur()
+	_arena = arena_
+	ayarla(arena_)
+	_parmak_yon = Yon.YOK
+	_kalkan_sabit = true
+	_deneme = true
+	if ad == "MAVI_OK":
+		_akis = MaviOkAkis.new(Yon.SAG)
+		_mavi_modu = true
+		_mavi_kacti = true  # Oyuncu kendisi çekilir; bot kaçışı yok.
+		_mavi_toplandi = false
+		_mavi_efekt = 0.0
+		_mavi_son = 0.0
+		_toplam_sure = MaviOkAkis.OK_ANI + SaldiriAkisi.UYARI_SURESI + Zorluk.varis_suresi(t) * SaldiriAkisi.MAVI_SURE_CARPANI + MAVI_EFEKT_SURESI + MAVI_SON_BEKLEME
+	else:
+		var tanim := Saldirilar.bul(ad)
+		if ad == "KISKAC":
+			_ayna = CifteKalkan.new()
+			_ayna.hak_ver()
+		_rng.randomize()
+		_akis = HayaletAkis.new(_rng, tanim, t, _ayna)
+		_toplam_sure = Ogretici.AZAMI_GOSTERIM
+	uretici.baslat(_akis)
+	kalkan.visible = false
+	if _katman != null:
+		_katman.visible = true
+		_katman.self_modulate.a = 1.0
+	_gecen = 0.0
+	visible = true
+	_halka_yenile()
+	_dokunus_yenile()
+
+
+func deneme_aktif() -> bool:
+	return _deneme
+
+
+# KISKAC DENEME'de oyuncu çift dokununca deneme aynasını açar.
+func deneme_ayna_ac() -> bool:
+	if not _deneme or _ayna == null:
+		return false
+	return _ayna.ac()
+
+
+func deneme_ayna_orani() -> float:
+	if not _deneme or _ayna == null or not _ayna.acik:
+		return 0.0
+	return _ayna.kalan_sure / CifteKalkan.SURE
+
+
 func ilerle(delta: float, t: float) -> void:
 	if _akis == null or _arena == null:
 		return
@@ -175,12 +232,13 @@ func ilerle(delta: float, t: float) -> void:
 		else:
 			_mavi_son += delta
 		_halka_yenile()
-	if _ayna != null and not _ayna_acildi and _gecen >= AYNA_ACILIS:
+	if not _deneme and _ayna != null and not _ayna_acildi and _gecen >= AYNA_ACILIS:
 		_ayna_acildi = true
 		_ayna.ac()
 	if _ayna != null:
 		_ayna.ilerle(delta)
-		kalkan.karsi_goster(_ayna.kalan_sure / CifteKalkan.SURE if _ayna.acik else 0.0)
+		if not _deneme:
+			kalkan.karsi_goster(_ayna.kalan_sure / CifteKalkan.SURE if _ayna.acik else 0.0)
 	var yoldakiler: Array = []
 	for ok in oklar.get_children():
 		if not ok.is_queued_for_deletion():
@@ -195,14 +253,61 @@ func ilerle(delta: float, t: float) -> void:
 		var hedef := Demo.kalkan_yonu(yoldakiler)
 		if hedef != Yon.YOK:
 			kalkan.cevir(hedef)
+	var oyuncu_modu := _pratik or _deneme
 	var ayna_acik := _ayna != null and _ayna.acik
-	var kalkan_yon: int = pratik_kalkan_yon if _pratik else kalkan.yon
+	var kalkan_yon: int = pratik_kalkan_yon if oyuncu_modu else kalkan.yon
 	for ok: Ok in yoldakiler:
 		ok.ilerle(delta)
 		var sonuc: int = Carpisma.ok_kontrol(ok, ok.mesafe(_arena), kalkan_yon, _arena, ayna_acik)
 		if _pratik and (sonuc == Carpisma.Sonuc.BLOK or sonuc == Carpisma.Sonuc.VURUS):
-			ok.queue_free()
+			# Bloklanan ok hemen silinir; kaçan ok geri sarılabilmesi için sahnede kalır (§57 B).
+			if sonuc == Carpisma.Sonuc.BLOK:
+				ok.queue_free()
+			else:
+				ok.guncelle(_arena)
 			pratik_sonuc.emit(sonuc == Carpisma.Sonuc.BLOK, ok)
+			continue
+		if _deneme:
+			match sonuc:
+				Carpisma.Sonuc.BLOK:
+					if _mavi_modu:
+						# Mavi ok bloklanmamalı: sahnede kalır, geri sarılır.
+						ok.guncelle(_arena)
+						pratik_sonuc.emit(false, ok)
+						break
+					if ok.bumerang_ruzgarli_mi():
+						ok.sek()
+						ok.guncelle(_arena)
+					else:
+						ok.queue_free()
+					if ok.isirik:
+						_esini_isaretle(ok)
+					pratik_sonuc.emit(true, ok)
+				Carpisma.Sonuc.KARSI_BLOK:
+					if ok.bumerang_ruzgarli_mi():
+						ok.sek()
+						ok.guncelle(_arena)
+					else:
+						ok.queue_free()
+					if _ayna != null:
+						_ayna.karsi_blok()
+					pratik_sonuc.emit(true, ok)
+				Carpisma.Sonuc.VURUS:
+					if _mavi_modu:
+						ok.queue_free()
+						if not _mavi_toplandi:
+							_mavi_toplandi = true
+							_mavi_efekt = 0.0
+							_mavi_son = 0.0
+							Ses.an_cal("hak")
+							_halka_yenile()
+					else:
+						# Kaçan ok geri sarılabilmesi için sahnede kalır (§57 C).
+						ok.guncelle(_arena)
+						pratik_sonuc.emit(false, ok)
+						break
+				_:
+					ok.guncelle(_arena)
 			continue
 		match sonuc:
 			Carpisma.Sonuc.BLOK:
@@ -358,6 +463,7 @@ func durdur() -> void:
 	_parmak_yon = Yon.YOK
 	_parmak_gecen = 0.0
 	_pratik = false
+	_deneme = false
 	pratik_kalkan_yon = Yon.YOK
 	if _katman != null:
 		_katman.self_modulate.a = HAYALET_ALFA
@@ -456,13 +562,17 @@ func _dokunus_bitis() -> float:
 
 
 # Kaydırma ipucu: el belirir, bastırır (halka), verilen yöne kayıp ok başlı iz bırakır, kalkar, söner.
+# Yol çekirdeğin üstünden geçmez: yatay kaydırmada çekirdeğin altından, dikeyde sağından akar.
 func _parmak_ciz() -> void:
 	var s := _arena.kisa_kenar
 	var yon := Yon.vektor(_parmak_yon)
 	if yon == Vector2.ZERO:
 		return
-	var bas := _arena.merkez - yon * _arena.kalkan_yaricapi * 0.25
-	var son := _arena.merkez + yon * _arena.kalkan_yaricapi * 1.05
+	var aralik := _arena.kalp_yaricapi + s * EL_YOL_PAYI
+	var yol_kaymasi := Vector2(0.0, aralik) if absf(yon.x) > absf(yon.y) else Vector2(aralik, 0.0)
+	var orta := _arena.merkez + yol_kaymasi
+	var bas := orta - yon * s * EL_UZAKLIK
+	var son := orta + yon * s * EL_UZAKLIK
 	var t: float = fmod(_parmak_gecen, PARMAK_KAYMA_SURESI)
 	var alfa: float = smoothstep(0.0, 0.2, t) * (1.0 - smoothstep(1.3, 1.6, t))
 	var basinc: float = smoothstep(0.2, 0.35, t) * (1.0 - smoothstep(1.0, 1.15, t))

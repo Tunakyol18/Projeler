@@ -44,13 +44,9 @@ KILITLI_IPUCU,Unlocks when you meet it in the game,Oyunda karşılaşınca açı
 KADEME_IPUCU,Locked speeds unlock when you meet them at that speed,Kilitli hızlar oyunda o hızda karşılaşınca açılır
 KILIT_NOTU,The next speed unlocks when\nyou meet it in the main game,"Sonraki hız, ana oyunda\no hızla karşılaşınca açılır"
 OGRETICI_SIRA_SENDE,Your turn!,Sıra sende!
-TEMEL_1_BASLIK,Protect the Core,Çekirdeği Koru
-TEMEL_1_METIN,Arrows fly at the core. Don't let one touch it.,Oklar çekirdeğe uçar. Hiçbirini değdirme.
-TEMEL_2_BASLIK,Turn the Shield,Kalkanı Çevir
-TEMEL_2_METIN,Swipe to turn the shield.,Kalkanı kaydırarak çevir.
+TEMEL_BASLIK,Protect the Core,Çekirdeği Koru
+TEMEL_METIN,Use the shield to block arrows heading for the core.,Kalkanla çekirdeğe gelen okları karşıla.
 TEMEL_2_GOREV,Swipe to the lit side,Parlayan yöne kaydır
-TEMEL_3_BASLIK,Glowing One First,Önce Parlayan
-TEMEL_3_METIN,The glowing arrow lands first.,Parlayan ok önce gelir.
 OGRETICI_GEC,Skip,Geç
 HALKA_ADI,Full shield,Tam kalkan
 ACIKLAMA_YAGMUR,Arrows come one after another from one side.,Oklar art arda aynı yönden gelir.
@@ -313,8 +309,8 @@ CIFT_METIN,Double-tap: the mirror guards your back.,Çift dokun: ayna arkanı ko
 CIFT_GOREV,Double-tap,Çift dokun
 UYARI_BASILI,Don't hold — swipe!,"Basılı tutma, kaydır!"
 UYARI_DOKUNMA,Don't tap — swipe!,"Dokunma, kaydır!"
-UYARI_YON,Other way!,Öbür yöne!
 UYARI_KACTI,Missed — swipe sooner!,"Kaçtı, daha erken kaydır!"
+GERI_SAR,Again!,Tekrar!
 UYARI_CIFT_TEK,"Faster, twice!","Daha hızlı, iki kez!"
 UYARI_CIFT_KAYDIRMA,"Tap, don't swipe!","Kaydırma, dokun!"
 IPUCU_CIFT_DOKUN,"Double-tap!","Çift dokun!"

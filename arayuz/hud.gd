@@ -14,13 +14,10 @@ const AD_DURUS := SaldiriDuyurusu.DURUS
 const AD_GIDIS := SaldiriDuyurusu.GIDIS
 const AD_HARF_ARALIGI := SaldiriDuyurusu.HARF_ARALIGI
 const AD_EGIM := SaldiriDuyurusu.EGIM
-const TANITIM_AZAMI_EN := 0.85          # Tanıtım bloğunun azami genişliği (kısa kenar oranı).
-const TANITIM_ETIKET_YAZI := 0.024      # Üst etiket ve adım sayacı yazı boyu (kısa kenar oranı).
-const TANITIM_ETIKET_ARALIK := 0.04     # Üst etiket harf aralığı (yazı boyu oranı).
-const TANITIM_ETIKET_ARA := 0.012       # Üst satır ile başlık arası (kısa kenar oranı).
-const TANITIM_BASLIK_YAZI := 0.056      # Tanıtım başlığı yazı boyu (kısa kenar oranı).
-const TANITIM_ACIKLAMA_YAZI_YATAY := 0.034  # Yatayda açıklama yazı boyu (kısa kenar oranı).
-const TANITIM_ACIKLAMA_YAZI_DIKEY := 0.042  # Dikeyde açıklama yazı boyu (kısa kenar oranı).
+const TANITIM_AZAMI_EN := 0.62          # Tanıtım bloğunun azami genişliği (kısa kenar oranı).
+const TANITIM_BASLIK_YAZI := 0.046      # Tanıtım başlığı yazı boyu (kısa kenar oranı).
+const TANITIM_ACIKLAMA_YAZI_YATAY := 0.0289  # Yatayda açıklama yazı boyu (kısa kenar oranı; eski 0,034 × 0,85).
+const TANITIM_ACIKLAMA_YAZI_DIKEY := 0.0357  # Dikeyde açıklama yazı boyu (kısa kenar oranı; eski 0,042 × 0,85).
 const TANITIM_ACIKLAMA_ALFA := 0.72     # Açıklama yazısının opaklığı.
 const SATIR_SIKILIK := -0.08            # Açıklama ve görev yazılarında satır aralığı (yazı boyu oranı).
 const TANITIM_ARA := 0.2                # Başlık–açıklama arası (başlık boyunun oranı).
@@ -29,7 +26,7 @@ const KART_ACILIS := 0.25               # Kart ilk açılış süresi (sn).
 const METIN_GECIS := 0.15               # Adım değişince metin belirme süresi (sn).
 const KART_ZEMIN_ALFA := 0.93           # Kartın arkasındaki koyu zeminin opaklığı.
 const KART_KENAR_ALFA := 0.18           # Kart kenar çerçevesinin opaklığı (yazi rengi).
-const KART_ZEMIN_PAYI := 0.026          # Zeminin metin bloğundan taşma payı (kısa kenar oranı).
+const KART_ZEMIN_PAYI := 0.02           # Zeminin metin bloğundan taşma payı (kısa kenar oranı).
 const KART_ZEMIN_KOSE := 0.035          # Zemin köşe yarıçapı (kısa kenar oranı).
 const KART_ZEMIN_KENAR := 0.002         # Zemin ince çerçevesi (kısa kenar oranı).
 const KART_GOLGE := 0.015               # Kart dış ışıma boyu (kısa kenar oranı).
@@ -46,7 +43,7 @@ const GOREV_POP_SURE := 0.15            # Sayaç büyüyüp geri dönme süresi 
 const GOREV_TAMAM_SURE := 0.3           # Dört yön bitince şeridin kalkan rengine geçiş süresi (sn).
 const ILERLEME_BOY := 0.007             # İlerleme çizgisi kalınlığı (kısa kenar oranı).
 const ILERLEME_ARA := 0.018             # İçerik ile ilerleme çizgisi arası (kısa kenar oranı).
-const ILERLEME_BOSLUK := 0.01           # İlerleme parçaları arası boşluk (kısa kenar oranı).
+const ILERLEME_GECIS := 0.18            # Tek sürekli ilerleme çubuğunun yumuşak dolma süresi (sn).
 const UYARI_SURE := 1.8                 # Yanlış hareket uyarısının görev şeridinde kalma süresi (sn).
 const UYARI_ZEMIN_ALFA := 0.45          # Uyarıda şerit zemininin opaklığı (çekirdek rengi).
 const UYARI_SALLANMA := 0.012           # Uyarıda kartın yana sallanma payı (kısa kenar oranı).
@@ -63,6 +60,7 @@ const SIRA_SENDE_YAZI := 0.09           # "Sıra sende!" yazı boyu (kısa kenar
 const SIRA_SENDE_YUKSEKLIK := 0.3       # Ekran merkezinin bu × S üstünde.
 const SIRA_SENDE_ACILIS := 0.25
 const SIRA_SENDE_KAPANIS := 0.25
+const SIRA_SENDE_SURESI := 0.9
 const MAVI_BELIRME: float = 0.25
 const MAVI_DURUS: float = 1.40
 const MAVI_SOLMA: float = 0.75
@@ -96,8 +94,6 @@ var saldiri_adi: Label:
 		return saldiri_duyurusu.etiket if saldiri_duyurusu != null else null
 var mavi_bildirim: Control
 var tanitim_zemini: Panel
-var tanitim_etiket: Label
-var tanitim_adim: Label
 var tanitim_gorev_kutusu: Panel
 var tanitim_gorev: Label
 var tanitim_gorev_sayac: Label
@@ -110,10 +106,10 @@ var _uyari_tween: Tween
 var ipucu: Label                 # Oyun içi kısa hatırlatma (ör. Kıskaç'ta "Çift dokun!").
 var _ipucu_tween: Tween
 var tanitim_ilerleme_cubugu: TanitimIlerleme
+var _ilerleme_tween: Tween
+var _ilerleme_hedef := -1.0
 var gec_butonu: Button
 var _alt_dugme_devam := false
-var _tanitim_adim_no := 0
-var _tanitim_adim_sayisi := 0
 var _tanitim_hedef_y := 0.0
 var _tanitim_tween: Tween
 var _tanitim_metin_tween: Tween
@@ -204,25 +200,13 @@ func stil_uygula() -> void:
 		_gec_stili(_son_hud_ekran)
 
 
-# Tanıtım kartının arkasındaki zemin, üst etiket/sayaç satırı, görev şeridi, ilerleme çizgisi ve alt düğme.
+# Tanıtım kartının arkasındaki zemin, görev şeridi, tek ilerleme çizgisi ve alt düğme.
 func tanitim_zeminini_kur() -> void:
 	tanitim_zemini = Panel.new()
 	tanitim_zemini.name = "TanitimZemini"
 	tanitim_zemini.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tanitim.add_child(tanitim_zemini)
 	tanitim.move_child(tanitim_zemini, 0)
-	tanitim_etiket = Label.new()
-	tanitim_etiket.name = "TanitimEtiket"
-	tanitim_etiket.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tanitim_etiket.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	tanitim_etiket.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	tanitim.add_child(tanitim_etiket)
-	tanitim_adim = Label.new()
-	tanitim_adim.name = "TanitimAdim"
-	tanitim_adim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tanitim_adim.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	tanitim_adim.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	tanitim.add_child(tanitim_adim)
 	tanitim_gorev_kutusu = Panel.new()
 	tanitim_gorev_kutusu.name = "TanitimGorevKutusu"
 	tanitim_gorev_kutusu.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -300,20 +284,15 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	_gec_yerlestir()
 
 
-# Kartı, üst etiket/sayaç satırını, metinleri, görev şeridini, ilerleme çizgisini ve zemini yerleştirir.
+# Kartı, metinleri, görev şeridini, tek ilerleme çizgisini ve zemini yerleştirir.
 # Kart her adımda ekranın üstünde durur; arena ve çekirdek hiçbir zaman kartın altında kalmaz.
 func _tanitimi_yerlestir(ekran: Vector2, kenar: float, s: float) -> void:
 	var yatay := ekran.x >= ekran.y
 	var pay := KART_ZEMIN_PAYI * s
 	var en := minf(ekran.x - 2.0 * kenar - 2.0 * pay, TANITIM_AZAMI_EN * s)
-	var etiket_boy := maxi(roundi(TANITIM_ETIKET_YAZI * s), 10)
 	var baslik_boy := maxi(roundi(TANITIM_BASLIK_YAZI * s), 1)
 	var aciklama_taban := TANITIM_ACIKLAMA_YAZI_YATAY if yatay else TANITIM_ACIKLAMA_YAZI_DIKEY
 	var aciklama_boy := maxi(roundi(aciklama_taban * s), 1)
-	if tanitim_etiket != null:
-		_etiket_stili(tanitim_etiket, etiket_boy, true)
-	if tanitim_adim != null:
-		_etiket_stili(tanitim_adim, etiket_boy, false)
 	_kart_baslik_stili(tanitim_baslik, baslik_boy)
 	_aciklama_stili(tanitim_aciklama, aciklama_boy)
 	if tanitim_gorev != null:
@@ -321,7 +300,7 @@ func _tanitimi_yerlestir(ekran: Vector2, kenar: float, s: float) -> void:
 		_satir_sikiligi(tanitim_gorev, aciklama_boy)
 	if tanitim_gorev_sayac != null:
 		ArayuzStil.yazi(tanitim_gorev_sayac, aciklama_boy, true, "vurgu")
-	# Uzun başlık (ör. "Önce Parlayanı Karşıla") kart enine sığsın.
+	# Uzun başlık kart enine sığsın.
 	if not tanitim_baslik.text.is_empty():
 		var font_baslik: Font = tanitim_baslik.get_theme_font("font")
 		var olcu := font_baslik.get_string_size(tanitim_baslik.text, HORIZONTAL_ALIGNMENT_LEFT, -1, baslik_boy)
@@ -330,13 +309,6 @@ func _tanitimi_yerlestir(ekran: Vector2, kenar: float, s: float) -> void:
 			baslik_boy = maxi(roundi(float(baslik_boy) * sinir / olcu.x), 12)
 			_kart_baslik_stili(tanitim_baslik, baslik_boy)
 	var y_ic := 0.0
-	if tanitim_etiket != null and tanitim_adim != null:
-		var ust_h := maxf(tanitim_etiket.get_minimum_size().y, float(etiket_boy) * 1.25)
-		tanitim_etiket.position = Vector2(0.0, y_ic)
-		tanitim_etiket.size = Vector2(en * 0.72, ust_h)
-		tanitim_adim.position = Vector2(en * 0.72, y_ic)
-		tanitim_adim.size = Vector2(en * 0.28, ust_h)
-		y_ic += ust_h + TANITIM_ETIKET_ARA * s
 	var baslik_h := maxf(tanitim_baslik.get_minimum_size().y, float(baslik_boy) * 1.18)
 	tanitim_baslik.position = Vector2(0.0, y_ic)
 	tanitim_baslik.size = Vector2(en, baslik_h)
@@ -373,7 +345,6 @@ func _tanitimi_yerlestir(ekran: Vector2, kenar: float, s: float) -> void:
 		var cubuk_h := maxf(ILERLEME_BOY * s, 3.0)
 		tanitim_ilerleme_cubugu.position = Vector2(0.0, y_ic)
 		tanitim_ilerleme_cubugu.size = Vector2(en, cubuk_h)
-		tanitim_ilerleme_cubugu.bosluk = maxf(ILERLEME_BOSLUK * s, 3.0)
 		tanitim_ilerleme_cubugu.queue_redraw()
 		y_ic += cubuk_h
 	var toplam_h := y_ic
@@ -644,15 +615,6 @@ func _kart_baslik_stili(etiket: Label, boy: int) -> void:
 	ArayuzStil.yazi(etiket, maxi(boy, 1), true)
 
 
-func _etiket_stili(etiket: Label, boy: int, aralikli: bool) -> void:
-	var b := maxi(boy, 1)
-	ArayuzStil.yazi(etiket, b, true, "kalkan")
-	if aralikli:
-		var yazi_tipi := ArayuzStil.baslik_varyasyonu()
-		yazi_tipi.spacing_glyph = roundi(b * TANITIM_ETIKET_ARALIK)
-		etiket.add_theme_font_override("font", yazi_tipi)
-
-
 func _aciklama_stili(etiket: Label, boy: int) -> void:
 	ArayuzStil.yazi(etiket, maxi(boy, 1), false, "yazi")
 	etiket.add_theme_color_override("font_color", Color(Tema.renk("yazi"), TANITIM_ACIKLAMA_ALFA))
@@ -675,18 +637,12 @@ func _tanitim_stili() -> void:
 
 
 # Öğretici kartını üstte gösterir; kart zaten açıksa yerinde kalır ve yalnızca metinler yenilenir.
-func tanitim_goster(baslik: String, aciklama: String, etiket: String, adim: int, adim_sayisi: int, gorev := "") -> void:
+func tanitim_goster(baslik: String, aciklama: String, _etiket := "", _adim := 0, _adim_sayisi := 0, gorev := "") -> void:
 	var zaten_acik: bool = tanitim.visible
 	if _tanitim_tween:
 		_tanitim_tween.kill()
 	if _tanitim_metin_tween:
 		_tanitim_metin_tween.kill()
-	_tanitim_adim_no = adim
-	_tanitim_adim_sayisi = maxi(adim_sayisi, 1)
-	if tanitim_etiket != null:
-		tanitim_etiket.text = etiket.to_upper()
-	if tanitim_adim != null:
-		tanitim_adim.text = "%d / %d" % [adim, _tanitim_adim_sayisi]
 	tanitim_baslik.text = baslik
 	tanitim_aciklama.text = aciklama
 	_gorev_metni = gorev
@@ -695,11 +651,8 @@ func tanitim_goster(baslik: String, aciklama: String, etiket: String, adim: int,
 		tanitim_gorev.text = gorev
 	if tanitim_gorev_sayac != null and gorev.is_empty():
 		tanitim_gorev_sayac.text = ""
-	if tanitim_ilerleme_cubugu != null:
-		tanitim_ilerleme_cubugu.parca_sayisi = _tanitim_adim_sayisi
-		tanitim_ilerleme_cubugu.dolu = maxi(adim - 1, 0)
-		tanitim_ilerleme_cubugu.ara_oran = 1.0
-		tanitim_ilerleme_cubugu.queue_redraw()
+	if not zaten_acik:
+		tanitim_ilerleme(0.0, true)
 	var ekran: Vector2 = _son_hud_ekran if (_son_hud_ekran.x > 0.0 and _son_hud_ekran.y > 0.0) else size
 	var s := minf(ekran.x, ekran.y) if ekran.x > 0.0 and ekran.y > 0.0 else 720.0
 	if ekran.x > 0.0 and ekran.y > 0.0:
@@ -720,27 +673,30 @@ func tanitim_goster(baslik: String, aciklama: String, etiket: String, adim: int,
 		_tanitim_metin_gecisi_oynat()
 
 
-# Kart açıkken üst etiketi ve adım sayacını günceller, metin geçişini oynatır (ör. gösterime geçerken).
-func tanitim_etiketi(etiket: String, adim: int) -> void:
-	_tanitim_adim_no = adim
-	if tanitim_etiket != null:
-		tanitim_etiket.text = etiket.to_upper()
-	if tanitim_adim != null:
-		tanitim_adim.text = "%d / %d" % [adim, maxi(_tanitim_adim_sayisi, 1)]
-	if tanitim_ilerleme_cubugu != null:
-		tanitim_ilerleme_cubugu.dolu = maxi(adim - 1, 0)
-		tanitim_ilerleme_cubugu.ara_oran = 0.0
-		tanitim_ilerleme_cubugu.queue_redraw()
+# Kart açıkken adım geçişinde metin geçişini oynatır (üst etiket/sayaç satırı kaldırıldı, §57 D).
+func tanitim_etiketi(_etiket: String, _adim: int) -> void:
 	if tanitim.visible:
 		_tanitim_metin_gecisi_oynat()
 
 
-# Gösterim adımında o anki ilerleme parçasının doluluğunu (0–1) ayarlar.
-func tanitim_ilerleme(oran: float) -> void:
+# Tek sürekli ilerleme çubuğunu (0–1) yumuşak tween ile doldurur; anlik=true sıfırlamada doğrudan yazar.
+func tanitim_ilerleme(oran: float, anlik := false) -> void:
 	if tanitim_ilerleme_cubugu == null:
 		return
-	tanitim_ilerleme_cubugu.ara_oran = clampf(oran, 0.0, 1.0)
-	tanitim_ilerleme_cubugu.queue_redraw()
+	var hedef: float = clampf(oran, 0.0, 1.0)
+	if anlik or not is_inside_tree():
+		if _ilerleme_tween:
+			_ilerleme_tween.kill()
+		_ilerleme_hedef = hedef
+		tanitim_ilerleme_cubugu.oran = hedef
+		return
+	if is_equal_approx(_ilerleme_hedef, hedef):
+		return
+	_ilerleme_hedef = hedef
+	if _ilerleme_tween:
+		_ilerleme_tween.kill()
+	_ilerleme_tween = create_tween()
+	_ilerleme_tween.tween_property(tanitim_ilerleme_cubugu, "oran", hedef, ILERLEME_GECIS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 # Deneme adımındaki görev şeridinin sağındaki sayacı günceller (ör. "2/4").
@@ -799,7 +755,7 @@ func _gorev_tiki_ciz() -> void:
 
 
 func _tanitim_metin_alfasi(alfa: float) -> void:
-	for dugum: Control in [tanitim_etiket, tanitim_adim, tanitim_baslik, tanitim_aciklama, tanitim_gorev_kutusu]:
+	for dugum: Control in [tanitim_baslik, tanitim_aciklama, tanitim_gorev_kutusu]:
 		if dugum != null:
 			dugum.modulate.a = alfa
 
@@ -809,7 +765,7 @@ func _tanitim_metin_gecisi_oynat() -> void:
 		_tanitim_metin_tween.kill()
 	_tanitim_metin_alfasi(0.0)
 	_tanitim_metin_tween = create_tween().set_parallel(true)
-	for dugum: Control in [tanitim_etiket, tanitim_adim, tanitim_baslik, tanitim_aciklama, tanitim_gorev_kutusu]:
+	for dugum: Control in [tanitim_baslik, tanitim_aciklama, tanitim_gorev_kutusu]:
 		if dugum != null:
 			_tanitim_metin_tween.tween_property(dugum, "modulate:a", 1.0, METIN_GECIS)
 
@@ -819,6 +775,9 @@ func tanitim_gizle() -> void:
 		_tanitim_tween.kill()
 	if _tanitim_metin_tween:
 		_tanitim_metin_tween.kill()
+	if _ilerleme_tween:
+		_ilerleme_tween.kill()
+	_ilerleme_hedef = -1.0
 	tanitim.visible = false
 	tanitim.modulate.a = 1.0
 	_tanitim_metin_alfasi(1.0)
@@ -826,7 +785,7 @@ func tanitim_gizle() -> void:
 
 
 func tanitim_duraklat(durakla: bool) -> void:
-	for tw: Tween in [_tanitim_tween, _tanitim_metin_tween]:
+	for tw: Tween in [_tanitim_tween, _tanitim_metin_tween, _ilerleme_tween]:
 		if tw and tw.is_valid():
 			if durakla:
 				tw.pause()
@@ -927,7 +886,7 @@ func sira_sende_goster() -> void:
 	sira_sende.visible = true
 	_sira_tween = create_tween()
 	_sira_tween.tween_property(sira_sende, "scale", Vector2.ONE, SIRA_SENDE_ACILIS).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	var bekle := maxf(Ogretici.SIRA_SENDE_SURESI - SIRA_SENDE_ACILIS - SIRA_SENDE_KAPANIS, 0.0)
+	var bekle := maxf(SIRA_SENDE_SURESI - SIRA_SENDE_ACILIS - SIRA_SENDE_KAPANIS, 0.0)
 	if bekle > 0.0:
 		_sira_tween.tween_interval(bekle)
 	_sira_tween.tween_property(sira_sende, "modulate:a", 0.0, SIRA_SENDE_KAPANIS)
@@ -1130,34 +1089,21 @@ func _gorev_bildirim_ciz() -> void:
 		ad_boy, Tema.renk("yazi"))
 
 
-# Öğretici kartının altındaki parçalı ilerleme çizgisi: geçilen parçalar kalkan, kalanlar kılavuz;
-# o anki parça ara_oran (0–1) kadar soldan sağa dolar.
+# Öğretici kartının altındaki tek sürekli ilerleme çubuğu (PLAN.md §57 D): 0–1 oran soldan sağa dolar.
 class TanitimIlerleme extends Control:
-	var parca_sayisi: int = 1
-	var dolu: int = 0
-	var ara_oran: float = 1.0
-	var bosluk: float = 6.0
+	var oran: float = 0.0:
+		set(v):
+			oran = clampf(v, 0.0, 1.0)
+			queue_redraw()
 
 	func _draw() -> void:
-		if parca_sayisi <= 0 or size.x <= 0.0 or size.y <= 0.0:
+		if size.x <= 0.0 or size.y <= 0.0:
 			return
 		var r: int = maxi(1, roundi(size.y * 0.5))
-		var toplam_bosluk: float = bosluk * float(parca_sayisi - 1)
-		var parca_en: float = maxf((size.x - toplam_bosluk) / float(parca_sayisi), 2.0)
-		var renk_dolu: Color = Tema.renk("kalkan")
-		var renk_bos: Color = Tema.renk("kilavuz")
-		for i in range(parca_sayisi):
-			var x: float = float(i) * (parca_en + bosluk)
-			var kutu := Rect2(x, 0.0, parca_en, size.y)
-			if i < dolu:
-				_kapsul_ciz(kutu, r, renk_dolu)
-			elif i == dolu:
-				_kapsul_ciz(kutu, r, renk_bos)
-				var dolgu_en: float = parca_en * clampf(ara_oran, 0.0, 1.0)
-				if dolgu_en > 0.5:
-					_kapsul_ciz(Rect2(x, 0.0, dolgu_en, size.y), r, renk_dolu)
-			else:
-				_kapsul_ciz(kutu, r, renk_bos)
+		_kapsul_ciz(Rect2(Vector2.ZERO, size), r, Tema.renk("kilavuz"))
+		var dolgu_en: float = size.x * oran
+		if dolgu_en > 0.5:
+			_kapsul_ciz(Rect2(0.0, 0.0, dolgu_en, size.y), r, Tema.renk("kalkan"))
 
 	func _kapsul_ciz(kutu: Rect2, r: int, renk: Color) -> void:
 		var stil := StyleBoxFlat.new()

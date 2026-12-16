@@ -56,13 +56,21 @@ func _process(delta: float) -> bool:
 			gec.pressed.emit()
 		# Zorunlu adımlar (§56) Geç'le geçilmez: bot doğru hareketi yapar.
 		match sahne.ogretici.asama:
-			Ogretici.Asama.DENEME:
+			Ogretici.Asama.CEVIR:
 				sahne._yon_girdisi(sahne.ogretici.istenen_yon())
 			Ogretici.Asama.PRATIK:
 				if sahne.hayalet.oklar.get_child_count() > 0:
 					sahne._yon_girdisi(sahne.hayalet.oklar.get_child(0).yon)
-			Ogretici.Asama.CIFT:
-				sahne.cifte_kalkan_ac()
+			Ogretici.Asama.DENEME:
+				if sahne.ogretici.ad == "KISKAC":
+					sahne.cifte_kalkan_ac()
+				var yoldakiler: Array = []
+				for o in sahne.hayalet.oklar.get_children():
+					if not o.is_queued_for_deletion():
+						yoldakiler.append(o)
+				var hedef := Demo.kalkan_yonu(yoldakiler)
+				if hedef != Yon.YOK:
+					sahne._yon_girdisi(hedef)
 	if otomatik:
 		var en_yakin = null
 		for ok in sahne.oklar.get_children():

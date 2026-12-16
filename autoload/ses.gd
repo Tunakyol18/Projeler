@@ -183,9 +183,14 @@ func seri_katmani(k: int) -> void:
 
 # Seri kırılması: kaset durması sesi + pad kısılıp geri gelir + katman sıfırlanır.
 func seri_kirildi() -> void:
-	_katman_cal("kirilma")
+	kirilma()
 	_pad_kis(KIRILMA_SUSMA_DB, KIRILMA_SUSMA_SURE)
 	seri_katmani(0)
+
+
+# Öğretici geri sarması: mevcut kaset durması sesi (yeni dosya üretmeden).
+func kirilma() -> void:
+	_katman_cal("kirilma")
 
 
 func _katman_cal(ad: String, ek_db: float = 0.0) -> void:

@@ -131,6 +131,23 @@ func serbest_baslat(sure: float) -> void:
 	_bekleyen_tanim = {}
 
 
+# Öğretici bitince bekleyen gerçek saldırıyı iptal eder ve serbest aralıktan devam eder (PLAN.md §57 C).
+func saldiri_iptal(t: float) -> void:
+	if _ayna != null and aktif_ad == "KISKAC":
+		_ayna.hak_sil()
+	aktif_ad = ""
+	_adimlar.clear()
+	_adim_no = 0
+	_dogumlar.clear()
+	_saldiri_son_varis = 0.0
+	_bumerang_bitis_an = 0.0
+	_ayna_kullanildi = false
+	_duyurulu = false
+	_duyuru_serbest = false
+	_duyuru_no = 0
+	serbest_baslat(serbest_sabit if serbest_sabit >= 0.0 else serbest_suresi(t))
+
+
 func kalan_adim() -> int:
 	return _adimlar.size() - _adim_no if asama == Asama.SALDIRI else 0
 
