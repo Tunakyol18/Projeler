@@ -2451,6 +2451,8 @@ Ayrıntılı uygulama planı: `docs/superpowers/plans/2026-12-13-tatmin-paketi.m
 - [x] Uzun oyun Bumerang zorluk + hibrit (2026-12-15, Claude) — tablet geri bildirimi: 250–500 2–3 figür, 500+ 3–4 figür; figürler iç içe (yeni bumerang öncekiler yoldayken başka kenardan); nefes payları kaldırıldı. 600 test geçti. Test: Bumerang 250. sn'den sonra gelir; hızlı denemek için `saldirilar.gd` BUMERANG `giris` 0, `agirlik` 50 (geri almayı unutma).
 - [x] Ses Mimarisi ve Yenileme — Paket 1 (2026-12-15, tasarım: `docs/superpowers/specs/2026-12-15-ses-mimarisi-ve-tasarimi-design.md`, plan: `docs/superpowers/plans/2026-12-15-ses-paket1-mimari-ui-kalkan.md`) — 5 bus (`Master [HardLimiter -1 dB] ← MusicDuck ← Music`, `SFX`, `UI`), `Kayit.muzik_duzeyi` / `efekt_duzeyi` + eski kayıt göçü, Ayarlar'da ayrı Müzik/Efekt kaydırıcıları, HTML dinleme atölyesi (`build/ses_deneme/paket1_ui_kalkan_seri.html`), 9 UI sesi, 0 ms darbeli `kil_payi`, doğal La minör `seri_basamak_1..5` ve temiz `kirilma` (kalkan hareket sesleri tablet denemesinde kullanıcı isteğiyle kaldırıldı). `check_audio_buses.gd` (0 hata), `TUMU GECTI (605 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.
 - [x] Zorunlu kontrol öğreticisi (2026-12-16, Claude, tasarım: `docs/superpowers/specs/2026-12-15-zorunlu-kontrol-ogreticisi-design.md`, ayrıntı §56) — 15–20 kişilik denemede oyuncular basılı tutunca kalkanın o açıda kalacağını sandı ve çift dokunuşu anlamadı. Kodla çizilmiş el (`ParmakCizim`), Geç'siz zorunlu adımlar, yanlış harekete anında uyarı, Kıskaç'ta oyun içi "Çift dokun!" hatırlatması.
+- [x] Öğretici cilası (2026-12-16, plan: `docs/superpowers/plans/deepseek-prompt-ogretici-cila.md`, ayrıntı §56.2) — `ParmakCizim` Curve2D kapalı tek silüet + gölge şeridi/tırnak/iç çizgiler, önizleme betiği ve testi; öğretici kartı sadeleşti (eğimsiz başlık, dar/ince kart, sıkı satır, ortalanmış metinler, görev şeridi); 16 metin kısaltıldı; el ve kaydırma izi büyüdü. `TUMU GECTI (612 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.
+- [x] Öğretici eli ikonu (2026-12-16, plan: `docs/superpowers/plans/deepseek-prompt-el-ikonu.md`, ayrıntı §56.2) — Kodla çizilen el kaldırıldı; `ParmakCizim` Google Material Symbols "touch_app" ikonunu (`gorseller/el_touch_app.svg`, Apache 2.0) kullanıyor. `TUMU GECTI (611 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.
 
 ## 56. Zorunlu kontrol öğreticisi (2026-12-16)
 
@@ -2486,3 +2488,30 @@ Ayrıntılı uygulama planı: `docs/superpowers/plans/2026-12-13-tatmin-paketi.m
 4. İlk Kıskaç (öğreticiler sıfırken oynamaya devam et): kart → gösterim (el iki kez dokunur) → **Çift Dokun**: tek dokun →
    "İki kez, daha hızlı dokun"; kaydır → "Kaydırma"; çift dokun → ayna kalkanı görünür → Sıra sende.
 5. Sonraki 3 Kıskaç'ta ısırık okları yaklaşırken ayna açmazsan "Çift dokun!" yazısı ve el çıkar.
+
+### 56.2 Cila
+- **El çizimi** (`scriptler/parmak_cizim.gd`): daire+dikdörtgen yığını kalktı; birim el tek parça kapalı `Curve2D` silueti
+  olarak `tessellate()` ile çıkarılıp statik önbellekte tutuluyor. İşaret parmağı ince uçlu (≈0,20 genişlik, ≈0,50 boy),
+  sağda avuca kıvrık üç tümsek (alttaki en küçük), solda çapraz başparmak, daralan avuç ve kısa düz bilek; 2 boğum +
+  1 avuç iç çizgisi, tırnak hattı (alfa 0,5), sağda gölge şeridi (alfa 0,12). Dolgu `draw_colored_polygon`, kontur
+  kapalı `draw_polyline` (`KONTUR * olcek`, antialiased). `EGIM`, `BASINC_KUCULME` korunur; basınçta el uca doğru
+  `BASINC_INME = 0.03` boy iner. `araclar/el_onizleme.gd` 4 tema × 3 basıncı `build/el_onizleme.png` olarak çizer
+  (oyuna girmez); `testler/test_parmak_cizim.gd` önbellek poligonunu (≥40 nokta, kapalı, üçgenlenebilir, uç orijinde) denetler.
+- **El ikonu (2026-12-16):** Kodla çizilen el kaldırıldı; `ParmakCizim` artık Google Material Symbols "touch_app"
+  ikonunu (`gorseller/el_touch_app.svg`; Apache 2.0, `gorseller/LISANS.md`) `DOKU` olarak kullanıyor. Tek renkli
+  siyah ikon bir kez beyaza çevrilip (`_beyaz_doku`) `modulate` ile `dolgu`/`kontur` rengine boyanıyor; kontur
+  8 yönde `boy*0.025` kaydırılarak çiziliyor, parmak ucu `UC_ORANI = (0.3646, 0.1875)`'e oturtuluyor; `EGIM`,
+  `BASINC_KUCULME`, `BASINC_INME` korunuyor. `.import`: `svg/scale=4`, mipmaps açık. `test_parmak_cizim` DOKU'yu
+  ve UC_ORANI'yı denetliyor; `CLAUDE.md` görsel kuralına istisna eklendi.
+- **Kart** (`arayuz/hud.gd`): `_kart_baslik_stili` ile öğretici başlığı eğimsiz ve harf aralığı 0 (`_egik_baslik_stili`
+  saldırı adı için kaldı); `TANITIM_AZAMI_EN = 0.85`, `TANITIM_ETIKET_ARALIK = 0.04`, `TANITIM_BASLIK_YAZI = 0.056`,
+  `KART_ZEMIN_KOSE = 0.035`, `KART_ZEMIN_PAYI = 0.026`, `KART_KENAR_ALFA = 0.18` (`yazi`), `KART_GOLGE_ALFA = 0.0`,
+  `TANITIM_ACIKLAMA_ALFA = 0.72`, `GOREV_ZEMIN_ALFA = 0.10`. Açıklama ve görev yazılarına `SATIR_SIKILIK = -0.08`
+  satır aralığı; tüm metin etiketleri ortada (üst etiket/sayaç satırı hariç). Görev metni `yazi`, sayaç `vurgu`.
+- **Metinler** (`ceviri/metinler.csv`, `--import`): TEMEL_1/2/3/4, CIFT ve UYARI satırları kısa cümlelerle değiştirildi
+  (TR "çekirdek"); `test_ceviri` tablosu yeni metinlere uyarlandı.
+- **İpucu** (`scriptler/hayalet_gosterim.gd`): `EL_ORANI = 0.1955` (%15 büyük); kaydırma izi ok başı %25 büyük
+  (`IZ_OK_UC`, `IZ_OK_GERI`, `IZ_OK_KANAT`), iz alfası 0.85. Dolgu/kontur çağrıları (`yazi` / `arka_plan`) aynı.
+- **Doğrulama:** hedefli 48 test (`test_parmak_cizim test_ogretici test_ceviri test_kaydirma`) geçti;
+  `TUMU GECTI (612 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`; `build/el_onizleme.png` üretildi.
+- **Tablette deneme:** Ayarlar → Öğreticileri sıfırla → Oyna → "Geç".

@@ -18,7 +18,8 @@ Tasarım, kararlar ve ilerleme: **[docs/PLAN.md](docs/PLAN.md)** — işe başla
   `test_tema` denetler. Skin çizimleri temadan bağımsız kalır.
 - Ekranda görünen her metin `tr()` ile çeviri tablosundan gelir (Türkçe + İngilizce).
   Merkezdeki şekle metinlerde **"çekirdek"** denir ("kalp" değil; skinle değişir).
-- Görseller kodla çizilir (`_draw()`); yeni PNG ekleme.
+- Görseller kodla çizilir (`_draw()`); yeni PNG ekleme. İstisna: öğretici eli `gorseller/el_touch_app.svg`
+  (Material Symbols, Apache 2.0).
 - Çarpışma fizikle değil mesafe + yön ile (PLAN.md §7).
 - Oyun ayarı sayıları (hız, aralık, eşik) tek bir yerde toplanır.
 - Değişken/fonksiyon adları ve yorumlar Türkçe (eski kodla ve kullanıcıyla uyumlu);
