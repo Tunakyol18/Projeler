@@ -836,16 +836,16 @@ func _ayar_degisince_uygulanir_ve_kaydedilir() -> void:
 	ekran.ses_butonu(false).pressed.emit()
 	_dogrula(not ses.acik and not kayit.ses_acik, "ses kapatılınca kapanıp kaydedilmeli")
 	_dogrula(not ekran.has_method("ses_stili_butonu"), "Ayarlar'da ses stili seçimi kalkmış olmalı")
-	ekran.arka_tini_butonu(false).pressed.emit()
-	_dogrula(not ses.arka_tini and not kayit.arka_tini, "arka tını kapatılınca kapanıp kaydedilmeli")
-	ekran.duzey_kaydirici.value = 40
-	_dogrula(is_equal_approx(ses.duzey, 0.4) and is_equal_approx(kayit.ses_duzeyi, 0.4), "ses düzeyi uygulanıp kaydedilmeli")
+	ekran.muzik_kaydirici.value = 35
+	_dogrula(is_equal_approx(ses.muzik_duzeyi, 0.35) and is_equal_approx(kayit.muzik_duzeyi, 0.35), "müzik düzeyi uygulanıp kaydedilmeli")
+	ekran.efekt_kaydirici.value = 40
+	_dogrula(is_equal_approx(ses.efekt_duzeyi, 0.4) and is_equal_approx(kayit.efekt_duzeyi, 0.4), "efekt düzeyi uygulanıp kaydedilmeli")
 	# Eski hale döndür (sonraki senaryolar ve gerçek oyun etkilenmesin).
 	ekran.ses_butonu(true).pressed.emit()
-	ekran.arka_tini_butonu(true).pressed.emit()
-	ekran.duzey_kaydirici.value = 100
-	_dogrula(ses.acik and ses.arka_tini,"ayarlar geri alınabilmeli")
-	_dogrula(ses.pad_caliyor(), "ses ve arka tını geri açılınca menüde pad dönmeli")
+	ekran.muzik_kaydirici.value = 100
+	ekran.efekt_kaydirici.value = 100
+	_dogrula(ses.acik and is_equal_approx(ses.muzik_duzeyi, 1.0) and is_equal_approx(ses.efekt_duzeyi, 1.0), "ayarlar geri alınabilmeli")
+	_dogrula(ses.pad_caliyor(), "ses ve müzik geri açılınca menüde pad dönmeli")
 	sahne.ayarlar_ekrani.geri_butonu.pressed.emit()
 
 
@@ -1799,6 +1799,8 @@ func _hayalet_kiskac_aynasi() -> void:
 	while kare < 1000:
 		await process_frame
 		kare += 1
+		if sahne.ogretici.asama == Ogretici.Asama.CIFT and not sahne.ogretici.zorunlu_tamam():
+			sahne.cifte_kalkan_ac()  # Zorunlu Çift Dokun adımı (§56).
 		if sahne.ogretici.asama == Ogretici.Asama.SIRA_SENDE:
 			if sahne.arena_cizim.uyari > 0.0:
 				uyari_gordu = true
@@ -2082,6 +2084,8 @@ func _ogreticileri_bitir() -> Array:
 		kare += 1
 		if sahne.ogretici.asama == Ogretici.Asama.TANITIM and sahne.ogretici.gec_etkin():
 			_gec_bas()
+		if sahne.ogretici.asama == Ogretici.Asama.CIFT and not sahne.ogretici.zorunlu_tamam():
+			sahne.cifte_kalkan_ac()
 	Engine.time_scale = 1.0
 	_dogrula(not sahne.ogretici.aktif(), "öğreticiler bitip YOK aşamasına dönmeli")
 	_dogrula(sira_sende_adlari.size() == 1 and sira_sende_adlari[0] == sira[-1],
@@ -2106,6 +2110,8 @@ func _halka_ve_kiskac_hologrami_karismaz() -> void:
 		kare += 1
 		if sahne.ogretici.asama == Ogretici.Asama.TANITIM and sahne.ogretici.gec_etkin():
 			_gec_bas()
+		if sahne.ogretici.asama == Ogretici.Asama.CIFT and not sahne.ogretici.zorunlu_tamam():
+			sahne.cifte_kalkan_ac()  # Zorunlu Çift Dokun adımı (§56).
 		if sahne.ogretici.asama == Ogretici.Asama.GOSTERIM and sahne.arena_cizim.halka_gizli:
 			gosterimde_halka_gizli = true
 	Engine.time_scale = 1.0
@@ -2231,15 +2237,37 @@ func _temel_ogretici_akisi() -> void:
 	_dogrula(sahne.hud.tanitim.position.y < sahne.get_viewport_rect().size.y * 0.5, "deneme kartı üst kısımda olmalı")
 	_dogrula(sahne.isaretler.gorunur, "dört yön işareti görünmeli")
 	_dogrula(sahne.hayalet.parmak_ipucu_aktif(), "hayalet parmak ipucu oynamalı")
-	for yon: int in [Yon.YUKARI, Yon.SAG, Yon.ASAGI, Yon.SOL]:
+	_dogrula(not sahne.hud.gec_butonu.visible, "zorunlu deneme adımında Geç görünmemeli (§56)")
+	var ilk: int = sahne.ogretici.istenen_yon()
+	sahne._yon_girdisi(Yon.HEPSI[(Yon.HEPSI.find(ilk) + 1) % 4])
+	_dogrula(sahne.hud.uyari_acik() and sahne.hud.tanitim_gorev.text == tr("UYARI_YON"),
+		"yanlış yönde uyarı çıkmalı, '%s'" % sahne.hud.tanitim_gorev.text)
+	_dogrula(sahne.ogretici.deneme_sayisi() == 0, "yanlış yön sayılmamalı")
+	for i in range(4):
+		var yon: int = sahne.ogretici.istenen_yon()
+		_dogrula(sahne.isaretler.istenen == yon, "işaret istenen yönü göstermeli")
 		sahne._yon_girdisi(yon)
 		_dogrula(sahne.kalkan.yon == yon, "kalkan %d yönüne dönmeli, %d" % [yon, sahne.kalkan.yon])
 	_dogrula(sahne.ogretici.deneme_yapilan().size() == 4, "dört yön de sayılmalı, %d" % sahne.ogretici.deneme_yapilan().size())
 	await create_timer(0.5).timeout
-	_dogrula(sahne.ogretici.asama == Ogretici.Asama.TANITIM and sahne.ogretici.sayfa == 3,
-		"dört yön sonra 3. sayfa gelmeli (%d/%d)" % [sahne.ogretici.asama, sahne.ogretici.sayfa])
+	_dogrula(sahne.ogretici.asama == Ogretici.Asama.PRATIK and sahne.ogretici.sayfa == 4,
+		"dört yön sonra Oku Durdur gelmeli (%d/%d)" % [sahne.ogretici.asama, sahne.ogretici.sayfa])
 	_dogrula(not sahne.isaretler.gorunur, "deneme bitince yön işaretleri kapanmalı")
 	_dogrula(not sahne.hayalet.parmak_ipucu_aktif(), "deneme bitince parmak ipucu durmalı")
+	_dogrula(sahne.hayalet.pratik_aktif() and not sahne.hud.gec_butonu.visible, "pratik oku gelmeli, Geç yok")
+	var bekle := 0
+	while sahne.hayalet.oklar.get_child_count() == 0 and bekle < 120:
+		await process_frame
+		bekle += 1
+	_dogrula(sahne.hayalet.oklar.get_child_count() == 1, "pratikte tek ok olmalı")
+	if sahne.hayalet.oklar.get_child_count() > 0:
+		sahne._yon_girdisi(sahne.hayalet.oklar.get_child(0).yon)
+	bekle = 0
+	while sahne.ogretici.asama == Ogretici.Asama.PRATIK and bekle < 600:
+		await process_frame
+		bekle += 1
+	_dogrula(sahne.ogretici.asama == Ogretici.Asama.TANITIM and sahne.ogretici.sayfa == 3,
+		"ok bloklanınca 3. sayfa gelmeli (%d/%d)" % [sahne.ogretici.asama, sahne.ogretici.sayfa])
 	await create_timer(0.7).timeout
 	_gec_bas()
 	_dogrula(sahne.ogretici.asama == Ogretici.Asama.GOSTERIM, "3. sayfadan gösterime geçmeli")
@@ -2293,8 +2321,8 @@ func _temel_duraklat_devam() -> void:
 	await create_timer(0.7).timeout
 	_gec_bas()
 	_dogrula(sahne.ogretici.asama == Ogretici.Asama.DENEME, "deneme adımına geçmeli")
-	sahne._yon_girdisi(Yon.YUKARI)
-	sahne._yon_girdisi(Yon.SAG)
+	sahne._yon_girdisi(sahne.ogretici.istenen_yon())
+	sahne._yon_girdisi(sahne.ogretici.istenen_yon())
 	sahne.duraklat()
 	await create_timer(0.4).timeout
 	sahne.devam_et()

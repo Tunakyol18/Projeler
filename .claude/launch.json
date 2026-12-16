@@ -28,6 +28,16 @@
         "build/web"
       ],
       "port": 8766
+    },
+    {
+      "name": "muzik-render",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "C:\\Users\\tunak\\AppData\\Local\\Temp\\claude\\s\\961424028616\\scratchpad\\muzik\\sunucu.py",
+        "C:\\Users\\tunak\\AppData\\Local\\Temp\\claude\\s\\961424028616\\scratchpad\\muzik\\wav",
+        "C:\\Users\\tunak\\AppData\\Local\\Temp\\claude\\s\\961424028616\\scratchpad\\muzik"
+      ],
+      "port": 8765
     }
   ]
 }

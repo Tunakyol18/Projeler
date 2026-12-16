@@ -885,10 +885,10 @@ func test_alinabilir_var_uc_kategoride() -> void:
 	dogrula(kayit.alinabilir_var(), "11 okla 10'luk alev oku alınabilir")
 	# Her şey açıksa (patron hariç) nokta yanmaz; fiyatı negatif patron sayılmaz.
 	kayit.mavi_ok = 1000
-	kayit.acik_skinler.assign(["kristal", "inci", "kalp", "alev", "reaktor", "nova", "hilal"])
+	kayit.acik_skinler.assign(["kristal", "inci", "kalp", "alev", "reaktor", "prizma", "nova", "hilal", "gozcu", "karadelik"])
 	kayit.acik_oklar.assign(["kalp", "igne", "su", "sonik", "glitch", "karadelik", "gunes", "diken",
 		"alev", "kristal", "reaktor", "nova", "hilal"])
-	kayit.acik_kalkanlar.assign(["kalp", "tel", "alev", "kristal", "reaktor", "nova", "hilal"])
+	kayit.acik_kalkanlar.assign(["kalp", "tel", "alev", "kristal", "sarmasik", "reaktor", "nova", "hilal", "simsek", "kanat"])
 	dogrula(not kayit.alinabilir_var(), "yalnız patron kalınca nokta yanmamalı")
 	kayit.free()
 	_dosyayi_sil()
@@ -1029,5 +1029,34 @@ func test_titresim_varsayilan_ve_kayit() -> void:
 	var yeni = _yeni_kayit()
 	yeni.yukle()
 	dogrula(yeni.titresim == false, "titreşim kapalı kaydı korunmalı")
+	yeni.free()
+	_dosyayi_sil()
+
+
+func test_eski_ses_ayari_gocu() -> void:
+	_dosyayi_sil()
+	var d := ConfigFile.new()
+	d.set_value("ayarlar", "ses_duzeyi", 0.6)
+	d.set_value("ayarlar", "arka_tini", false)
+	d.save(TEST_YOLU)
+	var k = _yeni_kayit()
+	if k == null:
+		return
+	if not ("muzik_duzeyi" in k) or not ("efekt_duzeyi" in k):
+		dogrula(false, "Kayit.muzik_duzeyi / efekt_duzeyi alanı yok")
+		k.free()
+		_dosyayi_sil()
+		return
+	k.yukle()
+	dogrula(absf(k.muzik_duzeyi - 0.0) < 0.01, "eski arka_tini=false -> muzik_duzeyi 0.0 olmalı, %.2f geldi" % k.muzik_duzeyi)
+	dogrula(absf(k.efekt_duzeyi - 0.6) < 0.01, "eski ses_duzeyi=0.6 -> efekt_duzeyi 0.6 olmalı, %.2f geldi" % k.efekt_duzeyi)
+	k.muzik_duzeyi = 0.75
+	k.efekt_duzeyi = 0.45
+	k.kaydet()
+	k.free()
+	var yeni = _yeni_kayit()
+	yeni.yukle()
+	dogrula(absf(yeni.muzik_duzeyi - 0.75) < 0.01 and absf(yeni.efekt_duzeyi - 0.45) < 0.01,
+		"yeni müzik/efekt düzeyleri kalıcı olmalı: %.2f / %.2f" % [yeni.muzik_duzeyi, yeni.efekt_duzeyi])
 	yeni.free()
 	_dosyayi_sil()

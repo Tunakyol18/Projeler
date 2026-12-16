@@ -14,29 +14,30 @@ const AD_DURUS := SaldiriDuyurusu.DURUS
 const AD_GIDIS := SaldiriDuyurusu.GIDIS
 const AD_HARF_ARALIGI := SaldiriDuyurusu.HARF_ARALIGI
 const AD_EGIM := SaldiriDuyurusu.EGIM
-const TANITIM_AZAMI_EN := 1.1           # Tanıtım bloğunun azami genişliği (kısa kenar oranı).
+const TANITIM_AZAMI_EN := 0.85          # Tanıtım bloğunun azami genişliği (kısa kenar oranı).
 const TANITIM_ETIKET_YAZI := 0.024      # Üst etiket ve adım sayacı yazı boyu (kısa kenar oranı).
-const TANITIM_ETIKET_ARALIK := 0.14     # Üst etiket harf aralığı (yazı boyu oranı).
+const TANITIM_ETIKET_ARALIK := 0.04     # Üst etiket harf aralığı (yazı boyu oranı).
 const TANITIM_ETIKET_ARA := 0.012       # Üst satır ile başlık arası (kısa kenar oranı).
-const TANITIM_BASLIK_YAZI := 0.064      # Tanıtım başlığı yazı boyu (kısa kenar oranı).
+const TANITIM_BASLIK_YAZI := 0.056      # Tanıtım başlığı yazı boyu (kısa kenar oranı).
 const TANITIM_ACIKLAMA_YAZI_YATAY := 0.034  # Yatayda açıklama yazı boyu (kısa kenar oranı).
 const TANITIM_ACIKLAMA_YAZI_DIKEY := 0.042  # Dikeyde açıklama yazı boyu (kısa kenar oranı).
-const TANITIM_ACIKLAMA_ALFA := 0.8      # Açıklama yazısının opaklığı.
+const TANITIM_ACIKLAMA_ALFA := 0.72     # Açıklama yazısının opaklığı.
+const SATIR_SIKILIK := -0.08            # Açıklama ve görev yazılarında satır aralığı (yazı boyu oranı).
 const TANITIM_ARA := 0.2                # Başlık–açıklama arası (başlık boyunun oranı).
 const KART_KAYMA := 0.02                # Kart ilk açılırken yukarıdan kayma payı (kısa kenar oranı).
 const KART_ACILIS := 0.25               # Kart ilk açılış süresi (sn).
 const METIN_GECIS := 0.15               # Adım değişince metin belirme süresi (sn).
 const KART_ZEMIN_ALFA := 0.93           # Kartın arkasındaki koyu zeminin opaklığı.
-const KART_KENAR_ALFA := 0.55           # Kart kenar çerçevesinin opaklığı.
-const KART_ZEMIN_PAYI := 0.022          # Zeminin metin bloğundan taşma payı (kısa kenar oranı).
-const KART_ZEMIN_KOSE := 0.075          # Zemin köşe yarıçapı (kısa kenar oranı; eski 0,05'in 1,5 katı).
+const KART_KENAR_ALFA := 0.18           # Kart kenar çerçevesinin opaklığı (yazi rengi).
+const KART_ZEMIN_PAYI := 0.026          # Zeminin metin bloğundan taşma payı (kısa kenar oranı).
+const KART_ZEMIN_KOSE := 0.035          # Zemin köşe yarıçapı (kısa kenar oranı).
 const KART_ZEMIN_KENAR := 0.002         # Zemin ince çerçevesi (kısa kenar oranı).
 const KART_GOLGE := 0.015               # Kart dış ışıma boyu (kısa kenar oranı).
-const KART_GOLGE_ALFA := 0.2            # Kart dış ışıma opaklığı.
+const KART_GOLGE_ALFA := 0.0            # Kart dış ışıma opaklığı (kapalı; tema parlaması kartı boğuyor).
 const UST_ARA := 0.02                   # Üst kartın duraklat tuşuyla arası (kısa kenar oranı).
 const BASLIK_SIGMA := 0.92              # Başlığın kart enine sığma payı.
 const GOREV_ARA := 0.35                 # Açıklama ile görev şeridi arası (açıklama boyu oranı).
-const GOREV_ZEMIN_ALFA := 0.13          # Görev şeridi zemin opaklığı.
+const GOREV_ZEMIN_ALFA := 0.10          # Görev şeridi zemin opaklığı.
 const GOREV_KOSE := 0.014               # Görev şeridi köşe yarıçapı (kısa kenar oranı).
 const GOREV_YATAY_PAY := 0.022          # Görev şeridi iç yatay boşluk (kısa kenar oranı).
 const GOREV_DIKEY_PAY := 0.01           # Görev şeridi iç dikey boşluk (kısa kenar oranı).
@@ -46,6 +47,12 @@ const GOREV_TAMAM_SURE := 0.3           # Dört yön bitince şeridin kalkan ren
 const ILERLEME_BOY := 0.007             # İlerleme çizgisi kalınlığı (kısa kenar oranı).
 const ILERLEME_ARA := 0.018             # İçerik ile ilerleme çizgisi arası (kısa kenar oranı).
 const ILERLEME_BOSLUK := 0.01           # İlerleme parçaları arası boşluk (kısa kenar oranı).
+const UYARI_SURE := 1.8                 # Yanlış hareket uyarısının görev şeridinde kalma süresi (sn).
+const UYARI_ZEMIN_ALFA := 0.45          # Uyarıda şerit zemininin opaklığı (çekirdek rengi).
+const UYARI_SALLANMA := 0.012           # Uyarıda kartın yana sallanma payı (kısa kenar oranı).
+const IPUCU_YAZI := 0.06                # Oyun içi hatırlatma yazı boyu (kısa kenar oranı).
+const IPUCU_ALT := 0.3                  # Hatırlatmanın ekran merkezinin altındaki uzaklığı (kısa kenar oranı).
+const IPUCU_SURE := 1.6                 # Hatırlatmanın ekranda kalma süresi (sn).
 const GEC_EN := 0.34                    # Alt düğme eni (kısa kenar oranı).
 const GEC_BOY := 0.09                   # Alt düğme boyu (kısa kenar oranı).
 const GEC_ASGARI_BOY := 44.0            # Dokunma hedefi alt sınırı.
@@ -97,6 +104,11 @@ var tanitim_gorev_sayac: Label
 var _gorev_yapilan := 0
 var _gorev_tamam := false
 var _gorev_pop_tween: Tween
+var _gorev_uyari := false        # Görev şeridi yanlış hareket uyarısı gösteriyor (kırmızımsı).
+var _gorev_metni := ""           # Uyarı bitince geri yazılacak görev metni.
+var _uyari_tween: Tween
+var ipucu: Label                 # Oyun içi kısa hatırlatma (ör. Kıskaç'ta "Çift dokun!").
+var _ipucu_tween: Tween
 var tanitim_ilerleme_cubugu: TanitimIlerleme
 var gec_butonu: Button
 var _alt_dugme_devam := false
@@ -153,6 +165,12 @@ func _ready() -> void:
 	gorev_bildirim.visible = false
 	gorev_bildirim.draw.connect(_gorev_bildirim_ciz)
 	add_child(gorev_bildirim)
+	ipucu = Label.new()
+	ipucu.name = "Ipucu"
+	ipucu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ipucu.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ipucu.visible = false
+	add_child(ipucu)
 	seri_gostergesi = SeriGostergesi.new()
 	seri_gostergesi.name = "SeriGostergesi"
 	add_child(seri_gostergesi)
@@ -213,14 +231,14 @@ func tanitim_zeminini_kur() -> void:
 	tanitim_gorev = Label.new()
 	tanitim_gorev.name = "TanitimGorev"
 	tanitim_gorev.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tanitim_gorev.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	tanitim_gorev.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tanitim_gorev.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	tanitim_gorev.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tanitim_gorev_kutusu.add_child(tanitim_gorev)
 	tanitim_gorev_sayac = Label.new()
 	tanitim_gorev_sayac.name = "TanitimGorevSayac"
 	tanitim_gorev_sayac.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tanitim_gorev_sayac.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	tanitim_gorev_sayac.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tanitim_gorev_sayac.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	tanitim_gorev_kutusu.add_child(tanitim_gorev_sayac)
 	tanitim_gorev_sayac.draw.connect(_gorev_tiki_ciz)
@@ -296,10 +314,11 @@ func _tanitimi_yerlestir(ekran: Vector2, kenar: float, s: float) -> void:
 		_etiket_stili(tanitim_etiket, etiket_boy, true)
 	if tanitim_adim != null:
 		_etiket_stili(tanitim_adim, etiket_boy, false)
-	_egik_baslik_stili(tanitim_baslik, baslik_boy)
+	_kart_baslik_stili(tanitim_baslik, baslik_boy)
 	_aciklama_stili(tanitim_aciklama, aciklama_boy)
 	if tanitim_gorev != null:
-		ArayuzStil.yazi(tanitim_gorev, aciklama_boy, true, "vurgu")
+		ArayuzStil.yazi(tanitim_gorev, aciklama_boy, true, "yazi")
+		_satir_sikiligi(tanitim_gorev, aciklama_boy)
 	if tanitim_gorev_sayac != null:
 		ArayuzStil.yazi(tanitim_gorev_sayac, aciklama_boy, true, "vurgu")
 	# Uzun başlık (ör. "Önce Parlayanı Karşıla") kart enine sığsın.
@@ -309,7 +328,7 @@ func _tanitimi_yerlestir(ekran: Vector2, kenar: float, s: float) -> void:
 		var sinir := en * BASLIK_SIGMA
 		if olcu.x > sinir and olcu.x > 0.0:
 			baslik_boy = maxi(roundi(float(baslik_boy) * sinir / olcu.x), 12)
-			_egik_baslik_stili(tanitim_baslik, baslik_boy)
+			_kart_baslik_stili(tanitim_baslik, baslik_boy)
 	var y_ic := 0.0
 	if tanitim_etiket != null and tanitim_adim != null:
 		var ust_h := maxf(tanitim_etiket.get_minimum_size().y, float(etiket_boy) * 1.25)
@@ -376,10 +395,10 @@ func _tanitimi_yerlestir(ekran: Vector2, kenar: float, s: float) -> void:
 func _kart_zemini_stili(s: float) -> StyleBoxFlat:
 	var kutu := StyleBoxFlat.new()
 	kutu.bg_color = Color(Tema.renk("arka_plan_ic"), KART_ZEMIN_ALFA)
-	kutu.border_color = Color(Tema.renk("kalkan"), KART_KENAR_ALFA)
+	kutu.border_color = Color(Tema.renk("yazi"), KART_KENAR_ALFA)
 	kutu.set_border_width_all(maxi(1, roundi(KART_ZEMIN_KENAR * s)))
 	kutu.set_corner_radius_all(maxi(2, roundi(KART_ZEMIN_KOSE * s)))
-	if Tema.parlama:
+	if Tema.parlama and KART_GOLGE_ALFA > 0.0:
 		kutu.shadow_color = Color(Tema.renk("kalkan"), KART_GOLGE_ALFA)
 		kutu.shadow_size = maxi(1, roundi(KART_GOLGE * s))
 	else:
@@ -389,7 +408,10 @@ func _kart_zemini_stili(s: float) -> StyleBoxFlat:
 
 func _gorev_seridi_stili(s: float) -> StyleBoxFlat:
 	var kutu := StyleBoxFlat.new()
-	kutu.bg_color = Color(Tema.renk("kalkan" if _gorev_tamam else "vurgu"), GOREV_ZEMIN_ALFA * (2.0 if _gorev_tamam else 1.0))
+	if _gorev_uyari:
+		kutu.bg_color = Color(Tema.renk("kalp"), UYARI_ZEMIN_ALFA)
+	else:
+		kutu.bg_color = Color(Tema.renk("kalkan" if _gorev_tamam else "vurgu"), GOREV_ZEMIN_ALFA * (2.0 if _gorev_tamam else 1.0))
 	kutu.set_corner_radius_all(maxi(2, roundi(GOREV_KOSE * s)))
 	return kutu
 
@@ -617,6 +639,11 @@ func _egik_baslik_stili(etiket: Label, boy: int) -> void:
 	etiket.add_theme_font_override("font", yazi_tipi)
 
 
+# Öğretici kartı başlığı: düz (eğim yok), harf aralığı 0.
+func _kart_baslik_stili(etiket: Label, boy: int) -> void:
+	ArayuzStil.yazi(etiket, maxi(boy, 1), true)
+
+
 func _etiket_stili(etiket: Label, boy: int, aralikli: bool) -> void:
 	var b := maxi(boy, 1)
 	ArayuzStil.yazi(etiket, b, true, "kalkan")
@@ -629,13 +656,20 @@ func _etiket_stili(etiket: Label, boy: int, aralikli: bool) -> void:
 func _aciklama_stili(etiket: Label, boy: int) -> void:
 	ArayuzStil.yazi(etiket, maxi(boy, 1), false, "yazi")
 	etiket.add_theme_color_override("font_color", Color(Tema.renk("yazi"), TANITIM_ACIKLAMA_ALFA))
+	_satir_sikiligi(etiket, boy)
+
+
+# Açıklama ve görev yazılarında satır arasını sıkılaştırır.
+func _satir_sikiligi(etiket: Label, boy: int) -> void:
+	etiket.add_theme_constant_override("line_spacing", roundi(float(maxi(boy, 1)) * SATIR_SIKILIK))
 
 
 func _tanitim_stili() -> void:
-	_egik_baslik_stili(tanitim_baslik, _tanitim_baslik_boyu)
+	_kart_baslik_stili(tanitim_baslik, _tanitim_baslik_boyu)
 	_aciklama_stili(tanitim_aciklama, _tanitim_aciklama_boyu)
 	if tanitim_gorev != null:
-		ArayuzStil.yazi(tanitim_gorev, maxi(_tanitim_aciklama_boyu, 1), true, "vurgu")
+		ArayuzStil.yazi(tanitim_gorev, maxi(_tanitim_aciklama_boyu, 1), true, "yazi")
+		_satir_sikiligi(tanitim_gorev, _tanitim_aciklama_boyu)
 	if tanitim_gorev_sayac != null:
 		ArayuzStil.yazi(tanitim_gorev_sayac, maxi(_tanitim_aciklama_boyu, 1), true, "vurgu")
 
@@ -655,6 +689,8 @@ func tanitim_goster(baslik: String, aciklama: String, etiket: String, adim: int,
 		tanitim_adim.text = "%d / %d" % [adim, _tanitim_adim_sayisi]
 	tanitim_baslik.text = baslik
 	tanitim_aciklama.text = aciklama
+	_gorev_metni = gorev
+	_uyari_bitir()
 	if tanitim_gorev != null:
 		tanitim_gorev.text = gorev
 	if tanitim_gorev_sayac != null and gorev.is_empty():
@@ -1128,3 +1164,64 @@ class TanitimIlerleme extends Control:
 		stil.bg_color = renk
 		stil.set_corner_radius_all(r)
 		draw_style_box(stil, kutu)
+
+
+# Zorunlu öğretici adımında yanlış hareket: görev şeridi çekirdek renginde yanar, uyarı metni
+# görev yerine yazılır ve kart kısa sallanır; UYARI_SURE sonra görev metni geri gelir (PLAN.md §56).
+func ogretici_uyari(metin: String) -> void:
+	if tanitim_gorev == null or not tanitim.visible:
+		return
+	if _uyari_tween:
+		_uyari_tween.kill()
+	_gorev_uyari = true
+	_gorev_seridini_boya()
+	tanitim_gorev.text = metin
+	var s := minf(_son_hud_ekran.x, _son_hud_ekran.y) if _son_hud_ekran.x > 0.0 else minf(size.x, size.y)
+	var x0: float = tanitim.position.x
+	var pay := UYARI_SALLANMA * s
+	_uyari_tween = create_tween()
+	for k: float in [1.0, -1.0, 0.6, -0.6, 0.0]:
+		_uyari_tween.tween_property(tanitim, "position:x", x0 + pay * k, 0.05)
+	_uyari_tween.tween_interval(UYARI_SURE)
+	_uyari_tween.tween_callback(_uyari_bitir)
+
+
+func uyari_acik() -> bool:
+	return _gorev_uyari
+
+
+func _uyari_bitir() -> void:
+	if not _gorev_uyari:
+		return
+	_gorev_uyari = false
+	if tanitim_gorev != null:
+		tanitim_gorev.text = _gorev_metni
+	_gorev_seridini_boya()
+
+
+# Oyun içi kısa hatırlatma: çekirdeğin altında belirir, IPUCU_SURE sonra söner.
+func ipucu_goster(metin: String) -> void:
+	if ipucu == null:
+		return
+	var ekran: Vector2 = _son_hud_ekran if _son_hud_ekran.x > 0.0 else size
+	var s := minf(ekran.x, ekran.y)
+	ArayuzStil.yazi(ipucu, maxi(roundi(IPUCU_YAZI * s), 1), true, "vurgu")
+	ipucu.text = metin
+	ipucu.size = Vector2(ekran.x, IPUCU_YAZI * s * 1.6)
+	ipucu.position = Vector2(0.0, ekran.y * 0.5 + IPUCU_ALT * s)
+	ipucu.modulate.a = 0.0
+	ipucu.visible = true
+	if _ipucu_tween:
+		_ipucu_tween.kill()
+	_ipucu_tween = create_tween()
+	_ipucu_tween.tween_property(ipucu, "modulate:a", 1.0, 0.15)
+	_ipucu_tween.tween_interval(IPUCU_SURE)
+	_ipucu_tween.tween_property(ipucu, "modulate:a", 0.0, 0.3)
+	_ipucu_tween.tween_callback(func(): ipucu.visible = false)
+
+
+func ipucu_gizle() -> void:
+	if _ipucu_tween:
+		_ipucu_tween.kill()
+	if ipucu != null:
+		ipucu.visible = false

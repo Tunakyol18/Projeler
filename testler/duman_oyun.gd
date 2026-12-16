@@ -54,6 +54,15 @@ func _process(delta: float) -> bool:
 		var gec: Button = sahne.hud.gec_butonu
 		if gec.visible and not gec.disabled:
 			gec.pressed.emit()
+		# Zorunlu adımlar (§56) Geç'le geçilmez: bot doğru hareketi yapar.
+		match sahne.ogretici.asama:
+			Ogretici.Asama.DENEME:
+				sahne._yon_girdisi(sahne.ogretici.istenen_yon())
+			Ogretici.Asama.PRATIK:
+				if sahne.hayalet.oklar.get_child_count() > 0:
+					sahne._yon_girdisi(sahne.hayalet.oklar.get_child(0).yon)
+			Ogretici.Asama.CIFT:
+				sahne.cifte_kalkan_ac()
 	if otomatik:
 		var en_yakin = null
 		for ok in sahne.oklar.get_children():

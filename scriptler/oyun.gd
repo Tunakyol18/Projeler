@@ -40,6 +40,12 @@ var _ogretici_saldiri := ""  # Öğretici açıldığında kartın taşıdığı
 var _ogretici_kuyrugu: Array[String] = []  # Açık öğreticiden sonra art arda oynayacaklar (halka + saldırı).
 var _ogretici_asama: int = Ogretici.Asama.YOK  # Ekrana en son uygulanan öğretici adımı.
 var _ogretici_sayfa := 0
+const KISKAC_IPUCU_ORANI := 0.6   # Hatırlatma: ısırık oku yolun bu oranına inince (1 = uzak, 0 = çekirdek).
+const BASILI_UYARI_SURESI := 0.45  # Zorunlu adımda parmak kaymadan bu kadar basılı kalırsa uyarı (sn).
+var _cift_ayna := 0.0              # Çift Dokun adımında açılan aynanın görünürlüğü (1 → 0).
+var _cift_bekleyen := -1.0         # Çift Dokun adımında tek dokunuştan sonra ikinci dokunuş beklemesi (sn).
+var _kiskac_onceki := false        # Önceki karede Kıskaç sürüyor muydu (başlangıcı yakalamak için).
+var _kiskac_ipucu_hazir := false   # Bu Kıskaç'ta "Çift dokun!" hatırlatması gösterilecek mi.
 var bolum_adi := ""        # Boşsa ana oyun; doluysa o saldırının bölümü oynanıyor (PLAN.md §40).
 var bolum_seviye := 0      # Bölümde o an oynanan seviye (0 tabanlı; seviye sayısı = boss).
 var bolum_akisi: BolumAkisi
@@ -112,6 +118,7 @@ func _ready() -> void:
 	hayalet = preload("res://scriptler/hayalet_gosterim.gd").new()
 	add_child(hayalet)
 	move_child(hayalet, isaretler.get_index() + 1)
+	hayalet.pratik_sonuc.connect(_pratik_sonuc)
 	kaybetme = Kaybetme.new()
 	add_child(kaybetme)
 	move_child(kaybetme, hayalet.get_index() + 1)
@@ -921,6 +928,12 @@ func _ogretici_karti_goster() -> void:
 		metin = tr("TEMEL_%d_METIN" % sayfa)
 		if ogretici.sayfa == 2:
 			gorev = tr("TEMEL_2_GOREV")
+		elif ogretici.sayfa == 4:
+			gorev = tr("TEMEL_4_GOREV")
+	elif ogretici.asama == Ogretici.Asama.CIFT:
+		baslik = tr("CIFT_BASLIK")
+		metin = tr("CIFT_METIN")
+		gorev = tr("CIFT_GOREV")
 	elif ogretici.ad == "HALKA":
 		baslik = tr("HALKA_ADI")
 		metin = tr("ACIKLAMA_HALKA")
@@ -932,7 +945,7 @@ func _ogretici_karti_goster() -> void:
 		metin = tr("ACIKLAMA_" + ogretici.ad)
 	var etiket: String
 	match ogretici.asama:
-		Ogretici.Asama.DENEME:
+		Ogretici.Asama.DENEME, Ogretici.Asama.PRATIK, Ogretici.Asama.CIFT:
 			etiket = tr("OGRETICI_DENE")
 		Ogretici.Asama.GOSTERIM:
 			etiket = tr("OGRETICI_IZLE")
@@ -941,6 +954,8 @@ func _ogretici_karti_goster() -> void:
 	hud.tanitim_goster(baslik, metin, etiket, ogretici.adim_no(), ogretici.adim_sayisi(), gorev)
 	if ogretici.asama == Ogretici.Asama.DENEME:
 		hud.gorev_sayaci(ogretici.deneme_sayisi(), Ogretici.DENEME_YON_SAYISI)
+	elif ogretici.asama == Ogretici.Asama.PRATIK or ogretici.asama == Ogretici.Asama.CIFT:
+		hud.gorev_sayaci(1 if ogretici.zorunlu_tamam() else 0, 1)
 
 
 # "Geç" tuşu / Enter: kartı ya da gösterimi atlar; adım değişimini hemen uygular.
@@ -964,13 +979,31 @@ func _ogretici_durumu_uygula() -> void:
 	if degisti:
 		match asama:
 			Ogretici.Asama.TANITIM:
+				if hayalet.pratik_aktif():
+					hayalet.durdur()
 				_ogretici_karti_goster()
 				hud.alt_dugme_goster(true)
 				_deneme_gorsellerini_kapat()
 			Ogretici.Asama.DENEME:
 				_ogretici_karti_goster()
-				hud.alt_dugme_goster(false)
+				hud.gec_gizle()  # Zorunlu adım: Geç yok (PLAN.md §56).
 				_deneme_isaretlerini_guncelle()
+				isaretler.iz_ac(true)
+			Ogretici.Asama.PRATIK:
+				_deneme_gorsellerini_kapat()
+				_ogretici_karti_goster()
+				hud.gec_gizle()
+				isaretler.iz_ac(true)
+				_pratik_oku_gonder()
+			Ogretici.Asama.CIFT:
+				_gercek_gorunumu_dondur()
+				_deneme_gorsellerini_kapat()
+				_ogretici_karti_goster()
+				hud.gec_gizle()
+				isaretler.iz_ac(true)
+				_cift_ayna = 0.0
+				_cift_bekleyen = -1.0
+				hayalet.cift_ipucu_oynat(true)
 			Ogretici.Asama.GOSTERIM:
 				if hud.tanitim.visible:
 					hud.tanitim_etiketi(tr("OGRETICI_IZLE"), ogretici.adim_no())
@@ -995,13 +1028,9 @@ func _ogretici_durumu_uygula() -> void:
 func _deneme_isaretlerini_guncelle() -> void:
 	var yapilan: Array = ogretici.deneme_yapilan()
 	hud.gorev_sayaci(ogretici.deneme_sayisi(), Ogretici.DENEME_YON_SAYISI)
+	var yon: int = ogretici.istenen_yon()
 	if isaretler != null:
-		isaretler.goster(yapilan)
-	var yon := Yon.YOK
-	for y: int in Yon.HEPSI:
-		if not yapilan.has(y):
-			yon = y
-			break
+		isaretler.goster(yapilan, yon)
 	if yon == Yon.YOK:
 		hayalet.parmak_ipucu_durdur()
 	else:
@@ -1010,9 +1039,92 @@ func _deneme_isaretlerini_guncelle() -> void:
 
 func _deneme_gorsellerini_kapat() -> void:
 	if isaretler != null:
+		isaretler.iz_ac(false)
 		isaretler.gizle()
 	if hayalet != null:
 		hayalet.parmak_ipucu_durdur()
+		hayalet.cift_ipucu_durdur()
+
+
+# "Oku Durdur" adımı: kalkanın bakmadığı rastgele bir yönden tek yavaş ok gönderir.
+func _pratik_oku_gonder() -> void:
+	var yonler: Array = Yon.HEPSI.duplicate()
+	yonler.erase(kalkan.yon)
+	hayalet.pratik_baslat(arena, yonler[randi() % yonler.size()])
+
+
+func _pratik_sonuc(blok: bool, ok: Ok) -> void:
+	if ogretici.asama != Ogretici.Asama.PRATIK:
+		return
+	if blok:
+		_blok_efekti(ok)
+		ogretici.pratik_tamam()
+		hud.gorev_sayaci(1, 1)
+		Ses.blok()
+	else:
+		ogretici.pratik_kacti()
+		_ogretici_uyar("UYARI_KACTI", true)
+		_pratik_oku_gonder()
+
+
+# Zorunlu adımda yanlış hareket uyarısı; zorla=false iken açık uyarı varken yenisi basılmaz.
+func _ogretici_uyar(anahtar: String, zorla := false) -> void:
+	if not zorla and hud.uyari_acik():
+		return
+	hud.ogretici_uyari(tr(anahtar))
+
+
+# Kaymayan tek dokunuş: zorunlu adımlarda halka çizer ve yanlışsa uyarır.
+func _tek_dokunus(konum: Vector2) -> void:
+	if durum != Durum.OYUN or not ogretici.zorunlu_adim():
+		return
+	isaretler.dokunus_ekle(konum)
+	match ogretici.asama:
+		Ogretici.Asama.DENEME, Ogretici.Asama.PRATIK:
+			_ogretici_uyar("UYARI_DOKUNMA")
+		Ogretici.Asama.CIFT:
+			if not ogretici.zorunlu_tamam():
+				_cift_bekleyen = KaydirmaAlgilayici.CIFT_DOKUNUS_SURESI + 0.05
+
+
+# Zorunlu adımların her kare işleri: pratik oku, basılı tutma uyarısı, tek dokunuş beklemesi, ayna.
+func _zorunlu_adim_ilerle(delta: float, t: float) -> void:
+	var simdi := Time.get_ticks_msec() / 1000.0
+	if ogretici.asama == Ogretici.Asama.PRATIK:
+		hayalet.pratik_kalkan_yon = kalkan.yon
+		hayalet.ilerle(delta, t)
+	if ogretici.zorunlu_adim() and not ogretici.zorunlu_tamam():
+		if kaydirma.durgun_basili(simdi, BASILI_UYARI_SURESI):
+			_ogretici_uyar("UYARI_CIFT_TEK" if ogretici.asama == Ogretici.Asama.CIFT else "UYARI_BASILI", true)
+	if _cift_bekleyen >= 0.0:
+		_cift_bekleyen -= delta
+		if _cift_bekleyen < 0.0 and ogretici.asama == Ogretici.Asama.CIFT and not ogretici.zorunlu_tamam():
+			_ogretici_uyar("UYARI_CIFT_TEK", true)
+	if _cift_ayna > 0.0:
+		_cift_ayna = maxf(_cift_ayna - delta / Ogretici.CIFT_BITIS, 0.0)
+		kalkan.karsi_goster(_cift_ayna)
+
+
+# Oyun içi hatırlatma (PLAN.md §56): ilk Kıskaç'larda ayna kapalıyken ısırık okları yarı yola
+# gelince "Çift dokun!" yazısı ve el bir kez çıkar.
+func _kiskac_hatirlatmasi() -> void:
+	var kiskac := kiskac_aktif() and not ogretici.aktif()
+	if kiskac and not _kiskac_onceki and Kayit.kiskac_hatirlatma > 0:
+		_kiskac_ipucu_hazir = true
+		Kayit.kiskac_hatirlatma -= 1
+		Kayit.kaydet()
+	_kiskac_onceki = kiskac
+	if not kiskac:
+		_kiskac_ipucu_hazir = false
+		return
+	if not _kiskac_ipucu_hazir or cifte.acik or not cifte.hak_var:
+		return
+	for ok: Ok in oklar.get_children():
+		if ok.isirik and not ok.is_queued_for_deletion() and ok.oran <= KISKAC_IPUCU_ORANI:
+			_kiskac_ipucu_hazir = false
+			hud.ipucu_goster(tr("IPUCU_CIFT_DOKUN"))
+			hayalet.cift_ipucu_oynat(false)
+			return
 
 
 func _gosterimi_baslat(ad: String) -> void:
@@ -1338,10 +1450,12 @@ func _process(delta: float) -> void:
 	uretici.ilerle(od, t)
 	var aktif_kademe: int = HizOku.kademe_bul(gecen_sure) if bolum_adi == "" else HizOku.kademe_bul(bolum_akisi.hiz_saniyesi())
 	_siradaki_oku_isaretle(aktif_kademe)
+	_kiskac_hatirlatmasi()
 	if ogretici.aktif():
 		if ogretici.asama == Ogretici.Asama.GOSTERIM:
 			hayalet.ilerle(delta, t)
 			hud.tanitim_ilerleme(hayalet.ilerleme())
+		_zorunlu_adim_ilerle(delta, t)
 		ogretici.ilerle(delta, hayalet.bitti())
 		_ogretici_durumu_uygula()
 		_ogretici_bitisini_isle()
@@ -1565,6 +1679,8 @@ func _gorev_bitti(idler: Array[String]) -> void:
 # Ölüm anında görev sayaçları: Kıskaç/Kuşatma ölümleri ve ilk okta ölme. Sonra kayıt bir kez yazılır.
 func _olum_say() -> void:
 	var idler: Array[String] = []
+	if kiskac_aktif() and Kayit.kiskac_hatirlatma < 1:  # Kıskaç'ta ölen bir sonraki Kıskaç'ta yine hatırlatılır (§56).
+		Kayit.kiskac_hatirlatma = 1
 	if _gorev_sayilir():
 		if bolum_adi != "":
 			if bolum_adi == "KISKAC" or bolum_adi == "KUSATMA":
@@ -1598,6 +1714,17 @@ func _aktif_saldiri() -> String:
 # Çift dokunuş / Boşluk: Kıskaç'ta ayna kalkanı açılır. Yalnızca oyun sırasında ve öğretici girdiyi açtıysa.
 func cifte_kalkan_ac() -> void:
 	if durum != Durum.OYUN or not ogretici.girdi_acik():
+		return
+	if ogretici.asama == Ogretici.Asama.CIFT:  # Çift Dokun adımı: ayna görünür, adım tamamlanır.
+		_cift_bekleyen = -1.0
+		if not ogretici.zorunlu_tamam():
+			ogretici.cift_tamam()
+			_cift_ayna = 1.0
+			hayalet.cift_ipucu_durdur()
+			hud.gorev_sayaci(1, 1)
+			Ses.an_cal("ayna_ac")
+		return
+	if ogretici.zorunlu_adim():
 		return
 	if kiskac_aktif():
 		if not cifte.ac():
@@ -1647,11 +1774,19 @@ func _ok_dogdu(ok: Ok) -> void:
 func _unhandled_input(olay: InputEvent) -> void:
 	if olay is InputEventScreenTouch:
 		if olay.pressed:
-			kaydirma.basla(olay.index, olay.position)
+			kaydirma.basla(olay.index, olay.position, Time.get_ticks_msec() / 1000.0)
+			if isaretler != null:
+				isaretler.iz_ekle(olay.position)
 		else:
 			if kaydirma.bitir(olay.index, olay.position, Time.get_ticks_msec() / 1000.0):
+				if isaretler != null:
+					isaretler.dokunus_ekle(olay.position)
 				cifte_kalkan_ac()  # Çift dokunuş ayna kalkanını açar.
+			elif kaydirma.son_tek_dokunus:
+				_tek_dokunus(olay.position)
 	elif olay is InputEventScreenDrag and durum != Durum.BOLUMLER:  # Bölümler kendi kaydırmasını yakalar.
+		if isaretler != null:
+			isaretler.iz_ekle(olay.position)
 		_yon_girdisi(kaydirma.hareket(olay.index, olay.position))
 	elif olay is InputEventKey and olay.pressed and not olay.echo:
 		if olay.keycode == KEY_ESCAPE:
@@ -1673,8 +1808,11 @@ func _yon_girdisi(yon: int) -> void:
 			if ogretici.girdi_acik():
 				kalkan.cevir(yon)
 				if ogretici.asama == Ogretici.Asama.DENEME:
-					ogretici.deneme_yon(yon)
+					if ogretici.deneme_yon(yon) == Ogretici.Deneme.YANLIS:
+						_ogretici_uyar("UYARI_YON")
 					_deneme_isaretlerini_guncelle()
+				elif ogretici.asama == Ogretici.Asama.CIFT and not ogretici.zorunlu_tamam():
+					_ogretici_uyar("UYARI_CIFT_KAYDIRMA")
 		Durum.MENU:
 			gecisi_baslat()
 		Durum.BOLUMLER:  # Ok tuşları dizide gezer.

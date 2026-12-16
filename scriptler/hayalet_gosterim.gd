@@ -10,19 +10,21 @@ const AYNA_ACILIS := 0.75
 const DOKUNUS_SURESI := 0.45
 const DOKUNUS_HALKA_ORANI := 0.153
 const DOKUNUS_KALINLIK_ORANI := 0.011
-const PARMAK_ORANI := 0.044
-const PARMAK_DOLGU_ALFA := 0.35
-const PARMAK_ISIMA_KATI := 2.4
-const PARMAK_ISIMA_ALFA := 0.7
-const HALKA_ISIMA_KATI := 3.2
-const HALKA_ISIMA_ALFA := 0.55
 const HALKA_NOKTA := 40
 const HALKA_SON_BEKLEME := 0.5  # Hayalet halka kırıldıktan sonra bekleme süresi (sn).
 const MAVI_KACIS_ORANI: float = 0.55   # Mavi ok bu orana inince hayalet kalkan bilerek çekilir.
 const MAVI_EFEKT_SURESI: float = 0.45  # Hayalet toplama halkasının açılma süresi (sn).
 const MAVI_SON_BEKLEME: float = 0.5    # Toplama sonrası bekleme süresi (sn).
-const PARMAK_KAYMA_SURESI := 1.0       # Temel öğreticide parmak ipucunun bir turu (sn).
-const PARMAK_IZI := 3                  # Parmak ipucunun arkasındaki soluk iz sayısı.
+const PARMAK_KAYMA_SURESI := 1.6       # Kaydırma ipucunun bir turu (sn): belir, bastır, kay, kalk, sön.
+const EL_ORANI := 0.1955               # Öğretici elinin boyu (kısa kenar oranı; eski 0,17'nin 1,15 katı).
+const EL_ALT_PAYI := 0.4               # Çift dokunuş elinin ucu: çekirdek merkezinin bu × kalp yarıçapı altı.
+const CIFT_IPUCU_TURU := 1.8           # Çift dokunuş ipucunun döngü süresi (sn).
+const IZ_OK_UC := 0.04375              # Kaydırma izi ok başının yerden ileri ucu (kısa kenar oranı).
+const IZ_OK_GERI := 0.05               # Ok başı kanatlarının uçtan geriye boyu (kısa kenar oranı).
+const IZ_OK_KANAT := 0.0375            # Ok başı kanat yarı açıklığı (kısa kenar oranı).
+const IZ_ALFA := 0.85                  # Kaydırma izinin opaklığı.
+
+signal pratik_sonuc(blok: bool, ok: Ok)  # "Oku Durdur" adımında okun oyuncu kalkanına çarpıp çarpmadığı.
 
 var uretici: Node2D
 var oklar: Node2D
@@ -51,6 +53,9 @@ var _toplam_sure := 0.0
 var _dokunus_t := -1.0
 var _parmak_yon := Yon.YOK
 var _parmak_gecen := 0.0
+var _cift_dongu := false
+var _pratik := false
+var pratik_kalkan_yon := Yon.YOK  # Pratikte çarpışma oyuncunun gerçek kalkanına göre yapılır.
 var _rng := RandomNumberGenerator.new()
 
 
@@ -130,6 +135,28 @@ func baslat(ad: String, t: float, arena_: Arena) -> void:
 	_dokunus_yenile()
 
 
+# "Oku Durdur" adımı: verilen yönden tek yavaş ok gelir; hayalet kalkan yoktur, ok tam opak çizilir,
+# çarpışma oyuncunun kalkanına (pratik_kalkan_yon) göre yapılır ve sonuç pratik_sonuc ile bildirilir.
+func pratik_baslat(arena_: Arena, yon: int) -> void:
+	durdur()
+	_arena = arena_
+	ayarla(arena_)
+	_akis = TemelAkis.new([yon])
+	_kalkan_sabit = true
+	_pratik = true
+	uretici.baslat(_akis)
+	kalkan.visible = false
+	if _katman != null:
+		_katman.visible = true
+		_katman.self_modulate.a = 1.0
+	_gecen = 0.0
+	visible = true
+
+
+func pratik_aktif() -> bool:
+	return _pratik
+
+
 func ilerle(delta: float, t: float) -> void:
 	if _akis == null or _arena == null:
 		return
@@ -169,9 +196,15 @@ func ilerle(delta: float, t: float) -> void:
 		if hedef != Yon.YOK:
 			kalkan.cevir(hedef)
 	var ayna_acik := _ayna != null and _ayna.acik
+	var kalkan_yon: int = pratik_kalkan_yon if _pratik else kalkan.yon
 	for ok: Ok in yoldakiler:
 		ok.ilerle(delta)
-		match Carpisma.ok_kontrol(ok, ok.mesafe(_arena), kalkan.yon, _arena, ayna_acik):
+		var sonuc: int = Carpisma.ok_kontrol(ok, ok.mesafe(_arena), kalkan_yon, _arena, ayna_acik)
+		if _pratik and (sonuc == Carpisma.Sonuc.BLOK or sonuc == Carpisma.Sonuc.VURUS):
+			ok.queue_free()
+			pratik_sonuc.emit(sonuc == Carpisma.Sonuc.BLOK, ok)
+			continue
+		match sonuc:
 			Carpisma.Sonuc.BLOK:
 				ok.queue_free()
 				kalkan.parla()
@@ -213,10 +246,37 @@ func dokunus_ilerle(delta: float) -> void:
 	if _dokunus_t < 0.0:
 		return
 	_dokunus_t += delta
-	var bitis: float = float(DOKUNUS_ANLARI[-1]) + DOKUNUS_SURESI
-	if _dokunus_t >= bitis:
+	if _cift_dongu:
+		if _dokunus_t >= CIFT_IPUCU_TURU:
+			_dokunus_t = 0.0
+	elif _dokunus_t >= _dokunus_bitis():
 		_dokunus_t = -1.0
+		if _akis == null and _parmak_yon == Yon.YOK:
+			visible = false
 	_dokunus_yenile()
+
+
+# Çift dokunuş ipucunu oynatır: dongu true ise durdurulana kadar tekrar eder (Çift Dokun adımı),
+# false ise bir kez (oyun içi hatırlatma).
+func cift_ipucu_oynat(dongu: bool) -> void:
+	_cift_dongu = dongu
+	_dokunus_t = 0.0
+	visible = true
+	if _akis == null and _katman != null:
+		_katman.visible = false
+	_dokunus_yenile()
+
+
+func cift_ipucu_durdur() -> void:
+	_cift_dongu = false
+	_dokunus_t = -1.0
+	if _akis == null and _parmak_yon == Yon.YOK:
+		visible = false
+	_dokunus_yenile()
+
+
+func cift_ipucu_aktif() -> bool:
+	return _dokunus_t >= 0.0
 
 
 # Temel öğreticinin "Kalkanı Çevir" adımında, kalpten verilen yöne kayan yarı saydam parmak ipucu.
@@ -294,8 +354,13 @@ func durdur() -> void:
 	_gecen = 0.0
 	_toplam_sure = 0.0
 	_dokunus_t = -1.0
+	_cift_dongu = false
 	_parmak_yon = Yon.YOK
 	_parmak_gecen = 0.0
+	_pratik = false
+	pratik_kalkan_yon = Yon.YOK
+	if _katman != null:
+		_katman.self_modulate.a = HAYALET_ALFA
 	_halka_yenile()
 	_dokunus_yenile()
 
@@ -365,68 +430,60 @@ func _dokunus_ciz() -> void:
 		_parmak_ciz()
 	if _dokunus_t < 0.0:
 		return
+	# Çift dokunuş: el çekirdeğin hemen altında iki kez bastırır, her basışta halka yayılır.
 	var s := _arena.kisa_kenar
-	var renk := Tema.renk("kalkan")
-	var isima := Tema.efekt("isima")
+	var renk := Tema.renk("vurgu")
 	var kalinlik := maxf(s * DOKUNUS_KALINLIK_ORANI, 2.0)
-	var parmak_r := s * PARMAK_ORANI
+	var uc := _arena.merkez + Vector2(0.0, _arena.kalp_yaricapi * EL_ALT_PAYI)
+	var basinc := 0.0
 	for bas: float in DOKUNUS_ANLARI:
 		var yerel: float = _dokunus_t - bas
 		if yerel < 0.0 or yerel > DOKUNUS_SURESI:
 			continue
 		var p: float = yerel / DOKUNUS_SURESI
-		var solma := 1.0 - p
+		basinc = maxf(basinc, 1.0 - smoothstep(0.0, 0.35, p))
 		var c := renk
-		c.a = solma
-		if isima > 0.0:
-			var parmak_hale := renk
-			parmak_hale.a = PARMAK_ISIMA_ALFA * solma * isima
-			Isima.parilti(_dokunus, _arena.merkez, parmak_r * PARMAK_ISIMA_KATI, parmak_hale)
-		var dolgu := renk
-		dolgu.a = PARMAK_DOLGU_ALFA * solma
-		_dokunus.draw_circle(_arena.merkez, parmak_r, dolgu, true, -1.0, true)
-		_dokunus.draw_arc(_arena.merkez, parmak_r, 0.0, TAU, HALKA_NOKTA, c, kalinlik, true)
+		c.a = 1.0 - p
 		var r_halka := s * DOKUNUS_HALKA_ORANI * p
 		if r_halka > 1.0:
-			if isima > 0.0:
-				var halka_hale := renk
-				halka_hale.a = HALKA_ISIMA_ALFA * solma * isima
-				Isima.yay(_dokunus, _arena.merkez, r_halka, 0.0, TAU, HALKA_NOKTA, halka_hale, kalinlik * HALKA_ISIMA_KATI)
-			_dokunus.draw_arc(_arena.merkez, r_halka, 0.0, TAU, HALKA_NOKTA, c, kalinlik, true)
+			_dokunus.draw_arc(uc, r_halka, 0.0, TAU, HALKA_NOKTA, c, kalinlik, true)
+	var alfa: float = clampf(_dokunus_t / 0.15, 0.0, 1.0) * clampf((_dokunus_bitis() - _dokunus_t) / 0.2, 0.0, 1.0)
+	ParmakCizim.ciz(_dokunus, uc, s * EL_ORANI, basinc, alfa, Tema.renk("yazi"), Tema.renk("arka_plan"))
 
 
-# Parmak ipucu: kalpten verilen yöne doğru kayan yarı saydam parmak ucu, döngüde tekrar eder.
+func _dokunus_bitis() -> float:
+	return float(DOKUNUS_ANLARI[-1]) + DOKUNUS_SURESI + 0.25
+
+
+# Kaydırma ipucu: el belirir, bastırır (halka), verilen yöne kayıp ok başlı iz bırakır, kalkar, söner.
 func _parmak_ciz() -> void:
 	var s := _arena.kisa_kenar
-	var renk := Tema.renk("kalkan")
-	var isima := Tema.efekt("isima")
-	var kalinlik := maxf(s * DOKUNUS_KALINLIK_ORANI, 2.0)
-	var parmak_r := s * PARMAK_ORANI
 	var yon := Yon.vektor(_parmak_yon)
 	if yon == Vector2.ZERO:
 		return
-	var bas := _arena.merkez + yon * _arena.kalp_yaricapi * 0.7
-	var son := _arena.merkez + yon * _arena.kalkan_yaricapi
-	var p: float = fmod(_parmak_gecen, PARMAK_KAYMA_SURESI) / PARMAK_KAYMA_SURESI
-	var egri: float = smoothstep(0.0, 1.0, minf(p * 1.6, 1.0))
-	var solma: float = sin(PI * minf(p * 1.15, 1.0))
-	for i in range(PARMAK_IZI, 0, -1):
-		var gecmis: float = maxf(egri - 0.12 * float(i), 0.0)
-		var iz_yer := bas.lerp(son, gecmis)
+	var bas := _arena.merkez - yon * _arena.kalkan_yaricapi * 0.25
+	var son := _arena.merkez + yon * _arena.kalkan_yaricapi * 1.05
+	var t: float = fmod(_parmak_gecen, PARMAK_KAYMA_SURESI)
+	var alfa: float = smoothstep(0.0, 0.2, t) * (1.0 - smoothstep(1.3, 1.6, t))
+	var basinc: float = smoothstep(0.2, 0.35, t) * (1.0 - smoothstep(1.0, 1.15, t))
+	var kayma: float = smoothstep(0.4, 1.0, t)
+	var yer: Vector2 = bas.lerp(son, kayma)
+	var renk := Tema.renk("vurgu")
+	var kalinlik := maxf(s * DOKUNUS_KALINLIK_ORANI * 1.6, 3.0)
+	if t >= 0.25 and t < 0.6:  # Bastırma halkası.
+		var p: float = (t - 0.25) / 0.35
+		var hc := renk
+		hc.a = (1.0 - p) * alfa
+		_dokunus.draw_arc(bas, s * DOKUNUS_HALKA_ORANI * 0.5 * p, 0.0, TAU, HALKA_NOKTA, hc, kalinlik * 0.6, true)
+	if kayma > 0.02:  # Kaydırma izi ve ucunda ok başı.
 		var iz := renk
-		iz.a = PARMAK_DOLGU_ALFA * solma * (1.0 - float(i) / float(PARMAK_IZI + 1)) * 0.6
-		_dokunus.draw_circle(iz_yer, parmak_r * (1.0 - 0.12 * float(i)), iz, true, -1.0, true)
-	var yer: Vector2 = bas.lerp(son, egri)
-	var dolgu := renk
-	dolgu.a = PARMAK_DOLGU_ALFA * solma
-	_dokunus.draw_circle(yer, parmak_r, dolgu, true, -1.0, true)
-	var c := renk
-	c.a = solma
-	if isima > 0.0:
-		var hale := renk
-		hale.a = PARMAK_ISIMA_ALFA * solma * isima
-		Isima.parilti(_dokunus, yer, parmak_r * PARMAK_ISIMA_KATI, hale)
-	_dokunus.draw_arc(yer, parmak_r, 0.0, TAU, HALKA_NOKTA, c, kalinlik, true)
+		iz.a = IZ_ALFA * alfa
+		_dokunus.draw_line(bas, yer, iz, kalinlik, true)
+		var kanat := yon.rotated(PI * 0.5) * s * IZ_OK_KANAT
+		var tip := yer + yon * s * IZ_OK_UC
+		_dokunus.draw_line(tip, tip - yon * s * IZ_OK_GERI + kanat, iz, kalinlik, true)
+		_dokunus.draw_line(tip, tip - yon * s * IZ_OK_GERI - kanat, iz, kalinlik, true)
+	ParmakCizim.ciz(_dokunus, yer, s * EL_ORANI, basinc, alfa, Tema.renk("yazi"), Tema.renk("arka_plan"))
 
 
 func _ok_dogdu(ok: Ok) -> void:

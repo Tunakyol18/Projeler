@@ -70,9 +70,16 @@ func sifirla() -> void:
 
 
 func karsi_goster(oran: float) -> void:
-	if is_equal_approx(oran, karsi_oran):
+	var yeni: float = maxf(oran, 0.0)
+	if yeni == 0.0:
+		if karsi_oran == 0.0:
+			return
+		karsi_oran = 0.0
+		queue_redraw()
 		return
-	karsi_oran = oran
+	if is_equal_approx(yeni, karsi_oran):
+		return
+	karsi_oran = yeni
 	queue_redraw()
 
 

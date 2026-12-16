@@ -211,6 +211,7 @@ func goster() -> void:
 	_kartlari_yenile()
 	bakiye_rozet.queue_redraw()
 	Ses.magaza_modu(true, _sekme)
+	Ses.ui_cal("panel_gecis")
 
 
 func gizle() -> void:
@@ -235,6 +236,7 @@ func sekme_sec(kategori: String) -> void:
 		Ses.cekirdek_sec(Kayit.skin)
 	if visible:
 		Ses.magaza_modu(true, _sekme)
+		Ses.ui_cal("sekme")
 	_kaydirmayi_sifirla()
 	_kartlari_kur()
 	_stil_uygula()
@@ -545,7 +547,7 @@ func _satin_al(ad: String) -> void:
 	_onizlenen_cekirdek = ""
 	_parlama_ad = ad
 	_parlama_t = PARLAMA_SURE
-	Ses.an_cal("hak")
+	Ses.ui_cal("onay_satin_al")
 	_kart_stilleri()
 	_kartlari_yenile()
 	if bakiye_rozet != null:

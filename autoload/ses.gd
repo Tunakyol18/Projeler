@@ -14,14 +14,22 @@ extends Node
 signal calindi(ad: String)  # Çalınan her dosyanın kısa adı (ör. "nota_64", "pad_f").
 
 const NOTA_HAVUZU := 24
+const BUS_MASTER: StringName = &"Master"
+const BUS_MUSIC_DUCK: StringName = &"MusicDuck"
+const BUS_MUSIC: StringName = &"Music"
+const BUS_SFX: StringName = &"SFX"
+const BUS_UI: StringName = &"UI"
+const UI_RANDOMIZER_ADLARI: Array[String] = ["tik_ana", "tik_ikincil", "kaydirici"]
 const PAD_GECIS := 1.2      # Akor/stil değişiminde eski pad'in sönmesi (sn).
 const PAD_ACILIS := 1.5     # Yeni pad'in açılması (sn).
+const KATMAN_GECIS := 0.8   # Aynı çekirdekte kademe katmanı açılış/kapanış süresi (sn).
+const CEKIRDEK_BPM := 120.0
 const OLUM_SONMESI := 0.9   # Ölümde pad'in sönmesi (sn).
 const KAYBETME_ACILIS := 1.0   # Bitiş ekranı Ant melodisinin açılması (sn).
 const KAYBETME_SONMESI := 0.6  # Bitişten ayrılırken Ant'ın sönmesi (sn).
 const MENU_PAD_DB := -22.0  # Menüde ve bölüm tamamlanınca pad çok kısık (PLAN.md §25).
-const ARKA_KAZANC_DB := 6.0  # Arka tını (pad) kazancı (tatmin paketi; tablette 4/6/9 dB denenebilir).
-const CEKIRDEK_ARKA_DUZELTME_DB: Dictionary = {"kalp": 9.0}  # Çekirdek başına ek pad kazancı (dB).
+const ARKA_KAZANC_DB := 6.0  # Arka tını (pad) kazancı (tüm çekirdekler eşit loudness'ta kalibre).
+const CEKIRDEK_ARKA_DUZELTME_DB: Dictionary = {}  # Paket 2: tüm çekirdekler eşit kalibre, ek yama yok.
 const SINIRLAYICI_ESIK_DB := -1.0  # Master kanalında kırpma önleyici tavan (dB).
 const MENU_NOTA_DB := -8.0  # Menü demosu notaları ayrı sabitle kısık.
 const MENU_GECISI := 1.0    # Menü ↔ oyun pad düzeyi geçişi (sn).
@@ -48,6 +56,8 @@ const KIL_PAYI_SUSMA_SURE := 0.51 # Donma (0.06) + ağır çekim (0.45) boyunca 
 
 var acik := true
 var duzey := 1.0
+var muzik_duzeyi: float = 1.0
+var efekt_duzeyi: float = 1.0
 var stil := "fiziksel"  # Seçili çekirdekten türer (cekirdek_stili).
 var cekirdek: String = CekirdekCizim.VARSAYILAN
 var ok_skin: String = OkCizim.VARSAYILAN
@@ -62,6 +72,8 @@ var _pad: Array[AudioStreamPlayer] = []
 var _pad_zarf: Array[float] = [0.0, 0.0]
 var _pad_cekirdek: Array[String] = ["", ""]  # Her pad oynatıcısında çalan çekirdek adı (çapraz geçişte kendi düzeltmesi sürsün).
 var _pad_tweenleri: Array[Tween] = [null, null]
+var _pad_katman_tweenleri: Array[Tween] = [null, null]
+var _pad_syncler: Dictionary = {}  # klasör adı -> AudioStreamSynchronized (4 dikey katman)
 var _pad_etkin := 0          # O an çalan (ya da açılan) pad oynatıcısı.
 var _pad_dosya := ""         # Etkin pad'in dosyası.
 var _pad_istendi := false    # Ses kapatılıp açılınca pad geri gelsin mi?
@@ -76,7 +88,10 @@ var _pad_kisilma := 1.0      # Kırılma / kıl payı sırasında geçici pad k�
 var _kisilma_tween: Tween
 var _son_dosya := ""
 var _son_nota_db := 0.0
+var _son_ui_db := 0.0
 var _akislar := {}
+var _ui_oynatici: AudioStreamPlayer
+var _ui_randomizerlar: Dictionary = {}
 var _kaybetme: AudioStreamPlayer
 var _kaybetme_zarf := 0.0
 var _kaybetme_tween: Tween
@@ -90,16 +105,23 @@ var _kaybetme_istendi := false
 func _init() -> void:
 	for i in NOTA_HAVUZU:
 		var oynatici := AudioStreamPlayer.new()
+		oynatici.bus = BUS_SFX
 		add_child(oynatici)
 		_notalar.append(oynatici)
 	for i in 2:
 		var oynatici := AudioStreamPlayer.new()
+		oynatici.bus = BUS_MUSIC
 		oynatici.volume_db = SESSIZ_DB
 		add_child(oynatici)
 		_pad.append(oynatici)
 	_kaybetme = AudioStreamPlayer.new()
+	_kaybetme.bus = BUS_MUSIC
 	_kaybetme.volume_db = SESSIZ_DB
 	add_child(_kaybetme)
+	_ui_oynatici = AudioStreamPlayer.new()
+	_ui_oynatici.bus = BUS_UI
+	_ui_oynatici.max_polyphony = 4
+	add_child(_ui_oynatici)
 
 
 func _ready() -> void:
@@ -107,13 +129,16 @@ func _ready() -> void:
 	if kayit != null:
 		acik = kayit.ses_acik
 		duzey = kayit.ses_duzeyi
+		arka_tini = kayit.arka_tini
+		muzik_duzeyi = kayit.muzik_duzeyi if "muzik_duzeyi" in kayit else (duzey if arka_tini else 0.0)
+		efekt_duzeyi = kayit.efekt_duzeyi if "efekt_duzeyi" in kayit else duzey
 		if CekirdekCizim.gecerli_mi(kayit.skin):
 			cekirdek = kayit.skin
 		if OkCizim.gecerli_mi(kayit.ok_skin):
 			ok_skin = kayit.ok_skin
-		arka_tini = kayit.arka_tini
 	stil = cekirdek_stili(cekirdek)
 	_sinirlayici_kur()
+	_bus_durumlarini_uygula()
 
 
 # Master bus'ta kırpma önleyici yoksa ekler; kazanç artınca ses patlamaz.
@@ -234,7 +259,39 @@ func kil_payi() -> void:
 
 
 func _arayuz_cal(ad: String) -> void:
-	_cal_yol(TOPLA_KLASORU + ad + ".ogg", ad, linear_to_db(_nota_seviye))
+	ui_cal(ad)
+
+
+# Arayüz sesleri (UI bus, MENU_NOTA_DB kısıklığından etkilenmez; tık/kaydırıcı hafif varyasyonlu).
+func ui_cal(ad: String) -> void:
+	if not acik or _ui_oynatici == null:
+		return
+	var yol := TOPLA_KLASORU + ad + ".ogg"
+	var akis := _ui_akisi(ad, yol)
+	if akis == null:
+		return
+	_ui_oynatici.stream = akis
+	_ui_oynatici.volume_db = 0.0
+	_son_ui_db = 0.0
+	if is_inside_tree():
+		_ui_oynatici.play()
+	_son_dosya = yol
+	calindi.emit(ad)
+
+
+func _ui_akisi(ad: String, yol: String) -> AudioStream:
+	if ad in UI_RANDOMIZER_ADLARI:
+		if not _ui_randomizerlar.has(ad):
+			var temel := _akis(yol)
+			if temel == null:
+				return null
+			var rnd := AudioStreamRandomizer.new()
+			rnd.add_stream(-1, temel)
+			rnd.random_pitch_semitones = 0.35
+			rnd.random_volume_offset_db = 0.8
+			_ui_randomizerlar[ad] = rnd
+		return _ui_randomizerlar[ad]
+	return _akis(yol)
 
 
 func cekirdek_sec(yeni: String) -> void:
@@ -307,7 +364,7 @@ func _cal_yol(yol: String, ad: String, temel_db: float) -> void:
 		_en_eski = (_en_eski + 1) % _notalar.size()
 	var oynatici := _notalar[secilen]
 	oynatici.stream = akis
-	oynatici.volume_db = hacim_hesapla(temel_db, duzey)
+	oynatici.volume_db = maxf(temel_db, SESSIZ_DB)
 	_son_nota_db = oynatici.volume_db
 	if is_inside_tree():
 		oynatici.play()
@@ -317,7 +374,9 @@ func _cal_yol(yol: String, ad: String, temel_db: float) -> void:
 
 # --- Pad ---
 
-# O anki akorun pad'ini açar; aynı pad zaten çalıyorsa dokunmaz, başka pad çalıyorsa çapraz geçer.
+# Çekirdek arka plan müziği: 4 dikey katman tek AudioStreamSynchronized içinde sıfır kaymayla döner.
+# Aynı çekirdekte kademe değişince oynatıcı kesilmez, yalnızca katman hacimleri tween'lenir;
+# çekirdek değişince iki oynatıcı arasında çapraz geçiş yapılır.
 func pad_baslat() -> void:
 	_pad_istendi = true
 	if not acik or not arka_tini or _pad.is_empty():
@@ -326,29 +385,81 @@ func pad_baslat() -> void:
 	var yol := cekirdek_arka_yolu(cekirdek, kademe)
 	if yol == _pad_dosya:
 		return
-	var akis := _akis(yol)
-	if akis == null:
+	var sync := _pad_sync_olustur(cekirdek)
+	if sync == null:
 		return
-	if akis is AudioStreamOggVorbis:
-		akis.loop = true
-	var konum := 0.0  # Aynı çekirdeğin yeni kademesi eskisinin konumundan sürer (4 katman hizalı); çekirdek değişince baştan.
 	var kaynak_klasoru: String = yol.get_base_dir() + "/"
-	if _pad_dosya.begins_with(kaynak_klasoru) and _pad[_pad_etkin].playing:
-		konum = _pad[_pad_etkin].get_playback_position()
+	# Aynı çekirdek zaten etkin oynatıcıdaysa: oynatıcıyı kesmeden yalnızca katman hacimlerini güncelle.
+	if _pad_dosya != "" and _pad_dosya.begins_with(kaynak_klasoru) and _pad[_pad_etkin].stream == sync:
+		_pad_dosya = yol
+		_pad_katmanlari_uygula(_pad_etkin, sync, kademe, KATMAN_GECIS)
+		calindi.emit(ad)
+		return
 	if _pad_dosya != "" or _pad[_pad_etkin].playing:  # Çalan ya da sönmekte olan: öbür oynatıcıya geç.
 		if _pad_dosya != "":
 			_pad_zarf_tweeni(_pad_etkin, 0.0, PAD_GECIS)
 		_pad_etkin = 1 - _pad_etkin
 	_pad_dosya = yol
 	_pad_cekirdek[_pad_etkin] = cekirdek
+	_pad_katmanlari_uygula(_pad_etkin, sync, kademe, 0.0)
 	var oynatici := _pad[_pad_etkin]
-	oynatici.stream = akis
+	oynatici.stream = sync
 	_pad_zarf[_pad_etkin] = 0.0
 	_pad_sesi_guncelle()
 	if is_inside_tree():
-		oynatici.play(fmod(konum, akis.get_length()) if akis.get_length() > 0.0 else 0.0)
+		oynatici.play()
 	_pad_zarf_tweeni(_pad_etkin, 1.0, PAD_ACILIS)
 	calindi.emit(ad)
+
+
+func pad_sync_akisi() -> AudioStreamSynchronized:
+	if _pad.is_empty():
+		return null
+	return _pad[_pad_etkin].stream as AudioStreamSynchronized
+
+
+func _pad_sync_olustur(cekirdek_adi: String) -> AudioStreamSynchronized:
+	var ilk_yol := cekirdek_arka_yolu(cekirdek_adi, 1)
+	var klasor := ilk_yol.get_base_dir()
+	if _pad_syncler.has(klasor):
+		return _pad_syncler[klasor]
+	var sync := AudioStreamSynchronized.new()
+	sync.stream_count = EN_YUKSEK_KADEME
+	var yuklenen := 0
+	for i in EN_YUKSEK_KADEME:
+		var a := _akis(cekirdek_arka_yolu(cekirdek_adi, i + 1))
+		if a == null:
+			continue
+		if a is AudioStreamOggVorbis:
+			a.loop = true
+			a.bpm = CEKIRDEK_BPM
+			a.bar_beats = 4
+		sync.set_sync_stream(i, a)
+		sync.set_sync_stream_volume(i, 0.0 if i == 0 else SESSIZ_DB)
+		yuklenen += 1
+	if yuklenen == 0:
+		return null
+	_pad_syncler[klasor] = sync
+	return sync
+
+
+func _pad_katmanlari_uygula(oynatici_idx: int, sync: AudioStreamSynchronized, hedef_kademe: int, sure: float) -> void:
+	if _pad_katman_tweenleri[oynatici_idx]:
+		_pad_katman_tweenleri[oynatici_idx].kill()
+		_pad_katman_tweenleri[oynatici_idx] = null
+	if not is_inside_tree() or sure <= 0.0:
+		for i in EN_YUKSEK_KADEME:
+			sync.set_sync_stream_volume(i, 0.0 if i < hedef_kademe else SESSIZ_DB)
+		return
+	var tw := create_tween().set_parallel(true)
+	for i in EN_YUKSEK_KADEME:
+		var bas: float = sync.get_sync_stream_volume(i)
+		var hedef: float = 0.0 if i < hedef_kademe else SESSIZ_DB
+		if absf(bas - hedef) < 0.05:
+			sync.set_sync_stream_volume(i, hedef)
+			continue
+		tw.tween_method(func(v: float): sync.set_sync_stream_volume(i, v), bas, hedef, sure)
+	_pad_katman_tweenleri[oynatici_idx] = tw
 
 
 func pad_sustur(sure: float) -> void:
@@ -457,14 +568,28 @@ func _pad_kisilma_sifirla() -> void:
 		_kisilma_tween.kill()
 		_kisilma_tween = null
 	_pad_kisilma = 1.0
+	_music_duck_guncelle()
 
 
-# Pad düzeyi = zarf × menü seviyesi × geçici kısılma × (arka kazanç + çekirdek düzeltmesi) × ayardaki düzey (karesi, hacim_hesapla ile aynı algı).
+# MusicDuck bus'ı: menü/mağaza seviyesi × geçici kısılma (oyuncunun Music kaydırıcısına dokunmaz).
+func _music_duck_guncelle() -> void:
+	var idx: int = AudioServer.get_bus_index(BUS_MUSIC_DUCK)
+	if idx == -1:
+		return
+	var carpan: float = clampf(_pad_seviye * _pad_kisilma, 0.0, 1.0)
+	AudioServer.set_bus_mute(idx, carpan <= 0.0001)
+	if carpan > 0.0001:
+		AudioServer.set_bus_volume_db(idx, maxf(linear_to_db(carpan), SESSIZ_DB))
+
+
+# Pad oynatıcısı düzeyi: çapraz geçiş zarfı × (arka kazanç + çekirdek düzeltmesi).
+# Menü/kısılma MusicDuck bus'ında, oyuncu müzik düzeyi Music bus'ında uygulanır.
 func _pad_sesi_guncelle() -> void:
+	_music_duck_guncelle()
 	for i in _pad.size():
 		var cekirdek_adi: String = _pad_cekirdek[i] if _pad_cekirdek[i] != "" else cekirdek
 		var kazanc_db: float = ARKA_KAZANC_DB + float(CEKIRDEK_ARKA_DUZELTME_DB.get(cekirdek_adi, 0.0))
-		var dogrusal := _pad_zarf[i] * _pad_seviye * _pad_kisilma * db_to_linear(kazanc_db) * duzey * duzey
+		var dogrusal := _pad_zarf[i] * db_to_linear(kazanc_db)
 		_pad[i].volume_db = maxf(linear_to_db(dogrusal), SESSIZ_DB) if dogrusal > 0.0 else SESSIZ_DB
 
 
@@ -550,13 +675,48 @@ func _kaybetme_sesi_guncelle() -> void:
 	if _kaybetme_zarf <= 0.0001:
 		_kaybetme.volume_db = SESSIZ_DB
 	else:
-		_kaybetme.volume_db = hacim_hesapla(linear_to_db(_kaybetme_zarf), duzey)
+		_kaybetme.volume_db = maxf(linear_to_db(_kaybetme_zarf), SESSIZ_DB)
 
 
-# --- Ayarlar ---
+# --- Ayarlar ve Bus Yönetimi ---
+
+func bus_duzeyi_uygula(bus_adi: StringName, deger01: float) -> void:
+	var idx: int = AudioServer.get_bus_index(bus_adi)
+	if idx == -1:
+		push_error("Ses bus'ı bulunamadı: %s" % String(bus_adi))
+		return
+	var g: float = clampf(deger01, 0.0, 1.0)
+	AudioServer.set_bus_mute(idx, g <= 0.0)
+	if g > 0.0:
+		AudioServer.set_bus_volume_linear(idx, g * g)
+
+
+func _bus_durumlarini_uygula() -> void:
+	var master_idx: int = AudioServer.get_bus_index(BUS_MASTER)
+	if master_idx != -1:
+		AudioServer.set_bus_mute(master_idx, not acik)
+	bus_duzeyi_uygula(BUS_MUSIC, muzik_duzeyi if arka_tini else 0.0)
+	bus_duzeyi_uygula(BUS_SFX, efekt_duzeyi)
+	bus_duzeyi_uygula(BUS_UI, efekt_duzeyi)
+	_music_duck_guncelle()
+
+
+func muzik_duzeyi_ayarla(yeni: float) -> void:
+	muzik_duzeyi = clampf(yeni, 0.0, 1.0)
+	bus_duzeyi_uygula(BUS_MUSIC, muzik_duzeyi if arka_tini else 0.0)
+
+
+func efekt_duzeyi_ayarla(yeni: float) -> void:
+	efekt_duzeyi = clampf(yeni, 0.0, 1.0)
+	bus_duzeyi_uygula(BUS_SFX, efekt_duzeyi)
+	bus_duzeyi_uygula(BUS_UI, efekt_duzeyi)
+
 
 func acik_ayarla(yeni: bool) -> void:
 	acik = yeni
+	var master_idx: int = AudioServer.get_bus_index(BUS_MASTER)
+	if master_idx != -1:
+		AudioServer.set_bus_mute(master_idx, not acik)
 	if not acik:
 		for oynatici in _notalar:
 			oynatici.stop()
@@ -571,6 +731,7 @@ func acik_ayarla(yeni: bool) -> void:
 
 func arka_tini_ayarla(yeni: bool) -> void:
 	arka_tini = yeni
+	bus_duzeyi_uygula(BUS_MUSIC, muzik_duzeyi if arka_tini else 0.0)
 	if not arka_tini:
 		_pad_kes()
 	elif _pad_istendi:
@@ -586,6 +747,8 @@ func _pad_kes() -> void:
 
 func duzey_ayarla(yeni: float) -> void:
 	duzey = clampf(yeni, 0.0, 1.0)
+	muzik_duzeyi_ayarla(duzey)
+	efekt_duzeyi_ayarla(duzey)
 	_pad_sesi_guncelle()
 	_kaybetme_sesi_guncelle()
 
@@ -603,6 +766,10 @@ func son_dosya() -> String:
 
 func son_nota_db() -> float:
 	return _son_nota_db
+
+
+func son_ui_db() -> float:
+	return _son_ui_db
 
 
 func nota_oynatici_sayisi() -> int:

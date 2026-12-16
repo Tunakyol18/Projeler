@@ -17,14 +17,14 @@ const BASLIK_BOY_CARPANI := 1.3
 @onready var izgara: GridContainer = $Sutun/Kutu/Kaydirma/Izgara
 @onready var kaydirma: ScrollContainer = $Sutun/Kutu/Kaydirma
 
-var duzey_kaydirici: HSlider
+var muzik_kaydirici: HSlider
+var efekt_kaydirici: HSlider
 var _etiketler := {}         # çeviri anahtarı → Label
 var _basliklar: Array[String] = []   # bölüm başlığı anahtarları (ekrandaki sırayla)
 var _baslik_etiketleri: Array[Label] = []
 var _dil_butonlari: Dictionary = {}  # dil kodu ("tr"/"en") → Button
 var _parlama_butonlari := {} # true/false → Button
 var _ses_butonlari := {}     # true/false → Button
-var _tini_butonlari := {}    # true/false → Button (arka tını)
 var _fps_butonlari := {}     # true/false → Button
 var _titresim_butonlari := {} # true/false → Button
 var _ogretici_sifirla_butonu: Button
@@ -46,6 +46,7 @@ func goster() -> void:
 	yerlesimi_uygula(get_viewport_rect().size)
 	_secimleri_goster()
 	visible = true
+	Ses.ui_cal("panel_gecis")
 	ArayuzStil.sutun_kaydir(sutun, _temel_sutun.position, false)
 
 
@@ -74,10 +75,6 @@ func ses_butonu(acik: bool) -> Button:
 	return _ses_butonlari.get(acik)
 
 
-func arka_tini_butonu(acik: bool) -> Button:
-	return _tini_butonlari.get(acik)
-
-
 func fps_butonu(acik: bool) -> Button:
 	return _fps_butonlari.get(acik)
 
@@ -104,19 +101,12 @@ func _kur() -> void:
 	var ses_satiri := _satir("SES_EFEKTLERI")
 	for acik in [true, false]:
 		_ses_butonlari[acik] = _secenek(ses_satiri, _ses_ac.bind(acik))
-	var duzey_satiri := _satir("SES_DUZEYI")
-	duzey_kaydirici = HSlider.new()
-	duzey_kaydirici.min_value = 0
-	duzey_kaydirici.max_value = 100
-	duzey_kaydirici.step = 5
-	duzey_kaydirici.focus_mode = Control.FOCUS_NONE
-	duzey_kaydirici.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	duzey_kaydirici.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	duzey_kaydirici.value_changed.connect(_duzey_degisti)
-	duzey_satiri.add_child(duzey_kaydirici)
-	var tini_satiri := _satir("ARKA_TINI")
-	for acik in [true, false]:
-		_tini_butonlari[acik] = _secenek(tini_satiri, _arka_tini_ac.bind(acik))
+	var muzik_satiri := _satir("MUZIK_DUZEYI")
+	muzik_kaydirici = _kaydirici_olustur(_muzik_duzeyi_degisti)
+	muzik_satiri.add_child(muzik_kaydirici)
+	var efekt_satiri := _satir("EFEKT_DUZEYI")
+	efekt_kaydirici = _kaydirici_olustur(_efekt_duzeyi_degisti)
+	efekt_satiri.add_child(efekt_kaydirici)
 	_baslik_satiri("AYAR_DIL")
 	var dil_satiri := _satir("")
 	for kod: String in Kayit.diller():
@@ -211,8 +201,6 @@ func _stil_uygula() -> void:
 	_secenek_stili(_parlama_butonlari[false], "KAPALI", dugme_boy, dugme_min)
 	_secenek_stili(_ses_butonlari[true], "ACIK", dugme_boy, dugme_min)
 	_secenek_stili(_ses_butonlari[false], "KAPALI", dugme_boy, dugme_min)
-	_secenek_stili(_tini_butonlari[true], "ACIK", dugme_boy, dugme_min)
-	_secenek_stili(_tini_butonlari[false], "KAPALI", dugme_boy, dugme_min)
 	_secenek_stili(_fps_butonlari[true], "ACIK", dugme_boy, dugme_min)
 	_secenek_stili(_fps_butonlari[false], "KAPALI", dugme_boy, dugme_min)
 	_secenek_stili(_titresim_butonlari[true], "ACIK", dugme_boy, dugme_min)
@@ -227,7 +215,8 @@ func _stil_uygula() -> void:
 	else:
 		ArayuzStil.buton(_rekor_sifirla_butonu, dugme_boy)
 		_rekor_sifirla_butonu.text = tr("SIFIRLANDI") if _rekor_sifirla_butonu.disabled else tr("SIFIRLA")
-	duzey_kaydirici.custom_minimum_size = Vector2(duzme_genisligi(dugme_min), dugme_min.y)
+	for k in [muzik_kaydirici, efekt_kaydirici]:
+		k.custom_minimum_size = Vector2(duzme_genisligi(dugme_min), dugme_min.y)
 	_kaydirici_stili()
 
 
@@ -250,12 +239,26 @@ func _kaydirici_stili() -> void:
 	cizgi.content_margin_bottom = 4
 	var dolu := cizgi.duplicate()
 	dolu.bg_color = Tema.renk("kalkan")
-	duzey_kaydirici.add_theme_stylebox_override("slider", cizgi)
-	duzey_kaydirici.add_theme_stylebox_override("grabber_area", dolu)
-	duzey_kaydirici.add_theme_stylebox_override("grabber_area_highlight", dolu)
+	for k in [muzik_kaydirici, efekt_kaydirici]:
+		k.add_theme_stylebox_override("slider", cizgi)
+		k.add_theme_stylebox_override("grabber_area", dolu)
+		k.add_theme_stylebox_override("grabber_area_highlight", dolu)
 	var tutamak := _daire_dokusu(Tema.renk("kalkan"))
-	for ad in ["grabber", "grabber_highlight", "grabber_disabled"]:
-		duzey_kaydirici.add_theme_icon_override(ad, tutamak)
+	for k in [muzik_kaydirici, efekt_kaydirici]:
+		for ad in ["grabber", "grabber_highlight", "grabber_disabled"]:
+			k.add_theme_icon_override(ad, tutamak)
+
+
+func _kaydirici_olustur(islev: Callable) -> HSlider:
+	var k := HSlider.new()
+	k.min_value = 0
+	k.max_value = 100
+	k.step = 5
+	k.focus_mode = Control.FOCUS_NONE
+	k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	k.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	k.value_changed.connect(islev)
+	return k
 
 
 # Kodla çizilmiş dolu daire (PNG yok).
@@ -278,13 +281,12 @@ func _secimleri_goster() -> void:
 		_parlama_butonlari[acik].set_pressed_no_signal(acik == Tema.parlama)
 	for acik in _ses_butonlari:
 		_ses_butonlari[acik].set_pressed_no_signal(acik == Ses.acik)
-	for acik in _tini_butonlari:
-		_tini_butonlari[acik].set_pressed_no_signal(acik == Ses.arka_tini)
 	for acik in _fps_butonlari:
 		_fps_butonlari[acik].set_pressed_no_signal(acik == Kayit.fps_goster)
 	for acik in _titresim_butonlari:
 		_titresim_butonlari[acik].set_pressed_no_signal(acik == Kayit.titresim)
-	duzey_kaydirici.set_value_no_signal(roundf(Ses.duzey * 100.0))
+	muzik_kaydirici.set_value_no_signal(roundf(Ses.muzik_duzeyi * 100.0))
+	efekt_kaydirici.set_value_no_signal(roundf(Ses.efekt_duzeyi * 100.0))
 
 
 func _dil_sec(kod: String) -> void:
@@ -295,38 +297,45 @@ func _dil_sec(kod: String) -> void:
 
 func _parlama_ac(acik: bool) -> void:
 	Tema.parlama_ayarla(acik)
+	Ses.ui_cal("toggle_ac" if acik else "toggle_kapa")
 	_secimleri_goster()
 
 
 func _ses_ac(acik: bool) -> void:
 	Ses.acik_ayarla(acik)
+	if acik:
+		Ses.ui_cal("toggle_ac")
 	Kayit.ses_acik = acik
 	Kayit.kaydet()
 	_secimleri_goster()
 
 
-func _duzey_degisti(deger: float) -> void:
-	Ses.duzey_ayarla(deger / 100.0)
-	Kayit.ses_duzeyi = Ses.duzey
+func _muzik_duzeyi_degisti(deger: float) -> void:
+	Ses.muzik_duzeyi_ayarla(deger / 100.0)
+	Ses.ui_cal("kaydirici")
+	Kayit.muzik_duzeyi = Ses.muzik_duzeyi
+	Kayit.arka_tini = Ses.muzik_duzeyi > 0.0
 	Kayit.kaydet()
 
 
-# FPS göstergesi Kayit.fps_goster'i her karede okur; ayrıca haber vermek gerekmez.
-func _arka_tini_ac(acik: bool) -> void:
-	Ses.arka_tini_ayarla(acik)
-	Kayit.arka_tini = acik
+func _efekt_duzeyi_degisti(deger: float) -> void:
+	Ses.efekt_duzeyi_ayarla(deger / 100.0)
+	Ses.ui_cal("kaydirici")
+	Kayit.efekt_duzeyi = Ses.efekt_duzeyi
+	Kayit.ses_duzeyi = Ses.efekt_duzeyi
 	Kayit.kaydet()
-	_secimleri_goster()
 
 
 func _fps_ac(acik: bool) -> void:
 	Kayit.fps_goster = acik
+	Ses.ui_cal("toggle_ac" if acik else "toggle_kapa")
 	Kayit.kaydet()
 	_secimleri_goster()
 
 
 func _titresim_ac(acik: bool) -> void:
 	Kayit.titresim = acik
+	Ses.ui_cal("toggle_ac" if acik else "toggle_kapa")
 	Kayit.kaydet()
 	_secimleri_goster()
 

@@ -61,3 +61,11 @@ func test_patron_stili() -> void:
 	dogrula(not KalkanCizim.gorev_skini_mi("kalp"), "kalp kalkanı görev skini değil")
 	dogrula(KalkanCizim.gorev_skini_mi("patron") and KalkanCizim.fiyat("patron") < 0,
 		"görev skini fiyatı negatif olmalı")
+
+
+func test_yeni_kalkan_halka_stilleri() -> void:
+	var h = load(YOL)
+	var varsayilan: Color = h.ana_renk("bilinmeyen")
+	for stil: String in ["kanat", "sarmasik", "simsek", "kristal", "patron"]:
+		var r: Color = h.ana_renk(stil)
+		dogrula(r != varsayilan and r.a > 0.0, "%s halkası kendine özgü renge sahip olmalı (%s)" % [stil, r])

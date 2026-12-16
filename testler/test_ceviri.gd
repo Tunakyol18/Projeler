@@ -31,15 +31,15 @@ const TEMEL_ANAHTARLARI := [
 # Tasarım §4.1 tablosunun birebir karşılığı (TR / EN).
 const TEMEL_METINLERI := {
 	"TEMEL_1_BASLIK": ["Çekirdeği Koru", "Protect the Core"],
-	"TEMEL_1_METIN": ["Oklar dört yönden çekirdeğe gelir. Bir ok çekirdeğe değerse oyun biter.",
-		"Arrows come at the core from four sides. If one hits it, the game ends."],
+	"TEMEL_1_METIN": ["Oklar çekirdeğe uçar. Hiçbirini değdirme.",
+		"Arrows fly at the core. Don't let one touch it."],
 	"TEMEL_2_BASLIK": ["Kalkanı Çevir", "Turn the Shield"],
-	"TEMEL_2_METIN": ["Parmağını bir yöne kaydır. Kalkan o yöne döner.",
-		"Swipe in any direction. The shield turns that way."],
-	"TEMEL_2_GOREV": ["Dört yöne de kaydır.", "Swipe in all four directions."],
-	"TEMEL_3_BASLIK": ["Önce Parlayanı Karşıla", "Block the Glowing One First"],
-	"TEMEL_3_METIN": ["Çekirdeğe ilk varacak ok renkli parlar. Kalkanı önce ona çevir.",
-		"The arrow that arrives first glows. Turn the shield to it first."],
+	"TEMEL_2_METIN": ["Kalkanı kaydırarak çevir.",
+		"Swipe to turn the shield."],
+	"TEMEL_2_GOREV": ["Parlayan yöne kaydır", "Swipe to the lit side"],
+	"TEMEL_3_BASLIK": ["Önce Parlayan", "Glowing One First"],
+	"TEMEL_3_METIN": ["Parlayan ok önce gelir.",
+		"The glowing arrow lands first."],
 	"OGRETICI_GEC": ["Geç", "Skip"],
 }
 

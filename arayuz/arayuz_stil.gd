@@ -58,9 +58,11 @@ static func buton(dugme: Button, boyut: int) -> void:
 	dugme.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	_ikon_payi_uygula(dugme)
 	# Tıklama sesi ve dokunma tepkisi bir kez bağlanır (stil her gösterimde yeniden uygulanabilir).
+	if not dugme.has_meta("tik_ses"):
+		dugme.set_meta("tik_ses", "tik_ikincil")
 	if not dugme.has_meta("tik_bagli"):
 		dugme.set_meta("tik_bagli", true)
-		dugme.pressed.connect(func(): Ses.cal("tik"))
+		dugme.pressed.connect(func(): Ses.ui_cal(String(dugme.get_meta("tik_ses", "tik_ikincil"))))
 	tepki(dugme)
 
 
@@ -151,6 +153,7 @@ static func sutun_kaydir(panel: Control, temel: Vector2, yatay: bool) -> void:
 
 # Vurgulu dolu buton (ana menüde Oyna): normalde de vurgu rengiyle dolu, yazı koyu.
 static func vurgulu_buton(dugme: Button, boyut: int) -> void:
+	dugme.set_meta("tik_ses", "tik_ana")
 	buton(dugme, boyut)
 	var ust := Tema.renk("oyna")
 	var koyu := Tema.renk("oyna_koyu")

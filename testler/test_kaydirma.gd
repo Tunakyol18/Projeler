@@ -154,3 +154,24 @@ func test_kaydirma_dokunus_sayilmaz() -> void:
 	k.basla(0, BAS + Vector2(60, 0))
 	k.hareket(0, BAS + Vector2(60, 80))
 	dogrula(not k.bitir(0, BAS + Vector2(60, 80), 1.2), "dokunuştan sonraki kaydırma çift dokunuş olmamalı")
+
+
+# Öğretici uyarısı (PLAN.md §56): yerinde basılı tutulan parmak bir kez bildirilir; kayan parmak
+# bildirilmez; basılı tutulup bırakılan parmak dokunuş sayılmaz.
+func test_durgun_basili_ve_tek_dokunus() -> void:
+	var k := KaydirmaAlgilayici.new(10.0)
+	k.basla(0, Vector2.ZERO, 1.0)
+	dogrula(not k.durgun_basili(1.2, 0.45), "0,2 sn'de uyarı olmamalı")
+	dogrula(k.durgun_basili(1.5, 0.45), "0,5 sn basılı tutunca uyarı gelmeli")
+	dogrula(not k.durgun_basili(2.0, 0.45), "aynı parmak için uyarı bir kez")
+	k.bitir(0, Vector2.ZERO, 2.0)
+	dogrula(not k.son_tek_dokunus, "uzun basış dokunuş sayılmamalı")
+	k.basla(1, Vector2.ZERO, 3.0)
+	k.hareket(1, Vector2(30.0, 0.0))
+	dogrula(not k.durgun_basili(4.0, 0.45), "kayan parmak uyarı vermemeli")
+	k.bitir(1, Vector2(30.0, 0.0), 4.0)
+	k.basla(2, Vector2.ZERO, 5.0)
+	k.bitir(2, Vector2.ZERO, 5.05)
+	dogrula(k.son_tek_dokunus, "kısa dokunuş tek dokunuş sayılmalı")
+	k.basla(3, Vector2.ZERO, 5.1)
+	dogrula(k.bitir(3, Vector2.ZERO, 5.15) and not k.son_tek_dokunus, "ikinci dokunuş çift olmalı")

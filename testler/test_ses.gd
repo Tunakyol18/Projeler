@@ -119,10 +119,14 @@ func test_pad_sustur_ve_menu_kisik() -> void:
 
 
 func test_ana_kanalda_sikistirici() -> void:
+	# Yeni 5-bus düzeninde Master üzerinde yalnızca -1 dB HardLimiter güvenlik ağı vardır;
+	# Music -> MusicDuck -> Master, SFX -> Master, UI -> Master yönlendirmesi doğrulanır.
 	var etki := AudioServer.get_bus_effect(0, 0) if AudioServer.get_bus_effect_count(0) > 0 else null
-	dogrula(etki is AudioEffectCompressor, "Master kanalında sıkıştırıcı olmalı")
-	if etki is AudioEffectCompressor:
-		dogrula(is_equal_approx(etki.threshold, -16.0) and is_equal_approx(etki.ratio, 4.0), "sıkıştırıcı eşik -16, oran 4 olmalı")
+	dogrula(etki is AudioEffectHardLimiter, "Master kanalında AudioEffectHardLimiter olmalı")
+	dogrula(AudioServer.get_bus_send(AudioServer.get_bus_index(&"Music")) == &"MusicDuck", "Music -> MusicDuck olmalı")
+	dogrula(AudioServer.get_bus_send(AudioServer.get_bus_index(&"MusicDuck")) == &"Master", "MusicDuck -> Master olmalı")
+	dogrula(AudioServer.get_bus_send(AudioServer.get_bus_index(&"SFX")) == &"Master", "SFX -> Master olmalı")
+	dogrula(AudioServer.get_bus_send(AudioServer.get_bus_index(&"UI")) == &"Master", "UI -> Master olmalı")
 
 
 func test_bos_oynatici_secilir() -> void:
@@ -558,6 +562,9 @@ func test_yeni_skinlerin_ses_kaynagi() -> void:
 	dogrula(s.cekirdek_arka_yolu("inci", 2) == "res://sesler/cekirdek/inci/arka_2.ogg",
 		"inci'nin kendi arka müziği olmalı (PLAN.md §45): " + s.cekirdek_arka_yolu("inci", 2))
 	dogrula(s.cekirdek_stili("inci") == "fiziksel", "inci fiziksel stile düşmeli, '%s'" % s.cekirdek_stili("inci"))
+	dogrula(s.cekirdek_ses_kaynagi("prizma") == "kristal" and s.cekirdek_stili("prizma") == "fiziksel", "prizma kristal (fiziksel) ses dünyasını kullanmalı")
+	dogrula(s.cekirdek_ses_kaynagi("gozcu") == "hilal" and s.cekirdek_stili("gozcu") == "fiziksel", "gozcu hilal (fiziksel) ses dünyasını kullanmalı")
+	dogrula(s.cekirdek_ses_kaynagi("karadelik") == "nova" and s.cekirdek_stili("karadelik") == "neon", "karadelik nova (neon) ses dünyasını kullanmalı")
 
 
 # Seçili okun ses dünyası çubuk tıkında da kullanılır (su oku kendi notasını çalar).
@@ -615,13 +622,14 @@ func test_arka_kazanc_uygulanir() -> void:
 	ses._pad_zarf[ses._pad_etkin] = 1.0
 	ses._pad_seviye = 1.0
 	ses._pad_sesi_guncelle()
-	var oyun_db: float = ses._pad[ses._pad_etkin].volume_db
-	dogrula(absf(oyun_db - ses.ARKA_KAZANC_DB) < 0.05,
-		"oyun pad düzeyi %.1f dB olmalı, %.2f geldi" % [ses.ARKA_KAZANC_DB, oyun_db])
+	var duck_idx: int = AudioServer.get_bus_index(&"MusicDuck")
+	var oyun_db: float = ses._pad[ses._pad_etkin].volume_db + AudioServer.get_bus_volume_db(duck_idx)
+	dogrula(absf(ses._pad[ses._pad_etkin].volume_db - ses.ARKA_KAZANC_DB) < 0.05,
+		"oyun pad düzeyi %.1f dB olmalı, %.2f geldi" % [ses.ARKA_KAZANC_DB, ses._pad[ses._pad_etkin].volume_db])
 	ses.menu_modu(true)
 	ses._pad_seviye = ses.pad_seviyesi()
 	ses._pad_sesi_guncelle()
-	var menu_db: float = ses._pad[ses._pad_etkin].volume_db
+	var menu_db: float = ses._pad[ses._pad_etkin].volume_db + AudioServer.get_bus_volume_db(duck_idx)
 	dogrula(absf((menu_db - oyun_db) - ses.MENU_PAD_DB) < 0.05,
 		"menü kısıklığı korunmalı: fark %.2f dB" % (menu_db - oyun_db))
 	ses.menu_modu(false)
@@ -630,8 +638,8 @@ func test_arka_kazanc_uygulanir() -> void:
 	ses._pad_seviye = 1.0
 	ses._pad_sesi_guncelle()
 	var kalp_db: float = ses._pad[ses._pad_etkin].volume_db
-	dogrula(absf(kalp_db - (ses.ARKA_KAZANC_DB + 9.0)) < 0.05,
-		"kalp çekirdeği +9 dB düzeltme almalı: %.2f geldi" % kalp_db)
+	dogrula(absf(kalp_db - ses.ARKA_KAZANC_DB) < 0.05,
+		"kalp çekirdeği diğer çekirdeklerle eşit kazanç almalı (%.2f dB geldi)" % kalp_db)
 	ses.free()
 
 
@@ -770,4 +778,99 @@ func test_seri_basamak_yeni_ses_calar() -> void:
 	calinanlar.clear()
 	ses.seri_basamak(6)
 	dogrula(calinanlar == ["seri_basamak_3"], "6. basamak 3-4-5 döngüsünde seri_basamak_3 çalmalı, %s geldi" % [calinanlar])
+	ses.free()
+
+
+func test_bus_duzeni_ve_sifir_mute() -> void:
+	for ad: StringName in [&"Master", &"MusicDuck", &"Music", &"SFX", &"UI"]:
+		dogrula(AudioServer.get_bus_index(ad) != -1, "Bus eksik: %s" % String(ad))
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	if not ses.has_method("muzik_duzeyi_ayarla") or not ses.has_method("efekt_duzeyi_ayarla"):
+		dogrula(false, "Ses.muzik_duzeyi_ayarla / efekt_duzeyi_ayarla yok")
+		ses.free()
+		return
+	var muzik_idx := AudioServer.get_bus_index(&"Music")
+	var sfx_idx := AudioServer.get_bus_index(&"SFX")
+	var ui_idx := AudioServer.get_bus_index(&"UI")
+	ses.muzik_duzeyi_ayarla(0.0)
+	dogrula(AudioServer.is_bus_mute(muzik_idx), "0.0 düzeyde Music mute olmalı")
+	ses.muzik_duzeyi_ayarla(0.5)
+	dogrula(not AudioServer.is_bus_mute(muzik_idx), "0.5 düzeyde Music mute kalkmalı")
+	var beklenen_db := linear_to_db(0.25)
+	dogrula(absf(AudioServer.get_bus_volume_db(muzik_idx) - beklenen_db) < 0.1,
+		"Music karesel dB dönüşümü %.2f olmalı, %.2f geldi" % [beklenen_db, AudioServer.get_bus_volume_db(muzik_idx)])
+	ses.efekt_duzeyi_ayarla(0.0)
+	dogrula(AudioServer.is_bus_mute(sfx_idx) and AudioServer.is_bus_mute(ui_idx), "0.0 düzeyde SFX ve UI mute olmalı")
+	ses.efekt_duzeyi_ayarla(1.0)
+	dogrula(not AudioServer.is_bus_mute(sfx_idx) and not AudioServer.is_bus_mute(ui_idx), "1.0 düzeyde SFX ve UI açılmalı")
+	ses.muzik_duzeyi_ayarla(1.0)
+	ses.free()
+
+
+func test_ducking_muzik_kaydiricisini_ezmez() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	if not ses.has_method("muzik_duzeyi_ayarla"):
+		dogrula(false, "Ses.muzik_duzeyi_ayarla yok")
+		ses.free()
+		return
+	var muzik_idx := AudioServer.get_bus_index(&"Music")
+	var duck_idx := AudioServer.get_bus_index(&"MusicDuck")
+	ses.muzik_duzeyi_ayarla(0.6)
+	var onceki_db := AudioServer.get_bus_volume_db(muzik_idx)
+	ses.kil_payi()
+	ses.menu_modu(true)
+	var sonraki_db := AudioServer.get_bus_volume_db(muzik_idx)
+	dogrula(absf(onceki_db - sonraki_db) < 0.01, "Ducking/menü kısılması Music bus'ını değiştirmemeli")
+	var duck_db := AudioServer.get_bus_volume_db(duck_idx)
+	dogrula(duck_db < -10.0, "Menü/ducking MusicDuck bus'ını kısmalı (%.2f dB geldi)" % duck_db)
+	ses.menu_modu(false)
+	dogrula(absf(AudioServer.get_bus_volume_db(duck_idx)) < 0.05, "Menüden çıkınca MusicDuck 0 dB'ye dönmeli")
+	ses.muzik_duzeyi_ayarla(1.0)
+	ses.free()
+
+
+func test_ui_cal_menu_kisikligindan_etkilenmez() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	if not ses.has_method("ui_cal"):
+		dogrula(false, "Ses.ui_cal yok")
+		ses.free()
+		return
+	ses.menu_modu(true)
+	var calinanlar := _dinle(ses)
+	ses.ui_cal("tik_ana")
+	dogrula(calinanlar == ["tik_ana"], "ui_cal UI sesini çalmalı, %s geldi" % [calinanlar])
+	dogrula(ses.son_ui_db() >= -0.5, "UI sesi MENU_NOTA_DB ile kısılmamalı: %.2f" % ses.son_ui_db())
+	ses.menu_modu(false)
+	ses.free()
+
+
+func test_pad_synchronized_katman_gecisi() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	if not ses.has_method("pad_sync_akisi"):
+		dogrula(false, "Ses.pad_sync_akisi() yok")
+		ses.free()
+		return
+	ses.kosu_basladi(1)
+	var sync: AudioStreamSynchronized = ses.pad_sync_akisi()
+	dogrula(sync != null and sync.stream_count == 4, "AudioStreamSynchronized 4 katmanlı olmalı")
+	var ilk_etkin: int = ses._pad_etkin
+	dogrula(sync.get_sync_stream_volume(0) > -1.0 and sync.get_sync_stream_volume(1) <= -60.0,
+		"Kademe 1'de yalnızca 0. katman açık olmalı (%.1f / %.1f)" % [sync.get_sync_stream_volume(0), sync.get_sync_stream_volume(1)])
+	ses.hiz_kademesi(3)
+	dogrula(ses._pad_etkin == ilk_etkin, "Aynı çekirdekte kademe değişimi oynatıcıyı değiştirmemeli")
+	dogrula(sync.get_sync_stream_volume(2) > -1.0 and sync.get_sync_stream_volume(3) <= -60.0,
+		"Kademe 3'te 0..2 açık, 3 kapalı olmalı (%.1f / %.1f)" % [sync.get_sync_stream_volume(2), sync.get_sync_stream_volume(3)])
+	ses.cekirdek_sec("alev")
+	var yeni_sync: AudioStreamSynchronized = ses.pad_sync_akisi()
+	dogrula(yeni_sync != null and yeni_sync != sync, "Çekirdek değişince yeni AudioStreamSynchronized yüklenmeli")
+	dogrula(yeni_sync.get_sync_stream_volume(2) > -1.0 and yeni_sync.get_sync_stream_volume(3) <= -60.0,
+		"Yeni çekirdek mevcut kademeyle (3) başlamalı")
 	ses.free()

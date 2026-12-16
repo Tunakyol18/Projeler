@@ -30,6 +30,8 @@ TEST_TUMU,Test: unlock all,Test: tümü açık
 AYARLAR,Settings,Ayarlar
 SES_EFEKTLERI,Sound,Ses
 SES_DUZEYI,Volume,Ses düzeyi
+MUZIK_DUZEYI,Music,Müzik
+EFEKT_DUZEYI,Effects,Efektler
 ARKA_TINI,Background tone,Arka tını
 ACIK,On,Açık
 KAPALI,Off,Kapalı
@@ -43,12 +45,12 @@ KADEME_IPUCU,Locked speeds unlock when you meet them at that speed,Kilitli hızl
 KILIT_NOTU,The next speed unlocks when\nyou meet it in the main game,"Sonraki hız, ana oyunda\no hızla karşılaşınca açılır"
 OGRETICI_SIRA_SENDE,Your turn!,Sıra sende!
 TEMEL_1_BASLIK,Protect the Core,Çekirdeği Koru
-TEMEL_1_METIN,"Arrows come at the core from four sides. If one hits it, the game ends.",Oklar dört yönden çekirdeğe gelir. Bir ok çekirdeğe değerse oyun biter.
+TEMEL_1_METIN,Arrows fly at the core. Don't let one touch it.,Oklar çekirdeğe uçar. Hiçbirini değdirme.
 TEMEL_2_BASLIK,Turn the Shield,Kalkanı Çevir
-TEMEL_2_METIN,Swipe in any direction. The shield turns that way.,Parmağını bir yöne kaydır. Kalkan o yöne döner.
-TEMEL_2_GOREV,Swipe in all four directions.,Dört yöne de kaydır.
-TEMEL_3_BASLIK,Block the Glowing One First,Önce Parlayanı Karşıla
-TEMEL_3_METIN,The arrow that arrives first glows. Turn the shield to it first.,Çekirdeğe ilk varacak ok renkli parlar. Kalkanı önce ona çevir.
+TEMEL_2_METIN,Swipe to turn the shield.,Kalkanı kaydırarak çevir.
+TEMEL_2_GOREV,Swipe to the lit side,Parlayan yöne kaydır
+TEMEL_3_BASLIK,Glowing One First,Önce Parlayan
+TEMEL_3_METIN,The glowing arrow lands first.,Parlayan ok önce gelir.
 OGRETICI_GEC,Skip,Geç
 HALKA_ADI,Full shield,Tam kalkan
 ACIKLAMA_YAGMUR,Arrows come one after another from one side.,Oklar art arda aynı yönden gelir.
@@ -287,7 +289,13 @@ KALKAN_PATRON,Boss,Patron
 CUBUK_GUNUN_ILKI,First game of the day ×2,Günün ilk oyunu ×2
 CUBUK_REKOR,New best +%d,Yeni rekor +%d
 SKIN_INCI,Pearl,İnci
+SKIN_PRIZMA,Prism,Prizma
+SKIN_GOZCU,Watcher,Gözcü
+SKIN_KARADELIK,Black Hole,Karadelik
 KALKAN_TEL,Wire,Tel
+KALKAN_KANAT,Angel Wing,Melek Kanadı
+KALKAN_SARMASIK,Ivy Vine,Sarmaşık
+KALKAN_SIMSEK,Lightning,Şimşek
 OK_IGNE,Needle,İğne
 TAKILDI,Equipped,Takıldı
 SERI_SAYAC,%d,%d
@@ -297,3 +305,16 @@ OGRETICI_ETIKET,Tutorial,ÖĞRETİCİ
 OGRETICI_DENE,Try it,DENE
 OGRETICI_IZLE,Watch,İZLE
 OGRETICI_DEVAM,Continue,Devam
+TEMEL_4_BASLIK,"Stop the Arrow","Oku Durdur"
+TEMEL_4_METIN,Swipe toward it before it lands.,Çekirdeğe varmadan o yöne kaydır.
+TEMEL_4_GOREV,Block the arrow,Oku karşıla
+CIFT_BASLIK,"Double-Tap","Çift Dokun"
+CIFT_METIN,Double-tap: the mirror guards your back.,Çift dokun: ayna arkanı korur.
+CIFT_GOREV,Double-tap,Çift dokun
+UYARI_BASILI,Don't hold — swipe!,"Basılı tutma, kaydır!"
+UYARI_DOKUNMA,Don't tap — swipe!,"Dokunma, kaydır!"
+UYARI_YON,Other way!,Öbür yöne!
+UYARI_KACTI,Missed — swipe sooner!,"Kaçtı, daha erken kaydır!"
+UYARI_CIFT_TEK,"Faster, twice!","Daha hızlı, iki kez!"
+UYARI_CIFT_KAYDIRMA,"Tap, don't swipe!","Kaydırma, dokun!"
+IPUCU_CIFT_DOKUN,"Double-tap!","Çift dokun!"

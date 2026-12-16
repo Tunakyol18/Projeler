@@ -88,29 +88,25 @@ def parilti_uret() -> np.ndarray:
 
 
 def kirilma_uret() -> np.ndarray:
-    """Kaset durması: 220 Hz'den 30 Hz'e 0.7 sn'de üstel düşen testere + 0.25 sn sönen gürültü çatlaması. Tepe -4 dBFS."""
+    """Temiz enerji boşalması: kaba testere çatlaması olmadan alçalan filtreli üçgen + yumuşak hava düşüşü. Tepe -4 dBFS."""
     su.tohumla("katman/kirilma")
-    sure = 0.72
+    sure = 0.54
     n = int(round(sure * SR))
     t = np.arange(n) / SR
-    # 220 Hz -> 30 Hz üstel düşüş (0.7 sn boyunca).
-    f_egri = 220.0 * (30.0 / 220.0) ** np.clip(t / 0.70, 0.0, 1.0)
-    faz = np.cumsum(f_egri) / SR
-    # Testere dalga (faz mod 1 -> [-1, 1]) + alt ağırlık için sinüs.
-    tes = 2.0 * (faz % 1.0) - 1.0
-    alt = np.sin(2.0 * np.pi * faz)
-    kesim = su.Zarf().set(0.0, 2600.0).exp(0.70, 160.0).ornekle(n)
-    durma = su.degisen_alcak_geciren(tes * 0.75 + alt * 0.35, kesim, 2.0)
-    zarf = su.Zarf().set(0.0, 0.0).lin(0.006, 1.0).lin(0.50, 0.85).exp(sure, 0.004).ornekle(n)
-    x = durma * zarf
+    f_egri = su.midi_hz(64) * (su.midi_hz(45) / su.midi_hz(64)) ** np.clip(t / 0.48, 0.0, 1.0)
+    faz = (np.cumsum(f_egri) / SR) % 1.0
+    ucgen = 4.0 * np.abs(faz - 0.5) - 1.0
+    kesim = su.Zarf().set(0.0, 1800.0).exp(0.48, 220.0).ornekle(n)
+    durma = su.degisen_alcak_geciren(ucgen, kesim, 1.2)
+    zarf = su.Zarf().set(0.0, 0.001).lin(0.010, 1.0).exp(sure - 0.01, 0.001).ornekle(n)
+    x = durma * zarf * 0.78
 
-    # 0.25 sn sönen gürültü çatlaması (kırılma çıtırtısı).
-    n_c = int(round(0.25 * SR))
-    g = su.gurultu(0.25)
-    cat = su.suzgec("bandpass", g, 2800.0, 1.4) + 0.55 * su.suzgec("highpass", g, 5200.0, 0.5)
-    # Kısa darbeli çatlama dokusu.
-    z_cat = su.Zarf().set(0.0, 0.0).lin(0.002, 1.0).exp(0.25, 0.002).ornekle(n_c)
-    x[:n_c] += cat * z_cat * 0.65
+    # Yumuşak alçalan hava boşalması (0.24 sn).
+    n_c = int(round(0.24 * SR))
+    g = su.gurultu(0.24)
+    hava = su.suzgec("bandpass", g, 1200.0, 1.8)
+    z_hava = su.Zarf().set(0.0, 1.0).exp(0.23, 0.001).ornekle(n_c)
+    x[:n_c] += hava * z_hava * 0.34
     return tepeye_olcekle(x, -4.0, sonme_sn=0.025)
 
 
@@ -153,65 +149,60 @@ def katman_uret(seviye: int) -> np.ndarray:
     return tepeye_olcekle(su.kirp(k.bitir()), hedef_db, sonme_sn=0.02)
 
 
-def seri_basamak_uret(no: int) -> np.ndarray:
-    """Seri basamağı 1..5: kalkan motifinin son 2 notası (Si→Do) + 60 Hz bum; her basamakta +1 yarım ton."""
-    su.tohumla(f"katman/seri_basamak_{no}")
-    yarim_ton = no - 1
-    k = su.Karisim(0.95)
-    # 60 Hz "bum" (0.20 sn): hafif üstten inişle tablette net darbe.
-    n_bum = int(round(0.20 * SR))
-    t_bum = np.arange(n_bum) / SR
-    f_bum = 60.0 + 26.0 * np.exp(-t_bum / 0.015)
-    bum = np.sin(2.0 * np.pi * np.cumsum(f_bum) / SR)
-    z_bum = su.Zarf().set(0.0, 0.0).lin(0.003, 1.0).exp(0.20, 0.002).ornekle(n_bum)
-    k.ekle(bum * z_bum, 0.0, 0.55, 0.15)
+SERI_PENTATONIK = [69, 72, 74, 76, 79]  # A4, C5, D5, E5, G5 (doğal La minör, kromatik çatışma yok)
 
-    # Kalkan motifinin son iki notası: Si (71) -> Do (72), + yarim_ton.
-    _motif_sesi(k, 71 + yarim_ton, 0.0, guc=0.88, sure=0.22)
-    _motif_sesi(k, 72 + yarim_ton, 0.068, guc=1.15, sure=0.38)
+
+def seri_basamak_uret(no: int) -> np.ndarray:
+    """Seri basamağı 1..5: doğal La minör pentatonik 2 notalı motif + 58 Hz tok alt darbe."""
+    su.tohumla(f"katman/seri_basamak_{no}")
+    hedef = SERI_PENTATONIK[max(0, min(len(SERI_PENTATONIK) - 1, no - 1))]
+    onceki = hedef - 2
+    k = su.Karisim(0.75)
+    # 86 -> 58 Hz tok darbe (0.19 sn).
+    n_bum = int(round(0.19 * SR))
+    t_bum = np.arange(n_bum) / SR
+    f_bum = 86.0 * (58.0 / 86.0) ** np.clip(t_bum / 0.14, 0.0, 1.0)
+    bum = np.sin(2.0 * np.pi * np.cumsum(f_bum) / SR)
+    z_bum = su.Zarf().set(0.0, 0.0).lin(0.003, 1.0).exp(0.18, 0.002).ornekle(n_bum)
+    k.ekle(bum * z_bum, 0.0, 0.52, 0.12)
+
+    _motif_sesi(k, onceki, 0.0, guc=0.80, sure=0.16)
+    _motif_sesi(k, hedef, 0.062, guc=1.12, sure=0.32)
     return tepeye_olcekle(su.kirp(k.bitir()), -4.0, sonme_sn=0.015)
 
 
 def kil_payi_uret() -> np.ndarray:
-    """Ters zil kabarması (0.25 sn) + parlak metalik 'ting' (Do + 2 oktav) + alçak darbe. Toplam ~0.6 sn."""
+    """0 ms anlık parry darbesi (92->42 Hz tok alt vuruş + A6/C7 parlak metalik çınlama + 55 ms kıvılcım)."""
     su.tohumla("katman/kil_payi")
-    kabarma_sn = 0.25
-    toplam_sn = 0.62
+    toplam_sn = 0.56
     n_top = int(round(toplam_sn * SR))
+    t = np.arange(n_top) / SR
     x = np.zeros(n_top)
 
-    # 1) 0.25 sn ters zil kabarması (yükselen gürültü + bant/yüksek geçiren süpürme).
-    n_kab = int(round(kabarma_sn * SR))
-    g = su.gurultu(kabarma_sn)
-    kesim = su.Zarf().set(0.0, 1400.0).exp(kabarma_sn, 9200.0).ornekle(n_kab)
-    zil = su.degisen_alcak_geciren(su.suzgec("highpass", g, 1200.0, 0.5), kesim, 3.0)
-    # Üstel kabarma zarfı, tam darbe anında keskin doruk.
-    z_kab = su.Zarf().set(0.0, 0.015).exp(kabarma_sn - 0.004, 1.0).lin(kabarma_sn, 0.0).ornekle(n_kab)
-    x[:n_kab] += zil * z_kab * 0.52
-
-    # 2) Parlak metalik "ting": Kalkan motifinin Do'su (72) iki oktav üstte (96 = C7), hafif inharmonik kısmîler.
-    bas = n_kab
-    n_ting = n_top - bas
-    t_ting = np.arange(n_ting) / SR
-    f_do = su.midi_hz(KALKAN_MOTIFI[-1] + 24)  # MIDI 96 (~2093 Hz)
-    atak = np.minimum(t_ting / 0.0015, 1.0)
-    ting = (
-        1.00 * np.sin(2.0 * np.pi * f_do * t_ting) * np.exp(-t_ting / 0.16)
-        + 0.45 * np.sin(2.0 * np.pi * (f_do * 2.04) * t_ting) * np.exp(-t_ting / 0.11)
-        + 0.26 * np.sin(2.0 * np.pi * (f_do * 3.17) * t_ting) * np.exp(-t_ting / 0.075)
-        + 0.14 * np.sin(2.0 * np.pi * (f_do * 4.41) * t_ting) * np.exp(-t_ting / 0.045)
-    ) * atak
-    # Kalkan sıcaklığı için bir oktav altta ince destek.
-    ting += 0.30 * np.sin(2.0 * np.pi * (f_do * 0.5) * t_ting) * atak * np.exp(-t_ting / 0.18)
-    x[bas:] += ting * 0.72
-
-    # 3) Alçak darbe (darbe anında tokluk).
-    n_darbe = min(n_ting, int(round(0.18 * SR)))
-    t_d = np.arange(n_darbe) / SR
-    f_d = 98.0 * (42.0 / 98.0) ** np.clip(t_d / 0.12, 0.0, 1.0)
+    # 1) 0 ms tok alt darbe (92 -> 42 Hz).
+    n_d = int(round(0.21 * SR))
+    t_d = np.arange(n_d) / SR
+    f_d = 92.0 * (42.0 / 92.0) ** np.clip(t_d / 0.14, 0.0, 1.0)
     darbe = np.sin(2.0 * np.pi * np.cumsum(f_d) / SR)
-    z_d = su.Zarf().set(0.0, 0.0).lin(0.002, 1.0).exp(0.18, 0.002).ornekle(n_darbe)
-    x[bas : bas + n_darbe] += darbe * z_d * 0.78
+    z_d = su.Zarf().set(0.0, 0.0).lin(0.002, 1.0).exp(0.20, 0.002).ornekle(n_d)
+    x[:n_d] += darbe * z_d * 0.78
+
+    # 2) 0 ms parlak metalik parry çınlaması (A6 + C7 + 2.02*C7, slow-mo boyunca uzar).
+    atak = np.minimum(t / 0.002, 1.0)
+    f_a6 = su.midi_hz(93)
+    f_c7 = su.midi_hz(96)
+    ting = (
+        0.55 * np.sin(2.0 * np.pi * f_a6 * t) * np.exp(-t / 0.18)
+        + 0.62 * np.sin(2.0 * np.pi * f_c7 * t) * np.exp(-t / 0.20)
+        + 0.22 * np.sin(2.0 * np.pi * (f_c7 * 2.02) * t) * np.exp(-t / 0.09)
+    ) * atak
+    x += ting * 0.68
+
+    # 3) 0 ms kısa 55 ms kıvılcım atağı.
+    n_k = int(round(0.06 * SR))
+    g = su.suzgec("highpass", su.gurultu(0.06), 4500.0, 0.7)
+    z_k = su.Zarf().set(0.0, 1.0).exp(0.055, 0.001).ornekle(n_k)
+    x[:n_k] += g * z_k * 0.42
 
     return tepeye_olcekle(x, -3.0, sonme_sn=0.025)
 

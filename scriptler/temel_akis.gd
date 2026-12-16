@@ -10,14 +10,22 @@ const ARALIK := 2.6        # Oklar arası boşluk (sn); okun uçuşundan uzun ki
 const VARIS_SURESI := 2.2  # Okun kalbe varış süresi (sn); ilk saniyenin 1,6'sından yavaş.
 
 var _yonler: Array = Yon.HEPSI.duplicate()
+var _sayi := OK_SAYISI
 var _saat := 0.0
 var _verilen := 0
+
+
+# yonler verilirse yalnız o yönlerden, o sayıda ok gelir ("Oku Durdur" adımı tek ok kullanır).
+func _init(yonler: Array = []) -> void:
+	if not yonler.is_empty():
+		_yonler = yonler.duplicate()
+		_sayi = yonler.size()
 
 
 func ilerle(delta: float, _t: float) -> Array:
 	_saat += delta
 	var olaylar: Array = []
-	while _verilen < OK_SAYISI and _saat >= ILK_OK + ARALIK * _verilen - 1e-6:
+	while _verilen < _sayi and _saat >= ILK_OK + ARALIK * _verilen - 1e-6:
 		olaylar.append({
 			"tur": "uyari", "yon": _yonler[_verilen],
 			"sure": VARIS_SURESI / Zorluk.varis_suresi(0.0),
@@ -28,4 +36,4 @@ func ilerle(delta: float, _t: float) -> Array:
 
 
 func bitti() -> bool:
-	return _verilen >= OK_SAYISI
+	return _verilen >= _sayi

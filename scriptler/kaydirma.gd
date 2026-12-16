@@ -17,14 +17,31 @@ var _referanslar := {}  # { parmak indeksi: Vector2 }
 var _yon_verdi := {}     # { parmak indeksi: true } — yön üreten parmak dokunuş sayılmaz.
 var _son_dokunus_zamani := -INF
 var _son_dokunus_konumu := Vector2.ZERO
+var _basma_zamani := {}  # { parmak indeksi: sn } — yerinde basılı tutmayı yakalamak için.
+var _uyarildi := {}      # { parmak indeksi: true } — basılı tutma uyarısı o parmak için verildi.
+var son_tek_dokunus := false  # Son bitir() çift olmayan bir dokunuşu mu bitirdi (öğretici uyarısı).
 
 
 func _init(esik_: float) -> void:
 	esik = esik_
 
 
-func basla(indeks: int, konum: Vector2) -> void:
+func basla(indeks: int, konum: Vector2, zaman := -1.0) -> void:
 	_referanslar[indeks] = konum
+	if zaman >= 0.0:
+		_basma_zamani[indeks] = zaman
+
+
+# Yön üretmeden süre kadar basılı tutulan bir parmak varsa bir kez true döner (öğretici: "basılı
+# tutmak işe yaramaz"). Her parmak için en fazla bir kez.
+func durgun_basili(zaman: float, sure: float) -> bool:
+	for indeks in _basma_zamani.keys():
+		if _yon_verdi.has(indeks) or _uyarildi.has(indeks):
+			continue
+		if zaman - float(_basma_zamani[indeks]) >= sure:
+			_uyarildi[indeks] = true
+			return true
+	return false
 
 
 func hareket(indeks: int, konum: Vector2) -> int:
@@ -42,11 +59,15 @@ func hareket(indeks: int, konum: Vector2) -> int:
 # dokunuştur; bir önceki dokunuştan kısa süre sonra ve yakın yerdeyse çift dokunuş (true).
 func bitir(indeks: int, konum := Vector2.INF, zaman := -1.0) -> bool:
 	var dokunus: bool = _referanslar.has(indeks) and not _yon_verdi.has(indeks)
+	var uzun: bool = _uyarildi.has(indeks)
 	_referanslar.erase(indeks)
 	_yon_verdi.erase(indeks)
+	_basma_zamani.erase(indeks)
+	_uyarildi.erase(indeks)
+	son_tek_dokunus = false
 	if zaman < 0.0:
 		return false
-	if not dokunus:
+	if not dokunus or uzun:
 		_son_dokunus_zamani = -INF
 		return false
 	if zaman - _son_dokunus_zamani <= CIFT_DOKUNUS_SURESI \
@@ -55,6 +76,7 @@ func bitir(indeks: int, konum := Vector2.INF, zaman := -1.0) -> bool:
 		return true
 	_son_dokunus_zamani = zaman
 	_son_dokunus_konumu = konum
+	son_tek_dokunus = true
 	return false
 
 

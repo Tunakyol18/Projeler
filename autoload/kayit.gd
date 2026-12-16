@@ -6,8 +6,8 @@ extends Node
 const VARSAYILAN_CEKIRDEK: String = "kristal"
 const VARSAYILAN_KALKAN: String = "kalp"
 const VARSAYILAN_OK: String = "kalp"
-const SKINLER: Array[String] = ["kristal", "inci", "kalp", "alev", "reaktor", "nova", "hilal"]
-const KALKAN_SKINLERI: Array[String] = ["kalp", "tel", "alev", "kristal", "reaktor", "nova", "hilal", "patron", "katana"]
+const SKINLER: Array[String] = ["kristal", "inci", "kalp", "alev", "reaktor", "prizma", "nova", "hilal", "gozcu", "karadelik"]
+const KALKAN_SKINLERI: Array[String] = ["kalp", "tel", "alev", "kristal", "sarmasik", "reaktor", "nova", "hilal", "simsek", "kanat", "patron", "katana"]
 const OK_SKINLERI: Array[String] = [
 	"kalp", "igne", "su", "sonik", "glitch", "karadelik", "gunes", "diken",
 	"alev", "kristal", "reaktor", "nova", "hilal",
@@ -42,8 +42,10 @@ var acik_kalkanlar: Array[String] = [VARSAYILAN_KALKAN]
 var acik_oklar: Array[String] = [VARSAYILAN_OK]
 var dil: String = ""  # Boşsa sistem dili; bir dil seçilince kaydedilir.
 var ses_acik := true
-var ses_duzeyi := 1.0  # 0–1
-var arka_tini := true  # Arkadaki pad (PLAN.md §18).
+var ses_duzeyi := 1.0  # 0–1 (eski tek kaydırıcı uyumluluğu)
+var muzik_duzeyi: float = 1.0  # 0–1 (Music bus)
+var efekt_duzeyi: float = 1.0  # 0–1 (SFX + UI bus)
+var arka_tini := true  # Eski kayıt uyumluluğu.
 var fps_goster := false  # FPS sayacı (PLAN.md §17.4).
 var parlama := true      # Işıma efekti açık/kapalı (PLAN.md §17.4).
 var titresim := true     # Kıl payı ve seri basamağı titreşimi açık/kapalı.
@@ -54,6 +56,8 @@ var gorulen := {}
 var bolum_ilerleme := {}
 # Öğreticisi tamamlanan saldırı adları (ve "AYNA"); Bölümler kilitlerinden ayrıdır (PLAN.md §23).
 var ogretilen: Array[String] = []
+const KISKAC_HATIRLATMA := 3  # İlk kaç Kıskaç'ta "Çift dokun!" hatırlatması çıkar (PLAN.md §56).
+var kiskac_hatirlatma: int = KISKAC_HATIRLATMA
 # Görev sayaçları (ad → toplam) ve toplanmış görev/başarım id'leri (PLAN.md §41).
 var gorev_sayaclari: Dictionary = {}
 var toplanan_gorevler: Array[String] = []
@@ -219,6 +223,8 @@ func yukle() -> void:
 	dil = ""
 	ses_acik = true
 	ses_duzeyi = 1.0
+	muzik_duzeyi = 1.0
+	efekt_duzeyi = 1.0
 	arka_tini = true
 	fps_goster = false
 	parlama = true
@@ -227,6 +233,7 @@ func yukle() -> void:
 	gorulen = {}
 	bolum_ilerleme = {}
 	ogretilen = []
+	kiskac_hatirlatma = KISKAC_HATIRLATMA
 	gorev_sayaclari = {}
 	toplanan_gorevler = []
 	cubuk_dolum = 0
@@ -266,6 +273,19 @@ func yukle() -> void:
 	var okunan_tini = dosya.get_value("ayarlar", "arka_tini", true)
 	if typeof(okunan_tini) == TYPE_BOOL:
 		arka_tini = okunan_tini
+	# Eski kayıtlarda muzik_duzeyi / efekt_duzeyi yok: ses_duzeyi ve arka_tini'den geriye dönük göç.
+	if dosya.has_section_key("ayarlar", "muzik_duzeyi"):
+		var okunan_muzik = dosya.get_value("ayarlar", "muzik_duzeyi", 1.0)
+		if typeof(okunan_muzik) in [TYPE_FLOAT, TYPE_INT] and okunan_muzik >= 0.0 and okunan_muzik <= 1.0:
+			muzik_duzeyi = float(okunan_muzik)
+	else:
+		muzik_duzeyi = ses_duzeyi if arka_tini else 0.0
+	if dosya.has_section_key("ayarlar", "efekt_duzeyi"):
+		var okunan_efekt = dosya.get_value("ayarlar", "efekt_duzeyi", 1.0)
+		if typeof(okunan_efekt) in [TYPE_FLOAT, TYPE_INT] and okunan_efekt >= 0.0 and okunan_efekt <= 1.0:
+			efekt_duzeyi = float(okunan_efekt)
+	else:
+		efekt_duzeyi = ses_duzeyi
 	var okunan_fps = dosya.get_value("ayarlar", "fps_goster", false)
 	if typeof(okunan_fps) == TYPE_BOOL:
 		fps_goster = okunan_fps
@@ -303,6 +323,7 @@ func yukle() -> void:
 				"seviye": int(seviye),
 				"boss": typeof(boss) == TYPE_BOOL and boss,
 			}
+	kiskac_hatirlatma = clampi(int(dosya.get_value("ogretici", "kiskac_hatirlatma", KISKAC_HATIRLATMA)), 0, KISKAC_HATIRLATMA)
 	var okunan_ogretilen = dosya.get_value("ogretici", "gorulen", [])
 	if typeof(okunan_ogretilen) == TYPE_ARRAY:
 		for oge in okunan_ogretilen:
@@ -352,6 +373,8 @@ func kaydet() -> void:
 	dosya.set_value("ayarlar", "dil", dil)
 	dosya.set_value("ayarlar", "ses_acik", ses_acik)
 	dosya.set_value("ayarlar", "ses_duzeyi", ses_duzeyi)
+	dosya.set_value("ayarlar", "muzik_duzeyi", muzik_duzeyi)
+	dosya.set_value("ayarlar", "efekt_duzeyi", efekt_duzeyi)
 	dosya.set_value("ayarlar", "arka_tini", arka_tini)
 	dosya.set_value("ayarlar", "fps_goster", fps_goster)
 	dosya.set_value("ayarlar", "parlama", parlama)
@@ -360,6 +383,7 @@ func kaydet() -> void:
 	dosya.set_value("bolumler", "gorulen", gorulen)
 	dosya.set_value("bolumler", "ilerleme", bolum_ilerleme)
 	dosya.set_value("ogretici", "gorulen", ogretilen)
+	dosya.set_value("ogretici", "kiskac_hatirlatma", kiskac_hatirlatma)
 	dosya.set_value("gorevler", "sayaclar", gorev_sayaclari)
 	dosya.set_value("gorevler", "toplanan", toplanan_gorevler)
 	dosya.set_value("cubuk", "dolum", cubuk_dolum)
@@ -445,6 +469,7 @@ func ogretici_gorulmus(ad: String) -> bool:
 
 func ogreticileri_sifirla() -> void:
 	ogretilen = []
+	kiskac_hatirlatma = KISKAC_HATIRLATMA
 
 
 func rekoru_sifirla() -> void:

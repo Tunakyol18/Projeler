@@ -2159,6 +2159,16 @@ gürültüsü verir.** Ama ödül hep kazanılmış olmalı (bloklarla dolar, be
   `Ses.cekirdek_arka_yolu`: kendi klasörü olan çekirdek onu kullanır. **Geri alma:** `git checkout -- sesler/cekirdek` +
   `sesler/cekirdek/inci/` klasörünü sil (İnci yine Kristal'inkine düşer). Üretim: scratchpad `muzik/render.html` + `cevir.py`.
 - [x] Kalan işler (stil–çekirdek eşlemesi, İnci kararma) → §48 E'ye taşındı.
+- [x] **Yeni çekirdek müzikleri (2026-12-15):** İnci, Prizma, Gözcü, Karadelik'e ikişer, Alev Özü'ne (Demir yerine) iki aday.
+  Deneme sayfası `docs/muzik-deneme/cekirdekler.html` (https://claude.ai/artifact/NtEurfq5ZYbv4UJYxtrT2z):
+  İnci = Derin Mercan / Kıyı Lo-fi · Prizma = Kırılma / Spektrum · Gözcü = Nöbet / Kara Kule ·
+  Karadelik = Olay Ufku / Çekim · Alev = Kor Dansı / Volkan. Kullanıcı seçince `sesler/cekirdek/<ad>/arka_1..4.ogg`
+  üretilip Prizma/Gözcü/Karadelik `SES_KAYNAGI` eşlemesinden çıkar.
+  Seçilen: İnci = Kıyı Lo-fi, Prizma = Spektrum, Gözcü = Kara Kule. Karadelik = Çekim ama fazla gürültülü →
+  "Çekim (yumuşak)" denemede. Alev: ilk ikisi fazla keskin; akıcı, rock'u anımsatan yeni adaylar Ateş Yolu / Kor Baladı.
+  **Son:** Karadelik = Çekim (yumuşak), Alev = Ateş Yolu. 5 çekirdeğin `arka_1..4.ogg`'si üretildi (web motoru
+  çevrimdışı render, kademeler aynı tempoda; düzey kalp/alev/reaktör arka_2 RMS'ine eşit). `SES_KAYNAGI` yalnız vuruş
+  ses dünyası (fiziksel/neon) için kaldı; müzik kendi klasöründen gelir. `TUMU GECTI (607 test)`, APK tablette.
 
 ## 46. Cila turu ve Kalkan Savurması dolum yeteneği (2026-12-13)
 > **2026-12-14: Kalkan Savurması dolum yeteneği ve düğmesi eşyalarla birlikte kaldırıldı** (diğer cila düzeltmeleri korunur).
@@ -2439,3 +2449,40 @@ Ayrıntılı uygulama planı: `docs/superpowers/plans/2026-12-13-tatmin-paketi.m
 - [x] Uzun oyun Adım 9 (Madde 2 / 5d) — `BUMERANG` saldırısı (2026-12-15, plan: `docs/superpowers/plans/antigravity-adim9-bumerang-d-saldiri.md`) — ok başına `donus_gecikmesi` (`Bumerang.adim_donus_gecikmesi`, `SEKME_AZAMI_SURE = 0.45`, `DONUS_SURE_CARPANI = 1.35`); `Saldirilar.LISTE`'ye `"BUMERANG"` (`giris: 250.0`, `yalanci_sari: true`, `cesitli_den: 500.0`; `SIRA`'ya eklenmedi); 250–500'de rastgele başlangıçtan saat yönünde 4 bumerang + 4. bloktan sonra sırayla dönüş ve kenar başına 2 hızlı düz ok (`HIZLI_SURE_CARPANI = 0.55`, `HIZLI_ARASI = 0.135`); 500+'da yön (saat/ters) ve hızlı ok sayısı (1–3) rastgele; `SaldiriAkisi` son bumerang dönene dek `SERBEST`'e geçmez; `SALDIRI_BUMERANG` + `ACIKLAMA_BUMERANG` çevirileri ve `SaldiriGorseli` çizimi eklendi (`test_bumerang.gd`, +7 test). `TUMU GECTI (599 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.
 - [x] Uzun oyun Adım 10 (Madde 2 revizyon) — Kesintisiz Bumerang ve 3 Figür (2026-12-15, plan: `docs/superpowers/plans/antigravity-adim10-bumerang-figurler.md`) — tablet geri bildirimiyle bekleme (`BEKLIYOR`), ok başına gecikme ve 2 hızlı düz ok kaldırıldı; `SEKIYOR → DONUYOR` tek sabit `DONUS_GECIKMESI = 0.85 sn` içinde duraksamasız ease-out tepe dönüşü, `DONUS_SURE_CARPANI = 1.20`; sarı dürüst (`yalanci_sari` kaldırıldı, seken bumeranglarda soluk sarı korundu); 3 figür (**A Çağrı/cevap**, **B Örgü**, **C Yankı**; 250–500 tek figür, 500+ 2–3 figür zincir); `ACIKLAMA_BUMERANG` ve taslak dokümanı güncellendi (`test_bumerang.gd`, kesintisiz + figür + adillik + dürüst sarı + bot testleri). `TUMU GECTI (600 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.
 - [x] Uzun oyun Bumerang zorluk + hibrit (2026-12-15, Claude) — tablet geri bildirimi: 250–500 2–3 figür, 500+ 3–4 figür; figürler iç içe (yeni bumerang öncekiler yoldayken başka kenardan); nefes payları kaldırıldı. 600 test geçti. Test: Bumerang 250. sn'den sonra gelir; hızlı denemek için `saldirilar.gd` BUMERANG `giris` 0, `agirlik` 50 (geri almayı unutma).
+- [x] Ses Mimarisi ve Yenileme — Paket 1 (2026-12-15, tasarım: `docs/superpowers/specs/2026-12-15-ses-mimarisi-ve-tasarimi-design.md`, plan: `docs/superpowers/plans/2026-12-15-ses-paket1-mimari-ui-kalkan.md`) — 5 bus (`Master [HardLimiter -1 dB] ← MusicDuck ← Music`, `SFX`, `UI`), `Kayit.muzik_duzeyi` / `efekt_duzeyi` + eski kayıt göçü, Ayarlar'da ayrı Müzik/Efekt kaydırıcıları, HTML dinleme atölyesi (`build/ses_deneme/paket1_ui_kalkan_seri.html`), 9 UI sesi, 0 ms darbeli `kil_payi`, doğal La minör `seri_basamak_1..5` ve temiz `kirilma` (kalkan hareket sesleri tablet denemesinde kullanıcı isteğiyle kaldırıldı). `check_audio_buses.gd` (0 hata), `TUMU GECTI (605 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.
+- [x] Zorunlu kontrol öğreticisi (2026-12-16, Claude, tasarım: `docs/superpowers/specs/2026-12-15-zorunlu-kontrol-ogreticisi-design.md`, ayrıntı §56) — 15–20 kişilik denemede oyuncular basılı tutunca kalkanın o açıda kalacağını sandı ve çift dokunuşu anlamadı. Kodla çizilmiş el (`ParmakCizim`), Geç'siz zorunlu adımlar, yanlış harekete anında uyarı, Kıskaç'ta oyun içi "Çift dokun!" hatırlatması.
+
+## 56. Zorunlu kontrol öğreticisi (2026-12-16)
+
+- **El çizimi** (`scriptler/parmak_cizim.gd`): işaret parmağı uzatılmış yumruk silüeti, dolgu `yazi`, kontur
+  `arka_plan`. Kaydırma ipucu: el belirir → bastırır (halka) → istenen yöne kayar, arkasında `vurgu` renkli ok başlı iz →
+  kalkar (`hayalet_gosterim._parmak_ciz`). Çift dokunuş ipucu: el çekirdeğin altında iki kez bastırır, iki halka
+  (`cift_ipucu_oynat(dongu)`); Kıskaç hayalet gösteriminde de bu el kullanılır.
+- **TEMEL akışı** (`Ogretici`): Kart 1 → **Kalkanı Çevir** (DENEME; yönler rastgele sırayla tek tek istenir, istenen işaret
+  büyük/parlak, diğerleri soluk; yalnız istenen yön sayılır) → **Oku Durdur** (yeni `PRATIK`; tek yavaş ok
+  `hayalet.pratik_baslat`, oyuncunun gerçek kalkanıyla çarpışır, kaçarsa yenisi gelir, oyun bitmez) → Kart 3 → gösterim →
+  Sıra sende. Adım sayısı 5.
+- **KISKAC akışı:** kart → gösterim → **Çift Dokun** (yeni `CIFT`; ayna açılınca ayna kalkanı 1 sn görünür, sonra Sıra
+  sende). Adım sayısı 3.
+- **Zorunlu adımlar** (DENEME/PRATIK/CIFT) Geç tuşu göstermez, `gec()` false, süreyle bitmez.
+- **Anında uyarı** (`Hud.ogretici_uyari`): görev şeridi çekirdek renginde yanar, kart sallanır, 1,8 sn sonra görev
+  metni döner. Durumlar: 0,45 sn kaymadan basılı tutma (`KaydirmaAlgilayici.durgun_basili`), yerinde tek dokunuş, yanlış
+  yön, kaçan ok; Çift Dokun'da tek dokunuş / yavaş ikinci dokunuş ve kaydırma. Oyuncunun parmak izi ve dokunuş halkaları
+  zorunlu adımlarda çizilir (`DenemeIsaretleri.iz_ac`).
+- **Oyun içi hatırlatma:** `Kayit.kiskac_hatirlatma` (3, `[ogretici] kiskac_hatirlatma`, Öğreticileri sıfırla geri
+  getirir): Kıskaç başında bir hak düşer; ayna kapalı ve hak varken ısırık oku yolun %60'ına inince çekirdeğin altında
+  "Çift dokun!" (`Hud.ipucu_goster`) + el bir kez. Kıskaç'ta ölünce 1 hak geri gelir (`_olum_say`).
+- **Metinler:** `TEMEL_2_METIN/GOREV` yenilendi; `TEMEL_4_*`, `CIFT_*`, `UYARI_*` (6), `IPUCU_CIFT_DOKUN` (TR+EN).
+- **Testler:** `test_ogretici` (zorunlu adımlar geçilmez, istenen sıra, 5 adım), `test_kaydirma`
+  (`test_durgun_basili_ve_tek_dokunus`), duman `_temel_ogretici_akisi` (Geç yok, yanlış yön uyarısı, pratik oku bloklanır)
+  ve Kıskaç öğreticisini bitiren döngüler Çift Dokun'u geçer.
+
+### 56.1 Tablette nasıl denenir
+1. Ayarlar → Öğreticileri sıfırla → Oyna → "Geç".
+2. **Kalkanı Çevir:** alt tarafta Geç yok. El parlayan yöne kayıyor. Parmağı ekrana basılı tut → "Basılı tutmak işe
+   yaramaz" uyarısı, kart sallanır. Bir yere dokun → "Dokunmak yetmez". Yanlış yöne kaydır → "Yanlış yön". Parlayan yöne
+   kaydır → işaret yeşillenir, sıradaki yön parlar. Dört yön → Oku Durdur.
+3. **Oku Durdur:** bir ok gelir; bekle → "Kaçtı!" ve yeni ok; oka doğru kaydır → bloklanır, sonraki karta geçer.
+4. İlk Kıskaç (öğreticiler sıfırken oynamaya devam et): kart → gösterim (el iki kez dokunur) → **Çift Dokun**: tek dokun →
+   "İki kez, daha hızlı dokun"; kaydır → "Kaydırma"; çift dokun → ayna kalkanı görünür → Sıra sende.
+5. Sonraki 3 Kıskaç'ta ısırık okları yaklaşırken ayna açmazsan "Çift dokun!" yazısı ve el çıkar.

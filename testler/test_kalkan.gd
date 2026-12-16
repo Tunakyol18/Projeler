@@ -103,3 +103,21 @@ func test_kil_parlama_soner() -> void:
 	k.sifirla()
 	dogrula(k.kil_parlama == 0.0, "sifirla() kil_parlama'yı sıfırlamalı")
 	k.free()
+
+
+func test_karsi_goster_cok_kucuk_orandan_sifira_iner() -> void:
+	var k = ornek_olustur(BETIK)
+	if k == null or not k.has_method("karsi_goster"):
+		dogrula(false, "Kalkan.karsi_goster() yok")
+		if k != null:
+			k.free()
+		return
+	# 120 Hz'de 8 sn dolarken kalan_sure / SURE CMP_EPSILON altına düşebilir; ardından 0.0 gelince tam sıfırlanmalı.
+	k.karsi_goster(0.5)
+	k.karsi_goster(0.000004)
+	k.karsi_goster(0.0)
+	dogrula(k.karsi_oran == 0.0, "karsi_goster(0.0) çok küçük pozitif orandan sonra karsi_oran'ı tam 0.0 yapmalı, %.9f kaldı" % k.karsi_oran)
+	k.karsi_goster(0.000004)
+	k.karsi_goster(-0.1)
+	dogrula(k.karsi_oran == 0.0, "negatif oran da karsi_oran'ı tam 0.0 yapmalı, %.9f kaldı" % k.karsi_oran)
+	k.free()
