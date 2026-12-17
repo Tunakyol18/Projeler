@@ -874,3 +874,50 @@ func test_pad_synchronized_katman_gecisi() -> void:
 	dogrula(yeni_sync.get_sync_stream_volume(2) > -1.0 and yeni_sync.get_sync_stream_volume(3) <= -60.0,
 		"Yeni çekirdek mevcut kademeyle (3) başlamalı")
 	ses.free()
+
+
+func test_ruh_cekirdegi_kendi_dort_kademe_muzigi() -> void:
+	var s = _ses_betigi()
+	if s == null:
+		return
+	for k in range(1, 5):
+		var yol: String = s.cekirdek_arka_yolu("ruh", k)
+		dogrula(yol == "res://sesler/cekirdek/ruh/arka_%d.ogg" % k,
+			"ruh %d. kademe kendi müziğini kullanmalı: %s" % [k, yol])
+		dogrula(ResourceLoader.exists(yol), "ruh müzik dosyası mevcut olmalı: %s" % yol)
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	ses.cekirdek_sec("ruh")
+	ses.kosu_basladi(1)
+	dogrula(ses.pad_caliyor(), "ruh çekirdeği kendi 4 kademe müziğini çalmalı")
+	var sync: AudioStreamSynchronized = ses.pad_sync_akisi()
+	dogrula(sync != null and sync.stream_count == 4, "ruh AudioStreamSynchronized 4 katmanlı olmalı")
+	ses.free()
+
+
+func test_mizrak_kendi_blok_sesleri() -> void:
+	var s = _ses_betigi()
+	var muzik_betik: Script = load("res://scriptler/muzik.gd")
+	if s == null or muzik_betik == null:
+		return
+	dogrula(s.ok_ses_kaynagi("mizrak") == "mizrak",
+		"mizrak kendi ses kaynağını kullanmalı: %s" % s.ok_ses_kaynagi("mizrak"))
+	for k: int in [1, 2, 3, 4]:
+		for m: int in muzik_betik.LA_MINOR:
+			var yol: String = s.ok_nota_yolu("mizrak", m, k)
+			dogrula(yol == "res://sesler/oklar/mizrak/nota_%d_%d.ogg" % [m, k],
+				"mizrak nota yolu beklenen biçimde olmalı: %s" % yol)
+			dogrula(ResourceLoader.exists(yol), "mizrak nota dosyası mevcut olmalı: %s" % yol)
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	var calinanlar := _dinle(ses)
+	ses.ok_skin_sec("mizrak")
+	ses.kosu_basladi(1)
+	calinanlar.clear()
+	ses.blok()
+	dogrula(calinanlar == ["ok_mizrak_64_1"], "mizrak bloğu ok_mizrak_64_1 çalmalı: %s" % [calinanlar])
+	dogrula(ses.son_dosya() == "res://sesler/oklar/mizrak/nota_64_1.ogg",
+		"mizrak son_dosya kendi klasörü olmalı: %s" % ses.son_dosya())
+	ses.free()

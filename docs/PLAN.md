@@ -453,3 +453,29 @@ patlamasında seri normal kırılmadaki gibi **sıfırlanır** (kullanıcı kara
 3. Ana oyunda 50 blokla tam kalkan kazan: 4 parça kenarlardan gelip birleşir, ışık dalgası.
 4. Tam kalkanı kaybetmeden 50 blok daha (3. kademeden sonra 25): halka parlar, üzerinde 4 nokta döner.
 5. Bir oku bilerek çekirdeğe bırak: halka 4 parçaya ayrılıp kenarlara uçar, yoldaki oklar kırılır, mavi oklar kalır.
+
+## 59. Azim, Gardını Al ve Adaletin Mızrağı + 4 Kademe Müzik (2026-12-17)
+
+Kullanıcının yüklediği Undertale esintili 3 görsel, oyunun vektör çizim tarzına uyarlanarak Mağaza'nın en yüksek prestijli (en pahalı) içerikleri olarak eklendi:
+
+1. **Çekirdek — Azim (`"ruh"`, 150 mavi ok):** Çizgisiz, 9×8 düşük çözünürlüklü iri piksel neon yeşil kalp (`#46FF18` + hafif 3D `#159908` derinlik + kontrollü neon parıltı). Kendi 4 kademe senkron müziğine (`sesler/cekirdek/ruh/arka_1..4.ogg`, F minör) sahiptir.
+2. **Undertale 2 aşamalı kırılma (`kaybetme.gd`, `bitis_ekrani.gd`, `oyun.gd`):** Ölüm anında ortadan piksel zikzak yarıkla ikiye çatlar ve **Devam Et** butonuna basma süresi bitene kadar çatlak hâlde kalır (süre dolmadan basılırsa "Ama reddetti" ile birleşir). Süre bitince (`devam_suresi_bitti`) veya devam hakkı yoksa `kaybetme.parcalan()` ile 6 yeşil piksel parçaya bölünüp yerçekimiyle dağılır.
+3. **Kalkan — Gardını Al (`"ruh"`, 120 mavi ok):** İnce (`0.40 × kalinlik`), düzleştirilmiş 90° mavi yay, keskin köşe ve yayın kirişine tam paralel dümdüz iç kol; ok değdiğinde (`parlama > 0`) **yalnızca eğik yay tarafı** anlık kırmızı (`#FF2424`) parlar, düz iç kol mavi kalır.
+4. **Ok — Adaletin Mızrağı (`"mizrak"`, 100 mavi ok):** Uzun, keskin geriye yatık ikiz çentikli, beyaz enerji omurgalı epik camgöbeği mızrak. Gövde her zaman ikonik camgöbeği/mavi kalır; hız kademesi arttıkça (`siradaki_ok_1..4`) yalnızca dış ışığı ve parıltısı renk değiştirir. Kendi 56 notalık metalik blok sesine (`sesler/oklar/mizrak/nota_<midi>_<1..4>.ogg`, La minör 14 nota × 4 kademe, +3 oktav, tiz kulak dengesi ve oyun içi mikse göre kısılmış seviye) sahiptir.
+
+### 59.1 İlerleme
+- [x] `cekirdek_cizim.gd`, `ses.gd`, `sesler/cekirdek/ruh/arka_1..4.ogg`: Azim (9×8 piksel kalp, 150 mavi ok) + 4 kademe senkron müzik
+- [x] `kaybetme.gd`, `bitis_ekrani.gd`, `oyun.gd`: Undertale 2 aşamalı çatlama → devam süresi bitince parçalanma
+- [x] `kalkan_cizim.gd`, `ok_cizim.gd`, `ok.gd`: Gardını Al (120 mavi ok, blokta yalnız eğik tarafı kırmızı) + Adaletin Mızrağı (100 mavi ok, yalnız ışığı kademe renginde)
+- [x] `ceviri/metinler.csv` + `--import` (`SKIN_RUH`, `KALKAN_RUH`, `OK_MIZRAK`)
+- [x] Testler (`test_cekirdek`, `test_ses`, `test_kaybetme`, `test_kayit`): `TUMU GECTI (657 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI` (`SCRIPT ERROR` ve `ERROR` yok).
+- [x] Hata taraması ve düzeltmeler: `kayit.gd` skin listeleri senkronlandı (satın alma/kaydetme açıldı), `kalkan_cizim.gd` açık yay `Isima.serit` taşması giderildi, `halka_cizim.gd`'ye Gardını Al tam kalkanı eklendi, `ok_cizim.gd` + `skinler_ekrani.gd` mızrak ışıma/önizleme düzeltildi, `oyun.gd` ücretsiz devam anahtarı ve level kaybında parçalanma eklendi, `kaybetme.gd` titreme-çatlama zamanlaması ve parçalanma sonrası gereksiz redraw düzeltildi, `ses.gd` boş Tween hatası giderildi.
+- [x] Adaletin Mızrağı özel blok sesi (`sesler/oklar/mizrak/nota_<midi>_<1..4>.ogg`, 56 dosya, +3 oktav, kademe 1→4 `-11.0..-8.6 dB` + tiz notalarda `-3.5 dB`'ye kadar yumuşatma): `ok_cizim.gd` `SES_KAYNAGI` eşlemesi kaldırıldı, `--import` ve `test_mizrak_kendi_blok_sesleri` eklendi. Tam koşu: `TUMU GECTI (658 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI` (`SCRIPT ERROR` yok).
+
+## 60. Telif uyarısı — yayın öncesi kontrol (2026-12-17)
+
+**Kullanıcı notu:** Oyunda telifli (Undertale/Undyne kaynaklı) müzik kullanılıyor. Mağazaya (Play / App Store) çıkmadan önce çözülmeli.
+
+- **Etkilenen dosyalar:** `sesler/cekirdek/ruh/arka_1..4.ogg` (Azim çekirdeği 4 kademe müziği) ve Undertale esintili `"ruh"` / `"mizrak"` içerikleri (§59; `sesler/oklar/mizrak/` notaları). Kullanıcının yüklediği Undertale görsellerinden esinlenen çizimler de aynı risk grubunda.
+- **Yayın öncesi yapılacak (biri):** (a) bu müzikleri özgün/lisanslı parçalarla değiştir, ya da (b) içerikleri mağaza sürümünden çıkar, ya da (c) hak sahibinden izin al. Mağaza sayfasında Undertale/Undyne adı zaten geçmemeli (§42).
+- **Durum:** Açık — yayın engelleyici. İç test / tablet denemesi için sorun yok.

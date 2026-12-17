@@ -240,13 +240,13 @@ func guncelle(arena: Arena) -> void:
 
 
 # Temadaki renk anahtarı: mavi ok hep mavi; kalbe ilk varacak normal ok kademe renginde;
-# Su Oku normalde açık mavi gelir, sıradaki olunca kademe rengine döner; diğerleri beyaz.
+# Su Oku ve Mavi Mızrak normalde açık mavi gelir, sıradaki olunca kademe rengine döner; diğerleri beyaz.
 func renk_anahtari() -> String:
 	if mavi:
 		return "mavi_ok"
 	if siradaki_mi or soluk_siradaki_mi:
 		return "siradaki_ok_%d" % hiz_kademesi
-	return "su_ok" if skin == "su" else "ok"
+	return "su_ok" if skin == "su" or skin == "mizrak" else "ok"
 
 
 func cizim_alfasi() -> float:

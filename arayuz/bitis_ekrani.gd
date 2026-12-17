@@ -8,6 +8,7 @@ signal tekrar_istendi
 signal menu_istendi
 signal devam_et_istendi
 signal mavi_devam_istendi
+signal devam_suresi_bitti
 
 const ACILIS_SURESI: float = 0.35
 const BASLIK_EGIM: float = 0.18
@@ -843,6 +844,7 @@ func _mavi_sondur() -> void:
 		mavi_devam_butonu.disabled = true
 		mavi_devam_butonu.modulate.a = MAVI_SONUK_ALFA
 		mavi_devam_butonu.queue_redraw()
+	devam_suresi_bitti.emit()
 
 
 func mavi_kalan_oran() -> float:

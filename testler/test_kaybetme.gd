@@ -251,3 +251,23 @@ func test_hale_rengi_ayarlanir() -> void:
 	k.durdur()
 	dogrula(is_equal_approx(k.hale_rengi.a, 0.0), "durdur() sonrası hale_rengi sıfırlanmalı")
 	k.free()
+
+
+func test_ruh_catlar_sonra_parcalanir() -> void:
+	var b := _betik()
+	if b == null:
+		return
+	var k = b.new()
+	k.baslat(_kalp(), MERKEZ, KISA, MERKEZ, "ruh")
+	_ilerlet(k, k.TOPLAM + 0.1)
+	dogrula(k.kalp_kirildi and not k.parcalandi, "ruh önce çatlamalı, devam süresi bitmeden parçalanmamalı")
+	dogrula(k.gorunur(), "çatlak ruh görünür kalmalı")
+	k.parcalan()
+	dogrula(k.parcalandi, "parcalan() sonrası parcalandi true olmalı")
+	_ilerlet(k, 0.35)
+	dogrula(k.parcalanma_orani() > 0.0 and k.parcalanma_orani() < 1.0, "parçalanma zamanla ilerlemeli")
+	_ilerlet(k, 1.5)
+	dogrula(is_equal_approx(k.parcalanma_orani(), 1.0), "parçalanma süresi bitince oran 1.0 olmalı")
+	k.durdur()
+	dogrula(not k.parcalandi, "durdur() parçalanma durumunu sıfırlamalı")
+	k.free()

@@ -934,7 +934,7 @@ func _kart_ciz(ad: String) -> void:
 			kart.draw_set_transform(Vector2(x1, boy.y * 0.38), 0.0, Vector2.ONE)
 			OkCizim.ciz(kart, ad, uzunluk, kalinlik, uc, Tema.renk("siradaki_ok_1"), isima, _anim_t)
 			kart.draw_set_transform(Vector2(x2, boy.y * 0.58), 0.0, Vector2.ONE)
-			var alt_renk: Color = Tema.renk("su_ok") if ad == "su" else Tema.renk("ok")
+			var alt_renk: Color = Tema.renk("su_ok") if (ad == "su" or ad == "mizrak") else Tema.renk("ok")
 			OkCizim.ciz(kart, ad, uzunluk, kalinlik, uc, alt_renk, isima, _anim_t + 1.1)
 			kart.draw_set_transform_matrix(Transform2D.IDENTITY)
 

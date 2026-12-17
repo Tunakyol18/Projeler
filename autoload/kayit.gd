@@ -6,11 +6,11 @@ extends Node
 const VARSAYILAN_CEKIRDEK: String = "kristal"
 const VARSAYILAN_KALKAN: String = "kalp"
 const VARSAYILAN_OK: String = "kalp"
-const SKINLER: Array[String] = ["kristal", "inci", "kalp", "alev", "reaktor", "prizma", "nova", "hilal", "gozcu", "karadelik"]
-const KALKAN_SKINLERI: Array[String] = ["kalp", "tel", "alev", "kristal", "sarmasik", "reaktor", "nova", "hilal", "simsek", "kanat", "patron", "katana"]
+const SKINLER: Array[String] = ["kristal", "inci", "kalp", "alev", "reaktor", "prizma", "nova", "hilal", "gozcu", "karadelik", "ruh"]
+const KALKAN_SKINLERI: Array[String] = ["kalp", "tel", "alev", "kristal", "sarmasik", "reaktor", "nova", "hilal", "simsek", "kanat", "ruh", "patron", "katana"]
 const OK_SKINLERI: Array[String] = [
 	"kalp", "igne", "su", "sonik", "glitch", "karadelik", "gunes", "diken",
-	"alev", "kristal", "reaktor", "nova", "hilal",
+	"alev", "kristal", "reaktor", "nova", "hilal", "mizrak",
 ]
 const EN_YUKSEK_KADEME := 4  # Eski hız kademesi kaydı (yalnızca bölüm kilidi için okunur).
 const GOREV_SURUMU: int = 2

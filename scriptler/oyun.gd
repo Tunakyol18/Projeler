@@ -194,6 +194,7 @@ func _ready() -> void:
 	bitis_ekrani.menu_istendi.connect(_menuye_don)
 	bitis_ekrani.devam_et_istendi.connect(_ucretsiz_devam_et)
 	bitis_ekrani.mavi_devam_istendi.connect(_mavi_okla_devam_et)
+	bitis_ekrani.devam_suresi_bitti.connect(_devam_suresi_bitti)
 	ana_menu.oyna_istendi.connect(gecisi_baslat)
 	ana_menu.bolumler_istendi.connect(bolumler_ekranini_ac)
 	bolumler_ekrani.bolum_secildi.connect(bolumu_baslat)
@@ -849,6 +850,9 @@ func oyunu_bitir() -> void:
 		_donusum_uygula(Transform2D.IDENTITY)
 		Ses.kaybetme_baslat(etkin_tur)
 		kaybetme.atmaya_basla(Muzik.bitis_temposu(etkin_tur), bitis_ekrani.durum_rengi(etkin_tur))
+		var devam_var: bool = bool(secenekler.get("ucretsiz_devam", false)) or int(secenekler.get("mavi_devam_maliyet", 0)) > 0
+		if not devam_var:
+			kaybetme.parcalan()
 
 
 # Bölüm sonu: vurulunca (tamam = false) ya da son kademe geçilince (tamam = true).
@@ -890,6 +894,7 @@ func _bolum_bitir(tamam: bool) -> void:
 		else:
 			Ses.kaybetme_baslat()
 			kaybetme.atmaya_basla(Muzik.KAYBETME_TEMPO, bitis_ekrani.durum_rengi("normal"))
+			kaybetme.parcalan()
 
 
 # Level zaferi: üretim durur, bölüm zaferindeki ağır çekim + patlama efekti oynar, sonra level sonu paneli açılır.
@@ -957,6 +962,9 @@ func _level_bitir(tamam: bool) -> void:
 	else:
 		var hedef_sayi: int = level_akisi.hedef() if level_akisi != null else 1
 		level_sonu_ekrani.goster_kayip(level_no, skor, hedef_sayi)
+		await get_tree().create_timer(maxf(Kaybetme.TOPLAM + KAYBETME_SONRASI - BITIS_ACILIS, 0.0)).timeout
+		if no == _geri_sayim_no and durum == Durum.BITTI:
+			kaybetme.parcalan()
 
 
 # Menüde (ve bölüm tamamlanınca) pad ve demo notaları kısık çalar (PLAN.md §18).
@@ -971,6 +979,11 @@ func _olum_sesi() -> void:
 
 
 # Kalbe ok değdi: kalp kırılma canlandırmasına geçer, sarsıntı _process'te uygulanır.
+func _devam_suresi_bitti() -> void:
+	if durum == Durum.BITTI:
+		kaybetme.parcalan()
+
+
 func _kaybetmeyi_baslat() -> void:
 	arena_cizim.kalp_gorunur = false
 	var merkez: Vector2 = get_viewport_rect().size / 2.0 if is_inside_tree() else arena.merkez

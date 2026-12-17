@@ -9,16 +9,21 @@ const ZIT_OKLAR: Array[String] = ["su", "sonik", "glitch", "karadelik", "gunes",
 const SIRA: Array[String] = [
 	"kalp", "igne",
 	"su", "sonik", "glitch", "karadelik", "gunes", "diken",
-	"alev", "kristal", "reaktor", "nova", "hilal",
+	"alev", "kristal", "reaktor", "nova", "hilal", "mizrak",
 ]
 const FIYATLAR: Dictionary = {
 	"kalp": 0, "igne": 5,
 	"su": 30, "sonik": 30, "glitch": 40, "karadelik": 40, "gunes": 40, "diken": 30,
-	"alev": 10, "kristal": 12, "reaktor": 30, "nova": 30, "hilal": 30,
+	"alev": 10, "kristal": 12, "reaktor": 30, "nova": 30, "hilal": 30, "mizrak": 100,
 }
 const ISIMA_KATMANI: float = 2.6
 # Yeni ok skinlerinin ses kaynağı (PLAN.md §44): eşlenen ad mevcut bir ses dünyasını kullanır.
 const SES_KAYNAGI: Dictionary = {"igne": "kalp"}
+# Mavi Mızrak kimlik renkleri (gövde hep mavi/camgöbeği kalır; hız kademesinde yalnızca ışığı değişir).
+const MIZRAK_DIS: String = "#88FAFF"
+const MIZRAK_ORTA: String = "#00C8F2"
+const MIZRAK_IC: String = "#005575"
+const MIZRAK_OZ: String = "#ECFFFF"
 
 
 static func gecerli_mi(ad: String) -> bool:
@@ -47,6 +52,17 @@ static func ciz(tuval: CanvasItem, stil: String, uzunluk: float, kalinlik: float
 		if stil == "alev":  # Alev topu: düz gövde şeridi yerine başta daha geniş yuvarlak parıltı.
 			hale.a = 0.5 * isima
 			Isima.parilti(tuval, Vector2(-uc * 0.9, 0.0), uc * 3.0, hale)
+		elif stil == "mizrak":  # Adaletin Mızrağı: kuyruğa doğru yumuşak sönen enerji ışığı (sert dikdörtgen kenar yok).
+			var h_orta := Color(hale.r, hale.g, hale.b, 0.48 * isima * renk.a)
+			var h_sonuk := Color(hale.r, hale.g, hale.b, 0.0)
+			Isima.serit(tuval, PackedVector2Array([
+				Vector2(-uzunluk * 1.08, 0.0),
+				Vector2(-uzunluk * 0.55, 0.0),
+				Vector2(-uc * 0.75, 0.0),
+				Vector2(uc * 0.12, 0.0),
+			]), PackedColorArray([h_sonuk, h_orta, h_orta, h_sonuk]), kalinlik * ISIMA_KATMANI * 2.1, false)
+			hale.a = 0.48 * isima * renk.a
+			Isima.parilti(tuval, Vector2(-uc * 0.72, 0.0), uc * 2.5, hale)
 		else:
 			hale.a = 0.45 * isima
 			Isima.cizgi(tuval, kuyruk, Vector2.ZERO, hale, kalinlik * ISIMA_KATMANI * 2.2)
@@ -78,6 +94,8 @@ static func ciz(tuval: CanvasItem, stil: String, uzunluk: float, kalinlik: float
 			_nova_ciz(tuval, uzunluk, kalinlik, uc, renk, zaman)
 		"hilal":
 			_hilal_ciz(tuval, uzunluk, kalinlik, uc, renk)
+		"mizrak":
+			_mizrak_ciz(tuval, uzunluk, kalinlik, uc, renk, isima)
 		_:
 			_klasik_ciz(tuval, uzunluk, kalinlik, uc, renk)
 
@@ -316,6 +334,62 @@ static func _hilal_ciz(tuval: CanvasItem, uzunluk: float, kalinlik: float, uc: f
 	tuval.draw_line(Vector2(-uzunluk * 0.82, 0.0), Vector2(-uzunluk * 1.14, -uc * 0.58), renk, tuy_k, true)
 	tuval.draw_line(Vector2(-uzunluk * 0.82, 0.0), Vector2(-uzunluk * 1.14, uc * 0.58), renk, tuy_k, true)
 	MaviOkCizim.yildiz_ciz(tuval, Vector2(-uc * 0.45, 0.0), uc * 0.34, Color(1.0, 1.0, 1.0, 0.90))
+
+
+# Epik Mavi Mızrak: gövde her zaman ikonik camgöbeği/mavi paletini korur; hız kademesiyle
+# (siradaki_ok_1..4) yalnızca dış ışığı ve enerji parıltısı renk değiştirir.
+static func _mizrak_ciz(tuval: CanvasItem, uzunluk: float, kalinlik: float, uc: float,
+		renk: Color, isima: float) -> void:
+	var a: float = renk.a
+	var dis_renk := Color(MIZRAK_DIS, a)
+	var orta_renk := Color(MIZRAK_ORTA, a)
+	var ic_renk := Color(MIZRAK_IC, a)
+	var oz_renk := Color(MIZRAK_OZ, a)
+	if isima > 0.0:
+		var par := renk
+		par.a = 0.48 * isima * a
+		Isima.parilti(tuval, Vector2(-uc * 1.15, 0.0), uc * 1.35, par)
+	var sap_y: float = maxf(kalinlik * 0.30, 1.5)
+	var boyun_y: float = sap_y * 1.75
+	var dis_poly := PackedVector2Array([
+		Vector2.ZERO,
+		Vector2(-uc * 1.62, -uc * 0.72),
+		Vector2(-uc * 1.12, -boyun_y),
+		Vector2(-uc * 1.48, -boyun_y * 1.12),
+		Vector2(-uc * 1.72, -sap_y),
+		Vector2(-uzunluk * 0.88, -sap_y * 0.72),
+		Vector2(-uzunluk * 1.06, 0.0),
+		Vector2(-uzunluk * 0.88, sap_y * 0.72),
+		Vector2(-uc * 1.72, sap_y),
+		Vector2(-uc * 1.48, boyun_y * 1.12),
+		Vector2(-uc * 1.12, boyun_y),
+		Vector2(-uc * 1.62, uc * 0.72),
+	])
+	tuval.draw_colored_polygon(dis_poly, dis_renk)
+	var sap_m: float = sap_y * 0.56
+	var boyun_m: float = boyun_y * 0.65
+	var orta_poly := PackedVector2Array([
+		Vector2(-uc * 0.16, 0.0),
+		Vector2(-uc * 1.38, -uc * 0.50),
+		Vector2(-uc * 1.00, -boyun_m),
+		Vector2(-uc * 1.56, -sap_m),
+		Vector2(-uzunluk * 0.94, -sap_m * 0.65),
+		Vector2(-uzunluk * 1.02, 0.0),
+		Vector2(-uzunluk * 0.94, sap_m * 0.65),
+		Vector2(-uc * 1.56, sap_m),
+		Vector2(-uc * 1.00, boyun_m),
+		Vector2(-uc * 1.38, uc * 0.50),
+	])
+	tuval.draw_colored_polygon(orta_poly, orta_renk)
+	var ic_poly := PackedVector2Array([
+		Vector2(-uc * 0.30, 0.0),
+		Vector2(-uc * 1.14, -uc * 0.30),
+		Vector2(-uc * 0.92, 0.0),
+		Vector2(-uc * 1.14, uc * 0.30),
+	])
+	tuval.draw_colored_polygon(ic_poly, ic_renk)
+	tuval.draw_line(Vector2(-uzunluk * 0.86, 0.0), Vector2(-uc * 0.12, 0.0), oz_renk, maxf(sap_y * 0.42, 1.1), true)
+	MaviOkCizim.yildiz_ciz(tuval, Vector2(-uc * 1.18, 0.0), uc * 0.30, Color(oz_renk.r, oz_renk.g, oz_renk.b, 0.92 * a))
 
 
 static func _bezier(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, t: float) -> Vector2:

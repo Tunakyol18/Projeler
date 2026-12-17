@@ -4,10 +4,10 @@ class_name KalkanCizim
 # ayna kalkanı (karşı yay) da aynı stilin yarı saydam/incelmiş halini çizer.
 
 const VARSAYILAN: String = "kalp"
-const SIRA: Array[String] = ["kalp", "tel", "alev", "kristal", "sarmasik", "reaktor", "nova", "hilal", "simsek", "kanat", "patron", "katana"]
+const SIRA: Array[String] = ["kalp", "tel", "alev", "kristal", "sarmasik", "reaktor", "nova", "hilal", "simsek", "kanat", "ruh", "patron", "katana"]
 const FIYATLAR: Dictionary = {
 	"kalp": 0, "tel": 5, "alev": 12, "kristal": 30, "sarmasik": 35,
-	"reaktor": 40, "nova": 50, "hilal": 50, "simsek": 55, "kanat": 65,
+	"reaktor": 40, "nova": 50, "hilal": 50, "simsek": 55, "kanat": 65, "ruh": 120,
 	"patron": -1,  # Satılmaz: yalnızca "Kimmiş Patron?" başarımı toplanınca açılır (PLAN.md §41).
 	"katana": -1,  # Satılmaz: tek oyunda 1000 seri başarımı (BASARIM_SERI_1000) toplanınca açılır (§48 B).
 }
@@ -38,6 +38,12 @@ const SARMASIK_CICEK: String = "#F9A8D4"
 const SIMSEK_ZIRH: String = "#1E3A8A"
 const SIMSEK_ELEKTRIK: String = "#38BDF8"
 const SIMSEK_ARK: String = "#E0F2FE"
+# Gardını Al (Ruh) kalkanı kimlik renkleri (CLAUDE.md deri istisnası); ok bloğunda eğik yay kırmızı parlar.
+const RUH_MAVI: String = "#1644FF"
+const RUH_ACIK: String = "#80BFFF"
+const RUH_HALE: String = "#2B68FF"
+const RUH_KIRMIZI: String = "#FF2424"
+const RUH_KIRMIZI_ACIK: String = "#FF8A8A"
 const YAY_GENISLIGI: float = PI * 0.5
 const NOKTA_SAYISI: int = 32
 
@@ -77,6 +83,8 @@ static func ciz(tuval: CanvasItem, stil: String, merkez: Vector2, yaricap: float
 			_simsek_ciz(tuval, merkez, yaricap, aci, kalinlik, parlama, zaman, guc, isima)
 		"kanat":
 			_kanat_ciz(tuval, merkez, yaricap, aci, kalinlik, parlama, guc, isima)
+		"ruh":
+			_ruh_ciz(tuval, merkez, yaricap, aci, kalinlik, parlama, guc, isima)
 		"reaktor":
 			_reaktor_ciz(tuval, merkez, yaricap, aci, kalinlik, parlama, zaman, guc, isima)
 		"nova":
@@ -587,6 +595,97 @@ static func _simsek_ciz(tuval: CanvasItem, merkez: Vector2, r: float, aci: float
 	tuval.draw_polyline(ark, Color(SIMSEK_ARK, 0.96 * guc), maxf(kalinlik * 0.20, 1.6), true)
 	MaviOkCizim.yildiz_ciz(tuval, merkez + Vector2.from_angle(aci) * r,
 		kalinlik * (0.58 + 0.32 * parlama), Color(1.0, 1.0, 1.0, 0.96 * guc))
+
+
+# Gardını Al (Ruh): ince, düzleştirilmiş 90° yay, keskin köşe ve tamamen düz iç kol.
+# Ok bloklandığında (parlama > 0) yalnızca eğik yay tarafı anlık kırmızı parlar; düz iç kol mavi kalır.
+static func _ruh_ciz(tuval: CanvasItem, merkez: Vector2, r: float, aci: float,
+		kalinlik: float, parlama: float, guc: float, isima: float) -> void:
+	var half: float = YAY_GENISLIGI * 0.5
+	var a_bas: float = aci - half
+	var a_son: float = aci + half
+	var p_kirmizi: float = clampf(parlama, 0.0, 1.0)
+	var kol_mavi := Color(RUH_MAVI)
+	var yay_renk: Color = kol_mavi.lerp(Color(RUH_KIRMIZI), p_kirmizi)
+	var kol_acik := Color(RUH_ACIK)
+	var yay_acik: Color = kol_acik.lerp(Color(RUH_KIRMIZI_ACIK), p_kirmizi)
+	kol_mavi.a *= guc
+	yay_renk.a *= guc
+	kol_acik.a *= guc
+	yay_acik.a *= guc
+	var w: float = maxf(kalinlik * 0.40, 2.0)
+	var duzluk: float = 0.60
+	var p_uc_bas: Vector2 = merkez + Vector2.from_angle(a_bas) * r
+	var p_uc_son: Vector2 = merkez + Vector2.from_angle(a_son) * r
+	var n: int = 28
+	var omurga := PackedVector2Array()
+	for i in n + 1:
+		var u: float = float(i) / float(n)
+		var a: float = lerpf(a_bas, a_son, u)
+		var yay_p: Vector2 = merkez + Vector2.from_angle(a) * r
+		var kiris_p: Vector2 = p_uc_bas.lerp(p_uc_son, u)
+		var p_orta: Vector2 = yay_p.lerp(kiris_p, duzluk)
+		omurga.append(p_orta + Vector2.from_angle(aci) * (r * 0.16))
+	if isima > 0.0:
+		var hale: Color = Color(RUH_HALE).lerp(Color(RUH_KIRMIZI), p_kirmizi)
+		var taban_alfa: float = (0.40 + 0.48 * p_kirmizi) * isima * guc
+		var h_renkler := PackedColorArray()
+		h_renkler.resize(omurga.size())
+		for i in omurga.size():
+			var u: float = float(i) / float(n)
+			var c := hale
+			c.a = taban_alfa * smoothstep(0.0, 0.22, u) * smoothstep(0.0, 0.22, 1.0 - u)
+			h_renkler[i] = c
+		Isima.serit(tuval, omurga, h_renkler, w * (4.4 + 2.0 * p_kirmizi), false)
+	var dis_yay := PackedVector2Array()
+	var ic_yay := PackedVector2Array()
+	for i in n + 1:
+		var t_vec: Vector2
+		if i == 0:
+			t_vec = (omurga[1] - omurga[0]).normalized()
+		elif i == n:
+			t_vec = (omurga[n] - omurga[n - 1]).normalized()
+		else:
+			t_vec = (omurga[i + 1] - omurga[i - 1]).normalized()
+		var dis_n := Vector2(t_vec.y, -t_vec.x)
+		if dis_n.dot(omurga[i] - merkez) < 0.0:
+			dis_n = -dis_n
+		dis_yay.append(omurga[i] + dis_n * (w * 0.5))
+		ic_yay.append(omurga[i] - dis_n * (w * 0.5))
+	var p_bas_ic: Vector2 = ic_yay[0]
+	var p_bas_dis: Vector2 = dis_yay[0]
+	var teget_bas: Vector2 = (omurga[1] - omurga[0]).normalized()
+	var rad_bas: Vector2 = (p_bas_dis - p_bas_ic).normalized()
+	# İç kol tamamen dümdüz (yayın kirişine paralel, kalkan yönüne tam dik).
+	var kol_yon: Vector2 = (p_uc_son - p_uc_bas).normalized()
+	var kol_dis_normal := Vector2(-kol_yon.y, kol_yon.x)
+	if kol_dis_normal.dot(rad_bas) > 0.0:
+		kol_dis_normal = -kol_dis_normal
+	var kol_dis_bas: Vector2 = p_bas_ic + kol_dis_normal * w
+	var denom: float = teget_bas.x * kol_yon.y - teget_bas.y * kol_yon.x
+	var miter_dis: Vector2 = p_bas_dis - teget_bas * (w * 1.1)
+	if absf(denom) > 0.001:
+		var diff: Vector2 = kol_dis_bas - p_bas_dis
+		var t: float = (diff.x * kol_yon.y - diff.y * kol_yon.x) / denom
+		miter_dis = p_bas_dis + teget_bas * clampf(t, -w * 3.8, -w * 0.2)
+	var kol_boy: float = r * 0.78
+	var kol_uc_ic: Vector2 = p_bas_ic + kol_yon * kol_boy
+	var kol_uc_dis: Vector2 = kol_uc_ic + kol_dis_normal * w
+	# Düz iç kol önce (her zaman mavi); eğik yay üstte (ok değince kırmızı parlar).
+	var kol_poly := PackedVector2Array([miter_dis, kol_uc_dis, kol_uc_ic, p_bas_ic])
+	tuval.draw_colored_polygon(kol_poly, kol_mavi)
+	var yay_poly := PackedVector2Array([miter_dis])
+	yay_poly.append_array(dis_yay)
+	var ic_ters := ic_yay.duplicate()
+	ic_ters.reverse()
+	yay_poly.append_array(ic_ters)
+	tuval.draw_colored_polygon(yay_poly, yay_renk)
+	var kenar_kal: float = maxf(w * 0.16, 1.1)
+	tuval.draw_line(miter_dis, kol_uc_dis, Color(kol_acik, 0.78 * guc), kenar_kal, true)
+	var dis_yay_hat := PackedVector2Array([miter_dis])
+	for i in range(1, dis_yay.size()):
+		dis_yay_hat.append(dis_yay[i])
+	tuval.draw_polyline(dis_yay_hat, Color(yay_acik, 0.88 * guc), kenar_kal, true)
 
 
 static func _kapali_kenar(tuval: CanvasItem, noktalar: PackedVector2Array, renk: Color, kalinlik: float) -> void:

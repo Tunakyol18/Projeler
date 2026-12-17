@@ -29,15 +29,18 @@ const TAMIR_TOPLAM: float = TAMIR_BIRLESME_ANI + TAMIR_PARLAMA
 const TAMIR_SARSINTI_SURESI: float = 0.20
 const TAMIR_SARSINTI_GENLIGI: float = 0.011
 const TAMIR_TITREME_ORANI: float = 0.009
+const PARCALANMA_SURESI: float = 1.15  # Yeşil Ruh: devam süresi bitince 6 piksel parçanın dağılma süresi.
 
 var calisiyor := false
 var kalp_kirildi := false
+var parcalandi: bool = false
 var tamir_calisiyor: bool = false
 var skin: String = "kalp"
 var hale_rengi: Color = Color(0.0, 0.0, 0.0, 0.0)
 
 var _t := 0.0
 var _tamir_t: float = 0.0
+var _parcalanma_t: float = 0.0
 var _anim_zaman: float = 0.0
 var _tamir_birlesti_bildirildi: bool = false
 var _kalp := PackedVector2Array()
@@ -65,9 +68,11 @@ func baslat(kalp_noktalari: PackedVector2Array, kalp_merkezi: Vector2, kisa_kena
 	_kalp_yerel = _yerele_cevir(_kalp)
 	_t = 0.0
 	_tamir_t = 0.0
+	_parcalanma_t = 0.0
 	_anim_zaman = 0.0
 	_tamir_birlesti_bildirildi = false
 	kalp_kirildi = false
+	parcalandi = false
 	tamir_calisiyor = false
 	_atıyor = false
 	_atis_suresi = 0.0
@@ -83,10 +88,12 @@ func baslat(kalp_noktalari: PackedVector2Array, kalp_merkezi: Vector2, kisa_kena
 func durdur() -> void:
 	calisiyor = false
 	kalp_kirildi = false
+	parcalandi = false
 	tamir_calisiyor = false
 	_atıyor = false
 	_atis_suresi = 0.0
 	_tamir_t = 0.0
+	_parcalanma_t = 0.0
 	_tamir_birlesti_bildirildi = false
 	hale_rengi = Color(0.0, 0.0, 0.0, 0.0)
 	_kalp = PackedVector2Array()
@@ -113,6 +120,8 @@ func tamir_baslat() -> void:
 	if _kalp.is_empty():
 		return
 	calisiyor = false
+	parcalandi = false
+	_parcalanma_t = 0.0
 	_atıyor = false
 	_atis_suresi = 0.0
 	hale_rengi = Color(0.0, 0.0, 0.0, 0.0)
@@ -162,9 +171,26 @@ func yerlesim_guncelle(kalp_noktalari: PackedVector2Array, kalp_merkezi: Vector2
 	queue_redraw()
 
 
+func parcalan() -> void:
+	if skin != "ruh" or parcalandi or tamir_calisiyor:
+		return
+	parcalandi = true
+	_parcalanma_t = 0.0
+	queue_redraw()
+
+
+func parcalanma_orani() -> float:
+	if not parcalandi:
+		return 0.0
+	return clampf(_parcalanma_t / PARCALANMA_SURESI, 0.0, 1.0)
+
+
 func ilerle(delta: float) -> void:
 	if calisiyor or tamir_calisiyor or gorunur():
 		_anim_zaman += delta
+	if parcalandi and _parcalanma_t < PARCALANMA_SURESI:
+		_parcalanma_t = minf(_parcalanma_t + delta, PARCALANMA_SURESI)
+		queue_redraw()
 	if calisiyor:
 		_t += delta
 		_sarsinti_yonu = Vector2.from_angle(_rng.randf() * TAU)
@@ -187,10 +213,10 @@ func ilerle(delta: float) -> void:
 			kalp_kirildi = false
 			tamir_bitti.emit()
 		queue_redraw()
-	elif gorunur() and _atıyor:
+	elif gorunur() and _atıyor and not (parcalandi and _parcalanma_t >= PARCALANMA_SURESI):
 		_atis_suresi += delta
 		queue_redraw()
-	elif gorunur() and skin != "kalp":
+	elif gorunur() and skin != "kalp" and not (parcalandi and _parcalanma_t >= PARCALANMA_SURESI):
 		queue_redraw()
 
 
@@ -332,8 +358,18 @@ func _draw() -> void:
 	if tamir_calisiyor:
 		_tamir_ciz(kalp_rengi, isima)
 		return
+	if parcalandi and skin == "ruh":
+		CekirdekCizim.parcalanma_ciz(self, skin, _kalp_merkezi, kalp_r, parcalanma_orani())
+		return
 	if skin != "kalp":
-		var ilerleme: float = clampf(_t / (KIRILMA_ANI + YARILMA_SURESI), 0.0, 1.0) if calisiyor else 1.0
+		var ilerleme: float
+		if not calisiyor:
+			ilerleme = 1.0
+		elif skin == "ruh":
+			# Azim önce tam hâlde titrer, KIRILMA_ANI'nda Undertale'deki gibi aniden ortadan çatlar.
+			ilerleme = 0.0 if _t < KIRILMA_ANI else clampf((_t - KIRILMA_ANI) / YARILMA_SURESI, 0.0, 1.0)
+		else:
+			ilerleme = clampf(_t / (KIRILMA_ANI + YARILMA_SURESI), 0.0, 1.0)
 		var sars: Vector2 = _titreme if (calisiyor and _t < KIRILMA_ANI) else Vector2.ZERO
 		CekirdekCizim.olum_ciz(self, skin, _kalp_merkezi, kalp_r, ilerleme, _anim_zaman, atis_olcegi(), sars, hale_rengi)
 		return

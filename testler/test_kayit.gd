@@ -883,11 +883,40 @@ func test_alinabilir_var_uc_kategoride() -> void:
 	dogrula(kayit.alinabilir_var(), "11 okla 10'luk alev oku alınabilir")
 	# Her şey açıksa (patron hariç) nokta yanmaz; fiyatı negatif patron sayılmaz.
 	kayit.mavi_ok = 1000
-	kayit.acik_skinler.assign(["kristal", "inci", "kalp", "alev", "reaktor", "prizma", "nova", "hilal", "gozcu", "karadelik"])
+	kayit.acik_skinler.assign(["kristal", "inci", "kalp", "alev", "reaktor", "prizma", "nova", "hilal", "gozcu", "karadelik", "ruh"])
 	kayit.acik_oklar.assign(["kalp", "igne", "su", "sonik", "glitch", "karadelik", "gunes", "diken",
-		"alev", "kristal", "reaktor", "nova", "hilal"])
-	kayit.acik_kalkanlar.assign(["kalp", "tel", "alev", "kristal", "sarmasik", "reaktor", "nova", "hilal", "simsek", "kanat"])
+		"alev", "kristal", "reaktor", "nova", "hilal", "mizrak"])
+	kayit.acik_kalkanlar.assign(["kalp", "tel", "alev", "kristal", "sarmasik", "reaktor", "nova", "hilal", "simsek", "kanat", "ruh"])
 	dogrula(not kayit.alinabilir_var(), "yalnız patron kalınca nokta yanmamalı")
+	kayit.free()
+	_dosyayi_sil()
+
+
+func test_kayit_skin_listeleri_cizimlerle_birebir_uyumlu_ve_yeni_set_alinabilir() -> void:
+	_dosyayi_sil()
+	var kayit = _yeni_kayit()
+	if kayit == null:
+		return
+	var cc: Script = load("res://scriptler/cekirdek_cizim.gd")
+	var kc: Script = load("res://scriptler/kalkan_cizim.gd")
+	var oc: Script = load("res://scriptler/ok_cizim.gd")
+	dogrula(kayit.SKINLER == cc.SIRA, "Kayit.SKINLER CekirdekCizim.SIRA ile aynı olmalı")
+	dogrula(kayit.KALKAN_SKINLERI == kc.SIRA, "Kayit.KALKAN_SKINLERI KalkanCizim.SIRA ile aynı olmalı")
+	dogrula(kayit.OK_SKINLERI == oc.SIRA, "Kayit.OK_SKINLERI OkCizim.SIRA ile aynı olmalı")
+	kayit.mavi_ok = 500
+	dogrula(kayit.skin_satin_al("cekirdek", "ruh", cc.fiyat("ruh")), "Azim çekirdeği satın alınabilmeli")
+	dogrula(kayit.skin_satin_al("kalkan", "ruh", kc.fiyat("ruh")), "Gardını Al kalkanı satın alınabilmeli")
+	dogrula(kayit.skin_satin_al("ok", "mizrak", oc.fiyat("mizrak")), "Adaletin Mızrağı satın alınabilmeli")
+	dogrula(kayit.skin == "ruh" and kayit.kalkan_skin == "ruh" and kayit.ok_skin == "mizrak",
+		"yeni set satın alınınca otomatik takılmalı")
+	dogrula(kayit.mavi_ok == 500 - 150 - 120 - 100, "bakiye doğru düşmeli: %d" % kayit.mavi_ok)
+	# Kaydedip yeniden yükleyince açık ve seçili kalmalı.
+	var kayit2 = _yeni_kayit()
+	kayit2.yukle()
+	dogrula(kayit2.skin_acik("cekirdek", "ruh") and kayit2.skin == "ruh", "Azim kayıttan yüklenmeli")
+	dogrula(kayit2.skin_acik("kalkan", "ruh") and kayit2.kalkan_skin == "ruh", "Gardını Al kayıttan yüklenmeli")
+	dogrula(kayit2.skin_acik("ok", "mizrak") and kayit2.ok_skin == "mizrak", "Adaletin Mızrağı kayıttan yüklenmeli")
+	kayit2.free()
 	kayit.free()
 	_dosyayi_sil()
 

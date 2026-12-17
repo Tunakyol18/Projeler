@@ -57,6 +57,8 @@ static func ana_renk(stil: String) -> Color:
 			return Color(KalkanCizim.SARMASIK_YAPRAK)
 		"simsek":
 			return Color(KalkanCizim.SIMSEK_ELEKTRIK)
+		"ruh":
+			return Color(KalkanCizim.RUH_MAVI)
 		_:
 			return Tema.renk("halka")
 
@@ -100,6 +102,8 @@ static func ciz(ci: CanvasItem, merkez: Vector2, r: float, zaman: float, belirme
 				_sarmasik_ciz(ci, merkez, yaricap, kalinlik, zaman, e)
 			"simsek":
 				_simsek_ciz(ci, merkez, yaricap, kalinlik, zaman, e)
+			"ruh":
+				_ruh_ciz(ci, merkez, yaricap, r, kalinlik, zaman, e)
 			_:
 				_klasik_ciz(ci, merkez, yaricap, r, kalinlik, zaman, e)
 	else:
@@ -341,6 +345,15 @@ static func _simsek_ciz(ci: CanvasItem, merkez: Vector2, yaricap: float, kalinli
 	ci.draw_polyline(ark, Color(KalkanCizim.SIMSEK_ARK, 0.96 * e), maxf(kalinlik * 0.19, 1.3), true)
 	var k_aci: float = zaman * ISIK_HIZ * 1.15
 	MaviOkCizim.yildiz_ciz(ci, merkez + Vector2.from_angle(k_aci) * yaricap, kalinlik * 1.1, Color(1.0, 1.0, 1.0, 0.96 * e))
+
+
+# Gardını Al (Ruh): ince keskin kobalt mavisi tam kalkan halkası ve parlak elektrik mavisi dış kenar.
+static func _ruh_ciz(ci: CanvasItem, merkez: Vector2, yaricap: float, r: float, kalinlik: float,
+		zaman: float, e: float) -> void:
+	var w: float = maxf(kalinlik * 0.52, 1.8)
+	ci.draw_arc(merkez, yaricap, 0.0, TAU, HALKA_NOKTA, Color(KalkanCizim.RUH_MAVI, e), w, true)
+	ci.draw_arc(merkez, yaricap + w * 0.5, 0.0, TAU, HALKA_NOKTA, Color(KalkanCizim.RUH_ACIK, 0.88 * e), maxf(w * 0.22, 1.0), true)
+	_donen_isik(ci, merkez, yaricap, r, zaman, e, Color(KalkanCizim.RUH_ACIK, e))
 
 
 # Reaktör: iki ince ray arasında titreyen plazma, ray üzerinde dönen 3 mor enerji düğümü.

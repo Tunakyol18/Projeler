@@ -41,7 +41,7 @@ const CUBUK_NOTALARI: Array[int] = [57, 59, 60, 62, 64, 67, 69]
 # Seçili çekirdeğin ses dünyası: anlar, bitiş müzikleri ve tekler bu stil klasöründen çalar.
 const CEKIRDEK_STILLERI: Dictionary = {
 	"kristal": "fiziksel", "hilal": "fiziksel", "alev": "fiziksel",
-	"kalp": "neon", "reaktor": "neon", "nova": "neon",
+	"kalp": "neon", "ruh": "neon", "reaktor": "neon", "nova": "neon",
 }
 const MAGAZA_CEKIRDEK_DB := -4.0  # Skinler çekirdek sekmesinde müzik net dinlenir.
 const MAGAZA_OK_DB := -10.0       # Skinler ok/kalkan sekmesinde müzik nazik eşlik eder.
@@ -388,6 +388,9 @@ func pad_baslat() -> void:
 		return
 	var ad := "%s_arka_%d" % [cekirdek, kademe]
 	var yol := cekirdek_arka_yolu(cekirdek, kademe)
+	if yol.is_empty():
+		_pad_kes()
+		return
 	if yol == _pad_dosya:
 		return
 	var sync := _pad_sync_olustur(cekirdek)
@@ -456,13 +459,15 @@ func _pad_katmanlari_uygula(oynatici_idx: int, sync: AudioStreamSynchronized, he
 		for i in EN_YUKSEK_KADEME:
 			sync.set_sync_stream_volume(i, 0.0 if i < hedef_kademe else SESSIZ_DB)
 		return
-	var tw := create_tween().set_parallel(true)
+	var tw: Tween = null
 	for i in EN_YUKSEK_KADEME:
 		var bas: float = sync.get_sync_stream_volume(i)
 		var hedef: float = 0.0 if i < hedef_kademe else SESSIZ_DB
 		if absf(bas - hedef) < 0.05:
 			sync.set_sync_stream_volume(i, hedef)
 			continue
+		if tw == null:
+			tw = create_tween().set_parallel(true)
 		tw.tween_method(func(v: float): sync.set_sync_stream_volume(i, v), bas, hedef, sure)
 	_pad_katman_tweenleri[oynatici_idx] = tw
 
@@ -790,9 +795,12 @@ func _akis(yol: String) -> AudioStream:
 # Çekirdeğin arka plan döngüsü: kademe 1..4 aynı bestenin birebir hizalı katmanlarıdır.
 static func cekirdek_arka_yolu(cekirdek_adi: String, kademe_: int) -> String:
 	# Kendi müzik klasörü olan çekirdek (ör. İnci, PLAN.md §45) onu kullanır; yoksa ses kaynağınınkini.
+	# Ses kaynağı boş string ise (ör. Yeşil Ruh) arka plan müziği yoktur.
 	var klasor: String = cekirdek_adi
 	if not ResourceLoader.exists("res://sesler/cekirdek/%s/arka_1.ogg" % cekirdek_adi):
 		klasor = cekirdek_ses_kaynagi(cekirdek_adi)
+		if klasor.is_empty():
+			return ""
 	return "res://sesler/cekirdek/%s/arka_%d.ogg" % [klasor, clampi(kademe_, 1, EN_YUKSEK_KADEME)]
 
 

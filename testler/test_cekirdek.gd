@@ -19,9 +19,9 @@ func test_skin_listesi_ve_gecerlilik() -> void:
 		dogrula(false, "Script bulunamadı: " + CEKIRDEK_YOL)
 		return
 	var c: Script = load(CEKIRDEK_YOL)
-	var beklenen: Array[String] = ["kristal", "inci", "kalp", "alev", "reaktor", "prizma", "nova", "hilal", "gozcu", "karadelik"]
+	var beklenen: Array[String] = ["kristal", "inci", "kalp", "alev", "reaktor", "prizma", "nova", "hilal", "gozcu", "karadelik", "ruh"]
 	dogrula(c.VARSAYILAN == "kristal", "CekirdekCizim.VARSAYILAN 'kristal' olmalı: %s" % c.VARSAYILAN)
-	dogrula(c.SIRA == beklenen, "CekirdekCizim.SIRA on skini içermeli: %s" % [c.SIRA])
+	dogrula(c.SIRA == beklenen, "CekirdekCizim.SIRA 11 skini içermeli: %s" % [c.SIRA])
 	for ad: String in beklenen:
 		dogrula(c.gecerli_mi(ad), "%s geçerli skin olmalı" % ad)
 		dogrula(c.ceviri_anahtari(ad) == "SKIN_" + ad.to_upper(), "%s çeviri anahtarı hatalı" % ad)
@@ -35,9 +35,9 @@ func test_kalkan_ve_ok_listeleri_ve_fiyatlari() -> void:
 	var kc: Script = load(KALKAN_CIZIM_YOL)
 	var oc: Script = load(OK_CIZIM_YOL)
 	var cc: Script = load(CEKIRDEK_YOL)
-	dogrula(kc.SIRA.size() == 12 and kc.SIRA[0] == "kalp" and kc.SIRA[10] == "patron" and kc.SIRA[11] == "katana",
-		"12 kalkan skini olmalı (son ikisi görev ödülü 'patron', 'katana') ve ilki 'kalp': %s" % [kc.SIRA])
-	dogrula(oc.SIRA.size() == 13 and oc.SIRA[0] == "kalp", "13 ok skini olmalı ve ilki 'kalp': %s" % [oc.SIRA])
+	dogrula(kc.SIRA.size() == 13 and kc.SIRA[0] == "kalp" and kc.SIRA[11] == "patron" and kc.SIRA[12] == "katana",
+		"13 kalkan skini olmalı (son ikisi görev ödülü 'patron', 'katana') ve ilki 'kalp': %s" % [kc.SIRA])
+	dogrula(oc.SIRA.size() == 14 and oc.SIRA[0] == "kalp", "14 ok skini olmalı ve ilki 'kalp': %s" % [oc.SIRA])
 	for nem: String in ["su", "sonik", "glitch", "karadelik", "gunes", "diken"]:
 		dogrula(oc.gecerli_mi(nem), "zıt ok '%s' tanımlı olmalı" % nem)
 		dogrula(oc.fiyat(nem) > 0, "zıt ok '%s' mavi ok fiyatına sahip olmalı" % nem)
@@ -84,6 +84,10 @@ func test_baslangic_rafi_fiyatlari_ve_yeni_skinler() -> void:
 		"sarmasik 35, simsek 55, kanat 65 olmalı: %d, %d, %d" % [kc.fiyat("sarmasik"), kc.fiyat("simsek"), kc.fiyat("kanat")])
 	dogrula(tr("KALKAN_SARMASIK") != "KALKAN_SARMASIK" and tr("KALKAN_SIMSEK") != "KALKAN_SIMSEK" and tr("KALKAN_KANAT") != "KALKAN_KANAT",
 		"sarmasik, simsek ve kanat kalkan çevirileri olmalı")
+	dogrula(cc.fiyat("ruh") == 150 and kc.fiyat("ruh") == 120 and oc.fiyat("mizrak") == 100,
+		"ruh çekirdeği 150, ruh kalkanı 120, mızrak oku 100 olmalı: %d, %d, %d" % [cc.fiyat("ruh"), kc.fiyat("ruh"), oc.fiyat("mizrak")])
+	dogrula(tr("SKIN_RUH") != "SKIN_RUH" and tr("KALKAN_RUH") != "KALKAN_RUH" and tr("OK_MIZRAK") != "OK_MIZRAK",
+		"ruh çekirdeği, ruh kalkanı ve mızrak oku çevirileri olmalı")
 
 
 # Eski kayıtta yeni skinler kilitli; satın alınınca açılıp takılır.

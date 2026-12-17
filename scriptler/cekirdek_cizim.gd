@@ -5,13 +5,14 @@ class_name CekirdekCizim
 # Kimlik renkleri skin'e aittir (temadan bağımsız); Parlama Kapalı moduyla uyumludur.
 
 const VARSAYILAN: String = "kristal"
-const SIRA: Array[String] = ["kristal", "inci", "kalp", "alev", "reaktor", "prizma", "nova", "hilal", "gozcu", "karadelik"]
+const SIRA: Array[String] = ["kristal", "inci", "kalp", "alev", "reaktor", "prizma", "nova", "hilal", "gozcu", "karadelik", "ruh"]
 const FIYATLAR: Dictionary = {
 	"kristal": 0, "inci": 5, "kalp": 15, "alev": 35, "reaktor": 45,
-	"prizma": 50, "nova": 60, "hilal": 60, "gozcu": 70, "karadelik": 85,
+	"prizma": 50, "nova": 60, "hilal": 60, "gozcu": 70, "karadelik": 85, "ruh": 150,
 }
 const NABIZ_HIZLARI: Array[float] = [0.9, 1.25, 1.65, 2.15]  # Hız kademesi 1..4 için nabız frekansı.
 # Yeni çekirdek skinlerinin ses kaynağı (PLAN.md §44): eşlenen ad mevcut ses dünyasını kullanır.
+# "ruh" kendi sesler/cekirdek/ruh/arka_1..4.ogg dosyalarını çalar.
 const SES_KAYNAGI: Dictionary = {
 	"inci": "kristal", "prizma": "kristal", "gozcu": "hilal", "karadelik": "nova",
 }
@@ -33,6 +34,20 @@ const KARADELIK_UFUK: String = "#07040F"
 const KARADELIK_MOR: String = "#C084FC"
 const KARADELIK_TURUNCU: String = "#FB923C"
 const KARADELIK_FOTON: String = "#F5D0FE"
+# Yeşil Ruh (9x8 düşük çözünürlüklü piksel kalp) kimlik renkleri ve ızgarası (CLAUDE.md deri istisnası).
+const RUH_ANA: String = "#46FF18"
+const RUH_KOYU: String = "#159908"
+const RUH_PIKSEL_SATIRLAR: Array[String] = [
+	".XX...XX.",
+	"XXXX.XXXX",
+	"XXXXXXXXX",
+	"XXXXXXXXX",
+	".XXXXXXX.",
+	"..XXXXX..",
+	"...XXX...",
+	"....X....",
+]
+const RUH_CATLAK_BOLME: Array[int] = [4, 4, 4, 5, 4, 4, 5, 4]
 
 
 static func gecerli_mi(ad: String) -> bool:
@@ -69,6 +84,8 @@ static func ana_renk(skin: String) -> Color:
 			return Color(GOZCU_IRIS)
 		"karadelik":
 			return Color(KARADELIK_MOR)
+		"ruh":
+			return Color(RUH_ANA)
 		"alev":
 			return Tema.renk("siradaki_ok_3")
 		"kristal":
@@ -131,6 +148,8 @@ static func ciz(tuval: CanvasItem, skin: String, merkez: Vector2, yaricap: float
 			_karadelik_ciz(tuval, merkez, r, zaman, kademe, nab, isima, uyari)
 		"alev":
 			_alev_ciz(tuval, merkez, r, zaman, kademe, nab, isima, uyari)
+		"ruh":
+			_ruh_ciz(tuval, merkez, r, nab, isima, uyari)
 		"kristal":
 			_kristal_ciz(tuval, merkez, r, zaman, nab, isima, uyari)
 		"reaktor":
@@ -449,6 +468,8 @@ static func olum_ciz(tuval: CanvasItem, skin: String, merkez: Vector2, r: float,
 			_karadelik_olum_ciz(tuval, merkez, r, ilerleme, zaman, atis_olcegi, titreme, isima)
 		"alev":
 			_alev_olum_ciz(tuval, merkez, r, ilerleme, zaman, isima, 0.0)
+		"ruh":
+			_ruh_olum_ciz(tuval, merkez, r, ilerleme, atis_olcegi, titreme, isima)
 		"kristal":
 			_kristal_olum_ciz(tuval, merkez, r, ilerleme, zaman, atis_olcegi, titreme, isima)
 		"reaktor":
@@ -482,6 +503,8 @@ static func tamir_ciz(tuval: CanvasItem, skin: String, merkez: Vector2, r: float
 			_karadelik_olum_ciz(tuval, merkez, r, ayrilma, zaman, 1.0, titreme, isima)
 		"alev":
 			_alev_olum_ciz(tuval, merkez, r, ayrilma, zaman, isima, enerji)
+		"ruh":
+			_ruh_olum_ciz(tuval, merkez, r, ayrilma, 1.0, titreme, isima)
 		"kristal":
 			_kristal_olum_ciz(tuval, merkez, r, ayrilma, zaman, 1.0, titreme, isima)
 		"reaktor":
@@ -931,6 +954,107 @@ static func _karadelik_olum_ciz(tuval: CanvasItem, merkez: Vector2, r: float, co
 	var foton := Color(KARADELIK_FOTON, lerpf(0.95, 0.22, e))
 	tuval.draw_arc(m, s + maxf(r * 0.04, 1.0), 0.0, TAU, 36, foton, maxf(r * 0.07, 1.4), true)
 	tuval.draw_circle(m, s, Color(KARADELIK_UFUK))
+
+
+# --- Yeşil Ruh (9x8 çizgisiz iri piksel kalp + Undertale 2 aşamalı çatlama ve parçalanma) ---
+
+static func _ruh_ciz(tuval: CanvasItem, merkez: Vector2, r: float, nab: float,
+		isima: float, uyari: float) -> void:
+	var s: float = r * (1.0 + nab * 0.055)
+	var ana: Color = Color(RUH_ANA).lerp(Color.WHITE, 0.35 * uyari)
+	var koyu: Color = Color(RUH_KOYU)
+	if isima > 0.0:
+		var hale := ana
+		hale.a = (0.24 + 0.08 * nab) * isima
+		Isima.parilti(tuval, merkez, s * (2.10 + nab * 0.20), hale)
+	var sutun: int = 9
+	var satir: int = RUH_PIKSEL_SATIRLAR.size()
+	var p: float = (s * 2.08) / float(sutun)
+	var bas: Vector2 = merkez - Vector2(float(sutun) * 0.5, float(satir) * 0.5) * p
+	var derinlik := Vector2(-p * 0.30, p * 0.24)
+	for sy in satir:
+		var s_str: String = RUH_PIKSEL_SATIRLAR[sy]
+		for sx in sutun:
+			if s_str[sx] == "X":
+				tuval.draw_rect(Rect2(bas + Vector2(float(sx), float(sy)) * p + derinlik, Vector2(p + 0.5, p + 0.5)), koyu)
+	for sy in satir:
+		var s_str: String = RUH_PIKSEL_SATIRLAR[sy]
+		for sx in sutun:
+			if s_str[sx] == "X":
+				tuval.draw_rect(Rect2(bas + Vector2(float(sx), float(sy)) * p, Vector2(p + 0.5, p + 0.5)), ana)
+
+
+# Undertale 1. Aşama: ortadan piksel zikzak yarıkla çatlar, devam süresi bitene kadar böyle kalır.
+static func _ruh_olum_ciz(tuval: CanvasItem, merkez: Vector2, r: float, ilerleme: float,
+		atis_olcegi: float, titreme: Vector2, isima: float) -> void:
+	var p_oran: float = clampf(ilerleme, 0.0, 1.0)
+	var s: float = r * atis_olcegi
+	var m: Vector2 = merkez + titreme
+	var ana := Color(RUH_ANA)
+	var koyu := Color(RUH_KOYU)
+	if isima > 0.0:
+		var hale := ana
+		hale.a = 0.22 * isima
+		Isima.parilti(tuval, m, s * 2.0, hale)
+	var sutun: int = 9
+	var satir: int = RUH_PIKSEL_SATIRLAR.size()
+	var p: float = (s * 2.08) / float(sutun)
+	var bas: Vector2 = m - Vector2(float(sutun) * 0.5, float(satir) * 0.5) * p
+	var derinlik := Vector2(-p * 0.28, p * 0.22)
+	var yarik: float = p * 0.52 * (1.0 - pow(1.0 - p_oran, 3.0))
+	for kat in 2:
+		var renk: Color = koyu if kat == 0 else ana
+		var ofset: Vector2 = derinlik if kat == 0 else Vector2.ZERO
+		for sy in satir:
+			var s_str: String = RUH_PIKSEL_SATIRLAR[sy]
+			var bol: int = RUH_CATLAK_BOLME[sy]
+			for sx in sutun:
+				if s_str[sx] != "X":
+					continue
+				var kay: float = -yarik if sx < bol else yarik
+				var pos := bas + Vector2(float(sx) * p + kay, float(sy) * p) + ofset
+				tuval.draw_rect(Rect2(pos, Vector2(p + 0.5, p + 0.5)), renk)
+
+
+# Undertale 2. Aşama: devam süresi dolunca 6 yeşil piksel parçaya bölünüp parabolik dağılır.
+static func parcalanma_ciz(tuval: CanvasItem, skin: String, merkez: Vector2, r: float, oran: float) -> void:
+	if skin != "ruh":
+		return
+	var t: float = clampf(oran, 0.0, 1.0)
+	if t >= 1.0:
+		return
+	var isima: float = Tema.efekt("isima")
+	var ana := Color(RUH_ANA)
+	var koyu := Color(RUH_KOYU)
+	var p: float = (r * 2.08) / 9.0
+	var g: float = r * 7.2
+	var parcalar: Array = [
+		{ "v": Vector2(-1.45, -1.65), "rot": -4.2, "boy": 1.45 },
+		{ "v": Vector2(1.50, -1.55), "rot": 4.6, "boy": 1.45 },
+		{ "v": Vector2(-1.95, -0.55), "rot": -5.5, "boy": 1.25 },
+		{ "v": Vector2(1.90, -0.45), "rot": 5.1, "boy": 1.25 },
+		{ "v": Vector2(-0.85, -2.10), "rot": -3.4, "boy": 1.15 },
+		{ "v": Vector2(0.95, -1.95), "rot": 3.8, "boy": 1.15 },
+	]
+	var alfa: float = clampf(1.0 - maxf(t - 0.62, 0.0) / 0.38, 0.0, 1.0)
+	for pc: Dictionary in parcalar:
+		var vel: Vector2 = Vector2(pc["v"]) * (r * 2.8)
+		var pos: Vector2 = merkez + vel * t + Vector2(0.0, 0.5 * g * t * t)
+		var rot: float = float(pc["rot"]) * t
+		var b: float = p * float(pc["boy"])
+		if isima > 0.0:
+			Isima.parilti(tuval, pos, b * 2.0, Color(ana, 0.28 * alfa * isima))
+		var pts := PackedVector2Array([
+			pos + Vector2(-b, -b * 0.55).rotated(rot),
+			pos + Vector2(b * 0.9, -b * 0.25).rotated(rot),
+			pos + Vector2(b * 0.2, b * 0.85).rotated(rot),
+			pos + Vector2(-b * 0.75, b * 0.45).rotated(rot),
+		])
+		var golge_pts := PackedVector2Array()
+		for pt: Vector2 in pts:
+			golge_pts.append(pt + Vector2(-p * 0.22, p * 0.20))
+		tuval.draw_colored_polygon(golge_pts, Color(koyu, alfa))
+		tuval.draw_colored_polygon(pts, Color(ana, alfa))
 
 
 # --- Yardımcı vektör işlevleri ---
