@@ -208,8 +208,13 @@ Arşivdeki bölümlerden bugün geçerli olan kurallar. Ayrıntı için parantez
   (§26). Kırılmadan aynı sayıda blok daha → **Kurtarıcı** güçlenmesi (§58). Kıskaç'ın verdiği hak halkayı doldurur,
   var olan güçlenmeyi silmez.
 - **Ayna kalkan:** yalnız Kıskaç saldırısı verir, Kıskaç bitince kullanılmayan hak silinir; 8 sn / 6 ok (§43).
-- **Ustalıklar (bölümler, `bolum_adi != ""`):** skor, görev sayacı ve blokla hak kazanma yok (§14.4); kıl payı ve
-  seriyle büyüyen arka halkalar var, seri sayısı ve müzik katmanı yok (§58).
+- **Ustalıklar (bölümler, `bolum_adi != ""`):** skor, görev sayacı ve ayna hakkı yok (§14.4); kıl payı ve
+  seriyle büyüyen arka halkalar var, seri sayısı ve müzik katmanı yok (§58). Blokla tam kalkan: 5–6. seviye 50,
+  7. seviye 25, boss 25 blok + Kurtarıcı (§61, §62).
+- **Ustalık uzunluğu:** 7 seviye + boss; boss 3 aşama × [1, 1, 2] dalga (her aşamanın son dalgaları); boss'ta ekran
+  kenarı uyarı çerçevesi yok (§62).
+- **Tam kalkan animasyonu:** ilk kazanımda halka yerinde büyür; 4 yönden gelme Kurtarıcı kazanımında; gelen ve
+  patlamada fırlayan 4 parça seçili kalkan skini olarak çizilir (§61).
 - **Leveller:** tek can; halka verilmez; deterministik akış (Leveller altyapısı, §10).
 - **Seri:** ana oyunda 2. kademeden sayar, her 10'da basamak; kıl payı +2; 10/25/50'de müzik ve halka katmanları;
   ok kaçınca (halka kırılınca) ve Devam'da sıfırlanır (§47, §50).
@@ -484,3 +489,48 @@ Kullanıcının yüklediği Undertale esintili 3 görsel, oyunun vektör çizim 
 - **Mızrak notaları (son hâl, kullanıcı "E derin tok" seçti):** 56 nota sentezlendi: alçalan tok vuruş (f/2) + yumuşak nota (f), 2,4 kHz alçak geçiren, 0,40 sn; arkasında `deltarune-sound-effect.mp3` (4 kHz filtreli; son hâl: ana ses ~+8,5 dB, Deltarune katmanı ~−12 dB kısık (2. tur ayarı)) ince bir katman olarak gömülü. Orijinal uzun notalar git geçmişinde yok (yalnız commit'lenmiş sürüm); kullanıcı dosyaları Masaüstü'nde.
 - **Azim kırılma sesleri:** `sesler/cekirdek/ruh/kirilma.ogg` (`snd_break1.wav`, ok çekirdeğe değince `Ses.ruh_catladi()`), `parcalanma.ogg` (`snd_break2.wav`, devam edilmeyip parçalanırken `Ses.ruh_parcalandi()`).
 - **Telif:** `deltarune-sound-effect.mp3`, `snd_break1/2.wav` Undertale/Deltarune kaynaklı → §60 uyarısına dahil, yayın öncesi değiştirilecek.
+
+### 60.2 Mızrak blokta kalkana yapışır (2026-12-17)
+- `Efektler.blok(..., yapisarak)`: Adaletin Mızrağı ("mizrak") blokta parçalanmaz; `yapisanlar` listesinde kalkanın üstünde `YAPISAN_OMUR = 0.42` sn kalır (ilk %50 tam görünür, sonra şeffaflaşır). Saplanma efekti: kalkana hızla gömülür ve yaylanıp biraz geri çıkar, yana ±9° titreyip söner, çarpış anında beyaz parlama + şok halkası + dışa kıvılcım çizgileri. Aynı anda en çok `YAPISAN_AZAMI = 2` (en eskisi atılır). Kalkan dönerse mızrak onunla döner (`efektler.kalkan`). Kıvılcım ve kalkan darbesi/parlaması/geri tepmesi aynen sürer; diğer oklar eskisi gibi parçalanır.
+- Testler: `test_efektler` (+3). Tam koşu ve iki duman testi geçti.
+
+### 60.3 Ustalıkta mavi devam ve "Baştan başla" (2026-12-17)
+- **Kural (kullanıcı):** Ustalık seviyesinde ölünce mavi okla **kaldığın yerden** devam edilir (seviye akışı korunur, baştan başlamaz). Bedel `Oyun.bolum_devam_maliyeti(seviye, devam_sayisi)` = seviye numarası × 2^devam sayısı → 7. seviyede 7, 14, 28 … Eski sabit tablo bedeli (`BolumTablolari.devam_bedeli`) artık kullanılmıyor.
+- **Baştan başla:** Kayıp ekranındaki "Baştan başla" ölünen seviyenin başından açar (1. seviyeden değil) ve devam sayacını sıfırlar. Zaferde "Yeniden" ve pause'daki Tekrar bölümü baştan açar. Ustalık sayfasındaki "Baştan başla / Devam et" düğmeleri aynen duruyor.
+- **Teknik:** `_mavi_okla_devam_et` bölümde `_kalp_tamiriyle_devam_et` yolunu kullanır (ana oyundaki gibi kalp tamiri + 3-2-1); akış `uretici.baslat(bolum_akisi)` ile sürer. Devam alınabiliyorsa Azim kalbi çatlak kalır, parçalanma `devam_suresi_bitti`'de olur.
+- **Levellere dokunulmadı** (önce yanlışlıkla leveller için yapıldı, geri alındı).
+- Ustalıklardan "Test: tümü açık" düğmesi kaldırıldı.
+
+## 61. Ustalıkta seviyeye bağlı tam kalkan + skinli Kurtarıcı animasyonu (2026-12-17)
+Tasarım: `docs/superpowers/specs/2026-12-17-ustalik-kalkan-design.md`, plan: `docs/superpowers/plans/2026-12-17-ustalik-kalkan.md`.
+- **Kural (kullanıcı):** Ustalıkta blokla yalnız tam kalkan. 1–4. seviye yok; 5–6 → 50 blok; 7 → 25; 8 ve boss → 25 +
+  Kurtarıcı (doluyken 25 blok daha). Sayaç seviyeler arası sürer, 5. seviyeden önceki bloklar sayılmaz.
+  Boss girişi halkası ve Kıskaç'ın hakkı aynen.
+- **Animasyon (kullanıcı):** ilk tam kalkanda 4 yönden gelme yok, halka yerinde büyür (`HALKA_BELIRME`) + ışık dalgası.
+  Kurtarıcı kazanılınca kalkan skininin 4 kopyası kenarlardan gelip halkada birleşir, sonra nabız + parıltı.
+  Kurtarıcı patlamasında fırlayan 4 parça da kalkan skini (`KalkanCizim.ciz`). Ana oyunda da geçerli.
+- **Teknik:** `CifteKalkan.ustalik_gereken(seviye)`, `ustalik_guclenme_acik(seviye)`, `blok_kaydet_esik(gereken, guclenme_acik)`
+  (eşikler `USTALIK_*` sabitleri, 0 tabanlı); `oyun.gd` `_kazanci_goster` ana oyun + ustalık ortak.
+- [x] Uygulandı: `TUMU GECTI (668 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.
+
+## 62. Ustalıklar kısaldı (2026-12-18)
+- **Kullanıcı:** "ustalık bölümleri çok uzun" → 8. seviye kaldırıldı (7 seviye + boss), boss'lar yarıya indi, boss'taki
+  ekran kenarı parlaması (KenarUyarisi) kaldırıldı.
+- **Teknik:** `BolumTablolari.ISKELET` 7 satır, her saldırının 8. seviye tanımı silindi; `BOSS_DALGA_SAYISI := [1, 1, 2]`
+  her aşamanın son (en sert) dalgalarını tutar → 9 yerine 4 dalga, final dalgası korunur. `DEVAM_BEDELLERI` 8 eleman.
+  `oyun._boss_asamasi` artık `hud.kenar_uyarisi` çağırmaz (`KenarUyarisi` sınıfı duruyor, kullanılmıyor).
+  `Kayit.bolum_seviyesi` eski kayıtları en fazla boss'a kırpar (eski 8. seviye/boss → boss). Seçici düğme sayısı
+  `ISKELET.size() + 1`.
+- **Kalkan:** Kurtarıcı artık yalnız boss'ta (USTALIK_KURTARICI_SEVIYE = 7 = boss).
+- [x] `TUMU GECTI (668 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.
+
+## 63. Reaktör ve Kara Delik çekirdeğinde halka derinliği (2026-12-18)
+- **Kullanıcı:** iki çekirdek ortada daire + etrafında dönen halkalardan oluşuyor ama halkalar dairenin önüne geçip
+  derinlik vermesi gereken yerde geçmiyordu; reaktöre bir halka daha.
+- **Çözüm:** `CekirdekCizim._egik_elips_katmani` eğik elipsi ön (sin(a) ≥ 0, alt yarı) / arka yarıya ayırır. Çizim
+  sırası: arka yarılar (sönük, ince) → küre / olay ufku → ön yarılar. Reaktör düğümleri bulundukları yarıyla çizilir.
+  Kara deliğin ölüm (çöküş) animasyonu da aynı sırada.
+- **Reaktör:** `REAKTOR_HALKALAR` tablosu (3 halka); üçüncüsü mor, daha geniş/basık, yavaş.
+- Not: kullanıcı ileride çekirdeğe özel oyun içi animasyonlar planlıyor.
+- [x] `TUMU GECTI (668 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.
+

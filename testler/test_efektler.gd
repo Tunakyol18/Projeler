@@ -143,3 +143,36 @@ func test_kil_payi_buyuk_halka_vinyet_ve_merkez_yazi() -> void:
 		e.ilerle(0.1)
 	dogrula(e._bos_mu(), "0.8 sn sonunda tüm kıl payı efektleri bitmeli")
 	e.free()
+
+
+func test_mizrak_kalkana_yapisir_ve_solar() -> void:
+	var e = ornek_olustur(BETIK)
+	if e == null:
+		return
+	e.blok(Vector2(100, 0), 0.0, 10, 720.0, "su_ok", "mizrak", "kalp", true)
+	dogrula(e.yapisanlar.size() == 1, "mızrak bloğunda 1 yapışan mızrak olmalı: %d" % e.yapisanlar.size())
+	dogrula(e.parcalar.is_empty(), "mızrak parçalanmamalı: %d parça" % e.parcalar.size())
+	e.ilerle(e.YAPISAN_OMUR + 0.01)
+	dogrula(e.yapisanlar.is_empty(), "yapışan mızrak solup kaybolmalı")
+	e.free()
+
+
+func test_yapisan_mizrak_en_cok_iki() -> void:
+	var e = ornek_olustur(BETIK)
+	if e == null:
+		return
+	for i in 4:
+		e.blok(Vector2(100 + i, 0), 0.0, 10, 720.0, "su_ok", "mizrak", "kalp", true)
+	dogrula(e.yapisanlar.size() == e.YAPISAN_AZAMI, "en çok %d yapışan olmalı: %d" % [e.YAPISAN_AZAMI, e.yapisanlar.size()])
+	e.temizle()
+	dogrula(e.yapisanlar.is_empty(), "temizle yapışanları da silmeli")
+	e.free()
+
+
+func test_diger_oklar_yine_parcalanir() -> void:
+	var e = ornek_olustur(BETIK)
+	if e == null:
+		return
+	e.blok(Vector2(100, 0), 0.0, 10, 720.0, "ok", "kalp", "kalp", true)
+	dogrula(e.yapisanlar.is_empty() and e.parcalar.size() == e.PARCA_SAYISI, "normal ok yapışmamalı, parçalanmalı")
+	e.free()

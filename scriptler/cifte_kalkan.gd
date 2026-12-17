@@ -16,6 +16,10 @@ const KAZANC_HALKA := 2
 const KAZANC_GUCLU := 4
 const SURE := 8.0         # Kullanıcı (2026-12-06): ok toleransı uzatıldı (5 → 8 sn, 3 → 6 ok).
 const AZAMI_BLOK := 6
+# Ustalıkta blokla tam kalkan (kullanıcı, 2026-12-17). 0 tabanlı seviye; boss = seviye_sayisi() (7).
+const USTALIK_HALKA_SEVIYE := 4      # 5. seviyeden itibaren 50 blokta bir.
+const USTALIK_HIZLI_SEVIYE := 6      # 7. seviyeden itibaren 25 blokta bir.
+const USTALIK_KURTARICI_SEVIYE := 7  # Boss'ta Kurtarıcı güçlenmesi de açık (8. seviye 2026-12-18'de kalktı).
 
 var halka_sayac := 0
 var guclenme_sayac := 0
@@ -31,20 +35,39 @@ static func halka_gereken(kademe: int) -> int:
 	return HALKA_BLOK_HIZLI if kademe >= HALKA_HIZLI_KADEME else HALKA_BLOK_YAVAS
 
 
+# Ustalık seviyesinde tam kalkan için gereken blok; 0 = bu seviyede blokla kalkan yok.
+static func ustalik_gereken(seviye: int) -> int:
+	if seviye < USTALIK_HALKA_SEVIYE:
+		return 0
+	return HALKA_BLOK_HIZLI if seviye >= USTALIK_HIZLI_SEVIYE else HALKA_BLOK_YAVAS
+
+
+static func ustalik_guclenme_acik(seviye: int) -> bool:
+	return seviye >= USTALIK_KURTARICI_SEVIYE
+
+
 # Bu blokla kazanılanların bit maskesini döner (0 = yok, KAZANC_HALKA, KAZANC_GUCLU). Ayna hakkı
 # blokla kazanılmaz; onu yalnızca Kıskaç verir.
 func blok_kaydet(kademe: int) -> int:
+	return blok_kaydet_esik(halka_gereken(kademe), true)
+
+
+# gereken: halka (ve güçlenme) için blok sayısı (<= 0 ise hiçbir şey sayılmaz). guclenme_acik false
+# iken halka doluyken sayaç durur (Ustalığın 1–7. seviyeleri).
+func blok_kaydet_esik(gereken: int, guclenme_acik: bool) -> int:
+	if gereken <= 0:
+		return 0
 	if halka_var:
-		if guclu:
+		if guclu or not guclenme_acik:
 			return 0
 		guclenme_sayac += 1
-		if guclenme_sayac >= halka_gereken(kademe):
+		if guclenme_sayac >= gereken:
 			guclu = true
 			guclenme_sayac = 0
 			return KAZANC_GUCLU
 		return 0
 	halka_sayac += 1
-	if halka_sayac >= halka_gereken(kademe):
+	if halka_sayac >= gereken:
 		halka_var = true
 		halka_sayac = 0
 		return KAZANC_HALKA

@@ -34,6 +34,13 @@ const KARADELIK_UFUK: String = "#07040F"
 const KARADELIK_MOR: String = "#C084FC"
 const KARADELIK_TURUNCU: String = "#FB923C"
 const KARADELIK_FOTON: String = "#F5D0FE"
+# Reaktör yörünge halkaları: [dönüş hızı, faz, yarı eksen x, yarı eksen y (r oranı), düğüm hızı].
+# Üçüncü halka 2026-12-18'de eklendi (daha basık ve geniş, yavaş).
+const REAKTOR_HALKALAR: Array = [
+	[1.1, 0.0, 1.12, 0.48, 3.0],
+	[-1.5, PI * 0.5, 1.12, 0.48, -3.0],
+	[0.7, PI * 0.25, 1.26, 0.30, 2.2],
+]
 # Yeşil Ruh (9x8 düşük çözünürlüklü piksel kalp) kimlik renkleri ve ızgarası (CLAUDE.md deri istisnası).
 const RUH_ANA: String = "#46FF18"
 const RUH_KOYU: String = "#159908"
@@ -341,36 +348,39 @@ static func _reaktor_ciz(tuval: CanvasItem, merkez: Vector2, r: float, zaman: fl
 		hale.a = (0.44 + 0.10 * nab) * isima
 		Isima.parilti(tuval, merkez, r * 2.35, hale)
 
-	# Katmanlı parlak merkez küre önce çizilir; enerji halkaları dış katmanda üstte görünür.
+	# Eğik yörünge halkaları kürenin arkasından geçip önünden döner (derinlik, 2026-12-18): önce arka
+	# yarılar, sonra küre, sonra ön yarılar. Arka yarılar biraz sönük ve ince.
+	var kalinlik: float = maxf(r * 0.075, 2.0)
+	var renkler: Array[Color] = [cyan, pembe, mor.lerp(Color.WHITE, 0.35)]
+	for on in [false, true]:
+		if on:
+			_reaktor_kure_ciz(tuval, merkez, r, nab, cyan, mor)
+		for k in REAKTOR_HALKALAR.size():
+			var h: Array = REAKTOR_HALKALAR[k]
+			var egim: float = zaman * float(h[0]) * hiz + float(h[1])
+			var rx: float = r * float(h[2])
+			var ry: float = r * float(h[3])
+			var renk: Color = renkler[k]
+			var kal: float = kalinlik
+			if not on:
+				renk.a *= 0.55
+				kal *= 0.8
+			_egik_elips_katmani(tuval, merkez, rx, ry, egim, 0.0, TAU, on, renk, kal, 40, isima * 0.42)
+			# Halka üstünde dönen parlak enerji düğümü; kendi yarısındayken çizilir.
+			var da: float = zaman * float(h[4])
+			if (sin(da) >= 0.0) == on:
+				var dugum := merkez + Vector2(cos(da) * rx, sin(da) * ry).rotated(egim)
+				var d_renk := Color.WHITE if on else Color(1.0, 1.0, 1.0, 0.5)
+				tuval.draw_circle(dugum, maxf(r * (0.085 if on else 0.065), 2.0), d_renk)
+
+
+static func _reaktor_kure_ciz(tuval: CanvasItem, merkez: Vector2, r: float, nab: float, cyan: Color,
+		mor: Color) -> void:
 	var cr: float = r * (0.56 + nab * 0.06)
 	tuval.draw_circle(merkez, cr, mor.lerp(cyan, 0.35))
 	tuval.draw_circle(merkez + Vector2(-0.08, -0.08) * cr, cr * 0.78, cyan)
 	tuval.draw_circle(merkez + Vector2(-0.18, -0.18) * cr, cr * 0.45, Color(1.0, 1.0, 1.0, 0.92))
 	tuval.draw_arc(merkez, cr, 0.0, TAU, 32, Color(1.0, 1.0, 1.0, 0.72), maxf(r * 0.045, 1.3), true)
-
-	# Ters yönlere dönen 2 eğimli eliptik enerji halkası (dış katman).
-	var kalinlik: float = maxf(r * 0.075, 2.0)
-	for k in 2:
-		var ang: float = zaman * (1.1 if k == 0 else -1.5) * hiz + float(k) * PI * 0.5
-		var renk: Color = cyan if k == 0 else pembe
-		var pts := PackedVector2Array()
-		var n: int = 36
-		for i in n + 1:
-			var a: float = TAU * float(i) / float(n)
-			var yerel := Vector2(cos(a) * r * 1.12, sin(a) * r * 1.12 * 0.48).rotated(ang)
-			pts.append(merkez + yerel)
-		if isima > 0.0:
-			var h_renk := renk
-			h_renk.a = 0.42 * isima
-			var renkler := PackedColorArray()
-			renkler.resize(pts.size())
-			renkler.fill(h_renk)
-			Isima.serit(tuval, pts, renkler, kalinlik * 3.2, true)
-		tuval.draw_polyline(pts, renk, kalinlik, true)
-		# Halka üstünde dönen parlak enerji düğümü.
-		var da: float = zaman * (3.0 if k == 0 else -3.0)
-		var dugum := merkez + Vector2(cos(da) * r * 1.12, sin(da) * r * 1.12 * 0.48).rotated(ang)
-		tuval.draw_circle(dugum, maxf(r * 0.085, 2.2), Color.WHITE)
 
 
 static func _yildiz_cokgeni(merkez: Vector2, dis_r: float, ic_r: float, bas_aci: float) -> PackedVector2Array:
@@ -886,14 +896,30 @@ static func _gozcu_olum_ciz(tuval: CanvasItem, merkez: Vector2, r: float, kapanm
 
 # --- Karadelik (olay ufku + dönen mor-turuncu akresyon diski + foton halkası) ---
 
-static func _egik_elips_yayi(tuval: CanvasItem, merkez: Vector2, rx: float, ry: float,
-		egim: float, bas: float, son: float, renk: Color, kalinlik: float, adim: int = 24) -> void:
-	var pts := PackedVector2Array()
-	pts.resize(adim + 1)
-	for i in adim + 1:
-		var a: float = lerpf(bas, son, float(i) / float(adim))
-		pts[i] = merkez + Vector2(cos(a) * rx, sin(a) * ry).rotated(egim)
-	tuval.draw_polyline(pts, renk, kalinlik, true)
+# Eğik elips yayının yalnız ön (sin(a) >= 0, izleyiciye yakın alt yarı) ya da arka yarısını çizer.
+# Aralık PI katlarında bölünür; her parça tümüyle ön ya da arkadır. hale > 0 ise altına ışıma şeridi.
+static func _egik_elips_katmani(tuval: CanvasItem, merkez: Vector2, rx: float, ry: float, egim: float,
+		bas: float, son: float, on: bool, renk: Color, kalinlik: float, adim: int = 32,
+		hale: float = 0.0) -> void:
+	var a: float = bas
+	while a < son - 0.0001:
+		var sinir: float = minf((floor(a / PI) + 1.0) * PI, son)
+		if (sin((a + sinir) * 0.5) >= 0.0) == on:
+			var n: int = maxi(int(ceil(float(adim) * (sinir - a) / TAU)), 2)
+			var pts := PackedVector2Array()
+			pts.resize(n + 1)
+			for i in n + 1:
+				var t: float = lerpf(a, sinir, float(i) / float(n))
+				pts[i] = merkez + Vector2(cos(t) * rx, sin(t) * ry).rotated(egim)
+			if hale > 0.0:
+				var h_renk := renk
+				h_renk.a *= hale
+				var renkler := PackedColorArray()
+				renkler.resize(pts.size())
+				renkler.fill(h_renk)
+				Isima.serit(tuval, pts, renkler, kalinlik * 3.2, false)
+			tuval.draw_polyline(pts, renk, kalinlik, true)
+		a = sinir
 
 
 static func _karadelik_ciz(tuval: CanvasItem, merkez: Vector2, r: float, zaman: float, kademe: int,
@@ -913,16 +939,24 @@ static func _karadelik_ciz(tuval: CanvasItem, merkez: Vector2, r: float, zaman: 
 	var disk_renkler: Array[Color] = [
 		Color(turuncu, 0.86), Color(mor, 0.82), Color("#FED7AA", 0.76),
 	]
-	for i in 3:
-		var aci: float = zaman * hiz * (1.2 + float(i) * 0.35) + float(i) * 2.1
-		var rx: float = r * (1.42 - float(i) * 0.16)
-		var ry: float = r * (0.44 - float(i) * 0.04)
-		var kal: float = maxf(r * (0.11 - float(i) * 0.02), 1.4)
-		_egik_elips_yayi(tuval, merkez, rx, ry, egim, aci, aci + PI * 1.35, disk_renkler[i], kal)
+	# Akresyon diski ufkun arkasından geçip önünden döner (derinlik, 2026-12-18): arka yarılar → ufuk →
+	# ön yarılar. Arka yarılar sönük ve ince.
 	var s: float = r * (0.76 + nab * 0.035)
-	tuval.draw_arc(merkez, s + maxf(r * 0.045, 1.2), 0.0, TAU, 36, foton, maxf(r * 0.08, 1.8), true)
-	tuval.draw_circle(merkez, s, Color(KARADELIK_UFUK))
-	tuval.draw_arc(merkez, s * 0.94, 0.0, TAU, 32, Color(turuncu, 0.42), maxf(r * 0.05, 1.2), true)
+	for on in [false, true]:
+		if on:
+			tuval.draw_arc(merkez, s + maxf(r * 0.045, 1.2), 0.0, TAU, 36, foton, maxf(r * 0.08, 1.8), true)
+			tuval.draw_circle(merkez, s, Color(KARADELIK_UFUK))
+			tuval.draw_arc(merkez, s * 0.94, 0.0, TAU, 32, Color(turuncu, 0.42), maxf(r * 0.05, 1.2), true)
+		for i in 3:
+			var aci: float = zaman * hiz * (1.2 + float(i) * 0.35) + float(i) * 2.1
+			var rx: float = r * (1.42 - float(i) * 0.16)
+			var ry: float = r * (0.44 - float(i) * 0.04)
+			var kal: float = maxf(r * (0.11 - float(i) * 0.02), 1.4)
+			var renk: Color = disk_renkler[i]
+			if not on:
+				renk.a *= 0.6
+				kal *= 0.8
+			_egik_elips_katmani(tuval, merkez, rx, ry, egim, aci, aci + PI * 1.35, on, renk, kal, 32)
 
 
 static func _karadelik_olum_ciz(tuval: CanvasItem, merkez: Vector2, r: float, cokus: float,
@@ -944,16 +978,25 @@ static func _karadelik_olum_ciz(tuval: CanvasItem, merkez: Vector2, r: float, co
 	# İçe daralıp sönen akresyon diski.
 	var disk_olcek: float = lerpf(1.0, 0.42, e)
 	if canlilik > 0.05:
-		var egim: float = -0.32
-		for i in 3:
-			var aci: float = zaman * (0.4 + 0.8 * canlilik) + float(i) * 2.1
-			var rc: Color = Color(turuncu if i == 0 else mor, 0.80 * canlilik)
-			_egik_elips_yayi(tuval, m, r * (1.42 - float(i) * 0.16) * disk_olcek,
-				r * (0.44 - float(i) * 0.04) * disk_olcek, egim, aci, aci + PI * 1.2, rc, maxf(r * 0.08, 1.2))
+		_karadelik_olum_diski(tuval, m, r, zaman, canlilik, disk_olcek, false)
 	var s: float = r * atis_olcegi * lerpf(0.76, 0.54, e)
 	var foton := Color(KARADELIK_FOTON, lerpf(0.95, 0.22, e))
 	tuval.draw_arc(m, s + maxf(r * 0.04, 1.0), 0.0, TAU, 36, foton, maxf(r * 0.07, 1.4), true)
 	tuval.draw_circle(m, s, Color(KARADELIK_UFUK))
+	if canlilik > 0.05:
+		_karadelik_olum_diski(tuval, m, r, zaman, canlilik, disk_olcek, true)
+
+
+# Çöken diskin ön ya da arka yarısı (canlı çizimle aynı derinlik sırası).
+static func _karadelik_olum_diski(tuval: CanvasItem, m: Vector2, r: float, zaman: float, canlilik: float,
+		disk_olcek: float, on: bool) -> void:
+	for i in 3:
+		var aci: float = zaman * (0.4 + 0.8 * canlilik) + float(i) * 2.1
+		var rc: Color = Color(Color(KARADELIK_TURUNCU) if i == 0 else Color(KARADELIK_MOR), 0.80 * canlilik)
+		if not on:
+			rc.a *= 0.6
+		_egik_elips_katmani(tuval, m, r * (1.42 - float(i) * 0.16) * disk_olcek,
+			r * (0.44 - float(i) * 0.04) * disk_olcek, -0.32, aci, aci + PI * 1.2, on, rc, maxf(r * 0.08, 1.2), 24)
 
 
 # --- Yeşil Ruh (9x8 çizgisiz iri piksel kalp + Undertale 2 aşamalı çatlama ve parçalanma) ---

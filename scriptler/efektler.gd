@@ -16,6 +16,12 @@ const PARCA_OMUR: float = 0.38
 const PARCA_DONUS: float = 14.0        # Parçaların en hızlı dönüşü (radyan / sn).
 const SURTUNME: float = 4.0            # Hız her saniye e^-4 katına iner.
 const BULUT_SURTUNME: float = 2.6
+const YAPISAN_AZAMI: int = 2           # Kalkanda aynı anda en fazla bu kadar Mızrak yapışık görünür.
+const YAPISAN_OMUR: float = 0.42       # Mızrak kalkana saplanıp solana kadar (sn).
+const YAPISAN_DURMA: float = 0.50      # Ömrün bu kadarı tam görünür, kalanı şeffaflaşır.
+const SAPLANMA_DERINLIK: float = 0.016 # Çarpışta kalkana gömülme (kısa kenar oranı); sonra kısmen geri çıkar.
+const SAPLANMA_SARSINTI_ACI: float = 0.16   # Titreme: en çok bu kadar radyan (≈9°), hızla söner.
+const SAPLANMA_PARLAMA: float = 0.14   # Çarpış parlaması ve şok halkası süresi (sn).
 const KIL_HALKA_OMUR: float = 0.55     # Kıl payı merkez halkası ömrü (sn).
 const KIL_HALKA_SON_ORAN: float = 0.26 * 1.6
 const KIL_KIVILCIM_SAYISI: int = 28
@@ -38,6 +44,8 @@ var parcalar: Array[Dictionary] = []     # { konum, hiz, yas, omur, aci, donus, 
 var halkalar: Array[Dictionary] = []     # { konum, yas, omur, bas_r, son_r, bas_aci, son_aci, renk, hale_renk, kalinlik }
 var bulutlar: Array[Dictionary] = []     # { konum, hiz, yas, omur, bas_r, son_r, renk, kenar_renk, alfa, koyu }
 var arklar: Array[Dictionary] = []       # { konum, aci, uzunluk, yas, omur, renk, tohum }
+var yapisanlar: Array[Dictionary] = []   # { konum, aci, rel, yaricap, yas, omur, renk }
+var kalkan: Node2D = null                # Verilirse yapışan Mızrak kalkanın dönüşünü izler.
 var tutulmalar: Array[Dictionary] = []   # { konum, yas, omur, azami_r, kenar_renk, hale_renk }
 
 var _rng := RandomNumberGenerator.new()
@@ -60,15 +68,31 @@ static func zit_tepki(ok_skin: String, kalkan_skin: String) -> String:
 # nokta: okun kalkana değdiği yer; aci: merkezden o noktaya doğru (dış yön).
 # renk: çarpan okun tema renk anahtarı; ok hangi renkteyse o renkte kırılır.
 func blok(nokta: Vector2, aci: float, adet: int, kisa_kenar: float, renk: String = "ok",
-		ok_skin: String = "kalp", kalkan_skin: String = "kalp") -> void:
+		ok_skin: String = "kalp", kalkan_skin: String = "kalp", yapisarak: bool = false) -> void:
 	_kisa_kenar = kisa_kenar
 	var olcek: float = clampf(float(maxi(adet, 2)) / 10.0, 0.5, 1.15)
-	_ok_parcalanmasi(nokta, aci, adet, kisa_kenar, renk, ok_skin, olcek)
+	if yapisarak and ok_skin == "mizrak":
+		_mizrak_yapis(nokta, aci, renk)  # Adaletin Mızrağı kırılmaz: kalkana yapışıp solar.
+	else:
+		_ok_parcalanmasi(nokta, aci, adet, kisa_kenar, renk, ok_skin, olcek)
 	_kalkan_darbesi(nokta, aci, kisa_kenar, kalkan_skin, olcek)
 	var tepki: String = zit_tepki(ok_skin, kalkan_skin)
 	if tepki != "":
 		_zit_tepkisi(nokta, aci, kisa_kenar, tepki, olcek)
 	queue_redraw()
+
+
+# Mızrak blokta parçalanmaz: kalkanın üstünde kısa bir an durur, sonra şeffaflaşır (en çok YAPISAN_AZAMI tane).
+func _mizrak_yapis(nokta: Vector2, aci: float, renk: String) -> void:
+	while yapisanlar.size() >= YAPISAN_AZAMI:
+		yapisanlar.remove_at(0)
+	var kayit := {"konum": nokta, "aci": aci, "yas": 0.0, "omur": YAPISAN_OMUR, "renk": renk,
+		"tohum": _rng.randf() * TAU}
+	if kalkan != null and kalkan.get("arena") != null:
+		var fark: Vector2 = nokta - kalkan.arena.merkez
+		kayit["yaricap"] = fark.length()
+		kayit["rel"] = fark.angle() - float(kalkan.gorunen_aci)
+	yapisanlar.append(kayit)
 
 
 func _adet(taban: int, olcek: float) -> int:
@@ -683,7 +707,7 @@ func kil_payi(merkez: Vector2, kisa_kenar: float, ekran_boyutu: Vector2 = Vector
 
 func _bos_mu() -> bool:
 	return (kivilcimlar.is_empty() and parcalar.is_empty() and halkalar.is_empty()
-		and bulutlar.is_empty() and arklar.is_empty() and tutulmalar.is_empty()
+		and bulutlar.is_empty() and arklar.is_empty() and tutulmalar.is_empty() and yapisanlar.is_empty()
 		and _vinyet_kalan <= 0.0 and _merkez_yazi_kalan <= 0.0)
 
 
@@ -696,6 +720,7 @@ func temizle() -> void:
 	bulutlar.clear()
 	arklar.clear()
 	tutulmalar.clear()
+	yapisanlar.clear()
 	_vinyet_kalan = 0.0
 	_merkez_yazi_kalan = 0.0
 	queue_redraw()
@@ -729,7 +754,7 @@ func ilerle(delta: float) -> void:
 			continue
 		b["konum"] = Vector2(b["konum"]) + Vector2(b["hiz"]) * delta
 		b["hiz"] = Vector2(b["hiz"]) * bulut_yavaslama
-	for liste: Array[Dictionary] in [halkalar, arklar, tutulmalar]:
+	for liste: Array[Dictionary] in [halkalar, arklar, tutulmalar, yapisanlar]:
 		for i in range(liste.size() - 1, -1, -1):
 			var oge: Dictionary = liste[i]
 			oge["yas"] = float(oge["yas"]) + delta
@@ -752,6 +777,7 @@ func _draw() -> void:
 	_arklari_ciz(kk, isima)
 	_kivilcimlari_ciz(kk, isima)
 	_parcalari_ciz(kk)
+	_yapisanlari_ciz(kk, isima)
 	_merkez_yazi_ciz(kk, isima)
 
 
@@ -954,6 +980,45 @@ func _parcalari_ciz(kk: float) -> void:
 				draw_arc(Vector2.ZERO, boy, -0.9, 0.9, 12, renk, maxf(kk * 0.0055, 2.0), true)
 			_:
 				draw_circle(Vector2.ZERO, maxf(boy * 0.5, 1.5), renk)
+	draw_set_transform(Vector2.ZERO, 0.0)
+
+
+func _yapisanlari_ciz(kk: float, isima: float) -> void:
+	for y in yapisanlar:
+		var t: float = float(y["yas"])
+		var oran: float = t / float(y["omur"])
+		var alfa: float = 1.0 if oran < YAPISAN_DURMA else 1.0 - (oran - YAPISAN_DURMA) / (1.0 - YAPISAN_DURMA)
+		var konum: Vector2 = Vector2(y["konum"])
+		var aci: float = float(y["aci"])
+		if y.has("rel") and kalkan != null and kalkan.get("arena") != null:
+			aci = float(y["rel"]) + float(kalkan.gorunen_aci)
+			konum = kalkan.arena.merkez + Vector2.from_angle(aci) * float(y["yaricap"])
+		var dis := Vector2.from_angle(aci)
+		var yan := dis.orthogonal()
+		var tohum: float = float(y.get("tohum", 0.0))
+		# Saplanma: hızla içeri gömülür, yaylanıp biraz geri çıkar; sonra yana titreyip sakinleşir.
+		var gomulme: float = (t / 0.045) if t < 0.045 else (0.62 + 0.38 * exp(-(t - 0.045) * 14.0) * cos((t - 0.045) * 55.0))
+		var sarsinti: float = sin(t * 62.0 + tohum) * exp(-t * 12.0)
+		konum += -dis * kk * SAPLANMA_DERINLIK * clampf(gomulme, 0.0, 1.2) + yan * kk * 0.0045 * sarsinti
+		var egim: float = SAPLANMA_SARSINTI_ACI * sarsinti
+		var parlama: float = clampf(1.0 - t / SAPLANMA_PARLAMA, 0.0, 1.0)
+		var renk: Color = Tema.renk(String(y["renk"])).lerp(Color.WHITE, parlama * 0.85)
+		renk.a *= alfa
+		# Çarpış anı: kalkanda şok halkası ve dışa fırlayan kıvılcım çizgileri.
+		if parlama > 0.0:
+			var halka_r: float = kk * (0.012 + 0.05 * (1.0 - parlama))
+			var halka_renk := Color(1.0, 1.0, 1.0, 0.85 * parlama)
+			draw_set_transform(Vector2.ZERO, 0.0)
+			draw_arc(konum, halka_r, 0.0, TAU, 28, halka_renk, maxf(kk * 0.004 * parlama, 1.0), true)
+			for i in 7:
+				var sapma: float = (float(i) / 6.0 - 0.5) * 2.0 * 1.15
+				var yon: Vector2 = Vector2.from_angle(aci + sapma)
+				var bas: float = halka_r * 0.7
+				var son: float = halka_r * (1.2 + 1.6 * (1.0 - parlama))
+				draw_line(konum + yon * bas, konum + yon * son, Color(renk, 0.9 * parlama), maxf(kk * 0.0032, 1.0), true)
+		draw_set_transform(konum, aci + PI + egim)
+		OkCizim.ciz(self, "mizrak", kk * Ok.UZUNLUK_ORANI, kk * Ok.KALINLIK_ORANI, kk * Ok.UC_ORANI,
+			renk, isima * alfa * (1.0 + parlama), _zaman)
 	draw_set_transform(Vector2.ZERO, 0.0)
 
 

@@ -179,19 +179,13 @@ func _ready() -> void:
 	devam_dugmesi.visible = false
 	devam_dugmesi.pressed.connect(func(): bolum_secildi.emit(sayfa_adi, _devam_seviyesi()))
 	add_child(devam_dugmesi)
-	for i in 9:
+	for i in BolumTablolari.ISKELET.size() + 1:  # Seviyeler + boss.
 		var secici := Button.new()
 		secici.focus_mode = Control.FOCUS_NONE
 		secici.text = str(i + 1)
 		secici.pressed.connect(func(): bolum_secildi.emit(sayfa_adi, i))
 		add_child(secici)
 		_seciciler.append(secici)
-	if OS.is_debug_build():
-		test_dugmesi = Button.new()
-		test_dugmesi.focus_mode = Control.FOCUS_NONE
-		test_dugmesi.text = tr("TEST_TUMU")
-		test_dugmesi.pressed.connect(_test_modunu_degistir)
-		add_child(test_dugmesi)
 	_level_arka.name = "LevelArka"
 	_level_arka.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_level_arka.draw.connect(_level_arka_ciz)

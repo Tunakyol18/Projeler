@@ -220,3 +220,54 @@ func test_hakki_kullan_sifirlar_hak_ver_korur() -> void:
 	dogrula(c.guclu, "tekrar güçlü olmalı")
 	c.hak_ver()
 	dogrula(c.halka_var and c.guclu, "halka varken hak_ver güçlüyü korumalı")
+
+
+# Ustalık eşikleri (2026-12-17/18): 0 tabanlı seviye; 1 tabanlı 5–6 → 50, 7 → 25, boss (7) → 25 + Kurtarıcı.
+func test_ustalik_gereken() -> void:
+	var s = load(BETIK)
+	for sv in [0, 3]:
+		dogrula(s.ustalik_gereken(sv) == 0, "seviye %d kalkan vermemeli" % sv)
+	for sv in [4, 5]:
+		dogrula(s.ustalik_gereken(sv) == 50, "seviye %d 50 olmalı" % sv)
+	for sv in [6, 7, 8]:
+		dogrula(s.ustalik_gereken(sv) == 25, "seviye %d 25 olmalı" % sv)
+
+
+func test_ustalik_guclenme() -> void:
+	var s = load(BETIK)
+	dogrula(s.ustalik_guclenme_acik(6) == false, "7. seviyede Kurtarıcı kapalı")
+	dogrula(s.ustalik_guclenme_acik(7) == true, "boss'ta (7) Kurtarıcı açık")
+
+
+func test_esik_guclenme_kapali() -> void:
+	var c = _kalkan()
+	if c == null:
+		return
+	c.halka_var = true
+	for i in 100:
+		dogrula(c.blok_kaydet_esik(25, false) == 0, "güçlenme kapalıyken kazanç olmamalı")
+	dogrula(c.guclu == false and c.guclenme_sayac == 0, "güçlenme sayacı ilerlememeli")
+
+
+func test_ustalik_boss_kurtarici() -> void:
+	var c = _kalkan()
+	if c == null:
+		return
+	var s = load(BETIK)
+	var gereken: int = s.ustalik_gereken(7)
+	var acik: bool = s.ustalik_guclenme_acik(7)
+	for i in 24:
+		dogrula(c.blok_kaydet_esik(gereken, acik) == 0, "25'ten önce kazanç yok")
+	dogrula(c.blok_kaydet_esik(gereken, acik) == s.KAZANC_HALKA, "25. blokta halka")
+	for i in 24:
+		c.blok_kaydet_esik(gereken, acik)
+	dogrula(c.blok_kaydet_esik(gereken, acik) == s.KAZANC_GUCLU, "25 blok daha → Kurtarıcı")
+
+
+func test_esik_sifir() -> void:
+	var c = _kalkan()
+	if c == null:
+		return
+	for i in 100:
+		c.blok_kaydet_esik(0, false)
+	dogrula(c.halka_var == false, "eşik 0 iken halka dolmamalı")

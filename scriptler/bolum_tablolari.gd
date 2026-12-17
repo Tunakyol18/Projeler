@@ -1,6 +1,6 @@
 class_name BolumTablolari
 
-# Bölüm 2.0 seviye tabloları (PLAN.md §40). Her saldırının 8 seviyesi + 3 aşamalı boss'u var;
+# Bölüm 2.0 seviye tabloları (PLAN.md §40). Her saldırının 7 seviyesi + 3 aşamalı boss'u var;
 # motor (BolumAkisi) ortaktır. Zorluk eğrisi (kullanıcı, 2026-12-11): 1–3 ısınma, 3'ten sonra
 # belirgin zorlaşır, 5'ten sonra ana oyunun tavanını aşar ("illallah").
 #
@@ -27,12 +27,14 @@ const ISKELET := [
 	[160.0, 0.0, 5, 4.0],
 	[160.0, 0.35, 5, 4.0],
 	[160.0, 0.65, 6, 3.0],
-	[160.0, 1.0, 6, 3.0],
-]
+]  # Kullanıcı (2026-12-18): ustalıklar çok uzundu, 8. seviye kaldırıldı (7 seviye + boss).
 const BOSS_HIZ := 160.0
 const BOSS_NEFES := 0.9
 const BOSS_ASIRI := [0.5, 0.8, 1.0]  # Aşama başına.
-const DEVAM_BEDELLERI := [1, 1, 1, 2, 2, 2, 3, 3, 4]  # Kullanıcı: bölümler zaten zor, bedeller düşük kalsın.
+# Kullanıcı (2026-12-18): boss'lar yarıya indi. Aşama başına tutulan dalga sayısı; her aşamanın son
+# (en sert) dalgaları tutulur → 9 yerine 4 dalga, final dalgası korunur.
+const BOSS_DALGA_SAYISI := [1, 1, 2]
+const DEVAM_BEDELLERI := [1, 1, 1, 2, 2, 2, 3, 4]  # Kullanıcı: bölümler zaten zor, bedeller düşük kalsın.
 
 static var _onbellek := {}
 
@@ -91,7 +93,9 @@ static func _kur(ad: String, seviyeler: Array, boss_dalgalari: Array) -> Diction
 		})
 	var asamalar := []
 	for i in boss_dalgalari.size():
-		asamalar.append({"asiri": BOSS_ASIRI[i], "dalgalar": boss_dalgalari[i]})
+		var dalgalar: Array = boss_dalgalari[i]
+		var tut: int = mini(BOSS_DALGA_SAYISI[i], dalgalar.size())
+		asamalar.append({"asiri": BOSS_ASIRI[i], "dalgalar": dalgalar.slice(dalgalar.size() - tut)})
 	return {
 		"seviyeler": satirlar,
 		"boss": {"hiz": BOSS_HIZ, "nefes": BOSS_NEFES, "asamalar": asamalar},
@@ -99,50 +103,49 @@ static func _kur(ad: String, seviyeler: Array, boss_dalgalari: Array) -> Diction
 	}
 
 
-# Her saldırının 8 seviyelik tanım farkları.
+# Her saldırının 7 seviyelik tanım farkları.
 static func _seviye_tanimlari(ad: String) -> Array:
 	match ad:
 		"YAGMUR":
 			return [
 				_yagmur(9, 0.35, [0]), _yagmur(11, 0.33, [0]), _yagmur(13, 0.30, [0]),
 				_yagmur(15, 0.28, [0]), _yagmur(17, 0.26, [0]), _yagmur(18, 0.25, [0]),
-				_yagmur(20, 0.24, [0, 2]), _yagmur(22, 0.22, [0, 2]),
+				_yagmur(20, 0.24, [0, 2]),
 			]
 		"FIRTINA":
 			return [
 				_firtina(5, 2, 3, 0.35, 0.9), _firtina(6, 2, 3, 0.33, 0.85), _firtina(6, 2, 4, 0.32, 0.8),
 				_firtina(7, 3, 4, 0.30, 0.7), _firtina(8, 3, 4, 0.28, 0.65), _firtina(8, 3, 5, 0.26, 0.6),
-				_firtina(9, 3, 5, 0.25, 0.55), _firtina(10, 4, 5, 0.24, 0.5),
+				_firtina(9, 3, 5, 0.25, 0.55),
 			]
 		"PINGPONG":
 			return [
 				_pingpong("eksen", 3, 3, 0.40), _pingpong("eksen", 4, 4, 0.40), _pingpong("eksen", 5, 6, 0.36),
 				_pingpong("dort", 4, 5, 0.36), _pingpong("dort", 5, 6, 0.32), _pingpong("dort", 6, 8, 0.30),
-				_pingpong("dort", 8, 9, 0.28), _pingpong("dort", 9, 10, 0.26),
+				_pingpong("dort", 8, 9, 0.28),
 			]
 		"GIRDAP":
 			return [
 				_girdap(6, 0.70, 1.5, "sag"), _girdap(7, 0.65, 1.5, "sag"), _girdap(8, 0.60, 1.4, "sol"),
 				_girdap(9, 0.55, 1.4, "karisik"), _girdap(10, 0.50, 1.3, "karisik"),
 				_girdap(12, 0.48, 1.3, "karisik"), _girdap(14, 0.46, 1.25, "karisik"),
-				_girdap(16, 0.45, 1.2, "karisik"),
 			]
 		"ALDATMACA":
 			return [
 				_aldatmaca(2, 3, 0.35, 3.2), _aldatmaca(2, 3, 0.33, 3.2), _aldatmaca(3, 3, 0.32, 3.2),
 				_aldatmaca(3, 4, 0.30, 3.0), _aldatmaca(3, 4, 0.28, 3.0), _aldatmaca(4, 4, 0.26, 3.0),
-				_aldatmaca(4, 5, 0.25, 2.8), _aldatmaca(5, 5, 0.24, 2.8),
+				_aldatmaca(4, 5, 0.25, 2.8),
 			]
 		"KISKAC":
 			return [
 				_kiskac(0.80, 0.5), _kiskac(0.75, 0.5), _kiskac(0.70, 0.45), _kiskac(0.62, 0.4),
-				_kiskac(0.55, 0.35), _kiskac(0.50, 0.3), _kiskac(0.45, 0.3), _kiskac(0.40, 0.25),
+				_kiskac(0.55, 0.35), _kiskac(0.50, 0.3), _kiskac(0.45, 0.3),
 			]
 		"KUSATMA":
 			return [
 				_kusatma(7, 0.65, 1.5, false), _kusatma(8, 0.62, 1.6, false), _kusatma(9, 0.60, 1.8, false),
 				_kusatma(10, 0.58, 2.0, false), _kusatma(11, 0.55, 2.4, true), _kusatma(12, 0.52, 2.6, true),
-				_kusatma(13, 0.50, 2.8, true), _kusatma(14, 0.48, 3.0, true),
+				_kusatma(13, 0.50, 2.8, true),
 			]
 		"BUMERANG":
 			return [
@@ -153,12 +156,11 @@ static func _seviye_tanimlari(ad: String) -> Array:
 				_bumerang(3, 3, ["A", "B", "C"], 0.95),
 				_bumerang(3, 4, ["A", "B", "C"], 0.92),
 				_bumerang(4, 4, ["A", "B", "C"], 0.88),
-				_bumerang(4, 5, ["B", "C"], 0.85),
 			]
 	return []
 
 
-# Boss: 3 aşama × 3 dalga; son dalga en uzunu.
+# Boss: 3 aşama × 3 dalga tanımlı; BOSS_DALGA_SAYISI kadarı (son dalgalar) oynar.
 static func _boss_tanimlari(ad: String) -> Array:
 	match ad:
 		"YAGMUR":

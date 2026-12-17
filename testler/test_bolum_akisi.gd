@@ -92,11 +92,11 @@ func test_pingpong_seviye_sirasi() -> void:
 			"kart":
 				if kartlar.has(aktif):
 					kartlar[aktif] += 1
-	dogrula(seviyeler == [0, 1, 2, 3, 4, 5, 6, 7, 8],
-		"seviyeler 0..8 sırasıyla gelmeli, %s geldi" % [seviyeler])
+	dogrula(seviyeler == [0, 1, 2, 3, 4, 5, 6, 7],
+		"seviyeler 0..7 sırasıyla gelmeli, %s geldi" % [seviyeler])
 	dogrula(son_boss, "son seviye boss olmalı")
 	var satirlar: Array = BolumTablolari.tablo("PINGPONG")["seviyeler"]
-	for i in 8:
+	for i in 7:
 		var n: int = satirlar[i]["saldiri_sayisi"]
 		dogrula(kartlar.get(i, -1) == n, "seviye %d'de %d saldırı kartı olmalı, %d" % [i, n, kartlar.get(i, -1)])
 	dogrula(not olaylar.is_empty() and olaylar[-1]["tur"] == "zafer", "son olay zafer olmalı")
@@ -158,10 +158,10 @@ func test_boss_olaylari() -> void:
 			"uyari":
 				dogrula(kart_geldi, "boss'ta ok karttan sonra gelmeli (%.2f)" % o["an"])
 	dogrula(asamalar == [0, 1, 2], "boss aşamaları 0,1,2 sırasıyla gelmeli, %s" % [asamalar])
-	dogrula(darbeler.size() == 9, "boss'ta 9 dalga darbesi olmalı, %d" % darbeler.size())
+	dogrula(darbeler.size() == 4, "boss'ta 4 dalga darbesi olmalı, %d" % darbeler.size())
 	for i in darbeler.size():
-		dogrula(darbeler[i]["dalga"] == i + 1 and darbeler[i]["toplam"] == 9,
-			"%d. darbe {dalga %d, toplam 9} olmalı: %s" % [i, i + 1, darbeler[i]])
+		dogrula(darbeler[i]["dalga"] == i + 1 and darbeler[i]["toplam"] == 4,
+			"%d. darbe {dalga %d, toplam 4} olmalı: %s" % [i, i + 1, darbeler[i]])
 	dogrula(son_darbe >= 0 and son_darbe + 1 < olaylar.size() and olaylar[son_darbe + 1]["tur"] == "zafer",
 		"son boss darbesinden hemen sonra zafer gelmeli")
 
@@ -191,7 +191,7 @@ func test_tum_saldirilar_8_seviye_boss_zafer() -> void:
 				seviyeler.append(o["seviye"])
 			elif o["tur"] == "kart":
 				kart += 1
-		dogrula(seviyeler == [0, 1, 2, 3, 4, 5, 6, 7, 8], "%s seviyeleri 0..8 olmalı, %s" % [ad, seviyeler])
+		dogrula(seviyeler == [0, 1, 2, 3, 4, 5, 6, 7], "%s seviyeleri 0..7 olmalı, %s" % [ad, seviyeler])
 		dogrula(kart > 0, "%s bölümünde saldırı kartı gelmeli" % ad)
 		dogrula(not olaylar.is_empty() and olaylar[-1]["tur"] == "zafer", "%s son olay zafer olmalı" % ad)
 
@@ -200,7 +200,7 @@ func test_tum_saldirilar_8_seviye_boss_zafer() -> void:
 func test_asiri_hiz_son_seviyelerde() -> void:
 	for ad in Saldirilar.SIRA:
 		var onceki := 0.0
-		for i in 8:
+		for i in 7:
 			var bolum = _bolum(ad, i)
 			if bolum == null:
 				return
@@ -209,7 +209,7 @@ func test_asiri_hiz_son_seviyelerde() -> void:
 			if i <= 4:
 				dogrula(a == 0.0, "%s seviye %d tavanı aşmamalı" % [ad, i + 1])
 			onceki = a
-		dogrula(onceki >= 0.99, "%s 8. seviye tam aşırı hızda olmalı" % ad)
+		dogrula(onceki >= 0.6, "%s 7. seviye tavanı belirgin aşmalı" % ad)
 
 
 func test_kusatma_seviye_hak() -> void:
@@ -219,7 +219,7 @@ func test_kusatma_seviye_hak() -> void:
 			dogrula(o["hak"] == true, "Kuşatma seviyelerinde hak true olmalı")
 		elif o["tur"] == "hak":
 			boss_hak += 1
-	dogrula(boss_hak >= 9, "Kuşatma boss'unda her dalga öncesi hak gelmeli, %d" % boss_hak)
+	dogrula(boss_hak >= 4, "Kuşatma boss'unda her dalga öncesi hak gelmeli, %d" % boss_hak)
 
 
 func test_kiskac_her_kart_oncesi_hak() -> void:
@@ -234,14 +234,14 @@ func test_kiskac_her_kart_oncesi_hak() -> void:
 
 
 func test_baslangic_boss() -> void:
-	var bolum = _bolum("PINGPONG", 8)
+	var bolum = _bolum("PINGPONG", 7)
 	if bolum == null:
 		return
 	var olaylar: Array = bolum.ilerle(0.0, 0.0)
 	dogrula(olaylar.size() == 2, "boss başlangıcında seviye + boss_asama gelmeli, %d olay" % olaylar.size())
 	if olaylar.size() >= 2:
-		dogrula(olaylar[0]["tur"] == "seviye" and olaylar[0]["seviye"] == 8 and olaylar[0]["boss"] == true,
-			"ilk olay {seviye 8, boss} olmalı: %s" % olaylar[0])
+		dogrula(olaylar[0]["tur"] == "seviye" and olaylar[0]["seviye"] == 7 and olaylar[0]["boss"] == true,
+			"ilk olay {seviye 7, boss} olmalı: %s" % olaylar[0])
 		dogrula(olaylar[1]["tur"] == "boss_asama" and olaylar[1]["asama"] == 0,
 			"ikinci olay boss_asama 0 olmalı: %s" % olaylar[1])
 

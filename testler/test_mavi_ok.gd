@@ -323,6 +323,19 @@ func test_mavi_devam_maliyeti_katlanir() -> void:
 	dogrula(oyun_betik.mavi_devam_maliyeti(3) == 8, "3. devam maliyeti 8 olmalı")
 
 
+func test_bolum_devam_maliyeti_seviyeye_gore_katlanir() -> void:
+	var oyun_betik: Script = load("res://scriptler/oyun.gd")
+	if not oyun_betik.has_method("bolum_devam_maliyeti"):
+		dogrula(false, "Oyun.bolum_devam_maliyeti() yok")
+		return
+	# 7. seviye (indeks 6): 7 -> 14 -> 28; 1. seviye: 1 -> 2 -> 4.
+	dogrula(oyun_betik.bolum_devam_maliyeti(6, 0) == 7, "7. seviye ilk devam 7 olmalı")
+	dogrula(oyun_betik.bolum_devam_maliyeti(6, 1) == 14, "7. seviye ikinci devam 14 olmalı")
+	dogrula(oyun_betik.bolum_devam_maliyeti(6, 2) == 28, "7. seviye üçüncü devam 28 olmalı")
+	dogrula(oyun_betik.bolum_devam_maliyeti(0, 0) == 1 and oyun_betik.bolum_devam_maliyeti(0, 2) == 4,
+		"1. seviye 1 -> 2 -> 4 olmalı")
+
+
 func _ana_menu_kur() -> Control:
 	var m: Control = load("res://arayuz/ana_menu.tscn").instantiate()
 	m.sutun = m.get_node("Sutun")

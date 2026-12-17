@@ -116,6 +116,7 @@ func _ready() -> void:
 	_yon_kilidini_uygula()
 	efektler = preload("res://scriptler/efektler.gd").new()
 	add_child(efektler)
+	efektler.kalkan = kalkan
 	move_child(efektler, kalkan.get_index() + 1)
 	isaretler = preload("res://scriptler/deneme_isaretleri.gd").new()
 	add_child(isaretler)
@@ -469,6 +470,7 @@ func bolumu_baslat(ad: String, seviye: int) -> void:
 	level_akisi = null
 	_bolum_baslangic_seviye = seviye
 	_ucretsiz_devam_kullanildi = false
+	_mavi_devam_sayisi = 0
 	_yeni_kosu_temizle()
 	skor = 0
 	gecen_sure = 0.0
@@ -531,7 +533,9 @@ func _tekrar() -> void:
 	elif bolum_adi == "":
 		oyunu_baslat()
 	else:
-		bolumu_baslat(bolum_adi, 0)
+		# Kayıptan sonra "Baştan başla": ölünen seviyenin başı (1. seviye değil); pause/zaferden Tekrar bölüm başı.
+		var kayip_mi: bool = durum == Durum.BITTI and bolum_akisi != null and not bolum_akisi.tamamlandi
+		bolumu_baslat(bolum_adi, bolum_seviye if kayip_mi else 0)
 
 
 # Bitiş/pause ekranındaki Menü: levelden Bölümler'e, bölümden o saldırının sayfasına, ana oyundan ana menüye.
@@ -575,15 +579,13 @@ func seviye_gorevini_say(seviye: int) -> void:
 	_bolum_baslangic_seviye = seviye
 
 
-# Boss aşaması: 1'de ızgara nabzı + en sert pad, 2'de ayrıca kenar uyarısı.
+# Boss aşaması: 1'den itibaren ızgara nabzı + en sert pad.
 func _boss_asamasi(asama: int) -> void:
 	if asama <= 0:
 		return
 	if izgara != null:
 		izgara.nabiz = 1.0
-	Ses.hiz_kademesi(4)
-	if asama >= 2:
-		hud.kenar_uyarisi(1.0)
+	Ses.hiz_kademesi(4)  # Kenar uyarısı çerçevesi kullanıcı isteğiyle kaldırıldı (2026-12-18).
 
 
 func _boss_efektlerini_sifirla() -> void:
@@ -688,6 +690,20 @@ static func mavi_devam_maliyeti(devam_sayisi: int) -> int:
 	return 1 << clampi(devam_sayisi, 0, 20)
 
 
+# Ustalık seviyesinde mavi devam bedeli: seviye numarası (1 tabanlı) × 2^devam sayısı → 7. seviyede 7, 14, 28 ...
+# seviye 0 tabanlıdır (boss = seviye sayısı). Baştan başlayınca devam sayısı sıfırlanır.
+static func bolum_devam_maliyeti(seviye: int, devam_sayisi: int) -> int:
+	return maxi(seviye + 1, 1) << clampi(devam_sayisi, 0, 20)
+
+
+# Hız kademesi: bölümde seviyenin kendi hızı, ana oyunda geçen süre.
+func _etkin_hiz_kademesi() -> int:
+	if bolum_adi != "" and bolum_akisi != null:
+		return HizOku.kademe_bul(bolum_akisi.hiz_saniyesi())
+	return HizOku.kademe_bul(gecen_sure)
+
+
+
 # "Ama reddetti" nadir ücretsiz devam: kırık kalp tamir olur, yetenekler korunur ve 3-2-1 ile sürer.
 func _ucretsiz_devam_et() -> void:
 	if durum != Durum.BITTI or bolum_adi != "":
@@ -703,10 +719,11 @@ func _mavi_okla_devam_et() -> void:
 	if durum != Durum.BITTI:
 		return
 	if bolum_adi != "":
-		var bedel := BolumTablolari.devam_bedeli(bolum_adi, bolum_seviye)
-		if not Kayit.mavi_ok_harca(bedel):
+		# Ustalıkta devam: bedel seviye numarası × 2^devam sayısı; seviye kaldığı yerden sürer (baştan başlamaz).
+		if bolum_akisi == null or not Kayit.mavi_ok_harca(bolum_devam_maliyeti(bolum_seviye, _mavi_devam_sayisi)):
 			return
-		bolumu_baslat(bolum_adi, bolum_seviye)
+		_mavi_devam_sayisi += 1
+		_kalp_tamiriyle_devam_et()
 		return
 	var maliyet: int = mavi_devam_maliyeti(_mavi_devam_sayisi)
 	if not Kayit.mavi_ok_harca(maliyet):
@@ -738,9 +755,14 @@ func _kalp_tamiriyle_devam_et() -> void:
 		if izgara != null:
 			izgara.katman = 0
 	hud.seri_sifirla(false)
-	hud.skor_goster(skor)
-	hud.hiz_kademesi(HizOku.kademe_bul(gecen_sure), false)
-	_ana_oyun_akisini_kur(SaldiriAkisi.serbest_suresi(gecen_sure))
+	if bolum_adi == "" and not _level_modunda():
+		hud.skor_goster(skor)  # Bölümde skor kutusu ve seviye çizgisi olduğu gibi kalır (skor_goster onları değiştirir).
+	hud.hiz_kademesi(_etkin_hiz_kademesi(), false)
+	if bolum_adi != "" and bolum_akisi != null:
+		hud.skor_kutusu.visible = false  # Ölüm sahnesi onu açmış olabilir; ustalıkta skor yok.
+		uretici.baslat(bolum_akisi)  # Seviye akışı korunur: kaldığı yerden sürer.
+	else:
+		_ana_oyun_akisini_kur(SaldiriAkisi.serbest_suresi(gecen_sure))
 	durum_degistir(Durum.DURAKLADI)
 	_geri_sayim_no += 1
 	kaybetme.tamir_baslat()
@@ -759,7 +781,7 @@ func _tamir_tamamlandi() -> void:
 	arena_cizim.kalp_gorunur = true
 	kalkan.visible = true
 	Ses.menu_modu(false)
-	Ses.hiz_kademesi(HizOku.kademe_bul(gecen_sure))
+	Ses.hiz_kademesi(_etkin_hiz_kademesi())
 	Ses.pad_baslat()
 	devam_et()
 
@@ -884,9 +906,9 @@ func _bolum_bitir(tamam: bool) -> void:
 	await get_tree().create_timer(BITIS_GECIKMESI if tamam else Kaybetme.TOPLAM + KAYBETME_SONRASI).timeout
 	if no == _geri_sayim_no and durum == Durum.BITTI:
 		_donusum_uygula(Transform2D.IDENTITY)
+		var devam_bedeli: int = bolum_devam_maliyeti(bolum_seviye, _mavi_devam_sayisi)
 		bitis_ekrani.bolum_goster(tr("SALDIRI_" + bolum_adi), bolum_seviye,
-				bolum_akisi.seviye_sayisi(), tamam,
-				BolumTablolari.devam_bedeli(bolum_adi, bolum_seviye), Kayit.mavi_ok,
+				bolum_akisi.seviye_sayisi(), tamam, devam_bedeli, Kayit.mavi_ok,
 				_zafer_basarimlari)
 		_zafer_basarimlari = []
 		if tamam:
@@ -894,7 +916,8 @@ func _bolum_bitir(tamam: bool) -> void:
 		else:
 			Ses.kaybetme_baslat()
 			kaybetme.atmaya_basla(Muzik.KAYBETME_TEMPO, bitis_ekrani.durum_rengi("normal"))
-			kaybetme.parcalan()
+			if Kayit.mavi_ok < devam_bedeli:
+				kaybetme.parcalan()  # Devam alınabiliyorsa kalp çatlak kalır; süre bitince (devam_suresi_bitti) parçalanır.
 
 
 # Level zaferi: üretim durur, bölüm zaferindeki ağır çekim + patlama efekti oynar, sonra level sonu paneli açılır.
@@ -1427,7 +1450,7 @@ func _blok_efekti(ok: Ok) -> void:
 		kalkan.geri_tep(ok.yon)
 		return
 	efektler.blok(ok.konum(arena), ok.aci(), int(Tema.efekt("kivilcim")), arena.kisa_kenar,
-		ok.renk_anahtari(), ok.skin, Kayit.kalkan_skin)
+		ok.renk_anahtari(), ok.skin, Kayit.kalkan_skin, true)
 	kalkan.parla()
 	kalkan.geri_tep(ok.yon)
 
@@ -1892,17 +1915,21 @@ func _blok_say(ses_anahtari: String = "", yon: int = Yon.YOK, seri_puani: int = 
 				_kosu_yonleri.append(yon)
 			_gorev_bitti(Kayit.sayac_en_az("dort_yon", _kosu_yonleri.size(), false))
 	var kazanc := cifte.blok_kaydet(HizOku.kademe_bul(gecen_sure))
-	if kazanc != 0:
-		if (kazanc & CifteKalkan.KAZANC_HALKA) != 0:
-			_halkayi_goster()
-			Ses.an_cal("hak")
-			# "Tam kalkan kazan" görevi her kazanımı toplar (PLAN.md §44).
-			if _gorev_sayilir():
-				_gorev_bitti(Kayit.sayac_ekle("halka_kazan", 1, false))
-		if (kazanc & CifteKalkan.KAZANC_GUCLU) != 0:
-			arena_cizim.halka_guclendi()
-			kalkan.kil_parla()
-			Ses.an_cal("hak")
+	_kazanci_goster(kazanc)
+	# "Tam kalkan kazan" görevi her kazanımı toplar (PLAN.md §44).
+	if (kazanc & CifteKalkan.KAZANC_HALKA) != 0 and _gorev_sayilir():
+		_gorev_bitti(Kayit.sayac_ekle("halka_kazan", 1, false))
+
+
+# Blokla kazanılan tam kalkan / Kurtarıcı güçlenmesinin görüntü ve sesi (ana oyun + Ustalık).
+func _kazanci_goster(kazanc: int) -> void:
+	if (kazanc & CifteKalkan.KAZANC_HALKA) != 0:
+		_halkayi_goster()
+		Ses.an_cal("hak")
+	if (kazanc & CifteKalkan.KAZANC_GUCLU) != 0:
+		arena_cizim.halka_guclendi()
+		kalkan.kil_parla()
+		Ses.an_cal("hak")
 
 
 # Kurtarıcı patlamasında 4 çeyrek parçanın geçtiği normal ve bumerang okları temizlenir; mavi oklar kalır.
@@ -1917,6 +1944,7 @@ func _kurtarici_oklari_temizle(yaricap: float) -> void:
 
 
 # Ustalıklarda iç seri baştan sayar ve arka halkalar + blok dalgası çalışır; skor, HUD seri sayısı ve müzik katmanı yok.
+# 5. seviyeden itibaren blokla tam kalkan kazanılır (CifteKalkan.ustalik_gereken).
 func _ustalik_blok_say(seri_puani: int) -> void:
 	var eski_katman: int = seri.katman()
 	var yeni_basamak: int = seri.blok(SeriSayaci.BASLANGIC_KADEMESI, seri_puani)
@@ -1931,6 +1959,10 @@ func _ustalik_blok_say(seri_puani: int) -> void:
 		izgara.dalga_baslat(dalga_gucu)
 		if yeni_katman != eski_katman:
 			izgara.katman = yeni_katman
+	# Geç seviyelerde blokla tam kalkan; boss'ta Kurtarıcı da (2026-12-17/18).
+	var gereken: int = CifteKalkan.ustalik_gereken(bolum_akisi.seviye)
+	if gereken > 0:
+		_kazanci_goster(cifte.blok_kaydet_esik(gereken, CifteKalkan.ustalik_guclenme_acik(bolum_akisi.seviye)))
 
 
 # Seri katmanı değiştiğinde (tatmin paketi): arka halkalar ve müzik katmanı güncellenir.

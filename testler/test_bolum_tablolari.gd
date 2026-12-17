@@ -1,6 +1,6 @@
 extends TestTemel
 
-# Görev 2: Bölüm tabloları. PINGPONG'un 8 seviyesi + 3 aşamalı boss'u ve tablosu olmayan
+# Görev 2: Bölüm tabloları. PINGPONG'un 7 seviyesi + 3 aşamalı boss'u ve tablosu olmayan
 # saldırılar için eski bölümü taklit eden varsayılan tablo.
 
 const BETIK := "res://scriptler/bolum_tablolari.gd"
@@ -17,7 +17,7 @@ func test_pingpong_8_seviye_ve_boss() -> void:
 	var b = _betik()
 	if b == null:
 		return
-	dogrula(b.seviye_sayisi("PINGPONG") == 8, "PINGPONG 8 seviye olmalı")
+	dogrula(b.seviye_sayisi("PINGPONG") == 7, "PINGPONG 7 seviye olmalı")
 	dogrula(b.boss_var("PINGPONG"), "PINGPONG'un boss'u olmalı")
 	var tablo: Dictionary = b.tablo("PINGPONG")
 	var boss: Dictionary = tablo["boss"]
@@ -25,7 +25,7 @@ func test_pingpong_8_seviye_ve_boss() -> void:
 	var dalga := 0
 	for asama in boss["asamalar"]:
 		dalga += asama["dalgalar"].size()
-	dogrula(dalga == 9, "boss toplam 9 dalga olmalı, %d" % dalga)
+	dogrula(dalga == 4, "boss toplam 4 dalga olmalı (yarıya indi), %d" % dalga)
 
 
 func test_tum_tablolar_gecerli() -> void:
@@ -68,12 +68,12 @@ func test_her_saldiri_8_seviye_boss() -> void:
 	if b == null:
 		return
 	for ad in Saldirilar.SIRA:
-		dogrula(b.seviye_sayisi(ad) == 8, "%s 8 seviye olmalı, %d" % [ad, b.seviye_sayisi(ad)])
+		dogrula(b.seviye_sayisi(ad) == 7, "%s 7 seviye olmalı, %d" % [ad, b.seviye_sayisi(ad)])
 		dogrula(b.boss_var(ad), "%s'in boss'u olmalı" % ad)
 		dogrula(b.tablo(ad)["boss"]["asamalar"].size() == 3, "%s boss'u 3 aşama olmalı" % ad)
 	dogrula(b.tablo("KUSATMA")["seviyeler"][0]["hak"] == true, "Kuşatma'da seviye hakkı olmalı")
 	# Kuşatma'nın hıza bağlı halleri tablonun adımlarını ezmemeli.
-	var son: Dictionary = b.tablo("KUSATMA")["seviyeler"][7]["saldiri"]
+	var son: Dictionary = b.tablo("KUSATMA")["seviyeler"][6]["saldiri"]
 	var tanim: Dictionary = Saldiri.hal(b.saldiri_tanimi("KUSATMA", son), 160.0)
 	dogrula(tanim["adimlar"].size() == son["adimlar"].size(), "Kuşatma halleri tablo adımlarını ezmemeli")
 
@@ -86,7 +86,7 @@ func test_zorluk_egrisi() -> void:
 	var s: Array = b.tablo("PINGPONG")["seviyeler"]
 	dogrula(s[2]["hiz"] < s[3]["hiz"] and s[3]["hiz"] - s[2]["hiz"] >= 40.0, "3→4 hız sıçraması belirgin olmalı")
 	dogrula(s[4]["hiz"] >= 160.0, "5. seviye ana oyunun tavanında olmalı")
-	dogrula(s[5]["asiri"] > 0.0 and s[7]["asiri"] >= 0.99, "6–8 tavanı aşmalı")
+	dogrula(s[5]["asiri"] > 0.0 and s[6]["asiri"] > s[5]["asiri"], "6–7 tavanı aşmalı")
 
 
 func test_devam_bedelleri() -> void:
@@ -95,8 +95,8 @@ func test_devam_bedelleri() -> void:
 		return
 	dogrula(b.devam_bedeli("PINGPONG", 0) == 1, "1. seviye bedeli 1 olmalı")
 	dogrula(b.devam_bedeli("PINGPONG", 3) == 2, "4. seviye bedeli 2 olmalı")
-	dogrula(b.devam_bedeli("PINGPONG", 7) == 3, "8. seviye bedeli 3 olmalı")
-	dogrula(b.devam_bedeli("PINGPONG", 8) == 4, "boss bedeli 4 olmalı")
+	dogrula(b.devam_bedeli("PINGPONG", 6) == 3, "7. seviye bedeli 3 olmalı")
+	dogrula(b.devam_bedeli("PINGPONG", 7) == 4, "boss bedeli 4 olmalı")
 
 
 func test_bumerang_elle_yazilmis_8_seviye_ve_boss() -> void:
@@ -104,14 +104,14 @@ func test_bumerang_elle_yazilmis_8_seviye_ve_boss() -> void:
 	if b == null:
 		return
 	dogrula(Saldirilar.SIRA[-1] == "BUMERANG", "BUMERANG SIRA'da en sonda olmalı")
-	dogrula(b.seviye_sayisi("BUMERANG") == 8, "BUMERANG 8 seviye olmalı, %d" % b.seviye_sayisi("BUMERANG"))
+	dogrula(b.seviye_sayisi("BUMERANG") == 7, "BUMERANG 7 seviye olmalı, %d" % b.seviye_sayisi("BUMERANG"))
 	dogrula(b.boss_var("BUMERANG"), "BUMERANG'ın boss'u olmalı (varsayilan_tablo'ya düşmemeli)")
 	var tablo: Dictionary = b.tablo("BUMERANG")
 	var boss_asamalar: Array = tablo["boss"]["asamalar"]
 	dogrula(boss_asamalar.size() == 3, "BUMERANG boss 3 aşama olmalı")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 42
-	for i in 8:
+	for i in 7:
 		var satir: Dictionary = tablo["seviyeler"][i]
 		var tanim: Dictionary = b.saldiri_tanimi("BUMERANG", satir["saldiri"])
 		var adimlar: Array = Saldiri.ac(tanim, 0, true, rng)

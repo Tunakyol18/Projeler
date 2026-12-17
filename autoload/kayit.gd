@@ -471,7 +471,10 @@ func bolum_seviyesi(ad: String) -> int:
 	var kayit = bolum_ilerleme.get(ad, {})
 	if typeof(kayit) != TYPE_DICTIONARY:
 		return 0
-	return int(kayit.get("seviye", 0))
+	# Seviye sayısı azalırsa (2026-12-18: 8 → 7) eski kayıt en fazla boss'a (seviye_sayisi) kırpılır.
+	var en_yuksek: int = BolumTablolari.seviye_sayisi(ad) if BolumTablolari.boss_var(ad) \
+		else maxi(BolumTablolari.seviye_sayisi(ad) - 1, 0)
+	return clampi(int(kayit.get("seviye", 0)), 0, en_yuksek)
 
 
 # Seviye yükseldiyse yazar ve kaydeder; düşük/eşit seviyede false döner.

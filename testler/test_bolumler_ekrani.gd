@@ -124,17 +124,17 @@ func test_test_modunda_seviye_secici() -> void:
 	e.test_modu = true
 	e.yerlesimi_uygula(Vector2(1280, 800))
 	var gorunen := 0
-	for i in 9:
+	for i in 8:
 		if e.seviye_secici_butonu(i).visible:
 			gorunen += 1
-	dogrula(gorunen == 9, "test modunda 9 seviye düğmesi görünmeli, %d" % gorunen)
+	dogrula(gorunen == 8, "test modunda 8 seviye düğmesi (7 + boss) görünmeli, %d" % gorunen)
 	var yayin := []
 	e.bolum_secildi.connect(func(ad: String, seviye: int): yayin.append([ad, seviye]))
 	e.seviye_secici_butonu(4).pressed.emit()
 	dogrula(yayin == [["PINGPONG", 4]], "5. düğme ('PINGPONG', 4) yaymalı, %s" % [yayin])
 	e.test_modu = false
 	e.yerlesimi_uygula(Vector2(1280, 800))
-	for i in 9:
+	for i in 8:
 		dogrula(not e.seviye_secici_butonu(i).visible, "test modu kapalıyken seçici gizli olmalı")
 	_ekran_temizle(e)
 
@@ -193,7 +193,7 @@ func test_sayfa_oyna_ve_secici_butonlarla_cakismaz() -> void:
 		var oyna_r: Rect2 = e.oyna_butonu().get_rect()
 		dogrula(not oyna_r.intersects(menu_r) and not oyna_r.intersects(geri_r),
 			"%s ekranda Oyna sağ alt butonlarla çakışmamalı: %s / %s" % [ekran, oyna_r, geri_r])
-		for k in 9:
+		for k in 8:
 			var k_r: Rect2 = e.seviye_secici_butonu(k).get_rect()
 			dogrula(not k_r.intersects(menu_r) and not k_r.intersects(geri_r),
 				"%s ekranda %d. seçici sağ alt butonlarla çakışmamalı: %s / %s" % [ekran, k + 1, k_r, geri_r])
@@ -300,8 +300,8 @@ func test_ustalik_kaldigin_yerden_devam() -> void:
 	var devam_r: Rect2 = e.devam_butonu().get_rect()
 	dogrula(not devam_r.intersects(menu_r) and not devam_r.intersects(geri_r),
 		"devam butonu sağ alt butonlarla çakışmamalı")
-	# Boss'a ulaşıldığında (indeks 8): "Devam et (Boss)".
-	Kayit.bolum_ilerleme["PINGPONG"] = { "seviye": 8, "boss": false }
+	# Boss'a ulaşıldığında (indeks 7): "Devam et (Boss)".
+	Kayit.bolum_ilerleme["PINGPONG"] = { "seviye": 7, "boss": false }
 	e.yerlesimi_uygula(Vector2(1280, 800))
 	dogrula(e.devam_butonu().text == tr("DEVAM_ET_BOSS"),
 		"boss seviyesinde devam metni '%s' olmalı" % tr("DEVAM_ET_BOSS"))
