@@ -176,6 +176,7 @@ func parcalan() -> void:
 		return
 	parcalandi = true
 	_parcalanma_t = 0.0
+	Ses.ruh_parcalandi()
 	queue_redraw()
 
 

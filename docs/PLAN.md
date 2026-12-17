@@ -479,3 +479,8 @@ Kullanıcının yüklediği Undertale esintili 3 görsel, oyunun vektör çizim 
 - **Etkilenen dosyalar:** `sesler/cekirdek/ruh/arka_1..4.ogg` (Azim çekirdeği 4 kademe müziği) ve Undertale esintili `"ruh"` / `"mizrak"` içerikleri (§59; `sesler/oklar/mizrak/` notaları). Kullanıcının yüklediği Undertale görsellerinden esinlenen çizimler de aynı risk grubunda.
 - **Yayın öncesi yapılacak (biri):** (a) bu müzikleri özgün/lisanslı parçalarla değiştir, ya da (b) içerikleri mağaza sürümünden çıkar, ya da (c) hak sahibinden izin al. Mağaza sayfasında Undertale/Undyne adı zaten geçmemeli (§42).
 - **Durum:** Açık — yayın engelleyici. İç test / tablet denemesi için sorun yok.
+
+### 60.1 Ses güncellemesi (2026-12-17)
+- **Mızrak notaları (son hâl, kullanıcı "E derin tok" seçti):** 56 nota sentezlendi: alçalan tok vuruş (f/2) + yumuşak nota (f), 2,4 kHz alçak geçiren, 0,40 sn; arkasında `deltarune-sound-effect.mp3` (4 kHz filtreli; son hâl: ana ses ~+8,5 dB, Deltarune katmanı ~−12 dB kısık (2. tur ayarı)) ince bir katman olarak gömülü. Orijinal uzun notalar git geçmişinde yok (yalnız commit'lenmiş sürüm); kullanıcı dosyaları Masaüstü'nde.
+- **Azim kırılma sesleri:** `sesler/cekirdek/ruh/kirilma.ogg` (`snd_break1.wav`, ok çekirdeğe değince `Ses.ruh_catladi()`), `parcalanma.ogg` (`snd_break2.wav`, devam edilmeyip parçalanırken `Ses.ruh_parcalandi()`).
+- **Telif:** `deltarune-sound-effect.mp3`, `snd_break1/2.wav` Undertale/Deltarune kaynaklı → §60 uyarısına dahil, yayın öncesi değiştirilecek.

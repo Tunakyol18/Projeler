@@ -985,6 +985,8 @@ func _devam_suresi_bitti() -> void:
 
 
 func _kaybetmeyi_baslat() -> void:
+	if Kayit.skin == "ruh":
+		Ses.ruh_catladi()
 	arena_cizim.kalp_gorunur = false
 	var merkez: Vector2 = get_viewport_rect().size / 2.0 if is_inside_tree() else arena.merkez
 	kaybetme.baslat(arena_cizim.kalp_noktalari(arena.merkez, arena.kalp_yaricapi), arena.merkez,

@@ -921,3 +921,15 @@ func test_mizrak_kendi_blok_sesleri() -> void:
 	dogrula(ses.son_dosya() == "res://sesler/oklar/mizrak/nota_64_1.ogg",
 		"mizrak son_dosya kendi klasörü olmalı: %s" % ses.son_dosya())
 	ses.free()
+
+
+func test_ruh_kirilma_sesleri() -> void:
+	dogrula(ResourceLoader.exists("res://sesler/cekirdek/ruh/kirilma.ogg"), "ruh kirilma.ogg olmalı")
+	dogrula(ResourceLoader.exists("res://sesler/cekirdek/ruh/parcalanma.ogg"), "ruh parcalanma.ogg olmalı")
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	var calinanlar := _dinle(ses)
+	ses.ruh_catladi()
+	ses.ruh_parcalandi()
+	dogrula(calinanlar == ["ruh_kirilma", "ruh_parcalanma"], "ruh sesleri sırayla çalmalı: %s" % [calinanlar])

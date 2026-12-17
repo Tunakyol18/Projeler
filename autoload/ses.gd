@@ -193,6 +193,18 @@ func kirilma() -> void:
 	_katman_cal("kirilma")
 
 
+# Azim (ruh) çekirdeği: ok değince çatlama sesi, devam edilmeyip parçalanırken ikinci kırılma sesi.
+const RUH_KLASORU := "res://sesler/cekirdek/ruh/"
+
+
+func ruh_catladi() -> void:
+	_cal_yol(RUH_KLASORU + "kirilma.ogg", "ruh_kirilma", linear_to_db(_nota_seviye))
+
+
+func ruh_parcalandi() -> void:
+	_cal_yol(RUH_KLASORU + "parcalanma.ogg", "ruh_parcalanma", linear_to_db(_nota_seviye))
+
+
 func _katman_cal(ad: String, ek_db: float = 0.0) -> void:
 	_cal_yol(KATMAN_KLASORU + ad + ".ogg", ad, linear_to_db(_nota_seviye) + ek_db)
 
