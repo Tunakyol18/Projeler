@@ -1368,13 +1368,17 @@ func _bitisten_tekrarda_temiz() -> void:
 		"Tekrar yazısı düz olmalı: '%s'" % sahne.bitis_ekrani.tekrar_butonu.text)
 	sahne.bitis_ekrani.tekrar_istendi.emit()
 	await process_frame
-	_dogrula(sahne.durum == Durum.OYUN and sahne.skor == 0 and sahne.gecen_sure < 1.0,
-		"Tekrar baştan başlamalı, %.2f sn" % sahne.gecen_sure)
+	# Zorluk skora bağlı (2026-12-18 §6.1): baştan = başlangıç skoru 0 ve 1. kademe.
+	_dogrula(sahne.durum == Durum.OYUN and sahne.skor == 0 and sahne.gecen_sure < 1.0
+		and sahne._bas_skor == 0 and sahne._zorluk_kademesi() == 1,
+		"Tekrar baştan başlamalı, %.2f sn, bas_skor %d" % [sahne.gecen_sure, sahne._bas_skor])
 	_dogrula(not sahne.kaybetme.gorunur() and not ses.kaybetme_caliyor(), "kalp kırılırken Tekrar temiz başlamalı")
+	sahne.oyunu_baslat(_kademe_skoru(4))
 	sahne.duraklat()
 	sahne.pause_ekrani.tekrar_istendi.emit()
 	await process_frame
-	_dogrula(sahne.gecen_sure < 1.0, "duraklat Tekrar'ı baştan başlatmalı, %.2f" % sahne.gecen_sure)
+	_dogrula(sahne.gecen_sure < 1.0 and sahne._bas_skor == 0 and sahne._zorluk_kademesi() == 1,
+		"duraklat Tekrar'ı baştan başlatmalı, %.2f sn, bas_skor %d" % [sahne.gecen_sure, sahne._bas_skor])
 	sahne.ana_menuye_don()
 
 

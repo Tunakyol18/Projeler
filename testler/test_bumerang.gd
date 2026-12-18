@@ -857,7 +857,7 @@ func test_bumerang_saldirisi_kusursuz_bot() -> void:
 		var tohum: int = int(durum_veri[1])
 		var baglam := _oyun_sahnesi_kur()
 		var sahne: Node2D = baglam["sahne"]
-		sahne.gecen_sure = t
+		sahne._bas_skor = Ilerleme.kademe_skoru(HizOku.kademe_bul(t))  # Zorluk skora bağlı (2026-12-18 §6.1).
 		var akis := SaldiriAkisi.new(_sabit_rng(tohum), 10.0)
 		akis.saldiri_kur(tanim, t)
 		sahne.uretici.arena = sahne.arena
