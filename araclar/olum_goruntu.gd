@@ -42,7 +42,7 @@ func _initialize() -> void:
 		kayit.dosya_yolu = "user://olum_goruntu.cfg"
 		kayit.mavi_ok = 50
 		kayit.rekor = 300
-		for ad in ["TEMEL", "HALKA", "MAVI_OK", "YAGMUR", "KISKAC", "GIRDAP", "KUSATMA", "ALDATMACA", "PINGPONG"]:
+		for ad in ["TEMEL", "MAVI_OK", "YAGMUR", "KISKAC", "GIRDAP", "KUSATMA", "ALDATMACA", "PINGPONG"]:
 			if not kayit.ogretilen.has(ad):
 				kayit.ogretilen.append(ad)
 	sahne = load("res://sahneler/oyun.tscn").instantiate()
@@ -78,7 +78,7 @@ func _process(delta: float) -> bool:
 	if gecen < 0.0:
 		var kayit := root.get_node_or_null("Kayit")
 		if kayit != null:
-			kayit.ogretilen.assign(["TEMEL", "HALKA", "MAVI_OK", "YAGMUR", "KISKAC", "GIRDAP",
+			kayit.ogretilen.assign(["TEMEL", "MAVI_OK", "YAGMUR", "KISKAC", "GIRDAP",
 				"KUSATMA", "ALDATMACA", "PINGPONG"])
 			kayit.mavi_ok = 50
 		sahne.oyunu_baslat(_kademe_skoru(3))

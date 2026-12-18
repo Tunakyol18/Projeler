@@ -11,7 +11,6 @@ const DOKUNUS_SURESI := 0.45
 const DOKUNUS_HALKA_ORANI := 0.153
 const DOKUNUS_KALINLIK_ORANI := 0.011
 const HALKA_NOKTA := 40
-const HALKA_SON_BEKLEME := 0.5  # Hayalet halka kırıldıktan sonra bekleme süresi (sn).
 const MAVI_KACIS_ORANI: float = 0.55   # Mavi ok bu orana inince hayalet kalkan bilerek çekilir.
 const MAVI_EFEKT_SURESI: float = 0.45  # Hayalet toplama halkasının açılma süresi (sn).
 const MAVI_SON_BEKLEME: float = 0.5    # Toplama sonrası bekleme süresi (sn).
@@ -40,11 +39,6 @@ var _akis: RefCounted
 var _ayna: CifteKalkan
 var _ayna_acildi := false
 var _kalkan_sabit := false
-var _halka_modu := false
-var _halka_belirme := 0.0
-var _halka_kirildi := false
-var _halka_kirilma := 1.0
-var _halka_son := 0.0
 var _mavi_modu: bool = false
 var _mavi_kacti: bool = false
 var _mavi_toplandi: bool = false
@@ -94,16 +88,7 @@ func baslat(ad: String, t: float, arena_: Arena) -> void:
 	_arena = arena_
 	ayarla(arena_)
 	_parmak_yon = Yon.YOK
-	if ad == "HALKA":
-		_akis = HalkaAkis.new(Yon.SOL)
-		_kalkan_sabit = true
-		_halka_modu = true
-		_halka_belirme = 0.0
-		_halka_kirildi = false
-		_halka_kirilma = 0.0
-		_halka_son = 0.0
-		_toplam_sure = HalkaAkis.OK_ANI + SaldiriAkisi.UYARI_SURESI + Zorluk.varis_suresi(t) + HalkaCizim.KIRILMA_SURESI + HALKA_SON_BEKLEME
-	elif ad == "MAVI_OK":
+	if ad == "MAVI_OK":
 		_akis = MaviOkAkis.new(Yon.SAG)
 		_kalkan_sabit = true
 		_mavi_modu = true
@@ -218,14 +203,6 @@ func ilerle(delta: float, t: float) -> void:
 	if _akis == null or _arena == null:
 		return
 	_gecen += delta
-	if _halka_modu:
-		if not _halka_kirildi:
-			_halka_belirme = minf(_halka_belirme + delta / HalkaCizim.BELIRME_SURESI, 1.0)
-		elif _halka_kirilma < 1.0:
-			_halka_kirilma = minf(_halka_kirilma + delta / HalkaCizim.KIRILMA_SURESI, 1.0)
-		else:
-			_halka_son += delta
-		_halka_yenile()
 	if _mavi_modu and _mavi_toplandi:
 		if _mavi_efekt < 1.0:
 			_mavi_efekt = minf(_mavi_efekt + delta / MAVI_EFEKT_SURESI, 1.0)
@@ -324,12 +301,7 @@ func ilerle(delta: float, t: float) -> void:
 					_ayna.karsi_blok()
 			Carpisma.Sonuc.VURUS:
 				ok.queue_free()
-				if _halka_modu and not _halka_kirildi:
-					_halka_kirildi = true
-					_halka_kirilma = 0.0
-					Ses.an_cal("ayna_kir")
-					_halka_yenile()
-				elif _mavi_modu and not _mavi_toplandi:
+				if _mavi_modu and not _mavi_toplandi:
 					_mavi_toplandi = true
 					_mavi_efekt = 0.0
 					_mavi_son = 0.0
@@ -426,8 +398,6 @@ func bitti() -> bool:
 	for ok in oklar.get_children():
 		if not ok.is_queued_for_deletion():
 			return false
-	if _halka_modu:
-		return _halka_kirildi and _halka_kirilma >= 1.0 and _halka_son >= HALKA_SON_BEKLEME
 	if _mavi_modu:
 		return _mavi_toplandi and _mavi_efekt >= 1.0 and _mavi_son >= MAVI_SON_BEKLEME
 	return true
@@ -446,11 +416,6 @@ func durdur() -> void:
 	_ayna = null
 	_ayna_acildi = false
 	_kalkan_sabit = false
-	_halka_modu = false
-	_halka_belirme = 0.0
-	_halka_kirildi = false
-	_halka_kirilma = 1.0
-	_halka_son = 0.0
 	_mavi_modu = false
 	_mavi_kacti = false
 	_mavi_toplandi = false
@@ -505,10 +470,7 @@ func _halka_yenile() -> void:
 func _halka_ciz() -> void:
 	if _arena == null:
 		return
-	if _halka_modu:
-		HalkaCizim.ciz(_halka, _arena.merkez, _arena.halka_yaricapi, _gecen, _halka_belirme,
-			_halka_kirilma if _halka_kirildi else 0.0)
-	elif _mavi_modu and _mavi_toplandi and _mavi_efekt < 1.0:
+	if _mavi_modu and _mavi_toplandi and _mavi_efekt < 1.0:
 		var p: float = clampf(_mavi_efekt, 0.0, 1.0)
 		var e: float = 1.0 - (1.0 - p) * (1.0 - p)
 		var kalan: float = 1.0 - p

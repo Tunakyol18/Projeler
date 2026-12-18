@@ -200,7 +200,7 @@ Görev 0–9 ve 2026-12-14'e kadar tamamlananlar: `docs/PLAN-arsiv.md` §10 ve �
 - [x] Öğretici yeniden kurgu — geri sarma (2026-12-16, plan: `docs/superpowers/plans/deepseek-prompt-ogretici-yeniden.md` ve `docs/superpowers/plans/gemini-prompt-ogretici-c-d.md`, ayrıntı §57) — TEMEL 2 adım (`CEVIR → PRATIK`, yanlış yön uyarısı yok, kenarda nabız yayı, el çekirdekten geçmez), kaçan okta ölüm yerine 0,7 sn `GeriSarma`, saldırı öğreticileri `OKUMA (2,2 sn) → GOSTERIM → DENEME` (`SIRA_SENDE` yok, bitince bekleyen saldırı iptal, Geç tüm öğreticiyi atlar; `HALKA`'da DENEME atlanır), kompakt kart + tek sürekli ilerleme çubuğu. `TUMU GECTI (623 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.
 - [x] Leveller altyapısı ve Bölümler akordeonu (2026-12-16, plan: `docs/superpowers/plans/gemini-prompt-leveller.md`) — `LevelTablolari` (ilk 3 öğretici level; kalan 17 leveli kullanıcı tasarlayacak), sabit adımlı deterministik `LevelAkisi` (`test_level_tablolari`, `test_level_akisi`), `oyun.gd` tek can + hedef göstergesi (`LevelGostergesi`) + ayrı `LevelSonuEkrani` (bitiş ekranı açılmaz), `Kayit` level ilerleme/deneme/ilk geçiş mavi ok ödülü (`test_kayit`), `BolumlerEkrani` simetrik iki durumlu akordeon (üstte tam genişlikte Leveller bandı ↔ altta Ustalıklar bandı, tek `acilma` 0..1) + 20 kutuluk `LevelIzgarasi` (5×4 / 4×5). `TUMU GECTI (638 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.
 - [x] Kalkan paketi (2026-12-17, plan: `docs/superpowers/plans/gemini-prompt-kalkan-paketi.md`, ayrıntı §58) — blok geri tepmesi, Ustalıklarda kıl payı + arka halkalar, tam kalkan kazanma animasyonu ve Kurtarıcı (güçlenmiş) tam kalkan. **Gemini uyguladı.** `TUMU GECTI (654 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.
-- [x] Yetenekler (2026-12-18, Claude, dal `yetenekler`, tasarım: `docs/superpowers/specs/2026-12-18-yetenekler-design.md`, plan: `docs/superpowers/plans/2026-12-18-yetenekler.md`, ayrıntı §64) — skora bağlı zorluk (`Ilerleme`), düğmeyle takılan tam kalkan + 4 yükte Kurtarıcı, Zaman Baloncuğu ulti (kopya kalkan, patlama, 1 sn nefes), kademe 2/3/4 kilitleri, kılpayı ×3, yetenek öğreticileri (ISARET), Geç düzeltmesi, `HALKA` öğreticisi kalktı, yetenek sesleri + ulti müzik filtresi. `TUMU GECTI (733 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.
+- [x] Yetenekler (2026-12-18, Claude, dal `yetenekler`, tasarım: `docs/superpowers/specs/2026-12-18-yetenekler-design.md`, plan: `docs/superpowers/plans/2026-12-18-yetenekler.md`, ayrıntı §64) — skora bağlı zorluk (`Ilerleme`), düğmeyle takılan tam kalkan + 4 yükte Kurtarıcı, Zaman Baloncuğu ulti (kopya kalkan, patlama, 1 sn nefes), kademe 2/3/4 kilitleri, kılpayı ×3, yetenek öğreticileri (ISARET), Geç düzeltmesi, `HALKA` öğreticisi kalktı, yetenek sesleri + ulti müzik filtresi. `TUMU GECTI (730 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.
 
 ## 10a. Kalıcı kararlar özeti (2026-12-18)
 
@@ -583,8 +583,11 @@ Ustalık ve Leveller değişmedi.
   açılır, her biri bir kez (`Kayit.ogretici_gorulmus`). Yeni `ISARET` aşaması: oyun durur, el düğmeyi gösterir, yalnız
   o düğme (ve tuşu) çalışır; basınca yetenek gerçekten çalışır. Ultide ilk kopyaya kadar "Aynı yöne kaydır!" ipucu.
   Öğretici açıkken ulti/nefes saati durur; ulti sırasında bekleyen öğretici ulti + nefes bitince açılır.
+  Öğretici sahnenin boşalmasını beklerken oyuncu yeteneği kendisi kullanırsa (Q/E, düğme) öğretici görülmüş
+  sayılır ve bekleme kalkar (son inceleme; yoksa her yeni hak üretimi yeniden durdururdu).
 - **Geç düzeltmesi:** Geç ile atlanan saldırı öğreticisinden sonra anlatılan saldırı artık gelir (kendiliğinden biten
-  öğreticide eski iptal kuralı kalır). Ana oyundaki `HALKA` öğreticisi kaldırıldı.
+  öğreticide eski iptal kuralı kalır). Ana oyundaki `HALKA` öğreticisi kaldırıldı; hayalet gösterimdeki HALKA modu
+  ve onun için olan `HalkaAkis` (+ `test_halka_akis`) da silindi.
 - **Ses:** `kalkan_hak`, `kalkan_tak`, `yuk_1..4`, `ulti_hazir`, `ulti_ac`, `kopya`, `ulti_bitis`
   (`araclar/yetenek_sesleri.py`, seviyeler `ses_olc.py` ile `hak`'a ±2 dB). Ulti boyunca MusicDuck bus'ına alçak
   geçiren filtre: pad ve bitiş melodisi boğulur; blok notaları ve seri katmanları (SFX) filtrelenmez.
@@ -616,8 +619,8 @@ sert gelirse); baloncuk örtüsü çok hafif (özellikle koyu temada); filtre ke
 `test_baloncuk_cizim`, `test_ogretici` (ISARET, Geç), `test_kaydirma` (dokunuşun ilk yönü), `test_akis`
 (üretim durdurma), `test_mavi_ok`, `test_ses`, `test_ceviri`, `test_bumerang`; `duman_oyun` (gerçek karelerde ulti,
 patlama, nefes), `duman_durum` (düğmeler, dikey telefon yerleşimi, çentik). Görüntü: `araclar/yetenek_goruntu.gd`
-(başsız çalışmaz; telefon/tablet × kademe 1/2/4, `yuk`, `ulti`, `ogretici` kareleri → `build/goruntu`).
-- [x] `TUMU GECTI (733 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI` (`SCRIPT ERROR` yok).
+(başsız çalışmaz; `-- [<klasör>] [yuk|ulti|ogretici]`, mod sözcüğü de `--`dan sonra; telefon/tablet × kademe 1/2/4, `yuk`, `ulti`, `ogretici` kareleri → `build/goruntu`).
+- [x] `TUMU GECTI (730 test)` (`test_halka_akis`'in 3 testi silindi), `DUMAN GECTI`, `DUMAN DURUM GECTI` (`SCRIPT ERROR` yok).
 
 ### 64.1 Tablette nasıl denenir
 Cihazda skordan başlatma kısayolu yok; kademe 4 için ~278 skora oynamak gerekir. Öğreticileri yeniden görmek için

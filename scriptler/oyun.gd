@@ -2078,6 +2078,7 @@ func _kalkan_dugmesi() -> bool:
 	hud.kalkan_izi_ayarla(0.0)
 	Ses.yetenek_cal("kalkan_tak")
 	_isaret_bitir()  # Öğretici görevden önce kapanır: ilk takış da görevi sayar.
+	_yetenek_kullanildi("KALKAN_DUGME")
 	# "Kalkan kullan" görevi (spec §6.7): yalnız düğmeyle takış sayılır, Kıskaç'ın halkası sayılmaz.
 	if _gorev_sayilir():
 		_gorev_bitti(Kayit.sayac_ekle("halka_kazan", 1, false))
@@ -2103,6 +2104,7 @@ func _ulti_dugmesi() -> bool:
 	if ogretici.asama == Ogretici.Asama.ISARET:
 		_isaret_bitir()
 		hud.ulti_ipucu_goster(tr("ULTI_IPUCU"))  # İlk kopyaya ya da ulti bitene kadar (§6.6).
+	_yetenek_kullanildi("ULTI")
 	return true
 
 
@@ -2236,9 +2238,26 @@ func _yetenek_ogreticisi_iste(ad: String) -> void:
 	_uretim_durumunu_guncelle()
 
 
+# Oyuncu yeteneği öğretici açılmadan kendisi kullandı (Q / E ya da düğme): öğrenmiş sayılır. Bekleyen ya da
+# sıradaki öğreticisi görülmüş kaydedilir ve düşer; üretim bekleme yüzünden durmuşsa yeniden açılır. Yoksa
+# sonraki her hakta yine bekler, üretimi yine durdururdu. YUK'un eylemi yok: bekleyeni sahne boşalınca hep açılır.
+func _yetenek_kullanildi(ad: String) -> void:
+	if bolum_adi != "" or _level_modunda() or Kayit.ogretici_gorulmus(ad):
+		return
+	if ad != _bekleyen_yetenek_ogretici and not _yetenek_ogretici_sirasi.has(ad):
+		return
+	_yetenek_ogretici_sirasi.erase(ad)
+	if ad == _bekleyen_yetenek_ogretici:
+		_bekleyen_yetenek_ogretici = ""
+	Kayit.ogretici_gordu(ad)
+	Kayit.kaydet()
+	_uretim_durumunu_guncelle()
+
+
 # Her kare: bekleyen yetenek öğreticisi sahne boşalınca açılır (yolda ok yok, ulti ve nefes yok, başka
-# öğretici yok). O ana kadar yetenek kullanıldıysa (hak takıldı, ulti açıldı) öğretici bırakılır; görülmemiş
-# kaldığı için sonraki tetikte yine gelir.
+# öğretici yok). O ana kadar yetenek oyuncunun dışında kullanılamaz olduysa (Kıskaç'ın bedava halkası)
+# öğretici bırakılır; görülmemiş kaldığı için sonraki tetikte yine gelir. Oyuncu kendisi kullandıysa
+# _yetenek_kullanildi onu zaten görülmüş saymıştır.
 func _bekleyen_yetenek_ogreticisini_baslat() -> void:
 	if _bekleyen_yetenek_ogretici == "" and not _yetenek_ogretici_sirasi.is_empty():
 		_bekleyen_yetenek_ogretici = _yetenek_ogretici_sirasi.pop_front()

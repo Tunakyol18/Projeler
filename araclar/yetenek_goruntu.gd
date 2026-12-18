@@ -5,7 +5,7 @@ extends SceneTree
 # ayrıca öbür temalarda kademe 4 (tema_<ad>) ve İngilizce kademe 2 çekimi. Pencere boyutundan bağımsız
 # olsun diye her çekim kendi SubViewport'unda çizilir (cihazdaki gibi 720 kısa kenara ölçeklenir).
 # Başsız (--headless) çalışmaz: görüntü için gerçek çizici gerekir. Gerçek kayıt dosyasına dokunmaz.
-#   godot --path . --script res://araclar/yetenek_goruntu.gd [-- <klasör>] [yuk|ulti|ogretici]   (varsayılan
+#   godot --path . --script res://araclar/yetenek_goruntu.gd [-- [<klasör>] [yuk|ulti|ogretici]]   (varsayılan
 #   build/goruntu; "yuk" yalnız yük kareleri, "ulti" yalnız Zaman Baloncuğu kareleri, "ogretici" yalnız yetenek
 #   öğreticisi kareleri: ISARET'te düğmeyi gösteren el ve ulti ipucu)
 
@@ -288,7 +288,7 @@ func _ogretileni_doldur() -> void:
 	var kayit := root.get_node_or_null("Kayit")
 	if kayit != null:  # Öğretici kartı üst alanı kapatmasın: hepsi görülmüş sayılır.
 		kayit.ogretilen.assign(load("res://scriptler/saldirilar.gd").SIRA)
-		kayit.ogretilen.append_array(["TEMEL", "HALKA", "MAVI_OK", "AYNA", "KALKAN_DUGME", "YUK", "ULTI"])
+		kayit.ogretilen.append_array(["TEMEL", "MAVI_OK", "AYNA", "KALKAN_DUGME", "YUK", "ULTI"])
 
 
 func _cek(cihaz: String, boyut: Vector2i, cekim: Array) -> void:

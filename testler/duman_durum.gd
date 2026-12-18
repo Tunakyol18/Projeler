@@ -123,6 +123,7 @@ func _calistir() -> void:
 	await gec_sonrasi_saldiri_gelir()
 	await kendiliginden_biten_iptal_eder()
 	await halka_ogreticisi_yok()
+	yetenek_kullanilinca_bekleyen_ogretici_gorulur()
 	if sahne.has_method("ayarlari_ac"):
 		_ayarlar_ana_menuden_acilir_ve_geri_doner()
 		_ayarlar_bolumleri_sirali()
@@ -2759,6 +2760,42 @@ func halka_ogreticisi_yok() -> void:
 	kayit.ogretilen.assign(yedek)
 
 
+# Son inceleme: öğretici sahnenin boşalmasını beklerken oyuncu yeteneği kendisi kullanırsa (Q / E) öğretici
+# görülmüş sayılır ve bekleme kalkar; yoksa her yeni hak üretimi yeniden durdururdu.
+func yetenek_kullanilinca_bekleyen_ogretici_gorulur() -> void:
+	var yedek := _ogretilmemis_yap(["KALKAN_DUGME", "ULTI"])
+	if not _kalkan_akisi_kur(4):
+		kayit.ogretilen.assign(yedek)
+		return
+	sahne._ana_oyun_akisini_kur(5.0)
+	sahne.uretici.akis.mavi_ok_acik = false
+	var yoldaki := _ulti_oku(Yon.SOL, 3.0, 30.0)  # Sahne dolu: öğretici açılamaz, bekler.
+	for i in 25:
+		sahne._blok_say()
+	_dogrula(sahne._bekleyen_yetenek_ogretici == "KALKAN_DUGME", "ilk hakta KALKAN_DUGME beklemeli, '%s'" % sahne._bekleyen_yetenek_ogretici)
+	_tus_bas(KEY_Q)
+	_dogrula(sahne.cifte.halka_var, "beklerken Q kalkanı takmalı")
+	_dogrula(kayit.ogretici_gorulmus("KALKAN_DUGME"), "Q ile kullanılan kalkanın öğreticisi görülmüş sayılmalı")
+	_dogrula(sahne._bekleyen_yetenek_ogretici == "", "kullanınca bekleme kalkmalı, '%s'" % sahne._bekleyen_yetenek_ogretici)
+	_dogrula(not sahne.uretici.akis.uretim_durdu, "kullanınca üretim sürmeli")
+	sahne.cifte.halka_var = false  # Halka kırıldı; sonraki 25 blokta yeni hak.
+	for i in 25:
+		sahne._blok_say()
+	_dogrula(sahne.yetenekler.kalkan_hakki, "halka kırılınca 25 blokta yeni hak gelmeli")
+	_dogrula(sahne._bekleyen_yetenek_ogretici == "" and not sahne.uretici.akis.uretim_durdu,
+		"sonraki hak öğreticiyi yeniden bekletmemeli ('%s')" % sahne._bekleyen_yetenek_ogretici)
+	sahne.yetenekler.ulti_dolum = Yetenekler.ULTI_ESIK - 1
+	sahne._blok_say()
+	_dogrula(sahne._bekleyen_yetenek_ogretici == "ULTI", "ulti dolunca ULTI beklemeli, '%s'" % sahne._bekleyen_yetenek_ogretici)
+	_tus_bas(KEY_E)
+	_dogrula(sahne.yetenekler.ulti_aktif, "beklerken E ultiyi başlatmalı")
+	_dogrula(kayit.ogretici_gorulmus("ULTI") and sahne._bekleyen_yetenek_ogretici == "",
+		"E ile kullanılan ultinin öğreticisi görülmüş sayılmalı, bekleme kalkmalı")
+	yoldaki.queue_free()
+	_kalkan_akisi_bitir()
+	kayit.ogretilen.assign(yedek)
+
+
 
 # Kullanıcı (2026-12-07): Girdap'ın sarmal oku doğarken akora uygun dönen bir ses; menü demosunda yok.
 func _girdap_okunda_ses() -> void:
@@ -3004,7 +3041,7 @@ func _hayalette_girdi_kapali() -> void:
 
 func _hayalet_kiskac_aynasi() -> void:
 	var yedek: Array[String] = kayit.ogretilen.duplicate()
-	kayit.ogretilen.assign(["TEMEL", "HALKA"])
+	kayit.ogretilen.assign(["TEMEL"])
 	sahne.oyunu_baslat()
 	if sahne.get("hayalet") == null:
 		_dogrula(false, "oyun.hayalet yok")

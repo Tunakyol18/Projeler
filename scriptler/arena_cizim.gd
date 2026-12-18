@@ -44,7 +44,7 @@ var halka_guclu := false:  # Kurtarıcı (güçlenmiş) tam kalkan kalıcı par�
 		if deger != halka_guclu:
 			halka_guclu = deger
 			queue_redraw()
-var halka_gizli := false:  # Hayalet "HALKA" gösteriminde gerçek halka geçici olarak gizlenir.
+var halka_gizli := false:  # Hologram gösteriminde gerçek halka geçici olarak gizlenir.
 	set(deger):
 		if deger != halka_gizli:
 			halka_gizli = deger
