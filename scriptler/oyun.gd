@@ -1159,6 +1159,8 @@ func _ogretici_bitisini_isle() -> void:
 func _mavi_ogretici_baslat() -> void:
 	if durum != Durum.OYUN or bolum_adi != "" or _level_modunda():
 		return
+	if _ulti_suruyor() or _nefes_kalan > 0.0:
+		return  # Spec §8 #7: ulti/nefeste açılmaz; akış mavi_ogretici_bekle false görüp normal sürer.
 	if ogretici.basla("MAVI_OK"):
 		_ogretici_saldiri = ""
 		_ogretici_durumu_uygula()
@@ -2195,12 +2197,14 @@ func _ulti_iptal() -> void:
 
 
 # Ok üretiminin durması tek yerden hesaplanır (ana oyunun SaldiriAkisi'nda): ulti nefesi ya da sahnenin
-# boşalmasını bekleyen bir yetenek öğreticisi. Ulti sırasında üretim sürer (spec §6.4). Öğretici açıkken
-# oyun zaten durgundur (hiz_carpani 0), ayrıca durdurmaya gerek yok.
+# boşalmasını bekleyen bir yetenek öğreticisi. Ulti sırasında üretim sürer (spec §6.4): ulti içinde
+# bekleyen öğretici üretimi ancak ulti bitince durdurur (nefes zaten durdurur). Öğretici açıkken oyun
+# zaten durgundur (hiz_carpani 0), ayrıca durdurmaya gerek yok.
 func _uretim_durumunu_guncelle() -> void:
 	if uretici == null or not (uretici.akis is SaldiriAkisi):
 		return
-	uretici.akis.uretim_durdu = _nefes_kalan > 0.0 or _bekleyen_yetenek_ogretici != ""
+	var ogretici_bekliyor: bool = _bekleyen_yetenek_ogretici != "" and not _ulti_suruyor()
+	uretici.akis.uretim_durdu = _nefes_kalan > 0.0 or ogretici_bekliyor
 
 
 # Yetenek ilk kez kullanılabilir oldu (spec §6.6): görülmemişse öğretici bekler, yeni ok doğmaz; sahne

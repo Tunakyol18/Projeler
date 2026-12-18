@@ -705,7 +705,6 @@ func tanitim_goster(baslik: String, aciklama: String, _etiket := "", _adim := 0,
 		var h := Yerlesim.hud(ekran)
 		_tanitimi_yerlestir(ekran, h["kutu"].position.x, s)
 	skor_kutusu.visible = false  # Kartın arkasında skor kutusu kalmasın; öğreticide skor donmuştur.
-	_kademe_gorunurlugu()
 	if not zaten_acik:
 		_tanitim_metin_alfasi(1.0)
 		tanitim.position.y = _tanitim_hedef_y - KART_KAYMA * s
@@ -718,6 +717,7 @@ func tanitim_goster(baslik: String, aciklama: String, _etiket := "", _adim := 0,
 		tanitim.position.y = _tanitim_hedef_y
 		tanitim.modulate.a = 1.0
 		_tanitim_metin_gecisi_oynat()
+	_kademe_gorunurlugu()  # Kart görünür olduktan sonra: kartla çakışan üst alan öğeleri gizlenir.
 
 
 # Kart açıkken adım geçişinde metin geçişini oynatır (üst etiket/sayaç satırı kaldırıldı, §57 D).
@@ -1301,9 +1301,14 @@ func yetenekler_gorunur(gorunur: bool) -> void:
 		yerlesimi_uygula(size)
 
 
+# Öğretici kartı açıkken üst alanın kartla çakışan öğeleri gizlenir: kademe göstergesi ve seri sayacı
+# (kılpayı yazısı da onun içinde çizilir). Dikey telefonda yetenek düzeninde seri satırı kartın altına
+# düşer (Yerlesim.hud); kart kapanınca ikisi de geri gelir.
 func _kademe_gorunurlugu() -> void:
 	if kademe_gostergesi != null:
 		kademe_gostergesi.visible = _yetenek_modu and not tanitim.visible
+	if seri_gostergesi != null:
+		seri_gostergesi.visible = not tanitim.visible
 
 
 # Duraklatmada düğme ve gösterge animasyonları durur (spec §7).

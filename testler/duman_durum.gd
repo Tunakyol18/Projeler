@@ -118,6 +118,8 @@ func _calistir() -> void:
 	yuk_ogreticisi_tek_kart()
 	ulti_ogreticisi_baloncugu_acar()
 	ulti_sirasinda_ogretici_ertelenir()
+	mavi_ogretici_ultide_acilmaz()
+	await ogretici_kartinda_seri_gizli()
 	await gec_sonrasi_saldiri_gelir()
 	await kendiliginden_biten_iptal_eder()
 	await halka_ogreticisi_yok()
@@ -2602,6 +2604,7 @@ func ulti_sirasinda_ogretici_ertelenir() -> void:
 	_dogrula(sahne._bekleyen_yetenek_ogretici == "KALKAN_DUGME", "ulti sırasında da hak öğreticiyi beklemeye almalı")
 	_kare_ilerlet(0.5)
 	_dogrula(not sahne.ogretici.aktif(), "ulti sürerken öğretici açılmamalı (sahne boş olsa da)")
+	_dogrula(not sahne.uretici.akis.uretim_durdu, "spec §6.4: ulti sürerken bekleyen öğretici üretimi durdurmamalı")
 	sahne.uretici.saldiri_basladi.emit("PINGPONG")
 	_dogrula(not sahne.ogretici.aktif(), "ulti sürerken saldırı öğreticisi açılmamalı")
 	var gecen := 0.0
@@ -2609,8 +2612,16 @@ func ulti_sirasinda_ogretici_ertelenir() -> void:
 		sahne._process(0.04)
 		gecen += 0.04
 	_dogrula(sahne._nefes_kalan > 0.0 and not sahne.ogretici.aktif(), "nefeste de öğretici açılmamalı")
+	_dogrula(sahne.uretici.akis.uretim_durdu, "nefeste üretim durmalı")
+	# Patlamadan sağ çıkan yavaş mavi ok sahneyi dolu tutar: nefesten sonra öğretici bekler, üretim durur.
+	var mavi := _ulti_oku(Yon.SOL, 3.0, 30.0)
+	mavi.mavi = true
 	_kare_ilerlet(sahne.baloncuk.ULTI_NEFES + 0.1)
-	_dogrula(sahne.ogretici.ad == "KALKAN_DUGME", "nefes bitince KALKAN_DUGME açılmalı (ad=%s)" % sahne.ogretici.ad)
+	_dogrula(sahne._nefes_kalan < 0.0 and not sahne.ogretici.aktif(), "yolda ok varken nefesten sonra da öğretici beklemeli")
+	_dogrula(sahne.uretici.akis.uretim_durdu, "ulti ve nefes bitince bekleyen öğretici üretimi durdurmalı")
+	mavi.queue_free()
+	sahne._process(0.016)
+	_dogrula(sahne.ogretici.ad == "KALKAN_DUGME", "sahne boşalınca KALKAN_DUGME açılmalı (ad=%s)" % sahne.ogretici.ad)
 	_kalkan_akisi_bitir()
 	# Açık öğretici varken nefes saati durur: nefes bitip saldırıyı iptal edemez.
 	if not _ulti_kur():
@@ -2622,6 +2633,61 @@ func ulti_sirasinda_ogretici_ertelenir() -> void:
 	sahne.ogretici.basla("PINGPONG", true, sahne.kalkan.yon)
 	_kare_ilerlet(0.5)
 	_dogrula(is_equal_approx(sahne._nefes_kalan, nefes), "öğretici açıkken nefes saati akmamalı (%.2f / %.2f)" % [sahne._nefes_kalan, nefes])
+	_kalkan_akisi_bitir()
+	kayit.ogretilen.assign(yedek)
+
+
+# Spec §8 #7: mavi ok öğreticisi ulti ya da nefes sürerken açılmaz; bekleme bırakılır, akış normal sürer.
+func mavi_ogretici_ultide_acilmaz() -> void:
+	var yedek := _ogretilmemis_yap(["MAVI_OK"])
+	if not _ulti_kur():
+		kayit.ogretilen.assign(yedek)
+		return
+	sahne._ana_oyun_akisini_kur(5.0)  # Üretim açık (_ulti_kur durdurur).
+	var akis = sahne.uretici.akis
+	akis._mavi_ogretici_bekliyor = true  # Mavi ok seçildi, alan boşalması bekleniyordu; sonra E'ye basıldı.
+	_kare_ilerlet(0.3)
+	_dogrula(sahne.yetenekler.ulti_aktif, "test boyunca ulti sürmeli")
+	_dogrula(not sahne.ogretici.aktif(), "ulti sürerken mavi öğretici açılmamalı (ad=%s)" % sahne.ogretici.ad)
+	_dogrula(not akis._mavi_ogretici_bekliyor, "ulti sürerken mavi öğretici beklemesi bırakılmalı")
+	sahne._mavi_ogretici_baslat()
+	_dogrula(not sahne.ogretici.aktif(), "ulti sürerken _mavi_ogretici_baslat öğretici açmamalı")
+	sahne.yetenekler.ulti_kalan = 0.05
+	sahne._process(0.06)
+	_dogrula(sahne._nefes_kalan > 0.0, "ulti bitince nefes başlamalı")
+	sahne._mavi_ogretici_baslat()
+	_dogrula(not sahne.ogretici.aktif(), "nefeste de mavi öğretici açılmamalı")
+	_dogrula(not kayit.ogretici_gorulmus("MAVI_OK"), "atlanan mavi öğretici görülmemiş kalmalı")
+	_kalkan_akisi_bitir()
+	kayit.ogretilen.assign(yedek)
+
+
+# Dikey telefonda yetenek düzeninde seri satırı kartın altına düşer: kart açıkken seri sayacı (ve içindeki
+# kılpayı yazısı) gizlenir, kart kapanınca geri gelir.
+func ogretici_kartinda_seri_gizli() -> void:
+	var yedek := _ogretilmemis_yap(["YAGMUR"])
+	if not _kalkan_akisi_kur(2):
+		kayit.ogretilen.assign(yedek)
+		return
+	var hud = sahne.hud
+	hud.yerlesimi_uygula(Vector2(720, 1560))
+	for i in 12:
+		sahne._blok_say()
+	await process_frame
+	_dogrula(hud.seri_gostergesi.visible, "kart yokken seri sayacı görünmeli")
+	sahne.uretici.saldiri_basladi.emit("YAGMUR")
+	hud.yerlesimi_uygula(Vector2(720, 1560))
+	await process_frame
+	_dogrula(hud.tanitim.visible, "YAGMUR kartı açılmalı")
+	var kart: Rect2 = hud.tanitim_zemini.get_global_rect()
+	var seri: Rect2 = hud.seri_gostergesi.get_global_rect()
+	_dogrula(not hud.seri_gostergesi.visible or not kart.intersects(seri),
+		"kart açıkken seri sayacı kartın üstünde görünmemeli (kart %s, seri %s)" % [kart, seri])
+	_kare_ilerlet(Ogretici.ASGARI_KART + 0.05)
+	_gec_bas()
+	_dogrula(not hud.tanitim.visible and hud.seri_gostergesi.visible, "kart kapanınca seri sayacı geri gelmeli")
+	hud.yerlesimi_uygula(hud.size)
+	await process_frame
 	_kalkan_akisi_bitir()
 	kayit.ogretilen.assign(yedek)
 

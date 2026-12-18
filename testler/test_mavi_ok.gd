@@ -473,3 +473,23 @@ func test_ana_menu_rekor_dikey_ortali() -> void:
 	dogrula(m.kose.position.y >= arena_alt - 1.0 and m.kose.position.y + m.kose.size.y <= tel.y + 1.0,
 		"alt butonlar arenanın altında ve ekran içinde olmalı: %.1f..%.1f" % [m.kose.position.y, m.kose.position.y + m.kose.size.y])
 	m.free()
+
+
+# Yetenekler spec §8 #7: alan boşalmasını beklerken mavi öğretici artık istenmiyorsa (ulti/nefes) bekleme
+# bırakılır, mavi_ogretici olayı gelmez ve serbest akış oklarla sürer.
+func test_istenmeyen_mavi_ogretici_beklemesi_birakilir() -> void:
+	var akis := SaldiriAkisi.new(_sabit_rng(55), 300.0)
+	akis.mavi_ok_acik = false
+	akis.mavi_ogretici_bekle = func() -> bool: return false
+	akis._mavi_ogretici_bekliyor = true
+	var ogretici_geldi := false
+	var uyari_geldi := false
+	for i in 200:
+		for olay: Dictionary in akis.ilerle(0.05, 100.0):
+			if olay["tur"] == "mavi_ogretici":
+				ogretici_geldi = true
+			elif olay["tur"] == "uyari":
+				uyari_geldi = true
+	dogrula(not ogretici_geldi, "istenmeyen mavi öğretici olayı gelmemeli")
+	dogrula(not akis._mavi_ogretici_bekliyor, "bekleme bırakılmalı")
+	dogrula(uyari_geldi, "bekleme bırakılınca serbest oklar sürmeli")

@@ -270,7 +270,11 @@ func _serbest_ilerle(delta: float, t: float, olaylar: Array) -> void:
 		_mavi_ogretici_oynuyor = false
 	_serbest_kalan -= delta
 	if _mavi_ogretici_bekliyor:
-		if kalan_varis() <= 0.0:
+		# Alan boşalırken öğretici artık istenmiyorsa (ör. ulti ya da nefes sürüyor, yetenekler spec §8 #7)
+		# bekleme bırakılır ve akış normal sürer; mavi öğretici sonraki mavi okta yine istenir.
+		if mavi_ogretici_bekle.is_valid() and not mavi_ogretici_bekle.call():
+			_mavi_ogretici_bekliyor = false
+		elif kalan_varis() <= 0.0:
 			_mavi_ogretici_bekliyor = false
 			_mavi_ogretici_oynuyor = true
 			_zorunlu_mavi = true
