@@ -50,3 +50,31 @@ func test_temizlenir_mi_mesafe_ve_mavi_haric() -> void:
 		"yarıçap dışındaki ok temizlenmemeli")
 	dogrula(b.temizlenir_mi(merkez + Vector2(100.0, 0.0), merkez, 150.0, true) == false,
 		"mavi ok yarıçap içinde olsa da temizlenmemeli")
+
+
+# Patlama eğrisi (2026-12-19): fırla → süzül → hızlanıp çık.
+func test_egri_firlama_suzulme_kacis() -> void:
+	var b = load(BETIK)
+	if b == null:
+		dogrula(false, "Kurtarici betiği yok")
+		return
+	var bas := 60.0
+	var son := 760.0
+	var f: float = b.yaricap_orani(b.FIRLAMA_BITIS, bas, son)
+	dogrula(absf(f - bas * b.FIRLAMA_KAT) < bas * 0.01, "fırlama sonunda %.2f×, %.1f" % [b.FIRLAMA_KAT, f])
+	var s: float = b.yaricap_orani(b.SUZULME_BITIS, bas, son)
+	dogrula(absf(s - bas * b.SUZULME_KAT) < bas * 0.01, "süzülme sonunda %.2f×, %.1f" % [b.SUZULME_KAT, s])
+	dogrula(s - f < bas * 0.2, "süzülürken neredeyse durur")
+	dogrula(is_equal_approx(b.yaricap_orani(1.0, bas, son), son), "sonda ekran dışına")
+	var onceki: float = bas
+	for i in 101:
+		var r: float = b.yaricap_orani(i / 100.0, bas, son)
+		dogrula(r >= onceki - 0.001, "eğri azalmamalı (t=%.2f)" % (i / 100.0))
+		onceki = r
+
+
+func test_sure_bir_saniyeyi_gecmez() -> void:
+	var b = load(BETIK)
+	if b == null:
+		return
+	dogrula(b.KURTARICI_SURE <= 1.0 and b.KURTARICI_SURE >= 0.7, "patlama 0,7–1 sn")
