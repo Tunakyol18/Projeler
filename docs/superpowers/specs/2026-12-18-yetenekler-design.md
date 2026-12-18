@@ -493,9 +493,9 @@ Ortak kurallar:
 | `ULTI_ESIK` | 100 | Claude önerdi, kullanıcı onayladı |
 | `KALKAN_KADEME` / `YUK_KADEME` / `ULTI_KADEME` | 2 / 3 / 4 | kullanıcı |
 | `ULTI_SURE` | 5,0 sn | Claude, ince ayar |
-| `ULTI_YAVAS` | 0,06 başlangıç; §6.4 kabul ölçütüne göre ayarlanır | kullanıcı: tam durmasın, durmuş kadar yavaş ama hareket sezilsin |
+| `ULTI_YAVAS` | **0,005 (uygulamada)**; 0,06 başlangıçtı, §6.4 kabul ölçütüne göre indirildi (kenara takılan ok 5 sn'de yarıçapın %17–24'ü) | kullanıcı: tam durmasın, durmuş kadar yavaş ama hareket sezilsin |
 | `BALON_ORANI` | 2,2 × kalkan yarıçapı | Claude |
-| `GECIS_BANDI` | baloncuk yarıçapının %25'i | Claude |
+| `GECIS_BANDI` | baloncuk yarıçapının **%15'i (uygulamada)**; %25'te yolu bant aldırıyor, §6.4 hedefi kaçıyordu | Claude |
 | `KOPYA_MENZIL` | 2,6 × kalkan yarıçapı | Claude: baloncuk kenarını biraz geçer |
 | `KOPYA_SURE` | 0,3 sn | Claude |
 | `KOPYA_ARALIGI` | 0,15 sn | Claude |

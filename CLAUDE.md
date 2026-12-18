@@ -36,6 +36,7 @@ Yalnız gerekince oku; güncel kurallar PLAN.md §10a "Kalıcı kararlar özeti"
   Çalışırken yalnızca ilgili dosyalar: `... calistir.gd -- test_akis test_saldiri`; tam koşu adım sonunda bir kez.
 - Uçtan uca duman testleri: `--script res://testler/duman_oyun.gd` → `DUMAN GECTI` (oyun döngüsü),
   `--script res://testler/duman_durum.gd` → `DUMAN DURUM GECTI` (pause/geri tuşu/güvenli alan)
+- Yetenek ekran görüntüleri (başsız **çalışmaz**): `"<godot_console>" --path . --script res://araclar/yetenek_goruntu.gd [-- <klasör>] [yuk|ulti|ogretici]` → `build/goruntu/*.png`
 - Tablete yükleme (Claude yapar; Godot'daki Remote Deploy simgesine gerek yok):
   1. `"<godot_console>" --headless --path . --export-debug Android build/theshield-debug.apk`
   2. `adb install -r build/theshield-debug.apk` (adb: `C:/Users/tunak/AppData/Local/Android/Sdk/platform-tools/adb.exe`)

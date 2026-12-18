@@ -108,6 +108,7 @@ commit olan `eda0342`'ye konur; yeniden yazım mevcut `refactor` dalında yapıl
 
 ### 5.5 Zorluk eğrisi
 - Zaman tabanlı, sürekli ve yumuşak artış: hem varış süresi kısalır hem ok sıklığı artar.
+  (2026-12-18'den beri ana oyunda süre yerine skordan hesaplanan eşdeğer saniye, §64.)
 - Başlangıç rahat; ~3 dakikada iyi oyuncu zorlanır. Sayılar tek bir yerde durur ve test
   ederek ayarlanır.
 - (Claude'un kararı, başlangıç değerleri) Varış süresi **1.6 sn → 0.7 sn**, ok aralığı
@@ -199,22 +200,32 @@ Görev 0–9 ve 2026-12-14'e kadar tamamlananlar: `docs/PLAN-arsiv.md` §10 ve �
 - [x] Öğretici yeniden kurgu — geri sarma (2026-12-16, plan: `docs/superpowers/plans/deepseek-prompt-ogretici-yeniden.md` ve `docs/superpowers/plans/gemini-prompt-ogretici-c-d.md`, ayrıntı §57) — TEMEL 2 adım (`CEVIR → PRATIK`, yanlış yön uyarısı yok, kenarda nabız yayı, el çekirdekten geçmez), kaçan okta ölüm yerine 0,7 sn `GeriSarma`, saldırı öğreticileri `OKUMA (2,2 sn) → GOSTERIM → DENEME` (`SIRA_SENDE` yok, bitince bekleyen saldırı iptal, Geç tüm öğreticiyi atlar; `HALKA`'da DENEME atlanır), kompakt kart + tek sürekli ilerleme çubuğu. `TUMU GECTI (623 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.
 - [x] Leveller altyapısı ve Bölümler akordeonu (2026-12-16, plan: `docs/superpowers/plans/gemini-prompt-leveller.md`) — `LevelTablolari` (ilk 3 öğretici level; kalan 17 leveli kullanıcı tasarlayacak), sabit adımlı deterministik `LevelAkisi` (`test_level_tablolari`, `test_level_akisi`), `oyun.gd` tek can + hedef göstergesi (`LevelGostergesi`) + ayrı `LevelSonuEkrani` (bitiş ekranı açılmaz), `Kayit` level ilerleme/deneme/ilk geçiş mavi ok ödülü (`test_kayit`), `BolumlerEkrani` simetrik iki durumlu akordeon (üstte tam genişlikte Leveller bandı ↔ altta Ustalıklar bandı, tek `acilma` 0..1) + 20 kutuluk `LevelIzgarasi` (5×4 / 4×5). `TUMU GECTI (638 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.
 - [x] Kalkan paketi (2026-12-17, plan: `docs/superpowers/plans/gemini-prompt-kalkan-paketi.md`, ayrıntı §58) — blok geri tepmesi, Ustalıklarda kıl payı + arka halkalar, tam kalkan kazanma animasyonu ve Kurtarıcı (güçlenmiş) tam kalkan. **Gemini uyguladı.** `TUMU GECTI (654 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.
+- [x] Yetenekler (2026-12-18, Claude, dal `yetenekler`, tasarım: `docs/superpowers/specs/2026-12-18-yetenekler-design.md`, plan: `docs/superpowers/plans/2026-12-18-yetenekler.md`, ayrıntı §64) — skora bağlı zorluk (`Ilerleme`), düğmeyle takılan tam kalkan + 4 yükte Kurtarıcı, Zaman Baloncuğu ulti (kopya kalkan, patlama, 1 sn nefes), kademe 2/3/4 kilitleri, kılpayı ×3, yetenek öğreticileri (ISARET), Geç düzeltmesi, `HALKA` öğreticisi kalktı, yetenek sesleri + ulti müzik filtresi. `TUMU GECTI (733 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.
 
-## 10a. Kalıcı kararlar özeti (2026-12-17)
+## 10a. Kalıcı kararlar özeti (2026-12-18)
 
 Arşivdeki bölümlerden bugün geçerli olan kurallar. Ayrıntı için parantezdeki § arşive bakar.
 
-- **Tam kalkan (halka):** blokla dolar; hız kademesi 1–2'de 50, 3–4'te 25 blok; en fazla 1; doluyken sayaç durur
-  (§26). Kırılmadan aynı sayıda blok daha → **Kurtarıcı** güçlenmesi (§58). Kıskaç'ın verdiği hak halkayı doldurur,
-  var olan güçlenmeyi silmez.
+- **Tam kalkan (halka), ana oyun (2026-12-18, §64):** kendiliğinden gelmez; eski 50/25 blok kuralı ana oyunda yok.
+  Kademe 2'den itibaren her 25 blokta düğmeye **kalkan hakkı** gelir (en fazla 1, hak beklerken sayaç durur);
+  oyuncu düğmeye (masaüstü/web: **Q**) basınca düğmeden çekirdeğe ışık izi ve halka. Kademe 3'ten itibaren kalkan
+  kırılmadıkça her 25 blokta **1 yük** (her biri bir kenardan uçar); **4 yükte Kurtarıcı** (ok değince patlar).
+  Kırılınca yükler gider. Kıskaç'ın verdiği hak halkayı yine doğrudan doldurur, var olan güçlenmeyi silmez.
+- **Tam kalkan, Ustalık:** değişmedi, seviyeye bağlı otomatik halka + boss'ta Kurtarıcı (§61, §62).
+- **Ulti (Zaman Baloncuğu):** kademe 4'ten itibaren 100 blokta dolar, düğme / **E**; 5 sn (§64).
+- **Kılpayı:** kalkan ve ulti sayaçlarında 3 blok, seride 2 (§64).
+- **Zorluk skora bağlı (2026-12-18, §64):** ana oyunda kademe, ok hızı, saldırı ve mavi ok olasılıkları geçen süreye
+  değil skordan hesaplanan eşdeğer saniyeye (`Ilerleme.esdeger_saniye`) bağlı; kademe 2/3/4 skor 50/146/278'de
+  başlar. Bölüm ve Level kendi sabit hız saniyesini kullanır.
 - **Ayna kalkan:** yalnız Kıskaç saldırısı verir, Kıskaç bitince kullanılmayan hak silinir; 8 sn / 6 ok (§43).
 - **Ustalıklar (bölümler, `bolum_adi != ""`):** skor, görev sayacı ve ayna hakkı yok (§14.4); kıl payı ve
   seriyle büyüyen arka halkalar var, seri sayısı ve müzik katmanı yok (§58). Blokla tam kalkan: 5–6. seviye 50,
   7. seviye 25, boss 25 blok + Kurtarıcı (§61, §62).
 - **Ustalık uzunluğu:** 7 seviye + boss; boss 3 aşama × [1, 1, 2] dalga (her aşamanın son dalgaları); boss'ta ekran
   kenarı uyarı çerçevesi yok (§62).
-- **Tam kalkan animasyonu:** ilk kazanımda halka yerinde büyür; 4 yönden gelme Kurtarıcı kazanımında; gelen ve
-  patlamada fırlayan 4 parça seçili kalkan skini olarak çizilir (§61).
+- **Tam kalkan animasyonu:** halka takılınca (Ustalıkta kazanınca) yerinde büyür; Ustalıkta Kurtarıcı kazanımında
+  4 yönden gelme, ana oyunda her yük kendi kenarından gelir (4.de Kurtarıcı parıltısı); gelen ve patlamada fırlayan
+  parçalar seçili kalkan skini olarak çizilir (§61, §64).
 - **Leveller:** tek can; halka verilmez; deterministik akış (Leveller altyapısı, §10).
 - **Seri:** ana oyunda 2. kademeden sayar, her 10'da basamak; kıl payı +2; 10/25/50'de müzik ve halka katmanları;
   ok kaçınca (halka kırılınca) ve Devam'da sıfırlanır (§47, §50).
@@ -331,7 +342,7 @@ Testçiler arkadaş çevresinden, kısa geri bildirim formuyla. Sonra üretim; t
   kırmızı sargılı sap, namluda süzülen ışık; tam kalkan halkası çelik + hamon + 4 sargı. Kilit yazısı skine özel
   (`SKIN_GOREV_KILIDI_<AD>`).
 - [ ] C sağ/sol el
-- [ ] D yetenekler: tasarım (K) → kod
+- [x] D yetenekler (2026-12-18): yukarıdaki D taslağı yerine Kalkan düğmesi + yükler + Zaman Baloncuğu ulti, §64.
 - [ ] E müzik kararı (K) + İnci kararma
 - [x] F temizlik (2026-12-13): planın eski açık maddeleri kapatıldı (oyun o hallerle tablette/telefonda oynandı;
   açık kalan tek liste §48.2). Hiç kullanılmayan 6 tanım silindi (`KALP_PARLAMA_KATI`, `BolumAkisi.boss_dalga_sayisi`,
@@ -539,3 +550,90 @@ Tasarım: `docs/superpowers/specs/2026-12-17-ustalik-kalkan-design.md`, plan: `d
 - **Belirti:** oyun bir süre sonra tamamen donuyordu (kara delik çekirdeğiyle; ekran piksel piksel aynı kalıyordu).
 - **Kök neden:** `_egik_elips_katmani`'ndaki `while` döngüsü PI katına çok yakın açıda (ör. 10π'nin hemen altı) kayan nokta yuvarlaması yüzünden ilerlemiyordu → sonsuz döngü.
 - **Düzeltme:** `_elips_dilimleri(bas, son)` tam sayı indeksli sınırlı döngü; test `test_elips_dilimleri_pi_sinirinda_kilitlenmez`. `TUMU GECTI (669 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.
+
+## 64. Yetenekler (2026-12-18)
+Tasarım: [`docs/superpowers/specs/2026-12-18-yetenekler-design.md`](superpowers/specs/2026-12-18-yetenekler-design.md),
+plan: `docs/superpowers/plans/2026-12-18-yetenekler.md`. Dal `yetenekler` (main'e birleşmedi). Yalnız ana oyun;
+Ustalık ve Leveller değişmedi.
+
+- **Skora bağlı zorluk:** ana oyunda kademe, ok hızı, saldırı ağırlıkları, mavi ok ve ızgara geçen süre yerine
+  `Ilerleme.esdeger_saniye(skor)` ile çalışır (eski saniye tabloları aynen kaldı). Kalibrasyon: 20 tohumla 500 sn
+  simülasyonda kusursuz oyuncunun blok sayısı, yani ortalama tempo değişmez. Kademe 2/3/4 skor 50/146/278'de.
+  Hayalet gösterim o anki zorluk saniyesiyle; menü demosu sabit saniyede.
+- **Kalkan (kademe 2+):** her 25 blokta soldaki kalkan düğmesine hak (en fazla 1; hak beklerken sayaç durur).
+  Basınca (Q) düğmeden çekirdeğe 0,2 sn ışık izi, iz bitince halka belirir (mantık hemen işler). Halka varken düğme
+  basmaz. Görev `halka_kazan` takınca sayar, metni "Kalkan kullan".
+- **Yük ve Kurtarıcı (kademe 3+):** takılı kalkan kırılmadıkça her 25 blokta 1 yük; her yük sırayla bir kenardan
+  (üst/sağ/alt/sol) uçup halkaya oturur, kendi sesiyle (`yuk_1..4`, perdesi yükselir). 4. yükte Kurtarıcı
+  (güçlü halka); ok değince patlar, 4 parça çeyreklerini temizler (§58). Kırılınca yükler gider.
+- **Zaman Baloncuğu ulti (kademe 4+):** çubuk ulti açıldıktan sonra dolar, 100 blokta hazır; sağdaki ulti düğmesi (E).
+  5 sn boyunca çekirdeğin çevresinde baloncuk, içine giren normal ve bumerang oklar neredeyse durur (mavi oklar
+  yavaşlamaz). Kalkanın baktığı yöne yeniden kaydırınca (yeni dokunuşun ilk yönü; klavyede her basış) kopya kalkan
+  ileri gider, yolundaki okları siler: skor ve seri sayar, yetenek sayaçları saymaz. Ulti sırasında üretim sürer,
+  çubuk 0'da durur. Sonunda baloncuk patlar, ekrandaki normal okları sayılmadan temizler, ardından 1 sn **nefes**
+  (ok doğmaz, yarım saldırı iptal, kalkan/çekirdek nabzı), sonra serbest oklarla devam. Duraklatmada donar; ölünce
+  yarıdaki ulti iptal, dolu çubuk korunur.
+- **Kılpayı:** kalkan sayacında ve ulti çubuğunda 3 blok, seride 2 (değişmedi).
+- **Arayüz:** kalkan solda, ulti sağda; yatayda alt köşelerde, dikey ekranda arenanın altında ortada yan yana
+  (Geç'in üstünde). Kilitliyken görünmez, kademe eşiğinde açılış
+  animasyonu; üstte kademe göstergesi. Dikey telefonda üst satır dengelendi (skor | gösterge | duraklat), Kıl Payı
+  seri satırına simetrik taşındı. Q/E harfi yalnız klavyeli platformda çizilir. Düğmede başlayan kaydırma kaydırma
+  sayılır (düğme basılmaz); düğmeye dokunuş çift dokunuşa (ayna) girmez.
+- **Öğreticiler:** `KALKAN_DUGME` (ilk hak), `YUK` (ilk yük, yalnız kart), `ULTI` (ulti ilk dolunca); sahne boşalınca
+  açılır, her biri bir kez (`Kayit.ogretici_gorulmus`). Yeni `ISARET` aşaması: oyun durur, el düğmeyi gösterir, yalnız
+  o düğme (ve tuşu) çalışır; basınca yetenek gerçekten çalışır. Ultide ilk kopyaya kadar "Aynı yöne kaydır!" ipucu.
+  Öğretici açıkken ulti/nefes saati durur; ulti sırasında bekleyen öğretici ulti + nefes bitince açılır.
+- **Geç düzeltmesi:** Geç ile atlanan saldırı öğreticisinden sonra anlatılan saldırı artık gelir (kendiliğinden biten
+  öğreticide eski iptal kuralı kalır). Ana oyundaki `HALKA` öğreticisi kaldırıldı.
+- **Ses:** `kalkan_hak`, `kalkan_tak`, `yuk_1..4`, `ulti_hazir`, `ulti_ac`, `kopya`, `ulti_bitis`
+  (`araclar/yetenek_sesleri.py`, seviyeler `ses_olc.py` ile `hak`'a ±2 dB). Ulti boyunca MusicDuck bus'ına alçak
+  geçiren filtre: pad ve bitiş melodisi boğulur; blok notaları ve seri katmanları (SFX) filtrelenmez.
+
+| Sabit | Değer | Yer |
+|---|---|---|
+| `KALKAN_ESIK` | 25 blok (hak ya da yük) | `scriptler/yetenekler.gd` |
+| `AZAMI_YUK` | 4 | 〃 |
+| `KIL_PAYI_PUANI` | 3 (seri 2) | 〃 |
+| `ULTI_ESIK` | 100 blok | 〃 |
+| `KALKAN_KADEME` / `YUK_KADEME` / `ULTI_KADEME` | 2 / 3 / 4 | 〃 |
+| `ULTI_SURE` | 5,0 sn | 〃 |
+| `KALKAN_IZ_SURE` | 0,2 sn | 〃 |
+| `BALON_ORANI` | 2,2 × kalkan yarıçapı | `scriptler/zaman_baloncugu.gd` |
+| `GECIS_BANDI` | 0,15 × baloncuk yarıçapı | 〃 |
+| `ULTI_YAVAS` | 0,005 (kenara takılan ok 5 sn'de yarıçapın %17–24'ü) | 〃 |
+| `KOPYA_MENZIL` | 2,6 × kalkan yarıçapı | 〃 |
+| `KOPYA_SURE` / `KOPYA_ARALIGI` | 0,3 / 0,15 sn | 〃 |
+| `ULTI_NEFES` | 1,0 sn | 〃 |
+| `ACILIS_SURE` / `BITIS_SURE` | 0,35 / 0,3 sn | 〃 |
+| `ESDEGER` | [skor, sn] noktaları: 0–0, 30–25, 50–40, 66–50, 105–75, 146–100, 195–125, 278–160, 377–200, 612–300, 1083–500 (sonrası son eğimle) | `scriptler/ilerleme.gd` |
+| `ULTI_FILTRE_KESIM_HZ` | 650 Hz (giriş 0,25 sn, çıkış 0,4 sn) | `autoload/ses.gd` |
+
+**Tablette ayarlanacak adaylar (uygulamada verilen kararlar):** `GECIS_BANDI` 0,15 / `ULTI_YAVAS` 0,005 (takılma
+sert gelirse); baloncuk örtüsü çok hafif (özellikle koyu temada); filtre kesimi 650 Hz; SFX'in filtrelenmemesi;
+4. yükte ekran sarsıntısı yok (istenirse eklenir).
+
+**Testler:** `test_ilerleme`, `test_yetenekler`, `test_zaman_baloncugu`, `test_yetenek_dugmesi`, `test_arena_yuk`,
+`test_baloncuk_cizim`, `test_ogretici` (ISARET, Geç), `test_kaydirma` (dokunuşun ilk yönü), `test_akis`
+(üretim durdurma), `test_mavi_ok`, `test_ses`, `test_ceviri`, `test_bumerang`; `duman_oyun` (gerçek karelerde ulti,
+patlama, nefes), `duman_durum` (düğmeler, dikey telefon yerleşimi, çentik). Görüntü: `araclar/yetenek_goruntu.gd`
+(başsız çalışmaz; telefon/tablet × kademe 1/2/4, `yuk`, `ulti`, `ogretici` kareleri → `build/goruntu`).
+- [x] `TUMU GECTI (733 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI` (`SCRIPT ERROR` yok).
+
+### 64.1 Tablette nasıl denenir
+Cihazda skordan başlatma kısayolu yok; kademe 4 için ~278 skora oynamak gerekir. Öğreticileri yeniden görmek için
+Ayarlar → Öğreticileri sıfırla.
+1. Kademe 1'de (skor < 50) alt köşelerde düğme ve yetenek arayüzü yok.
+2. Skor 50: kalkan düğmesi açılış animasyonuyla belirir; 25 blokta hak gelir (`kalkan_hak` sesi), ilk seferde
+   `KALKAN_DUGME` öğreticisi: el düğmeyi gösterir, basınca düğmeden çekirdeğe ışık izi ve halka. Geç'e basılırsa hak
+   düğmede kalır.
+3. Skor 146 sonrası, kalkan takılıyken 25 blokta bir yük: her biri başka kenardan uçup oturur, perdesi yükselen ses;
+   ilk yükte `YUK` kartı. 4. yükte Kurtarıcı parıltısı; bir oku çekirdeğe bırak → halka 4 parçaya ayrılıp patlar.
+4. Skor 278 sonrası ulti çubuğu dolar (100 blok), ilk dolumda `ULTI` öğreticisi; basınca baloncuk açılır, müzik
+   boğuklaşır, oklar baloncukta neredeyse durur. Kalkanın baktığı yöne yeniden kaydır → kopya kalkan okları siler
+   (`kopya` sesi), "Aynı yöne kaydır!" ipucu ilk kopyada kaybolur. 5 sn sonra baloncuk patlar, oklar temizlenir,
+   1 sn hiç ok gelmez (nefes), müzik açılır.
+5. Düğmenin üstünden başlayarak kaydır → kalkan döner, düğme basılmaz.
+6. Ulti sırasında duraklat → baloncuk ve süre donar, devam edince kaldığı yerden sürer.
+7. Bir saldırı öğreticisinde Geç'e bas → anlatılan saldırı kartı ve okları yine gelir.
+8. Her öğretici yalnız bir kez çıkar; dikey telefonda üst satır (skor | kademe göstergesi | duraklat) dengeli, düğmeler
+   Geç ile çakışmıyor; kılpayı yazısı seri satırında simetrik.
