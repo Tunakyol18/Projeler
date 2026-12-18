@@ -55,6 +55,11 @@ func _init() -> void:
 	visible = false
 
 
+func _notification(bildirim: int) -> void:
+	if bildirim == NOTIFICATION_TRANSLATION_CHANGED:
+		queue_redraw()  # Dil değişince yazılar yeni dilde (spec §8 satır 19).
+
+
 func durum_ayarla(d: int, oran_: float, yuk_: int = 0) -> void:
 	if d == Durum.HAZIR and durum != Durum.HAZIR:
 		_hazir_t = 0.0

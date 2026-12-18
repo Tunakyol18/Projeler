@@ -947,6 +947,9 @@ func guvenli_alan_uygula(sol: float, ust: float, sag: float, alt: float) -> void
 	offset_top = ust
 	offset_right = -sag
 	offset_bottom = -alt
+	# Boyut değişmeden çentik karşı kenara geçerse resized gelmez; düğmeler arenaya göre yeniden yerleşir.
+	if not _son_hud.is_empty() and size.x > 0.0 and size.y > 0.0:
+		yerlesimi_uygula(size)
 
 
 # --- Seri sayacı ve kıl payı (PLAN.md §47) ---
@@ -1216,8 +1219,11 @@ func _yetenekleri_kur() -> void:
 	kademe_gostergesi.visible = false
 	add_child(kademe_gostergesi)
 	# Tuş harfi yalnız klavyeli platformda (masaüstü, editör, web masaüstü) ve dokunmatik yokken.
-	var klavyeli: bool = (OS.has_feature("web") or OS.has_feature("editor") or OS.has_feature("pc")) \
-		and not DisplayServer.is_touchscreen_available()
+	# emulate_touch_from_mouse açık olduğu için masaüstünde de is_touchscreen_available() true döner;
+	# fare öykünmesi gerçek dokunmatik sayılmaz. Telefondaki web (web_android / web_ios) klavyesiz sayılır.
+	var web_masaustu: bool = OS.has_feature("web") and not OS.has_feature("web_android") and not OS.has_feature("web_ios")
+	var dokunmatik: bool = DisplayServer.is_touchscreen_available() and not Input.is_emulating_touch_from_mouse()
+	var klavyeli: bool = (web_masaustu or OS.has_feature("editor") or OS.has_feature("pc")) and not dokunmatik
 	for tur: String in ["kalkan", "ulti"]:
 		var d := YetenekDugmesi.new()
 		d.name = "KalkanDugmesi" if tur == "kalkan" else "UltiDugmesi"
@@ -1240,8 +1246,9 @@ func _yetenekleri_yerlestir(ekran: Vector2, h: Dictionary) -> void:
 	var g: Rect2 = h["kademe"] if h.has("kademe") else Yerlesim.kademe_gostergesi(ekran, h["kutu"], h["duraklat"])
 	kademe_gostergesi.position = g.position
 	kademe_gostergesi.size = g.size
-	var vp: Vector2 = get_viewport_rect().size if is_inside_tree() else ekran
-	var kayma: Vector2 = position if is_inside_tree() else Vector2.ZERO
+	# HUD tam ekrana tutturulmuş; güvenli alan kenar boşlukları (offset) çıkarılınca ekran kalır.
+	var kayma := Vector2(offset_left, offset_top)
+	var vp: Vector2 = ekran + kayma + Vector2(-offset_right, -offset_bottom)
 	var arena_alt: float = vp.y * 0.5 + Arena.DOGMA_ORANI * minf(vp.x, vp.y)
 	var r: Dictionary = Yerlesim.yetenek_dugmeleri(vp, Rect2(kayma, ekran), arena_alt)
 	for tur: String in ["kalkan", "ulti"]:

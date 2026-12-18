@@ -91,6 +91,8 @@ func _calistir() -> void:
 	await dugmeye_cift_dokunus_aynayi_acmaz()
 	await dugmeye_tek_dokunus_kalkani_takar()
 	await centikli_ekranda_dugmeye_dokunus()
+	await dikey_telefonda_dugmeler_guvenli()
+	await centik_yer_degistirince_dugmeler_yerlesir()
 	await q_tusu_kalkani_takar()
 	if sahne.has_method("ayarlari_ac"):
 		_ayarlar_ana_menuden_acilir_ve_geri_doner()
@@ -1876,6 +1878,56 @@ func centikli_ekranda_dugmeye_dokunus() -> void:
 	_dogrula(d.durum == d.Durum.PASIF, "kademe 2'de takılı kalkanla düğme PASIF olmalı, %d" % d.durum)
 	sahne._guvenli_alani_kontrol_et(Rect2(Vector2.ZERO, vp), vp, 1.0)
 	await process_frame
+	_kalkan_akisi_bitir()
+
+
+# Review Focus 5 (spec §8 satır 15): dikey telefonda (720×1560 ≈ 1080×2340) düğmeler HUD'un içinde; seri,
+# kılpayı ve doğma çemberiyle çakışmaz. Üstten ve alttan çentikli güvenli alanda da.
+func dikey_telefonda_dugmeler_guvenli() -> void:
+	if not await _dugme_kur(4):
+		return
+	var hud = sahne.hud
+	var tam := Vector2(720, 1560)
+	for centik: float in [0.0, 60.0]:
+		hud.guvenli_alan_uygula(0.0, centik, 0.0, centik)
+		var ekran := Vector2(tam.x, tam.y - 2.0 * centik)
+		hud.yerlesimi_uygula(ekran)  # Başsız viewport kare; HUD'u telefon boyunda yerleştir.
+		var alan := Rect2(Vector2.ZERO, ekran)
+		var cember_m := tam * 0.5 - Vector2(0.0, centik)  # Arena viewport ortasında; HUD yerel koordinatı.
+		var cember_r: float = Arena.DOGMA_ORANI * tam.x
+		var seri: Rect2 = hud._son_hud["seri"]
+		var kil: Rect2 = hud._son_hud["kil_payi"]
+		_dogrula(hud._son_hud.has("kademe"), "ana oyunda HUD yetenek düzeninde olmalı")
+		for d: Control in [hud.kalkan_dugmesi, hud.ulti_dugmesi]:
+			var k := Rect2(d.position, d.size)
+			_dogrula(alan.encloses(k), "dikey telefonda (çentik %d) %s güvenli alanda olmalı: %s" % [centik, d.name, k])
+			_dogrula(not k.intersects(seri) and not k.intersects(kil), "dikey telefonda %s seri/kılpayına binmemeli" % d.name)
+			_dogrula(k.get_center().distance_to(cember_m) > cember_r + k.size.x * 0.5,
+				"dikey telefonda (çentik %d) %s doğma çemberine binmemeli: %s" % [centik, d.name, k])
+			_dogrula(k.get_center().y > cember_m.y + cember_r, "dikey telefonda %s arenanın altında olmalı" % d.name)
+		_dogrula(not Rect2(hud.kalkan_dugmesi.position, hud.kalkan_dugmesi.size).intersects(
+			Rect2(hud.ulti_dugmesi.position, hud.ulti_dugmesi.size)), "dikey telefonda düğmeler çakışmamalı")
+	hud.guvenli_alan_uygula(0.0, 0.0, 0.0, 0.0)
+	hud.yerlesimi_uygula(hud.size)
+	await process_frame
+	_kalkan_akisi_bitir()
+
+
+# Ekran boyu değişmeden çentik karşı kenara geçince (resized gelmez) düğmeler yine arenaya göre doğru yerde.
+func centik_yer_degistirince_dugmeler_yerlesir() -> void:
+	if not await _dugme_kur(4):
+		return
+	var vp: Vector2 = sahne.get_viewport_rect().size
+	var arena_alt: float = sahne.arena.merkez.y + sahne.arena.dogma_yaricapi
+	for guvenli: Rect2 in [Rect2(60, 0, vp.x - 60, vp.y), Rect2(0, 0, vp.x - 60, vp.y)]:
+		sahne._guvenli_alani_kontrol_et(guvenli, vp, 1.0)
+		var beklenen: Dictionary = Yerlesim.yetenek_dugmeleri(vp, guvenli, arena_alt)
+		for tur: String in ["kalkan", "ulti"]:
+			var d: Control = sahne.hud.kalkan_dugmesi if tur == "kalkan" else sahne.hud.ulti_dugmesi
+			var gercek := Rect2(d.get_global_transform().origin, d.size)
+			_dogrula(gercek.position.distance_to(beklenen[tur].position) < 1.0,
+				"çentik %s iken %s düğmesi yanlış yerde: %s / %s" % [guvenli, tur, gercek, beklenen[tur]])
+	sahne._guvenli_alani_kontrol_et(Rect2(Vector2.ZERO, vp), vp, 1.0)
 	_kalkan_akisi_bitir()
 
 

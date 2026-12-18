@@ -44,6 +44,11 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
+func _notification(bildirim: int) -> void:
+	if bildirim == NOTIFICATION_TRANSLATION_CHANGED:
+		queue_redraw()  # Dil değişince yazılar yeni dilde (spec §8 satır 19).
+
+
 static func _esik(k: int) -> int:
 	if not _esikler.has(k):
 		_esikler[k] = Ilerleme.kademe_skoru(k)

@@ -71,6 +71,11 @@ func _cek(cihaz: String, boyut: Vector2i, cekim: Array) -> void:
 	root.get_node("Tema").sec(cekim[4])
 	TranslationServer.set_locale(cekim[5])
 	sahne.oyunu_baslat(_kademe_skoru(int(cekim[1])))
+	# Q/E harfleri yalnız klavyeli platformda: dokunmatik cihaz görüntülerinde gizli, yatay tablet k4'te
+	# masaüstü örneği olarak görünür.
+	if not (cihaz == "tablet" and cekim[0] == "k4"):
+		sahne.hud.kalkan_dugmesi.tus_harfi = ""
+		sahne.hud.ulti_dugmesi.tus_harfi = ""
 	sahne.uretici.durdur()
 	await process_frame
 	var ek: String = cekim[3]
