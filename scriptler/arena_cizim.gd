@@ -16,6 +16,9 @@ const GUCLENME_NABIZ := 0.3          # Güçlenme anındaki kısa şişme nabzı
 const YUK_GELIS := 0.35              # Bir yükün skinli kalkan parçası ekran kenarından gelip oturma süresi (sn).
 const YUK_KALINLIK := 1.3            # Yük almış çeyreğin halka kalınlığına göre kalınlığı.
 const YUK_OZ_ACIKLIK := 0.55         # Yük almış çeyreğin parlak özü: halka renginin bu kadar açığı.
+const NEFES_NABIZ := 1.6             # Ulti sonrası nefes parıltısının sakin nabzı (Hz).
+const NEFES_HIZLI_NABIZ := 5.0       # Nefesin son NEFES_HIZLANMA saniyesinde çıktığı nabız (Hz).
+const NEFES_HIZLANMA := 0.5          # Nabız son bu kadar saniyede hızlanır: oyun yeniden başlıyor (spec §6.4).
 
 var arena: Arena
 var skin: String = CekirdekCizim.VARSAYILAN:
@@ -76,6 +79,9 @@ var _patlama_yaricap := -1.0  # >0: Kurtarıcı patlamasında 4 çeyreğin o ank
 var _patlama_oran := 0.0    # 0..1: Kurtarıcı patlaması ilerleme oranı
 var _zaman := 0.0           # Nabız ve dönen ışık için geçen süre (yalnızca halka varken/kırılırken akar)
 var _halka_tween: Tween
+var _nefes_sure := 0.0      # Ulti sonrası nefes parıltısının toplam süresi (sn).
+var _nefes_t := -1.0        # 0.._nefes_sure: nefes parıltısı sürüyor (<0 yok)
+var _nefes_faz := 0.0       # Nabzın birikmiş fazı (frekans değişirken kesintisiz kalsın diye).
 
 
 func _process(delta: float) -> void:
@@ -104,6 +110,12 @@ func _process(delta: float) -> void:
 		if _guclenme_t >= GUCLENME_NABIZ:
 			_guclenme_t = -1.0
 		ciz = true
+	if _nefes_t >= 0.0:
+		_nefes_faz += anim_delta * TAU * nefes_frekansi(_nefes_t, _nefes_sure)
+		_nefes_t += anim_delta
+		if _nefes_t >= _nefes_sure:
+			_nefes_t = -1.0
+		ciz = true
 	if kalp_gorunur or halka_var or _kirilma < 1.0 or zafer_parilti > 0.0 or _patlama_yaricap > 0.0:
 		_zaman += delta
 		ciz = true
@@ -114,6 +126,33 @@ func _process(delta: float) -> void:
 func ayarla(arena_: Arena) -> void:
 	arena = arena_
 	queue_redraw()
+
+
+# Ulti sonrası nefes payı (spec §6.4): kalkan ve çekirdek sure boyunca yumuşakça parlar, son
+# NEFES_HIZLANMA saniyede nabız hızlanır. sure <= 0 parıltıyı hemen kapatır. Duraklatmada donar (canli).
+func nefes_baslat(sure: float) -> void:
+	_nefes_sure = sure
+	_nefes_t = 0.0 if sure > 0.0 else -1.0
+	_nefes_faz = 0.0
+	queue_redraw()
+
+
+func nefes_aktif() -> bool:
+	return _nefes_t >= 0.0
+
+
+# Nefes nabzının frekansı (Hz): sakin başlar, son NEFES_HIZLANMA saniyede hızlanır.
+static func nefes_frekansi(t: float, sure: float) -> float:
+	var p: float = clampf(1.0 - (sure - t) / NEFES_HIZLANMA, 0.0, 1.0)
+	return lerpf(NEFES_NABIZ, NEFES_HIZLI_NABIZ, p * p)
+
+
+# 0..1: yumuşak giriş/çıkış zarfı × nabız.
+func nefes_parlakligi() -> float:
+	if _nefes_t < 0.0:
+		return 0.0
+	var zarf: float = smoothstep(0.0, 0.15, _nefes_t) * (1.0 - smoothstep(_nefes_sure - 0.12, _nefes_sure, _nefes_t))
+	return zarf * (0.6 + 0.4 * sin(_nefes_faz))
 
 
 func halka_kazanildi() -> void:
@@ -238,6 +277,7 @@ func halka_sifirla() -> void:
 	_patlama_yaricap = -1.0
 	_patlama_oran = 0.0
 	zafer_parilti = 0.0
+	_nefes_t = -1.0
 	queue_redraw()
 
 
@@ -273,6 +313,8 @@ func _draw() -> void:
 		CekirdekCizim.ciz(self, skin, arena.merkez, arena.kalp_yaricapi, _zaman, hiz_kademesi, uyari)
 	if uyari > 0.0:
 		_unlem_ciz(isima)
+	if _nefes_t >= 0.0:
+		_nefes_ciz(isima)
 	if not halka_gizli:
 		if halka_var:
 			var nabiz_ek: float = sin(clampf(_guclenme_t / GUCLENME_NABIZ, 0.0, 1.0) * PI) * 0.16 if _guclenme_t >= 0.0 else 0.0
@@ -420,6 +462,27 @@ func _kurtarici_patlama_ciz(_isima: float) -> void:
 	for y: int in Yon.HEPSI:
 		KalkanCizim.ciz(self, halka_stil, arena.merkez + Yon.vektor(y) * kayma, r, Yon.aci(y), kalinlik,
 			1.0 - _patlama_oran, _zaman, guc)
+
+
+# Ulti sonrası nefes: çekirdeğin çevresinde yumuşak ışık ve kalkan yarıçapında nabız gibi atan hale.
+func _nefes_ciz(isima: float) -> void:
+	var p: float = nefes_parlakligi()
+	if p <= 0.0:
+		return
+	var renk: Color = Tema.renk("vurgu")
+	var r: float = arena.kalkan_yaricapi
+	var kalinlik: float = HalkaCizim.KALINLIK * r * 0.5
+	if isima > 0.0:
+		var hale := renk
+		hale.a = 0.45 * p * isima
+		Isima.parilti(self, arena.merkez, arena.kalp_yaricapi * 2.4, hale)
+		var yay := renk
+		yay.a = 0.5 * p * isima
+		Isima.yay(self, arena.merkez, r, 0.0, TAU, HalkaCizim.HALKA_NOKTA, yay, kalinlik * 2.0)
+	else:
+		var ince := renk
+		ince.a = 0.5 * p
+		draw_arc(arena.merkez, r, 0.0, TAU, HalkaCizim.HALKA_NOKTA, ince, maxf(kalinlik * 0.6, 1.2), true)
 
 
 # Kıskaç uyarısı ünlemi: kalkanın hemen üstünde, yuvarlak uçlu gövde + altta nokta.

@@ -91,3 +91,31 @@ func test_ustalik_guclenme_yolu_duruyor() -> void:
 	a.halka_guclendi()
 	dogrula(a._kazanma_t >= 0.0, "halka_guclendi hâlâ 4'lü birleşmeyi başlatmalı")
 	a.free()
+
+
+# Ulti sonrası nefes parıltısı (spec §6.4): sure kadar sürer, son 0,5 sn nabız hızlanır, duraklatmada
+# donar; sure <= 0 ya da halka_sifirla kapatır.
+func test_nefes_parlamasi() -> void:
+	var a := _kur()
+	if a == null:
+		return
+	a.nefes_baslat(1.0)
+	dogrula(a.nefes_aktif(), "nefes_baslat parıltıyı açmalı")
+	dogrula(a.nefes_frekansi(0.9, 1.0) > a.nefes_frekansi(0.3, 1.0) * 2.0,
+		"son 0,5 sn'de nabız hızlanmalı (%.2f / %.2f)" % [a.nefes_frekansi(0.9, 1.0), a.nefes_frekansi(0.3, 1.0)])
+	dogrula(is_equal_approx(a.nefes_frekansi(0.2, 1.0), a.nefes_frekansi(0.4, 1.0)), "ilk yarıda nabız sakin kalmalı")
+	_ilerlet(a, 0.5)
+	dogrula(a.nefes_parlakligi() > 0.0, "nefesin ortasında parlamalı")
+	a.canli = false
+	_ilerlet(a, 2.0)
+	dogrula(a.nefes_aktif(), "duraklatmada nefes donmalı")
+	a.canli = true
+	_ilerlet(a, 0.55)
+	dogrula(not a.nefes_aktif() and a.nefes_parlakligi() == 0.0, "sure dolunca nefes bitmeli")
+	a.nefes_baslat(1.0)
+	a.nefes_baslat(0.0)
+	dogrula(not a.nefes_aktif(), "nefes_baslat(0) parıltıyı kapatmalı")
+	a.nefes_baslat(1.0)
+	a.halka_sifirla()
+	dogrula(not a.nefes_aktif(), "halka_sifirla nefesi de kapatmalı")
+	a.free()

@@ -100,6 +100,18 @@ func _calistir() -> void:
 	await dikey_telefonda_dugmeler_guvenli()
 	await centik_yer_degistirince_dugmeler_yerlesir()
 	await q_tusu_kalkani_takar()
+	# Yetenekler Görev 7: Zaman Baloncuğu ulti akışı (spec §6.4, §8; Review Focus 3 ve 4).
+	ulti_dolu_e_tusu_baslatir()
+	ulti_oklar_yavaslar()
+	kopya_ayni_yone_ilk_kaydirmada()
+	farkli_yon_kopya_gondermez_cevirir()
+	kopya_isirik_esini_isaretler()
+	ulti_bitince_ekran_temiz_ve_nefes()
+	ulti_duraklatmada_donar()
+	olumde_ulti_iptal_dolum_korunur()
+	devam_yollari_ulti()
+	ogretici_sirasinda_ulti_baslamaz()
+	ultiden_cikis_bolumu_etkilemez()
 	if sahne.has_method("ayarlari_ac"):
 		_ayarlar_ana_menuden_acilir_ve_geri_doner()
 		_ayarlar_bolumleri_sirali()
@@ -2094,6 +2106,331 @@ func q_tusu_kalkani_takar() -> void:
 	tus.pressed = true
 	sahne._unhandled_input(tus)
 	_dogrula(sahne.cifte.halka_var, "Q tuşu kalkanı takmalı")
+	_kalkan_akisi_bitir()
+
+
+# --- Zaman Baloncuğu ulti akışı (Görev 7, spec §6.4) ---
+
+# ZamanBaloncugu sınıfı burada derlenmez (bağımlılıkları autoload'a dayanır); sabitler için yüklenir.
+func _zb() -> GDScript:
+	return load("res://scriptler/zaman_baloncugu.gd")
+
+
+# Ana oyunu kademe 4'ten, ok üretimi durmuş ve ulti çubuğu dolu başlatır; baslat ise ultiyi açar.
+func _ulti_kur(baslat := true) -> bool:
+	if not _kalkan_akisi_kur(4):
+		return false
+	if sahne.get("baloncuk") == null:
+		_dogrula(false, "oyun.baloncuk yok (Görev 7)")
+		_kalkan_akisi_bitir()
+		return false
+	sahne.yetenekler.ulti_dolum = Yetenekler.ULTI_ESIK
+	if baslat:
+		_dogrula(sahne._ulti_dugmesi(), "ulti dolu iken düğme ultiyi başlatmalı")
+	return true
+
+
+# Verilen yönden gelen, merkezden kalkan yarıçapının mesafe_kati katı uzakta duran bir ok.
+func _ulti_oku(yon: int, mesafe_kati: float, varis := 1.6) -> Node2D:
+	var ok: Node2D = load("res://scriptler/ok.gd").new()
+	ok.yon = yon
+	ok.varis_suresi = varis
+	ok.oran = sahne.arena.kalkan_yaricapi * mesafe_kati / sahne.arena.dogma_yaricapi
+	sahne.oklar.add_child(ok)
+	ok.guncelle(sahne.arena)
+	return ok
+
+
+# Sahnedeki silinmeyi beklemeyen ve mavi olmayan oklar.
+func _mavi_olmayan_ok_sayisi() -> int:
+	var n := 0
+	for ok in sahne.oklar.get_children():
+		if not ok.is_queued_for_deletion() and not ok.mavi:
+			n += 1
+	return n
+
+
+func _kare_ilerlet(sure: float, adim := 0.04) -> void:
+	var gecen := 0.0
+	while gecen < sure - 0.0001:
+		sahne._process(minf(adim, sure - gecen))
+		gecen += adim
+
+
+func ulti_dolu_e_tusu_baslatir() -> void:
+	if not _ulti_kur(false):
+		return
+	var e := InputEventKey.new()
+	e.keycode = KEY_E
+	e.pressed = true
+	sahne.yetenekler.ulti_dolum = Yetenekler.ULTI_ESIK - 1
+	sahne._unhandled_input(e)
+	_dogrula(not sahne.yetenekler.ulti_aktif, "dolmamış ulti E ile başlamamalı")
+	sahne.yetenekler.ulti_dolum = Yetenekler.ULTI_ESIK
+	sahne._unhandled_input(e)
+	_dogrula(sahne.yetenekler.ulti_aktif, "ulti dolu iken E ultiyi başlatmalı")
+	_dogrula(sahne.yetenekler.ulti_dolum == 0, "ulti başlayınca çubuk boşalmalı, %d" % sahne.yetenekler.ulti_dolum)
+	sahne._process(0.016)
+	var D = load("res://arayuz/yetenek_dugmesi.gd").Durum
+	_dogrula(sahne.hud.ulti_dugmesi.durum == D.KULLANIMDA, "ulti sürerken düğme KULLANIMDA olmalı (%d)" % sahne.hud.ulti_dugmesi.durum)
+	_kalkan_akisi_bitir()
+
+
+# Baloncuğun içindeki ok bir karede normal ilerlemesinin ULTI_YAVAS × 1,5'inden az ilerler; mavi ok yavaşlamaz.
+func ulti_oklar_yavaslar() -> void:
+	if not _ulti_kur():
+		return
+	sahne.kalkan.cevir(Yon.ASAGI)
+	var ok := _ulti_oku(Yon.YUKARI, 1.4)
+	var mavi := _ulti_oku(Yon.SOL, 6.0, 20.0)
+	mavi.mavi = true
+	var once: float = ok.oran
+	var mavi_once: float = mavi.oran
+	sahne._process(0.016)
+	var normal: float = 0.016 / ok.varis_suresi
+	var ilerleme: float = once - ok.oran
+	_dogrula(ilerleme > 0.0 and ilerleme < _zb().ULTI_YAVAS * 1.5 * normal,
+		"baloncuktaki ok neredeyse durmalı (ilerleme %.6f, normal %.6f)" % [ilerleme, normal])
+	_dogrula(is_equal_approx(mavi_once - mavi.oran, 0.016 / mavi.varis_suresi), "mavi ok yavaşlamamalı")
+	_kalkan_akisi_bitir()
+
+
+# Kalkan YUKARI: yeni dokunuşun ilk yukarı kaydırması kopya gönderir; kopya baloncuktaki oku siler
+# (skor ve seri +1; kalkan sayacı, ulti çubuğu ve blok_toplam değişmez). Aynı dokunuşun devam eden
+# yukarı hareketi ikinci kopyayı göndermez; parmak kalkıp yeniden kaydırınca gönderir.
+func kopya_ayni_yone_ilk_kaydirmada() -> void:
+	if not _ulti_kur():
+		return
+	sahne.kalkan.cevir(Yon.YUKARI)
+	var ok := _ulti_oku(Yon.YUKARI, 1.5)
+	var skor0: int = sahne.skor
+	var seri0: int = sahne.seri.sayi
+	var sayac0: int = sahne.yetenekler.sayac
+	var blok0: int = kayit.sayac("blok_toplam")
+	var bas: Vector2 = sahne.arena.merkez
+	var adim := Vector2(0.0, -sahne.kaydirma.esik * 1.5)
+	_dokunus(bas, true)
+	_surukleme(bas + adim)
+	_dogrula(sahne.baloncuk.kopyalar.size() == 1, "ilk yukarı kaydırma kopya göndermeli (%d)" % sahne.baloncuk.kopyalar.size())
+	_dogrula(sahne.kalkan.yon == Yon.YUKARI, "kopya kalkanı çevirmemeli")
+	_kare_ilerlet(_zb().KOPYA_SURE + 0.05)
+	_dogrula(ok.is_queued_for_deletion(), "kopya baloncuktaki oku silmeli")
+	_dogrula(sahne.skor == skor0 + 1, "kopyanın sildiği ok skoru 1 artırmalı (%d → %d)" % [skor0, sahne.skor])
+	_dogrula(sahne.seri.sayi == seri0 + 1, "kopyanın sildiği ok seriyi 1 artırmalı (%d → %d)" % [seri0, sahne.seri.sayi])
+	_dogrula(sahne.yetenekler.sayac == sayac0, "kopya kalkan sayacını değiştirmemeli (%d)" % sahne.yetenekler.sayac)
+	_dogrula(sahne.yetenekler.ulti_dolum == 0, "kopya ulti çubuğunu doldurmamalı")
+	_dogrula(kayit.sayac("blok_toplam") == blok0, "kopya blok_toplam görevini saymamalı")
+	_dogrula(sahne.baloncuk.kopyalar.is_empty(), "kopya KOPYA_SURE'de sönmeli")
+	_surukleme(bas + adim * 2.0)  # Aynı dokunuş, bekleme (KOPYA_ARALIGI) çoktan doldu.
+	_dogrula(sahne.baloncuk.kopyalar.is_empty(), "aynı dokunuşun devam eden hareketi ikinci kopyayı göndermemeli")
+	_dokunus(bas + adim * 2.0, false)
+	_dokunus(bas, true)
+	_surukleme(bas + adim)
+	_dogrula(sahne.baloncuk.kopyalar.size() == 1, "parmak kalkıp yeniden kaydırınca yeni kopya gitmeli")
+	_dokunus(bas + adim, false)
+	_kalkan_akisi_bitir()
+
+
+# Ulti sırasında farklı yöne kaydırma kalkanı çevirir, kopya göndermez. Klavyede aynı yön tuşuna
+# her basış bir kopyadır.
+func farkli_yon_kopya_gondermez_cevirir() -> void:
+	if not _ulti_kur():
+		return
+	sahne.kalkan.cevir(Yon.YUKARI)
+	var bas: Vector2 = sahne.arena.merkez
+	var son: Vector2 = bas + Vector2(sahne.kaydirma.esik * 1.5, 0.0)
+	_dokunus(bas, true)
+	_surukleme(son)
+	_dokunus(son, false)
+	_dogrula(sahne.kalkan.yon == Yon.SAG, "farklı yöne kaydırma kalkanı çevirmeli (%d)" % sahne.kalkan.yon)
+	_dogrula(sahne.baloncuk.kopyalar.is_empty(), "farklı yöne kaydırma kopya göndermemeli")
+	var tus := InputEventKey.new()
+	tus.keycode = KEY_RIGHT
+	tus.pressed = true
+	sahne._unhandled_input(tus)
+	_dogrula(sahne.baloncuk.kopyalar.size() == 1, "klavyede bakılan yönün tuşu kopya göndermeli")
+	_kare_ilerlet(_zb().KOPYA_ARALIGI + 0.02)
+	sahne._unhandled_input(tus)
+	_dogrula(sahne.baloncuk.kopyalar.size() == 2, "klavyede her basış yeni kopya olmalı (%d)" % sahne.baloncuk.kopyalar.size())
+	_kalkan_akisi_bitir()
+
+
+# Spec §8 #13: kopya Kıskaç ısırığının bir okunu silerse eşi esi_bloklandi olur (asıl kalkan
+# bloklamış gibi: eşini artık yalnız ayna durdurur).
+func kopya_isirik_esini_isaretler() -> void:
+	if not _ulti_kur():
+		return
+	sahne.kalkan.cevir(Yon.YUKARI)
+	var ust := _ulti_oku(Yon.YUKARI, 1.5)
+	var alt := _ulti_oku(Yon.ASAGI, 1.5)
+	for o in [ust, alt]:
+		o.isirik = true
+		o.cift = 7
+	sahne._yon_girdisi(Yon.YUKARI)
+	_kare_ilerlet(_zb().KOPYA_SURE + 0.05)
+	_dogrula(ust.is_queued_for_deletion(), "kopya üstteki ısırık okunu silmeli")
+	_dogrula(not alt.is_queued_for_deletion() and alt.esi_bloklandi, "eşi kalmalı ve esi_bloklandi olmalı")
+	_kalkan_akisi_bitir()
+
+
+# Review Focus 3: ulti bitince baloncuk patlar, ekrandaki bütün normal ve bumerang oklar sayılmadan
+# silinir (mavi kalır); ULTI_NEFES boyunca yolda bekleyen uyarılar dahil hiç ok doğmaz; nefes bitince
+# üretim serbest aralıktan sürer.
+func ulti_bitince_ekran_temiz_ve_nefes() -> void:
+	if not _ulti_kur():
+		return
+	sahne._ana_oyun_akisini_kur(0.3)  # Üretim ulti boyunca sürer: saldırı kartı 0,3 sn sonra.
+	sahne.uretici.akis.mavi_ok_acik = false
+	sahne.kalkan.cevir(Yon.YUKARI)
+	_ulti_oku(Yon.SAG, 1.5)
+	var bum := _ulti_oku(Yon.SOL, 3.0)
+	bum.bumerang = true
+	var mavi := _ulti_oku(Yon.ASAGI, 6.0, 30.0)
+	mavi.mavi = true
+	var gecen := 0.0
+	while sahne.yetenekler.ulti_kalan > 0.1 and gecen < Yetenekler.ULTI_SURE + 1.0:
+		sahne._process(0.04)
+		gecen += 0.04
+	_dogrula(sahne.durum == Durum.OYUN, "ulti boyunca baloncuktaki oklar çekirdeğe ulaşmamalı")
+	var skor0: int = sahne.skor
+	# Patlamadan hemen önce yolda bir uyarı: patlama onu da iptal etmeli (yoksa nefeste ok doğar).
+	sahne.uretici._uyarilar.append({
+		"yon": Yon.SOL, "kalan": 0.3, "varis": 1.6, "yol": OkYolu.DUZ, "sapma": 0.0, "yalanci": false,
+		"aldatmaca": false, "isirik": false, "cift": -1,
+	})
+	while sahne.yetenekler.ulti_aktif and gecen < Yetenekler.ULTI_SURE + 1.0:
+		sahne._process(0.04)
+		gecen += 0.04
+	_dogrula(not sahne.yetenekler.ulti_aktif, "ulti ULTI_SURE'de bitmeli")
+	_dogrula(_mavi_olmayan_ok_sayisi() == 0, "patlamada mavi olmayan bütün oklar silinmeli (%d kaldı)" % _mavi_olmayan_ok_sayisi())
+	_dogrula(bum.is_queued_for_deletion(), "bumerang oku da silinmeli (sekmeden)")
+	_dogrula(not mavi.is_queued_for_deletion(), "mavi ok patlamada kalmalı")
+	_dogrula(sahne.skor == skor0, "patlamanın sildiği oklar skora sayılmamalı (%d → %d)" % [skor0, sahne.skor])
+	_dogrula(sahne.uretici.akis.uretim_durdu and sahne._nefes_kalan > 0.0, "patlamadan sonra nefes: üretim durmalı")
+	_dogrula(sahne.arena_cizim.nefes_aktif(), "nefeste kalkan ve çekirdek parlamalı")
+	var dogan := [0]
+	var say := func(_ok): dogan[0] += 1
+	sahne.uretici.ok_dogdu.connect(say)
+	_kare_ilerlet(sahne.baloncuk.ULTI_NEFES - 0.05)
+	_dogrula(dogan[0] == 0, "nefeste hiç ok doğmamalı (%d doğdu)" % dogan[0])
+	_dogrula(_mavi_olmayan_ok_sayisi() == 0, "nefeste ekranda ok olmamalı")
+	_dogrula(sahne.uretici.akis.uretim_durdu, "nefes sürerken üretim durmalı")
+	_kare_ilerlet(0.1)
+	sahne.uretici.ok_dogdu.disconnect(say)
+	_dogrula(not sahne.uretici.akis.uretim_durdu and sahne._nefes_kalan < 0.0, "nefes bitince üretim sürmeli")
+	_dogrula(sahne.uretici.akis.asama == SaldiriAkisi.Asama.SERBEST, "nefesten sonra serbest aralıktan devam etmeli")
+	_dogrula(not sahne.arena_cizim.nefes_aktif(), "nefes parıltısı bitmeli")
+	mavi.queue_free()
+	_kalkan_akisi_bitir()
+
+
+func ulti_duraklatmada_donar() -> void:
+	if not _ulti_kur():
+		return
+	sahne._process(0.1)
+	var kalan: float = sahne.yetenekler.ulti_kalan
+	sahne.duraklat()
+	_kare_ilerlet(2.0)
+	_dogrula(is_equal_approx(sahne.yetenekler.ulti_kalan, kalan), "duraklatmada ulti donmalı (%.2f / %.2f)" % [sahne.yetenekler.ulti_kalan, kalan])
+	sahne.durum_degistir(Durum.OYUN)  # Geri sayımsız devam.
+	sahne._process(0.1)
+	_dogrula(sahne.yetenekler.ulti_kalan < kalan - 0.05, "devam edince ulti azalmalı")
+	_kalkan_akisi_bitir()
+
+
+# Spec §4.6: dolu (başlatılmamış) ulti ölümde korunur; aktif ulti ölümde iptal olur.
+func olumde_ulti_iptal_dolum_korunur() -> void:
+	if not _ulti_kur(false):
+		return
+	_cekirdege_ok_vur()
+	_dogrula(sahne.durum == Durum.BITTI, "halkasız vuruş oyunu bitirmeli")
+	_dogrula(sahne.yetenekler.ulti_dolum == Yetenekler.ULTI_ESIK, "dolu ulti ölümde korunmalı (%d)" % sahne.yetenekler.ulti_dolum)
+	_kalkan_akisi_bitir()
+	if not _ulti_kur():
+		return
+	sahne.kalkan.cevir(Yon.YUKARI)
+	sahne._yon_girdisi(Yon.YUKARI)
+	_cekirdege_ok_vur()
+	_dogrula(sahne.durum == Durum.BITTI, "ulti sırasında da halkasız vuruş oyunu bitirmeli")
+	_dogrula(not sahne.yetenekler.ulti_aktif and sahne.baloncuk.kopyalar.is_empty(), "ölümde ulti iptal olmalı, kopyalar gitmeli")
+	_kalkan_akisi_bitir()
+
+
+# Review Focus 4: ulti açıkken ve kalkan takılıyken üç devam yolunun her biri.
+func devam_yollari_ulti() -> void:
+	for yol in ["ucretsiz", "mavi", "tamir"]:
+		_devam_yolu_ulti(yol)
+
+
+func _devam_yolu_ulti(yol: String) -> void:
+	if not _ulti_kur():
+		return
+	for i in 25:
+		sahne._blok_say()
+	_dogrula(sahne._kalkan_dugmesi(), "%s: ulti sırasında kalkan takılabilmeli" % yol)
+	for i in 25:
+		sahne._blok_say()
+	_dogrula(sahne.yetenekler.yuk == 1, "%s: takılı kalkan yük almalı (%d)" % [yol, sahne.yetenekler.yuk])
+	_dogrula(sahne.yetenekler.ulti_dolum == 0, "%s: ulti sürerken çubuk dolmamalı" % yol)
+	_cekirdege_ok_vur()
+	_dogrula(sahne.durum == Durum.OYUN and not sahne.cifte.halka_var, "%s: ilk vuruş halkayı kırmalı" % yol)
+	for i in 25:
+		sahne._blok_say()
+	_dogrula(sahne.yetenekler.kalkan_hakki, "%s: halka kırılınca 25 blokta yeni hak gelmeli" % yol)
+	sahne.kalkan.cevir(Yon.YUKARI)
+	sahne._yon_girdisi(Yon.YUKARI)
+	_cekirdege_ok_vur()
+	_dogrula(sahne.durum == Durum.BITTI, "%s: halkasız ikinci vuruş oyunu bitirmeli" % yol)
+	var mavi_yedek: int = kayit.mavi_ok
+	match yol:
+		"ucretsiz":
+			sahne._ucretsiz_devam_et()
+		"mavi":
+			kayit.mavi_ok = 100
+			sahne._mavi_okla_devam_et()
+		"tamir":
+			sahne._kalp_tamiriyle_devam_et()
+	kayit.mavi_ok = mavi_yedek
+	_dogrula(sahne.durum == Durum.DURAKLADI, "%s: devam tamir canlandırmasına geçmeli (%d)" % [yol, sahne.durum])
+	_dogrula(not sahne.yetenekler.ulti_aktif, "%s: devamda ulti kapalı olmalı" % yol)
+	_dogrula(sahne.baloncuk.kopyalar.is_empty(), "%s: devamda kopya kalmamalı" % yol)
+	_dogrula(not sahne.uretici.akis.uretim_durdu and sahne._nefes_kalan < 0.0, "%s: devamda üretim açık, nefes yok" % yol)
+	_dogrula(sahne.yetenekler.ulti_dolum == 0, "%s: harcanmış ulti dolumu geri gelmemeli" % yol)
+	_dogrula(not sahne.cifte.halka_var, "%s: bugünkü kural: devam halka vermez" % yol)
+	_dogrula(sahne.yetenekler.kalkan_hakki, "%s: düğmedeki hak devamda korunmalı" % yol)
+	_dogrula(sahne.yetenekler.yuk == 0, "%s: halka yokken yük 0 olmalı (%d)" % [yol, sahne.yetenekler.yuk])
+	_kalkan_akisi_bitir()
+
+
+func ogretici_sirasinda_ulti_baslamaz() -> void:
+	if not _ulti_kur(false):
+		return
+	sahne.ogretici.basla("PINGPONG", true, sahne.kalkan.yon)
+	_dogrula(sahne.ogretici.aktif(), "test öğreticisi açılmalı")
+	_dogrula(not sahne._ulti_dugmesi(), "öğretici sırasında ulti başlamamalı")
+	_dogrula(not sahne.yetenekler.ulti_aktif and sahne.yetenekler.ulti_dolum == Yetenekler.ULTI_ESIK,
+		"reddedilen basış çubuğu harcamamalı")
+	_kalkan_akisi_bitir()
+
+
+# Ulti ya da nefes sürerken menüye dönülürse ikisi de kapanır; bölüm ulti görmez.
+func ultiden_cikis_bolumu_etkilemez() -> void:
+	if not _ulti_kur():
+		return
+	sahne.yetenekler.ulti_kalan = 0.05
+	sahne._process(0.06)
+	_dogrula(sahne._nefes_kalan > 0.0 and sahne.arena_cizim.nefes_aktif(), "ulti bitince nefes başlamalı")
+	sahne.ana_menuye_don()
+	_dogrula(sahne._nefes_kalan < 0.0 and not sahne.arena_cizim.nefes_aktif(), "menüye dönünce nefes kapanmalı")
+	_kalkan_akisi_bitir()
+	if not _ulti_kur():
+		return
+	sahne.bolumu_baslat("YAGMUR", 0)
+	_dogrula(not sahne.yetenekler.ulti_aktif and sahne.baloncuk.kopyalar.is_empty(), "bölüme geçince ulti kapanmalı")
+	var ok := _ulti_oku(Yon.YUKARI, 1.4)
+	var once: float = ok.oran
+	sahne._process(0.016)
+	_dogrula(is_equal_approx(once - ok.oran, 0.016 / ok.varis_suresi), "bölümde oklar yavaşlamamalı")
 	_kalkan_akisi_bitir()
 
 

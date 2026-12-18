@@ -47,6 +47,13 @@ func baslat(kaynak = null, ilk_serbest: float = SaldiriAkisi.ILK_SERBEST) -> voi
 
 func durdur() -> void:
 	_calisiyor = false
+	bekleyenleri_temizle()
+
+
+# Yolda bekleyen uyarıları (henüz doğmamış oklar) ve duyuru ışıklarını siler; üretim sürer.
+# akis.uretim_durdu yeni olay üretmeyi keser ama önceden verilmiş uyarılar yine ok doğurur;
+# ulti patlaması bunları da iptal eder (spec 2026-12-18 §6.4 nefes payı).
+func bekleyenleri_temizle() -> void:
 	_uyarilar.clear()
 	_duyurular.clear()
 	queue_redraw()

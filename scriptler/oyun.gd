@@ -36,6 +36,12 @@ var cifte := CifteKalkan.new()
 # Ana oyunun kalkan hakkı, yükleri ve ulti dolumu (spec 2026-12-18 §6.2). Her oyunu_baslat'ta yeni;
 # Bölüm ve Level kullanmaz (bkz. _blok_say, VURUS dalı).
 var yetenekler := Yetenekler.new()
+# Zaman Baloncuğu ulti (spec §6.4): kopya kalkanlar burada; ulti süresi yetenekler.ulti_kalan'da.
+# Görev 8'in çizimi baloncuk, yetenekler.ulti_aktif/ulti_kalan ve _nefes_kalan'ı okur.
+var baloncuk := ZamanBaloncugu.new()
+var _nefes_kalan := -1.0  # Ulti patladıktan sonraki nefes payı (sn); > 0 iken hiç ok doğmaz.
+# Görev 9: ilk kez açılan yeteneğin bekleyen öğreticisi (sahne boşalınca başlar); doluyken üretim durur.
+var _bekleyen_yetenek_ogretici := ""
 var kurtarici := Kurtarici.new()
 var seri := SeriSayaci.new()  # Kaçırmadan blok serisi (PLAN.md §47); yalnız ana oyunda sayar.
 var _donma_kalan := 0.0       # Kıl payının kısa donması (sn).
@@ -260,6 +266,7 @@ func _ekranlari_kapat() -> void:
 	_gosterimi_temizle()
 	_kiskac_uyarisi_sifirla()
 	_kalkan_izini_kes()
+	_ulti_iptal()  # Yarıda kalan ulti ya da nefes bölüme/levele taşınmasın (yetenekler orada sıfırlanmaz).
 	Ses.kaybetme_sustur()
 	kaybetme.durdur()
 	kalkan.visible = true
@@ -446,6 +453,9 @@ func oyunu_baslat(bas_skor := 0) -> void:
 	gecen_sure = 0.0
 	cifte = CifteKalkan.new()
 	yetenekler = Yetenekler.new()
+	baloncuk = ZamanBaloncugu.new()
+	_nefes_kalan = -1.0
+	_bekleyen_yetenek_ogretici = ""
 	seri = SeriSayaci.new()
 	_donma_kalan = 0.0
 	hud.skor_goster(skor)
@@ -773,6 +783,7 @@ func _kalp_tamiriyle_devam_et() -> void:
 	_donma_kalan = 0.0
 	_zaman_olcegi = 1.0
 	_yavas_gecen = -1.0
+	_ulti_iptal()  # Ölümde zaten kapandı; devam nefes ya da kopya taşımaz, üretim açık başlar.
 	if cifte.acik:
 		cifte.kapat()
 	kalkan.sifirla()
@@ -870,6 +881,7 @@ func _cubuga_ekle() -> Dictionary:
 
 
 func oyunu_bitir() -> void:
+	_ulti_iptal()  # Yarıda kalan ulti iptal; ulti dolumu korunur (spec §4.6).
 	_olum_say()
 	if izgara != null and seri.katman() >= 1:
 		izgara.cokus_baslat()
@@ -1732,8 +1744,10 @@ func _process(delta: float) -> void:
 		var kurtarici_r := kurtarici.ilerle(od)
 		arena_cizim.halka_patlama_guncelle(kurtarici_r, kurtarici.oran(), kurtarici.aktif)
 		_kurtarici_oklari_temizle(kurtarici_r)
+	_ulti_ilerle(delta, od)
 	if not _oklari_ilerlet(od):
 		return
+	_uretim_durumunu_guncelle()
 	uretici.varis_suresi = Zorluk.varis_suresi(t)
 	uretici.ilerle(od, t)
 	var aktif_kademe: int = HizOku.kademe_bul(t)
@@ -1761,10 +1775,17 @@ func _process(delta: float) -> void:
 
 # Sahnede aktif okları ilerletir ve çarpışmaları işler; vuruşla oyun/bölüm biterse false döner.
 func _oklari_ilerlet(od: float) -> bool:
+	# Ulti (spec §6.4): baloncuktaki normal ve bumerang oklar yavaşlar; çarpan okun ilerlemeden önceki
+	# mesafesinden. Bumerangın sekme/dönüş evreleri de delta ile ilerlediği için onlar da yavaşlar.
+	# Mavi oklar yavaşlamaz.
+	var balon_r: float = ZamanBaloncugu.balon_yaricapi(arena.kalkan_yaricapi) if _ulti_suruyor() else -1.0
 	for ok: Ok in oklar.get_children():
 		if ok.is_queued_for_deletion():
 			continue
-		ok.ilerle(od)
+		if balon_r > 0.0 and not ok.mavi:
+			ok.ilerle(od * ZamanBaloncugu.yavaslatma(ok.mesafe(arena), balon_r))
+		else:
+			ok.ilerle(od)
 		var mesafe: float = ok.mesafe(arena)
 		match Carpisma.ok_kontrol(ok, mesafe, kalkan.yon, arena, cifte.acik):
 			Carpisma.Sonuc.BLOK:
@@ -1907,7 +1928,9 @@ func _esini_isaretle(ok: Ok) -> void:
 
 
 # seri_puani: seri sayacına eklenecek (kıl payı 2 sayar, PLAN.md §47).
-func _blok_say(ses_anahtari: String = "", yon: int = Yon.YOK, seri_puani: int = 1) -> void:
+# kopya: ulti kopya kalkanının sildiği ok (yalnız ana oyunda): skor, seri, skor/seri görevleri sayar;
+# blok_toplam, dort_yon ve yetenek sayaçları (kalkan, ulti) saymaz (spec §6.4).
+func _blok_say(ses_anahtari: String = "", yon: int = Yon.YOK, seri_puani: int = 1, kopya := false) -> void:
 	if ses_anahtari != "":
 		Ses.an_cal(ses_anahtari)
 	else:
@@ -1948,12 +1971,15 @@ func _blok_say(ses_anahtari: String = "", yon: int = Yon.YOK, seri_puani: int = 
 		_gorev_bitti(Kayit.sayac_en_az("skor_tek", skor, false))
 		if yeni_basamak > 0:  # Seri görevleri ekranda görünen basamağı sayar (§48 B).
 			_gorev_bitti(Kayit.sayac_en_az("seri_tek", yeni_basamak, false))
-		_gorev_bitti(Kayit.sayac_ekle("blok_toplam", 1, false))
-		# Görev "dört yönden blokla": okun geldiği yön koşu içi kümede bir kez sayılır.
-		if yon != Yon.YOK:
-			if not _kosu_yonleri.has(yon):
-				_kosu_yonleri.append(yon)
-			_gorev_bitti(Kayit.sayac_en_az("dort_yon", _kosu_yonleri.size(), false))
+		if not kopya:
+			_gorev_bitti(Kayit.sayac_ekle("blok_toplam", 1, false))
+			# Görev "dört yönden blokla": okun geldiği yön koşu içi kümede bir kez sayılır.
+			if yon != Yon.YOK:
+				if not _kosu_yonleri.has(yon):
+					_kosu_yonleri.append(yon)
+				_gorev_bitti(Kayit.sayac_en_az("dort_yon", _kosu_yonleri.size(), false))
+	if kopya:
+		return
 	# Ana oyunda tam kalkan blokla kendiliğinden gelmez: Yetenekler hak / yük sayar (spec §6.3).
 	# Kılpayı seride SeriSayaci.KIL_PAYI_PUANI, kalkan sayacında Yetenekler.KIL_PAYI_PUANI sayar.
 	var yetenek_puani: int = Yetenekler.KIL_PAYI_PUANI if seri_puani >= SeriSayaci.KIL_PAYI_PUANI else 1
@@ -1961,7 +1987,7 @@ func _blok_say(ses_anahtari: String = "", yon: int = Yon.YOK, seri_puani: int = 
 
 
 # Yetenekler.blok_kaydet olaylarının görüntü ve sesi. Bitler birlikte gelebilir (4. yük: YUK | HAZIR).
-# Düğmeler her karede _yetenek_hudunu_guncelle ile güncellenir; ulti Görev 7.
+# Düğmeler her karede _yetenek_hudunu_guncelle ile güncellenir (OLAY_ULTI_HAZIR: ulti düğmesi HAZIR olur).
 # Yük parçası arenada kendi yönünden gelir; 4.'sünün güçlenme görüntüsü yuk_eklendi(4)'ten çıkar (§7.2).
 func _yetenek_olaylarini_isle(olay: int) -> void:
 	if (olay & Yetenekler.OLAY_HAK) != 0:
@@ -2007,9 +2033,109 @@ func _kalkan_dugmesi() -> bool:
 	return true
 
 
-# Zaman Baloncuğu ulti düğmesi (E tuşu): Görev 7 doldurur. Başladıysa true.
+# Zaman Baloncuğu ulti düğmesi (dokunuş ya da E tuşu): dolu ulti çubuğu baloncuğu açar (spec §6.4).
+# Kalkan düğmesiyle aynı kapılar: yalnız ana oyunda, oyun sırasında, öğretici yokken ve ulti kademesi
+# açıkken. Nefes payında da başlamaz. Başladıysa true.
 func _ulti_dugmesi() -> bool:
-	return false
+	if durum != Durum.OYUN or not ogretici.girdi_acik() or ogretici.aktif():
+		return false
+	if bolum_adi != "" or _level_modunda() or _nefes_kalan > 0.0:
+		return false
+	if not Yetenekler.acik_mi("ulti", _zorluk_kademesi()):
+		return false
+	if not yetenekler.ulti_baslat():
+		return false
+	baloncuk.sifirla()
+	Ses.an_cal("hak")  # Geçici; ulti sesi Görev 10.
+	return true
+
+
+func _ulti_suruyor() -> bool:
+	return yetenekler.ulti_aktif and bolum_adi == "" and not _level_modunda()
+
+
+# Ulti ve nefes saatleri gerçek zamanla akar (5 sn / 1 sn); duraklatmada ve kıl payı donmasında
+# _process buraya gelmediği için donar. Kopyalar okların zamanıyla (od) ilerler.
+func _ulti_ilerle(delta: float, od: float) -> void:
+	if _nefes_kalan > 0.0:
+		_nefes_kalan -= delta
+		if _nefes_kalan <= 0.0:
+			_nefes_bitti()
+	if not _ulti_suruyor():
+		return
+	baloncuk.ilerle(od)
+	_kopyalari_isle()
+	if yetenekler.ilerle(delta):
+		_ulti_bitir()
+
+
+# Her kopya o anki yarıçapına kadar kendi çeyreğindeki normal ve bumerang okları siler; mavi kalır.
+func _kopyalari_isle() -> void:
+	for kopya: Dictionary in baloncuk.kopyalar:
+		var kopya_r: float = ZamanBaloncugu.kopya_yaricapi(kopya["t"], arena.kalkan_yaricapi)
+		for ok: Ok in oklar.get_children():
+			if ok.is_queued_for_deletion() or ok.mavi:
+				continue
+			if ZamanBaloncugu.temizler_mi(ok.konum(arena), arena.merkez, int(kopya["yon"]), kopya_r):
+				_kopya_sildi(ok)
+
+
+# Kopya kalkanın sildiği ok (spec §6.4): efekt ve ses; skor, seri ve skor/seri görevleri sayılır, yetenek
+# sayaçları ve blok_toplam sayılmaz. Bumerang sekmeden tamamen silinir; ısırık okunun eşi işaretlenir.
+func _kopya_sildi(ok: Ok) -> void:
+	efektler.blok(ok.konum(arena), ok.aci(), int(Tema.efekt("kivilcim")), arena.kisa_kenar,
+		ok.renk_anahtari(), ok.skin, Kayit.kalkan_skin)
+	ok.queue_free()
+	if ok.isirik:
+		_esini_isaretle(ok)
+	_blok_say(ok.pingpong_ses, ok.yon, 1, true)
+
+
+# Ulti süresi doldu: baloncuk patlar ve ekrandaki bütün normal ve bumerang okları sayılmadan, efektle
+# siler (mavi oklar kalır). Yolda bekleyen uyarılar da iptal olur. Ardından ULTI_NEFES boyunca hiç ok
+# doğmaz (nefes payı, spec §6.4); yarım kalan saldırı nefes bitince iptal edilir.
+func _ulti_bitir() -> void:
+	baloncuk.sifirla()
+	for ok: Ok in oklar.get_children():
+		if ok.is_queued_for_deletion() or ok.mavi:
+			continue
+		efektler.blok(ok.konum(arena), ok.aci(), int(Tema.efekt("kivilcim")), arena.kisa_kenar,
+			ok.renk_anahtari(), ok.skin, Kayit.kalkan_skin)
+		ok.queue_free()
+	uretici.bekleyenleri_temizle()
+	_nefes_kalan = ZamanBaloncugu.ULTI_NEFES
+	arena_cizim.nefes_baslat(ZamanBaloncugu.ULTI_NEFES)
+	_uretim_durumunu_guncelle()
+
+
+# Nefes bitti: yarım kalan saldırı iptal, oyun serbest oklarla sürer (yeni kart en erken bir serbest
+# aralık sonra gelir).
+func _nefes_bitti() -> void:
+	_nefes_kalan = -1.0
+	arena_cizim.nefes_baslat(0.0)
+	if uretici.akis is SaldiriAkisi:
+		uretici.akis.saldiri_iptal(_zorluk_saniyesi())
+	_uretim_durumunu_guncelle()
+
+
+# Ölüm, devam ya da ekran değişimi: ulti iptal (dolum korunur), kopyalar ve nefes görseli kapanır,
+# nefes yok. Ulti yokken çağrılması zararsızdır.
+func _ulti_iptal() -> void:
+	yetenekler.olum()
+	baloncuk.sifirla()
+	_nefes_kalan = -1.0
+	if arena_cizim != null:
+		arena_cizim.nefes_baslat(0.0)
+	_uretim_durumunu_guncelle()
+
+
+# Ok üretiminin durması tek yerden hesaplanır (ana oyunun SaldiriAkisi'nda): ulti nefesi ya da bekleyen
+# bir yetenek öğreticisi. Ulti sırasında üretim sürer (spec §6.4).
+# Görev 9: yetenek öğreticisi açıkken de durur — koşulu buraya eklenir.
+func _uretim_durumunu_guncelle() -> void:
+	if uretici == null or not (uretici.akis is SaldiriAkisi):
+		return
+	uretici.akis.uretim_durdu = _nefes_kalan > 0.0 or _bekleyen_yetenek_ogretici != ""
 
 
 # Ana oyunda her kare: düğme durumları ve kademe göstergesi. Kademe 2 ve 4'e ilk geçişte düğme kilit
@@ -2268,7 +2394,8 @@ func _unhandled_input(olay: InputEvent) -> void:
 	elif olay is InputEventScreenDrag and durum != Durum.BOLUMLER:  # Bölümler kendi kaydırmasını yakalar.
 		if isaretler != null:
 			isaretler.iz_ekle(olay.position)
-		_yon_girdisi(kaydirma.hareket(olay.index, olay.position))
+		var surukleme_yonu: int = kaydirma.hareket(olay.index, olay.position)
+		_yon_girdisi(surukleme_yonu, kaydirma.son_yon_ilk)
 	elif olay is InputEventKey and olay.pressed and not olay.echo:
 		if olay.keycode == KEY_ESCAPE:
 			duraklat()
@@ -2286,14 +2413,20 @@ func _unhandled_input(olay: InputEvent) -> void:
 			_yon_girdisi(TUS_YONLERI.get(olay.keycode, Yon.YOK))
 
 
-func _yon_girdisi(yon: int) -> void:
+# ilk: bu yön dokunuşun ilk yönü mü (dokunmada kaydirma.son_yon_ilk; klavyede her basış ilk sayılır).
+func _yon_girdisi(yon: int, ilk := true) -> void:
 	if yon == Yon.YOK or ayarlar_ekrani.visible or (skinler_ekrani != null and skinler_ekrani.visible) \
 			or (gorevler_ekrani != null and gorevler_ekrani.visible):  # Ayarlar/Skinler/Görevler açıkken oyunu başlatmasın.
 		return
 	match durum:
 		Durum.OYUN:
 			if ogretici.girdi_acik():
-				kalkan.cevir(yon)
+				# Ulti: kalkanın baktığı yöne yeni bir kaydırma kopya kalkan gönderir; farklı yön çevirir.
+				# Bir dokunuşun tekrar eden yön olayları kopya göndermez (spec §6.4).
+				if ilk and yon == kalkan.yon and _ulti_suruyor():
+					baloncuk.kopya_gonder(yon)
+				else:
+					kalkan.cevir(yon)
 				if ogretici.asama == Ogretici.Asama.CEVIR:
 					# Sayım algılanan kaydırma yönüne bağlı: kalkan zaten o yöne bakıyor olsa da sayılır.
 					if ogretici.deneme_yon(yon) == Ogretici.Deneme.DOGRU:
