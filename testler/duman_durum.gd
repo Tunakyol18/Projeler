@@ -82,6 +82,16 @@ func _calistir() -> void:
 	test_yukler_kurtarici()
 	test_kilpayi_3_sayar()
 	test_halka_varken_dugme_pasif()
+	# Yetenekler Görev 5: düğmeler, kademe göstergesi, girdi kuralı (spec §6.5, Review Focus 1 ve 5).
+	await kademe_1_dugmeler_gizli()
+	await kademe_2_kalkan_gorunur_ulti_gizli()
+	await kademe_4_ikisi_gorunur_guvenli_alanda()
+	await bolumde_dugmeler_gizli()
+	await dugmede_baslayan_kaydirma_kalkani_cevirir()
+	await dugmeye_cift_dokunus_aynayi_acmaz()
+	await dugmeye_tek_dokunus_kalkani_takar()
+	await centikli_ekranda_dugmeye_dokunus()
+	await q_tusu_kalkani_takar()
 	if sahne.has_method("ayarlari_ac"):
 		_ayarlar_ana_menuden_acilir_ve_geri_doner()
 		_ayarlar_bolumleri_sirali()
@@ -1707,6 +1717,181 @@ func test_halka_varken_dugme_pasif() -> void:
 	_dogrula(not sahne.cifte.halka_var, "ok bedava halkayı kırmalı")
 	_dogrula(sahne._kalkan_dugmesi(), "halka kırılınca bekleyen hak kullanılabilmeli")
 	_dogrula(kayit.sayac("halka_kazan") == 1, "düğmeyle takış görevi saymalı, %d" % kayit.sayac("halka_kazan"))
+	_kalkan_akisi_bitir()
+
+
+# --- Yetenek düğmeleri (Görev 5) ---
+
+# Ana oyunu verilen kademeden başlatır, bir kare işler (HUD yetenekleri günceller).
+func _dugme_kur(kademe: int, blok := 0) -> bool:
+	if not _kalkan_akisi_kur(kademe):
+		return false
+	var vp: Vector2 = sahne.get_viewport_rect().size
+	sahne._guvenli_alani_kontrol_et(Rect2(Vector2.ZERO, vp), vp, 1.0)  # Önceki testin çentiği kalmasın.
+	if sahne.hud.get("kalkan_dugmesi") == null:
+		_dogrula(false, "hud.kalkan_dugmesi yok (Görev 5)")
+		_kalkan_akisi_bitir()
+		return false
+	for i in blok:
+		sahne._blok_say()
+	sahne._process(0.016)
+	await process_frame
+	return true
+
+
+func _dugme_merkezi(dugme: Control) -> Vector2:
+	return dugme.get_global_rect().get_center()
+
+
+func kademe_1_dugmeler_gizli() -> void:
+	if not await _dugme_kur(1):
+		return
+	_dogrula(not sahne.hud.kalkan_dugmesi.visible, "kademe 1'de kalkan düğmesi gizli olmalı")
+	_dogrula(not sahne.hud.ulti_dugmesi.visible, "kademe 1'de ulti düğmesi gizli olmalı")
+	_dogrula(sahne.hud.kademe_gostergesi.visible, "kademe 1'de kademe göstergesi görünmeli")
+	_kalkan_akisi_bitir()
+
+
+func kademe_2_kalkan_gorunur_ulti_gizli() -> void:
+	if not await _dugme_kur(2):
+		return
+	_dogrula(sahne.hud.kalkan_dugmesi.visible, "kademe 2'de kalkan düğmesi görünmeli")
+	_dogrula(not sahne.hud.ulti_dugmesi.visible, "kademe 2'de ulti düğmesi gizli olmalı")
+	_kalkan_akisi_bitir()
+
+
+# Review Focus 5: düğmeler ekranın (HUD'un) içinde, arenanın altında ya da yanında, birbirine binmez.
+func kademe_4_ikisi_gorunur_guvenli_alanda() -> void:
+	if not await _dugme_kur(4):
+		return
+	var k: Control = sahne.hud.kalkan_dugmesi
+	var u: Control = sahne.hud.ulti_dugmesi
+	_dogrula(k.visible and u.visible, "kademe 4'te iki düğme de görünmeli")
+	var alan: Rect2 = sahne.hud.get_global_rect()
+	_dogrula(alan.encloses(k.get_global_rect()) and alan.encloses(u.get_global_rect()),
+		"düğmeler güvenli alanın içinde olmalı (%s, %s / %s)" % [k.get_global_rect(), u.get_global_rect(), alan])
+	_dogrula(not k.get_global_rect().intersects(u.get_global_rect()), "düğmeler çakışmamalı")
+	var merkez: Vector2 = sahne.arena.merkez
+	var r: float = sahne.arena.dogma_yaricapi
+	for d: Control in [k, u]:
+		_dogrula(_dugme_merkezi(d).distance_to(merkez) > r + d.size.x * 0.5,
+			"düğme doğma çemberine binmemeli: %s" % d.get_global_rect())
+		_dogrula(not d.get_global_rect().intersects(sahne.hud.seri_gostergesi.get_global_rect()),
+			"düğme seri sayacına binmemeli")
+	_kalkan_akisi_bitir()
+
+
+func bolumde_dugmeler_gizli() -> void:
+	if not await _dugme_kur(4, 30):
+		return
+	sahne.bolumu_baslat("YAGMUR", 0)
+	sahne._process(0.016)
+	_dogrula(not sahne.hud.kalkan_dugmesi.visible and not sahne.hud.ulti_dugmesi.visible,
+		"bölümde yetenek düğmeleri gizli olmalı")
+	_dogrula(not sahne.hud.kademe_gostergesi.visible, "bölümde kademe göstergesi gizli olmalı")
+	sahne.level_baslat(0)
+	sahne._process(0.016)
+	_dogrula(not sahne.hud.kalkan_dugmesi.visible and not sahne.hud.kademe_gostergesi.visible,
+		"levelde yetenek düğmeleri ve gösterge gizli olmalı")
+	sahne.ana_menuye_don()
+	_dogrula(not sahne.hud.kalkan_dugmesi.visible, "menüde yetenek düğmeleri gizli olmalı")
+	_kalkan_akisi_bitir()
+
+
+func _surukleme(konum: Vector2) -> void:
+	var olay := InputEventScreenDrag.new()
+	olay.index = 0
+	olay.position = konum
+	sahne._unhandled_input(olay)
+
+
+# Review Focus 1: düğmede başlayıp eşiği geçen dokunuş kaydırmadır; düğme tetiklenmez.
+func dugmede_baslayan_kaydirma_kalkani_cevirir() -> void:
+	if not await _dugme_kur(2, 25):
+		return
+	_dogrula(sahne.yetenekler.kalkan_hakki, "kaydırma testi için hak gelmeli")
+	sahne.kalkan.cevir(Yon.YUKARI)
+	var bas: Vector2 = _dugme_merkezi(sahne.hud.kalkan_dugmesi)
+	var son: Vector2 = bas + Vector2(sahne.kaydirma.esik * 1.6, 0.0)
+	_dokunus(bas, true)
+	_surukleme(son)
+	_dokunus(son, false)
+	_dogrula(sahne.kalkan.yon == Yon.SAG, "düğmede başlayan kaydırma kalkanı çevirmeli, yön %d" % sahne.kalkan.yon)
+	_dogrula(not sahne.cifte.halka_var, "düğmede başlayan kaydırma kalkanı takmamalı")
+	_dogrula(sahne.yetenekler.kalkan_hakki, "düğmede başlayan kaydırma hakkı harcamamalı")
+	_kalkan_akisi_bitir()
+
+
+func dugmeye_cift_dokunus_aynayi_acmaz() -> void:
+	if not await _dugme_kur(2):
+		return
+	sahne.cifte.hak_var = true
+	sahne.uretici.akis.aktif_ad = "KISKAC"
+	var m: Vector2 = _dugme_merkezi(sahne.hud.kalkan_dugmesi)
+	for i in 2:
+		_dokunus(m, true)
+		_dokunus(m, false)
+	_dogrula(not sahne.cifte.acik, "düğmeye iki hızlı dokunuş aynayı açmamalı")
+	# Arena dokunuşu + düğme dokunuşu da eşleşmez.
+	var nokta: Vector2 = sahne.arena.merkez + Vector2(sahne.arena.kisa_kenar * 0.3, 0)
+	_dokunus(nokta, true)
+	_dokunus(nokta, false)
+	_dokunus(m, true)
+	_dokunus(m, false)
+	_dogrula(not sahne.cifte.acik, "arena + düğme dokunuşu aynayı açmamalı")
+	_kalkan_akisi_bitir()
+
+
+# Kademe 3'te takılan kalkan KULLANIMDA (yük noktaları) görünür; kademe 2'de yük olmadığı için PASIF.
+func dugmeye_tek_dokunus_kalkani_takar() -> void:
+	if not await _dugme_kur(3, 25):
+		return
+	var m: Vector2 = _dugme_merkezi(sahne.hud.kalkan_dugmesi)
+	_dokunus(m, true)
+	_dokunus(m, false)
+	_dogrula(sahne.cifte.halka_var, "düğmeye tek dokunuş kalkanı takmalı")
+	_dogrula(not sahne.yetenekler.kalkan_hakki, "düğmeye dokununca hak harcanmalı")
+	sahne._process(0.016)
+	_dogrula(sahne.hud.kalkan_dugmesi.durum == sahne.hud.kalkan_dugmesi.Durum.KULLANIMDA,
+		"kademe 3'te kalkan takılınca düğme KULLANIMDA olmalı, %d" % sahne.hud.kalkan_dugmesi.durum)
+	_kalkan_akisi_bitir()
+
+
+# Güvenli alan HUD'u kaydırınca dokunuş yine düğmenin ekrandaki yerine göre değerlendirilir.
+func centikli_ekranda_dugmeye_dokunus() -> void:
+	if not await _dugme_kur(2, 25):
+		return
+	var vp: Vector2 = sahne.get_viewport_rect().size
+	sahne._guvenli_alani_kontrol_et(Rect2(0, 60, vp.x, vp.y - 120), vp, 1.0)
+	await process_frame
+	sahne._process(0.016)
+	var alan: Rect2 = sahne.hud.get_global_rect()
+	var d: Control = sahne.hud.kalkan_dugmesi
+	_dogrula(alan.encloses(d.get_global_rect()), "çentikli ekranda düğme güvenli alanda olmalı: %s / %s" % [d.get_global_rect(), alan])
+	var m: Vector2 = _dugme_merkezi(d)
+	_dokunus(m, true)
+	_dokunus(m, false)
+	_dogrula(sahne.cifte.halka_var, "çentikli ekranda düğmeye dokunuş kalkanı takmalı")
+	sahne._process(0.016)
+	_dogrula(d.durum == d.Durum.PASIF, "kademe 2'de takılı kalkanla düğme PASIF olmalı, %d" % d.durum)
+	sahne._guvenli_alani_kontrol_et(Rect2(Vector2.ZERO, vp), vp, 1.0)
+	await process_frame
+	_kalkan_akisi_bitir()
+
+
+func q_tusu_kalkani_takar() -> void:
+	if not await _dugme_kur(2, 25):
+		return
+	var e := InputEventKey.new()
+	e.keycode = KEY_E
+	e.pressed = true
+	sahne._unhandled_input(e)
+	_dogrula(not sahne.cifte.halka_var, "E tuşu kalkanı takmamalı")
+	var tus := InputEventKey.new()
+	tus.keycode = KEY_Q
+	tus.pressed = true
+	sahne._unhandled_input(tus)
+	_dogrula(sahne.cifte.halka_var, "Q tuşu kalkanı takmalı")
 	_kalkan_akisi_bitir()
 
 

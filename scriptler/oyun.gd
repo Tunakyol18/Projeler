@@ -29,6 +29,8 @@ var durum: int = Durum.MENU
 var skor := 0
 var gecen_sure := 0.0  # Gerçek oyun süresi; yalnızca OYUN durumunda artar. Zorluğa girmez (bkz. _zorluk_saniyesi).
 var _bas_skor := 0  # Ana oyunda zorluk skoruna eklenen başlangıç skoru (test kısayolları dışında 0).
+var _dokunus_baslangici := {}  # { parmak indeksi: Vector2 } — dokunuşun başladığı yer (yetenek düğmesi kararı).
+var _son_yetenek_kademe := 0  # Yetenek kilitleri: koşuda görülen en yüksek kademe (açılış animasyonu bir kez).
 var cifte := CifteKalkan.new()
 # Ana oyunun kalkan hakkı, yükleri ve ulti dolumu (spec 2026-12-18 §6.2). Her oyunu_baslat'ta yeni;
 # Bölüm ve Level kullanmaz (bkz. _blok_say, VURUS dalı).
@@ -231,6 +233,7 @@ func durum_degistir(yeni: int) -> void:
 	durum = yeni
 	hud.visible = durum == Durum.OYUN or durum == Durum.DURAKLADI
 	hud.duraklat_butonu_goster(durum == Durum.OYUN)
+	hud.yetenekleri_dondur(durum != Durum.OYUN)  # Duraklatmada düğme animasyonları durur.
 	if izgara != null:
 		izgara.canli = not _level_modunda() and (durum == Durum.OYUN or durum == Durum.DURAKLADI)
 
@@ -257,6 +260,7 @@ func _ekranlari_kapat() -> void:
 	_yarim_kosuyu_kaydet()
 	_geri_sayim_no += 1
 	_sahneyi_temizle()
+	hud.yetenekler_gorunur(false)  # Yalnız ana oyun (oyunu_baslat) yeniden açar.
 	ana_menu.gizle()
 	bolumler_ekrani.gizle()
 	pause_ekrani.gizle()
@@ -440,6 +444,9 @@ func oyunu_baslat(bas_skor := 0) -> void:
 	_donma_kalan = 0.0
 	hud.skor_goster(skor)
 	var bas_kademe: int = _zorluk_kademesi()
+	_son_yetenek_kademe = bas_kademe  # Başlangıç kademesinin kilitleri animasyonsuz açık gelir.
+	hud.yetenekler_gorunur(true)
+	_yetenek_hudunu_guncelle()
 	_skinleri_uygula()
 	arena_cizim.hiz_kademesi = bas_kademe
 	hud.hiz_kademesi(bas_kademe, false)
@@ -1668,6 +1675,7 @@ func _process(delta: float) -> void:
 		return
 	if durum != Durum.OYUN:
 		return
+	_yetenek_hudunu_guncelle()
 	# Kıl payının kısa donması (PLAN.md §47, tatmin paketi §6): oklar ve süre bir an durur,
 	# ardından ağır çekim gerçek zamanlı ease-out ile 1.0'a döner (arayüz etkilenmez).
 	if _donma_kalan > 0.0:
@@ -1941,7 +1949,7 @@ func _blok_say(ses_anahtari: String = "", yon: int = Yon.YOK, seri_puani: int = 
 
 
 # Yetenekler.blok_kaydet olaylarının görüntü ve sesi. Bitler birlikte gelebilir (4. yük: YUK | HAZIR).
-# HUD çağrıları Görev 5'te, yük animasyonu Görev 6'da, ulti Görev 7'de eklenir.
+# Düğmeler her karede _yetenek_hudunu_guncelle ile güncellenir; yük animasyonu Görev 6, ulti Görev 7.
 func _yetenek_olaylarini_isle(olay: int) -> void:
 	if (olay & Yetenekler.OLAY_HAK) != 0:
 		Ses.an_cal("hak")
@@ -1952,7 +1960,7 @@ func _yetenek_olaylarini_isle(olay: int) -> void:
 		arena_cizim.halka_guclendi()
 
 
-# Kalkan düğmesi (geçici olarak Q tuşu; düğme Görev 5'te): düğmedeki hak tam kalkanı takar.
+# Kalkan düğmesi (dokunuş ya da Q tuşu): düğmedeki hak tam kalkanı takar.
 # Yalnız ana oyunda, oyun sırasında, öğretici girdiyi açıkken ve kalkan kademesi açıkken çalışır.
 # Öğretici sürerken yok sayılır (spec §8 #8: henüz düğmeyi isteyen öğretici yok; Görev 9 ekler).
 # Halka zaten takılıysa (ör. Kıskaç'ın bedava halkası) düğme pasiftir: kalkan_tak yük ve
@@ -1975,6 +1983,46 @@ func _kalkan_dugmesi() -> bool:
 	if _gorev_sayilir():
 		_gorev_bitti(Kayit.sayac_ekle("halka_kazan", 1, false))
 	return true
+
+
+# Zaman Baloncuğu ulti düğmesi (E tuşu): Görev 7 doldurur. Başladıysa true.
+func _ulti_dugmesi() -> bool:
+	return false
+
+
+# Ana oyunda her kare: düğme durumları ve kademe göstergesi. Kademe 2 ve 4'e ilk geçişte düğme kilit
+# açılışını oynar; gösterge her yeni kademede (2, 3, 4) o yeteneğin kilidini kırar (spec §7.1, §7.4).
+func _yetenek_hudunu_guncelle() -> void:
+	if bolum_adi != "" or _level_modunda():
+		return
+	var kademe: int = _zorluk_kademesi()
+	hud.yetenekleri_guncelle(yetenekler, kademe, cifte.halka_var)
+	hud.kademe_gostergesi.ayarla(skor + _bas_skor)
+	if kademe <= _son_yetenek_kademe:
+		return
+	if kademe >= Yetenekler.KALKAN_KADEME and _son_yetenek_kademe < Yetenekler.KALKAN_KADEME:
+		hud.kalkan_dugmesi.kilit_ac()
+	if kademe >= Yetenekler.ULTI_KADEME and _son_yetenek_kademe < Yetenekler.ULTI_KADEME:
+		hud.ulti_dugmesi.kilit_ac()
+	if kademe <= Yetenekler.ULTI_KADEME:
+		hud.kademe_gostergesi.kilit_kir()
+	_son_yetenek_kademe = kademe
+
+
+# Dokunuşun başladığı yerdeki görünür yetenek düğmesi (yoksa null).
+func _yetenek_dugmesi_bul(konum: Vector2) -> YetenekDugmesi:
+	if not hud.visible or durum != Durum.OYUN:
+		return null
+	for dugme: YetenekDugmesi in [hud.kalkan_dugmesi, hud.ulti_dugmesi]:
+		if dugme != null and dugme.icinde_mi(konum):
+			return dugme
+	return null
+
+
+func _yetenek_dugmesine_basildi(dugme: YetenekDugmesi) -> void:
+	var oldu: bool = _kalkan_dugmesi() if dugme.tur == "kalkan" else _ulti_dugmesi()
+	if oldu:
+		dugme.basildi_animasyonu()
 
 
 # Blokla kazanılan tam kalkan / Kurtarıcı güçlenmesinin görüntü ve sesi (Ustalık).
@@ -2152,16 +2200,25 @@ func _ok_dogdu(ok: Ok) -> void:
 func _unhandled_input(olay: InputEvent) -> void:
 	if olay is InputEventScreenTouch:
 		if olay.pressed:
+			_dokunus_baslangici[olay.index] = olay.position
 			kaydirma.basla(olay.index, olay.position, Time.get_ticks_msec() / 1000.0)
 			if isaretler != null:
 				isaretler.iz_ekle(olay.position)
 		else:
-			if kaydirma.bitir(olay.index, olay.position, Time.get_ticks_msec() / 1000.0):
+			# Girdi kuralı (spec §6.5): düğmede başlayan dokunuş eşiği geçtiyse kaydırmadır (kalkan zaten
+			# döndü); geçmediyse düğmeye basılır. Düğme dokunuşu çift dokunuş sayacına girmez (ayna açılmaz).
+			var baslangic: Vector2 = _dokunus_baslangici.get(olay.index, olay.position)
+			_dokunus_baslangici.erase(olay.index)
+			var dugme := _yetenek_dugmesi_bul(baslangic)
+			if kaydirma.bitir(olay.index, olay.position, Time.get_ticks_msec() / 1000.0, dugme == null):
 				if isaretler != null:
 					isaretler.dokunus_ekle(olay.position)
 				cifte_kalkan_ac()  # Çift dokunuş ayna kalkanını açar.
 			elif kaydirma.son_tek_dokunus:
-				_tek_dokunus(olay.position)
+				if dugme != null:
+					_yetenek_dugmesine_basildi(dugme)
+				else:
+					_tek_dokunus(olay.position)
 	elif olay is InputEventScreenDrag and durum != Durum.BOLUMLER:  # Bölümler kendi kaydırmasını yakalar.
 		if isaretler != null:
 			isaretler.iz_ekle(olay.position)
@@ -2173,8 +2230,12 @@ func _unhandled_input(olay: InputEvent) -> void:
 			_ogretici_gec()  # Masaüstünde Enter da "Geç" sayılır.
 		elif olay.keycode == KEY_SPACE:
 			cifte_kalkan_ac()
-		elif olay.keycode == KEY_Q:
-			_kalkan_dugmesi()  # Geçici: kalkan düğmesi Görev 5'te eklenir.
+		elif olay.keycode == KEY_Q:  # Masaüstü/web: Q kalkan, E ulti (spec §6.5).
+			if _kalkan_dugmesi():
+				hud.kalkan_dugmesi.basildi_animasyonu()
+		elif olay.keycode == KEY_E:
+			if _ulti_dugmesi():
+				hud.ulti_dugmesi.basildi_animasyonu()
 		else:
 			_yon_girdisi(TUS_YONLERI.get(olay.keycode, Yon.YOK))
 

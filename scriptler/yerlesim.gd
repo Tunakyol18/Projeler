@@ -38,6 +38,15 @@ const SERI_YATAY_Y := 0.53     # Yatayda sayacın dikey merkezi (ekran boyu oran
 const SERI_YATAY_X := 0.45     # Yatayda çember ile sağ kenar arasındaki boşlukta yatay pay.
 const KIL_DIKEY_X := 0.26      # Dikeyde Kıl Payı'nın yatay merkezi (sol üstte eski yeri).
 const SERI_ARA := 0.02
+# Yetenek düğmeleri ve kademe göstergesi (spec 2026-12-18 §6.5); hepsi kısa kenar oranı.
+const DUGME_CAP := 0.17          # Düğme çapı.
+const DUGME_ARA := 0.22          # Dikeyde düğme merkezlerinin ekran ortasına yatay uzaklığı.
+const DUGME_KENAR := 0.06        # Düğmenin güvenli alan kenarına en az uzaklığı (yatayda alt köşe payı).
+const DUGME_YATAY_ICERI := 0.5   # Yatayda düğme, güvenli kenar ile doğma çemberi arasındaki şeridin bu oranında.
+const KADEME_ARA := 0.03         # Dikeyde gösterge ile skor kutusu / duraklat arası.
+const KADEME_YATAY_ARA := 0.014  # Yatayda gösterge ile skor kutusu arası.
+const KADEME_YATAY_BOY := 0.06   # Yatayda gösterge boyu (kutunun altında küçük şerit).
+const AD_SATIR_ASGARI := 0.07    # Dikeyde üst blok–satır boşluğu bundan darsa satır düzenine geçilmez.
 # Bölüm seviye çizgisi: üstte soldan duraklat düğmesine kadar uzanan ince şerit (kısa kenarın oranı).
 const SEVIYE_CIZGI_KALINLIK := 0.011
 
@@ -125,7 +134,12 @@ static func menu(ekran: Vector2) -> Dictionary:
 # Oyun ekranında göstergelerin yerleri (ekran = HUD'un güvenli alan içindeki boyutu): sol üstte skor
 # kutusu, sağ üstte duraklat (kutuyla aynı hizada), kutunun altında saldırı adı. Sol alttaki yetenek
 # ikonları kaldırıldı (§43): halka ve ayna zaten arenada çiziliyor.
-static func hud(ekran: Vector2) -> Dictionary:
+# yetenekli (ana oyun, spec 2026-12-18 §6.5): kademe göstergesi eklenir ("kademe"). Dikeyde gösterge skor
+# kutusu ile duraklat arasını doldurur; kılpayı ve seri bir satırda merkeze simetrik durur, saldırı adı üst
+# blok ile bu satır arasına gelir ve boşluklar eşit paylaşılır. Yatayda gösterge kutunun altındadır, altındaki
+# her şey (ad, kılpayı, bildirimler: "kutu_alti") onun boyu kadar aşağı kayar. yetenekli false iken bugünkü
+# düzen aynen döner (Bölüm ve Level değişmez).
+static func hud(ekran: Vector2, yetenekli := false) -> Dictionary:
 	var s := minf(ekran.x, ekran.y)
 	var telefon := maxf(ekran.x, ekran.y) / maxf(s, 1.0) > TELEFON_ORANI
 	var kenar := HUD_KENAR * s
@@ -161,17 +175,89 @@ static func hud(ekran: Vector2) -> Dictionary:
 			kenar + seri_en * 0.5, ekran.x * 0.5 - yol - seri_en * 0.5)
 	var seri := Rect2(seri_cx - seri_en * 0.5, seri_cy - seri_boy * 0.5, seri_en, seri_boy)
 	var kil_payi := Rect2(kil_cx - seri_en * 0.5, ust_alt, seri_en, seri_boy)
-	return {
+	var ad_y: float = kutu.end.y + AD_ARALIGI * s
+	var kutu_alti: float = kutu.end.y
+	var kademe := Rect2()
+	if yetenekli:
+		kademe = kademe_gostergesi(ekran, kutu, Rect2(ekran.x - kenar - d, ust, d, d))
+		if ekran.x >= ekran.y:
+			var kayma: float = maxf(kademe.end.y - kutu.end.y, 0.0)
+			kutu_alti += kayma
+			ad_y += kayma
+			kil_payi.position.y += kayma
+		else:
+			var ust_blok: float = maxf(ust_sinir, kademe.end.y)
+			var bosluk: float = (arena_ust - ust_blok - seri_boy) * 0.5
+			if ad_ustte and bosluk >= AD_SATIR_ASGARI * s:
+				var satir_y: float = ust_blok + bosluk
+				seri.position.y = satir_y
+				kil_payi = Rect2(ekran.x - seri.get_center().x - seri_en * 0.5, satir_y, seri_en, seri_boy)
+				ad_alani = Rect2(kenar, ust_blok, ekran.x - 2.0 * kenar, bosluk)
+	var sonuc := {
 		"kutu": kutu,
 		"seri": seri,
 		"kil_payi": kil_payi,
 		"duraklat": Rect2(ekran.x - kenar - d, ust, d, d),
 		"seviye_cizgisi": Rect2(kenar, ust + d * 0.5 - SEVIYE_CIZGI_KALINLIK * s * 0.5,
 			maxf(ekran.x - 3.0 * kenar - d, 0.0), SEVIYE_CIZGI_KALINLIK * s),
-		"ad_y": kutu.end.y + AD_ARALIGI * s,
+		"ad_y": ad_y,
 		"ad_ustte": ad_ustte,
 		"ad_alani": ad_alani,
 		"telefon": telefon,
+		"kutu_alti": kutu_alti,
+	}
+	if yetenekli:
+		sonuc["kademe"] = kademe
+	return sonuc
+
+
+# Kademe göstergesi: dikeyde skor kutusu ile duraklat arasındaki boşluğu doldurur (kutuyla aynı dikey
+# merkez ve boy); yatayda skor kutusunun altında, kutu eninde ince bir şerit.
+static func kademe_gostergesi(ekran: Vector2, skor_kutusu: Rect2, duraklat: Rect2) -> Rect2:
+	var s := minf(ekran.x, ekran.y)
+	if ekran.x >= ekran.y:
+		return Rect2(skor_kutusu.position.x, skor_kutusu.end.y + KADEME_YATAY_ARA * s,
+			skor_kutusu.size.x, KADEME_YATAY_BOY * s)
+	var ara := KADEME_ARA * s
+	var sol := skor_kutusu.end.x + ara
+	var en := maxf(duraklat.position.x - ara - sol, 0.0)
+	return Rect2(sol, skor_kutusu.position.y, en, skor_kutusu.size.y)
+
+
+# Yetenek düğmeleri { "kalkan": Rect2, "ulti": Rect2 } (ekran ve guvenli aynı koordinatta; arena_alt doğma
+# çemberinin alt kenarı). Dikeyde arena ile güvenli alt kenar arasındaki boşluğun ortasında, merkeze simetrik
+# yan yana (solda kalkan). Yatayda ya da o boşluk dar kalırsa alt köşelerde (iki elle tutuşta başparmak hizası),
+# güvenli kenar ile doğma çemberi arasındaki şeridin ortasında.
+static func yetenek_dugmeleri(ekran: Vector2, guvenli: Rect2, arena_alt: float) -> Dictionary:
+	var s := minf(ekran.x, ekran.y)
+	var cap := DUGME_CAP * s
+	var r := cap * 0.5
+	var kenar := DUGME_KENAR * s
+	var alt_bosluk: float = guvenli.end.y - maxf(arena_alt, guvenli.position.y)
+	var kalkan_m: Vector2
+	var ulti_m: Vector2
+	if ekran.y > ekran.x and alt_bosluk >= cap + 2.0 * HUD_KENAR * s:
+		var y: float = (maxf(arena_alt, guvenli.position.y) + guvenli.end.y) * 0.5
+		var x_ara: float = minf(DUGME_ARA * s, minf(ekran.x * 0.5 - guvenli.position.x, guvenli.end.x - ekran.x * 0.5) - r)
+		x_ara = maxf(x_ara, r + 0.01 * s)
+		kalkan_m = Vector2(ekran.x * 0.5 - x_ara, y)
+		ulti_m = Vector2(ekran.x * 0.5 + x_ara, y)
+	else:
+		var dogma: float = Arena.DOGMA_ORANI * s
+		var y: float = guvenli.end.y - kenar - r
+		var sol_serit: float = ekran.x * 0.5 - dogma - guvenli.position.x
+		var sag_serit: float = guvenli.end.x - (ekran.x * 0.5 + dogma)
+		var sol_x: float = maxf(guvenli.position.x + sol_serit * DUGME_YATAY_ICERI, guvenli.position.x + kenar * 0.5 + r)
+		var sag_x: float = minf(guvenli.end.x - sag_serit * DUGME_YATAY_ICERI, guvenli.end.x - kenar * 0.5 - r)
+		# Kareye yakın ekranda şerit dar kalır: düğme çembere biniyorsa köşeye iner.
+		var cember_m := ekran * 0.5
+		var kose_y: float = guvenli.end.y - kenar * 0.5 - r
+		kalkan_m = Vector2(sol_x, y if Vector2(sol_x, y).distance_to(cember_m) >= dogma + r else kose_y)
+		ulti_m = Vector2(sag_x, y if Vector2(sag_x, y).distance_to(cember_m) >= dogma + r else kose_y)
+	var boyut := Vector2(cap, cap)
+	return {
+		"kalkan": Rect2(kalkan_m - boyut * 0.5, boyut),
+		"ulti": Rect2(ulti_m - boyut * 0.5, boyut),
 	}
 
 

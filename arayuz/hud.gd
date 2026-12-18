@@ -129,6 +129,11 @@ var _gorev_tween: Tween
 var _son_hud_ekran: Vector2 = Vector2.ZERO
 var _son_hud: Dictionary = {}
 var seri_gostergesi: SeriGostergesi    # Sağ üstte seri sayacı ve kıl payı yazısı (§47).
+# Yetenekler (spec 2026-12-18 §6.5): yalnız ana oyunda görünür (yetenekler_gorunur).
+var kalkan_dugmesi: YetenekDugmesi
+var ulti_dugmesi: YetenekDugmesi
+var kademe_gostergesi: KademeGostergesi
+var _yetenek_modu := false
 
 
 func _ready() -> void:
@@ -170,6 +175,7 @@ func _ready() -> void:
 	seri_gostergesi = SeriGostergesi.new()
 	seri_gostergesi.name = "SeriGostergesi"
 	add_child(seri_gostergesi)
+	_yetenekleri_kur()
 	set_process(false)
 	duraklat_butonu.pressed.connect(duraklat_istendi.emit)
 	resized.connect(func(): yerlesimi_uygula(size))
@@ -195,6 +201,9 @@ func stil_uygula() -> void:
 		gorev_bildirim.queue_redraw()
 	if seri_gostergesi != null:
 		seri_gostergesi.queue_redraw()
+	for dugum: Control in [kalkan_dugmesi, ulti_dugmesi, kademe_gostergesi]:
+		if dugum != null:
+			dugum.queue_redraw()  # Tema değişince yeni renklerle (spec §8 satır 20).
 	if level_gostergesi != null:
 		level_gostergesi.stil_uygula()
 	if gec_butonu != null:
@@ -245,7 +254,7 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	if ekran.x <= 0.0 or ekran.y <= 0.0:
 		return
 	_son_hud_ekran = ekran
-	var h := Yerlesim.hud(ekran)
+	var h := Yerlesim.hud(ekran, _yetenek_modu)
 	_son_hud = h
 	var kutu: Rect2 = h["kutu"]
 	skor_kutusu.position = kutu.position
@@ -262,6 +271,7 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 		var kil: Rect2 = h["kil_payi"]
 		seri_gostergesi.kil_merkezi = kil.get_center() - seri.position
 	saldiri_duyurusu.yerlesimi_uygula(ekran, h)
+	_yetenekleri_yerlestir(ekran, h)
 	var s := minf(ekran.x, ekran.y)
 	var yatay := ekran.x >= ekran.y
 	var baslik_boy := roundi(TANITIM_BASLIK_YAZI * s)
@@ -548,7 +558,7 @@ func _mavi_bildirim_yerlestir() -> void:
 	var s: float = minf(_son_hud_ekran.x, _son_hud_ekran.y)
 	var kutu: Rect2 = _son_hud["kutu"]
 	var ad_ustte: bool = bool(_son_hud.get("ad_ustte", false))
-	var y: float = kutu.end.y + 0.018 * s
+	var y: float = float(_son_hud.get("kutu_alti", kutu.end.y)) + 0.018 * s
 	if not ad_ustte and saldiri_duyurusu != null and saldiri_duyurusu.visible:
 		y = float(_son_hud["ad_y"]) + 0.018 * s
 	var boy: float = maxf(0.082 * s, 32.0)
@@ -682,6 +692,7 @@ func tanitim_goster(baslik: String, aciklama: String, _etiket := "", _adim := 0,
 		var h := Yerlesim.hud(ekran)
 		_tanitimi_yerlestir(ekran, h["kutu"].position.x, s)
 	skor_kutusu.visible = false  # Kartın arkasında skor kutusu kalmasın; öğreticide skor donmuştur.
+	_kademe_gorunurlugu()
 	if not zaten_acik:
 		_tanitim_metin_alfasi(1.0)
 		tanitim.position.y = _tanitim_hedef_y - KART_KAYMA * s
@@ -805,6 +816,7 @@ func tanitim_gizle() -> void:
 	tanitim.modulate.a = 1.0
 	_tanitim_metin_alfasi(1.0)
 	skor_kutusu.visible = true
+	_kademe_gorunurlugu()
 
 
 func tanitim_duraklat(durakla: bool) -> void:
@@ -1043,7 +1055,7 @@ func _gorev_bildirim_yerlestir() -> void:
 	var boy: float = pay * 2.0 + font.get_height(_gorev_yazi_boyu(GOREV_BASLIK_YAZI, s)) \
 		+ font.get_height(_gorev_yazi_boyu(GOREV_AD_YAZI, s))
 	boy = maxf(boy, maxf(GOREV_IKON * s, 14.0) + pay * 2.0)
-	gorev_bildirim.position = Vector2(kutu.position.x, kutu.end.y + ara)
+	gorev_bildirim.position = Vector2(kutu.position.x, float(_son_hud.get("kutu_alti", kutu.end.y)) + ara)
 	gorev_bildirim.size = Vector2(en, boy)
 
 
@@ -1194,3 +1206,100 @@ func ipucu_gizle() -> void:
 		_ipucu_tween.kill()
 	if ipucu != null:
 		ipucu.visible = false
+
+
+# --- Yetenek düğmeleri ve kademe göstergesi (spec 2026-12-18 §6.5) ---
+
+func _yetenekleri_kur() -> void:
+	kademe_gostergesi = KademeGostergesi.new()
+	kademe_gostergesi.name = "KademeGostergesi"
+	kademe_gostergesi.visible = false
+	add_child(kademe_gostergesi)
+	# Tuş harfi yalnız klavyeli platformda (masaüstü, editör, web masaüstü) ve dokunmatik yokken.
+	var klavyeli: bool = (OS.has_feature("web") or OS.has_feature("editor") or OS.has_feature("pc")) \
+		and not DisplayServer.is_touchscreen_available()
+	for tur: String in ["kalkan", "ulti"]:
+		var d := YetenekDugmesi.new()
+		d.name = "KalkanDugmesi" if tur == "kalkan" else "UltiDugmesi"
+		d.tur = tur
+		d.asgari_hedef = GEC_ASGARI_BOY
+		if klavyeli:
+			d.tus_harfi = "Q" if tur == "kalkan" else "E"
+		add_child(d)
+		if tur == "kalkan":
+			kalkan_dugmesi = d
+		else:
+			ulti_dugmesi = d
+
+
+# Düğmeler viewport koordinatında hesaplanır (arena viewport'un ortasında, HUD ise güvenli alan kadar
+# kaymış), sonra HUD'un kendi koordinatına çevrilir. Gösterge Yerlesim.hud'un "kademe" alanındadır.
+func _yetenekleri_yerlestir(ekran: Vector2, h: Dictionary) -> void:
+	if kalkan_dugmesi == null:
+		return
+	var g: Rect2 = h["kademe"] if h.has("kademe") else Yerlesim.kademe_gostergesi(ekran, h["kutu"], h["duraklat"])
+	kademe_gostergesi.position = g.position
+	kademe_gostergesi.size = g.size
+	var vp: Vector2 = get_viewport_rect().size if is_inside_tree() else ekran
+	var kayma: Vector2 = position if is_inside_tree() else Vector2.ZERO
+	var arena_alt: float = vp.y * 0.5 + Arena.DOGMA_ORANI * minf(vp.x, vp.y)
+	var r: Dictionary = Yerlesim.yetenek_dugmeleri(vp, Rect2(kayma, ekran), arena_alt)
+	for tur: String in ["kalkan", "ulti"]:
+		var d: YetenekDugmesi = kalkan_dugmesi if tur == "kalkan" else ulti_dugmesi
+		var alan: Rect2 = r[tur]
+		d.position = alan.position - kayma
+		d.size = alan.size
+		d.queue_redraw()
+
+
+# Ana oyunda true; bölüm, level ve menüde false. Mod değişince üst alan yeniden dağıtılır.
+func yetenekler_gorunur(gorunur: bool) -> void:
+	if kalkan_dugmesi == null:
+		return
+	var degisti: bool = gorunur != _yetenek_modu
+	_yetenek_modu = gorunur
+	if not gorunur:
+		kalkan_dugmesi.durum_ayarla(YetenekDugmesi.Durum.GIZLI, 0.0)
+		ulti_dugmesi.durum_ayarla(YetenekDugmesi.Durum.GIZLI, 0.0)
+	_kademe_gorunurlugu()
+	if degisti and size.x > 0.0 and size.y > 0.0:
+		yerlesimi_uygula(size)
+
+
+func _kademe_gorunurlugu() -> void:
+	if kademe_gostergesi != null:
+		kademe_gostergesi.visible = _yetenek_modu and not tanitim.visible
+
+
+# Duraklatmada düğme ve gösterge animasyonları durur (spec §7).
+func yetenekleri_dondur(donuk: bool) -> void:
+	for dugum in [kalkan_dugmesi, ulti_dugmesi, kademe_gostergesi]:
+		if dugum != null:
+			dugum.canli = not donuk
+
+
+# Her kare (ana oyun): düğme durumları. Halka varken kalkan düğmesi hak olsa bile pasiftir (spec §8 #5);
+# düğmeyle takılan kalkan yük açıksa KULLANIMDA'dır (yük noktaları).
+func yetenekleri_guncelle(y: Yetenekler, kademe: int, halka_var: bool) -> void:
+	if kalkan_dugmesi == null or not _yetenek_modu or y == null:
+		return
+	var D := YetenekDugmesi.Durum
+	if not Yetenekler.acik_mi("kalkan", kademe):
+		kalkan_dugmesi.durum_ayarla(D.GIZLI, 0.0)
+	elif halka_var:
+		if y.kalkan_hakki or not Yetenekler.acik_mi("yuk", kademe):
+			kalkan_dugmesi.durum_ayarla(D.PASIF, 0.0)
+		else:
+			kalkan_dugmesi.durum_ayarla(D.KULLANIMDA, 1.0, y.yuk)
+	elif y.kalkan_hakki:
+		kalkan_dugmesi.durum_ayarla(D.HAZIR, 1.0)
+	else:
+		kalkan_dugmesi.durum_ayarla(D.DOLUYOR, y.kalkan_orani())
+	if not Yetenekler.acik_mi("ulti", kademe):
+		ulti_dugmesi.durum_ayarla(D.GIZLI, 0.0)
+	elif y.ulti_aktif:
+		ulti_dugmesi.durum_ayarla(D.KULLANIMDA, y.ulti_kalan / Yetenekler.ULTI_SURE)
+	elif y.ulti_orani() >= 1.0:
+		ulti_dugmesi.durum_ayarla(D.HAZIR, 1.0)
+	else:
+		ulti_dugmesi.durum_ayarla(D.DOLUYOR, y.ulti_orani())

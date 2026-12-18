@@ -212,3 +212,25 @@ func test_iki_parmak_ayri() -> void:
 	dogrula(k.son_yon_ilk == true, "1. parmağın ilk yönü 0. parmaktan etkilenmemeli")
 	k.hareket(0, BAS + Vector2(135, 0))
 	dogrula(k.son_yon_ilk == false, "1. parmak 0. parmağın ilk sayılmasını sıfırlamamalı")
+
+
+# Düğmede başlayan dokunuş (cift_say=false) tek dokunuş sayılır ama çift dokunuş sayacına girmez:
+# ne kendisi ilk dokunuş olur ne de bekleyen bir ilk dokunuşla eşleşir (ayna yanlışlıkla açılmaz).
+func test_cift_sayilmayan_dokunus() -> void:
+	var k = _algilayici()
+	if k == null:
+		return
+	k.basla(0, BAS)
+	dogrula(not k.bitir(0, BAS, 1.0, false), "düğme dokunuşu çift sayılmamalı")
+	dogrula(k.son_tek_dokunus, "düğme dokunuşu yine tek dokunuş sayılmalı")
+	k.basla(0, BAS)
+	dogrula(not k.bitir(0, BAS, 1.1, false), "düğmeye ikinci hızlı dokunuş çift sayılmamalı")
+	k.basla(0, BAS)
+	dogrula(not k.bitir(0, BAS, 1.2), "düğme dokunuşundan sonraki arena dokunuşu onunla eşleşmemeli")
+	# Arena dokunuşu bekliyorken düğmeye dokunmak bekleyen ilk dokunuşu siler.
+	k.basla(0, BAS)
+	dogrula(not k.bitir(0, BAS, 2.0), "ilk arena dokunuşu tek")
+	k.basla(0, BAS)
+	dogrula(not k.bitir(0, BAS, 2.1, false), "düğme dokunuşu bekleyenle eşleşmemeli")
+	k.basla(0, BAS)
+	dogrula(not k.bitir(0, BAS, 2.2), "düğmeden sonraki arena dokunuşu eski ilk dokunuşla eşleşmemeli")

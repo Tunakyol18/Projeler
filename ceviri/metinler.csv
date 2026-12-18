@@ -317,3 +317,8 @@ SEVIYE_ILERLEME,Level %d / %d,Seviye %d / %d
 SKIN_RUH,Determination,Azim
 KALKAN_RUH,Raise Your Guard,Gardını Al
 OK_MIZRAK,Spear of Justice,Adaletin Mızrağı
+YETENEK_ACILDI,UNLOCKED,AÇILDI
+YETENEK_KALKAN,Shield,Kalkan
+YETENEK_YUK,Shield Charges,Kalkan Yükü
+YETENEK_ULTI,Time Bubble,Zaman Baloncuğu
+KADEME_SONRAKI,Next: %s,Sıradaki: %s

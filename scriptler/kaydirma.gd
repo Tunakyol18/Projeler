@@ -60,7 +60,9 @@ func hareket(indeks: int, konum: Vector2) -> int:
 
 # Parmak kalktı. Konum ve zaman (sn) verilirse çift dokunuşa bakar: parmak yön üretmediyse bu bir
 # dokunuştur; bir önceki dokunuştan kısa süre sonra ve yakın yerdeyse çift dokunuş (true).
-func bitir(indeks: int, konum := Vector2.INF, zaman := -1.0) -> bool:
+# cift_say false ise (dokunuş bir yetenek düğmesinde başladı) dokunuş yine tek dokunuş sayılır ama çift
+# dokunuş sayacına girmez: bekleyen ilk dokunuşu siler, kendisi de ilk dokunuş olmaz (ayna açılmaz).
+func bitir(indeks: int, konum := Vector2.INF, zaman := -1.0, cift_say := true) -> bool:
 	var dokunus: bool = _referanslar.has(indeks) and not _yon_verdi.has(indeks)
 	var uzun: bool = _uyarildi.has(indeks)
 	_referanslar.erase(indeks)
@@ -72,6 +74,10 @@ func bitir(indeks: int, konum := Vector2.INF, zaman := -1.0) -> bool:
 		return false
 	if not dokunus or uzun:
 		_son_dokunus_zamani = -INF
+		return false
+	if not cift_say:
+		_son_dokunus_zamani = -INF
+		son_tek_dokunus = true
 		return false
 	if zaman - _son_dokunus_zamani <= CIFT_DOKUNUS_SURESI \
 			and konum.distance_to(_son_dokunus_konumu) <= esik * CIFT_DOKUNUS_MESAFE_KATI:

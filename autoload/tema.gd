@@ -36,6 +36,10 @@ const RENKLER := {
 	# Seri sayacı (PLAN.md §47, yenileme 2026-12-14): her 50'de bir ısınan 8 renk (10, 50, 100..350+).
 	"seri_1": "#FFF0A8", "seri_2": "#FFD147", "seri_3": "#FF9E2C", "seri_4": "#FF6426",
 	"seri_5": "#FF3B4E", "seri_6": "#FF2E7E", "seri_7": "#C94DFF", "seri_8": "#F0F8FF",
+	# Yetenek düğmeleri ve kademe göstergesi (spec 2026-12-18 §6.5): zemin = koyu iç renk, dolum = kalkanın
+	# sönük tonu, hazır = kalkan rengi, kilit = soluk gri, şerit = temanın vurgu/rekor tonu.
+	"yetenek_zemin": "#1a2160e0", "yetenek_dolum": "#3aa9b8", "yetenek_hazir": "#5DE0E6",
+	"yetenek_kilit": "#8a8fb8", "kademe_serit": "#FFD166",
 }
 
 const SIRA: Array[String] = ["neon", "synthwave", "zumrut", "kehribar"]
@@ -48,18 +52,24 @@ const _FARKLAR := {
 		"kalkan": "#c86bff", "uyari": "#c86bff", "halka": "#c86bff", "dugme": "#c86bff",
 		"kalp": "#ff3d6e", "ok": "#f4e8ff", "yazi": "#f4e8ff", "rekor": "#ff9b3d",
 		"oyna": "#ff5fa8", "oyna_koyu": "#d6337f", "oyna_yazi": "#FFFFFF", "ruzgar": "#E2B8FF",
+		"yetenek_zemin": "#2a0f44e0", "yetenek_dolum": "#9a52c7", "yetenek_hazir": "#c86bff",
+		"yetenek_kilit": "#9a82b8", "kademe_serit": "#ff9b3d",
 	},
 	"zumrut": {
 		"arka_plan": "#03110f", "arka_plan_ic": "#08332c", "kilavuz": "#0f3d34", "izgara": "#3dffb01a",
 		"kalkan": "#3dffb0", "uyari": "#3dffb0", "halka": "#3dffb0", "dugme": "#3dffb0",
 		"kalp": "#ff4f5e", "ok": "#eafff7", "yazi": "#eafff7", "rekor": "#e8ff5a",
 		"oyna": "#e8ff5a", "oyna_koyu": "#b5d12a", "oyna_yazi": "#03110f", "ruzgar": "#9BFFDC",
+		"yetenek_zemin": "#08332ce0", "yetenek_dolum": "#2bbf86", "yetenek_hazir": "#3dffb0",
+		"yetenek_kilit": "#7fa89b", "kademe_serit": "#e8ff5a",
 	},
 	"kehribar": {
 		"arka_plan": "#05070f", "arka_plan_ic": "#141c33", "kilavuz": "#1f2a4a", "izgara": "#4d8bff1a",
 		"kalkan": "#4d8bff", "uyari": "#4d8bff", "halka": "#4d8bff", "dugme": "#4d8bff",
 		"kalp": "#ff3d5a", "ok": "#e8eeff", "yazi": "#e8eeff", "rekor": "#ffb43d",
 		"oyna": "#ffb43d", "oyna_koyu": "#e88a12", "oyna_yazi": "#05070f", "ruzgar": "#A8CCFF",
+		"yetenek_zemin": "#141c33e0", "yetenek_dolum": "#3a69c2", "yetenek_hazir": "#4d8bff",
+		"yetenek_kilit": "#8792b0", "kademe_serit": "#ffb43d",
 	},
 }
 
