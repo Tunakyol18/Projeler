@@ -4,6 +4,7 @@ extends TestTemel
 
 const BETIK := "res://scriptler/zaman_baloncugu.gd"
 const ADIM := 1.0 / 60.0
+const EN_HIZLI_SURE := 0.65  # Saldırı tablolarındaki en küçük ok süre çarpanı (Ping-Pong).
 
 
 func _betik() -> Script:
@@ -109,7 +110,8 @@ func test_hicbir_ok_ulti_bitmeden_varmaz() -> void:
 	for boyut in [Vector2(1280, 800), Vector2(1080, 2340)]:
 		var arena := Arena.new(boyut)
 		var balon_r: float = Z.balon_yaricapi(arena.kalkan_yaricapi)
-		for varis in [Zorluk.varis_suresi(500.0), Zorluk.varis_suresi(0.0)]:
+		# En hızlı ok: en yüksek kademede Ping-Pong'un sure 0,65 adımı (saldırı tablolarındaki en küçük sure).
+		for varis in [Zorluk.varis_suresi(500.0) * EN_HIZLI_SURE, Zorluk.varis_suresi(500.0), Zorluk.varis_suresi(0.0)]:
 			var ok = load("res://scriptler/ok.gd").new()
 			ok.varis_suresi = varis
 			ok.oran = balon_r / arena.dogma_yaricapi
