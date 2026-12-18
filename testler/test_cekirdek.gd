@@ -623,3 +623,18 @@ func test_sekme_yazi_boyu_dort_sekme_sigar() -> void:
 			dogrula(boy >= betik.SEKME_YAZI_ASGARI and boy <= 30,
 				"%s/%s: yazı boyu aralıkta olmalı (%d)" % [dil, boyut, boy])
 
+
+
+# Donma hatası (2026-12-18): eski while döngüsü PI katına çok yakın açıda ilerlemeyip oyunu kilitliyordu.
+# Dilimler sonlu sayıda, sırayla, aralığı tam kaplamalı.
+func test_elips_dilimleri_pi_sinirinda_kilitlenmez() -> void:
+	var c = load("res://scriptler/cekirdek_cizim.gd")
+	for bas in [31.415926535897928, 31.41592653589793, 0.0, -2.0, 1000.0 * PI, 12345.678]:
+		var son: float = bas + PI * 1.35
+		var dilimler: Array = c._elips_dilimleri(bas, son)
+		dogrula(dilimler.size() >= 1 and dilimler.size() <= 3, "%s için 1–3 dilim olmalı, %d" % [bas, dilimler.size()])
+		var onceki: float = bas
+		for d in dilimler:
+			dogrula(is_equal_approx(d[0], onceki) and d[1] > d[0], "dilimler bitişik ve ileri olmalı: %s" % [d])
+			onceki = d[1]
+		dogrula(is_equal_approx(onceki, son), "dilimler aralığı tam kaplamalı")

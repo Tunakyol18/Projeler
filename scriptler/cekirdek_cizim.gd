@@ -896,30 +896,51 @@ static func _gozcu_olum_ciz(tuval: CanvasItem, merkez: Vector2, r: float, kapanm
 
 # --- Karadelik (olay ufku + dönen mor-turuncu akresyon diski + foton halkası) ---
 
+# [bas, son] aralığını PI katlarında [dilim_bas, dilim_son, on] parçalarına böler (on: sin >= 0 yarısı).
+# Tam sayı indeksle sınırlı döngü: eski while sürümü PI katına çok yakın açıda (ör. 10π'nin hemen
+# altı) ilerlemeyip oyunu donduruyordu (2026-12-18).
+static func _elips_dilimleri(bas: float, son: float) -> Array:
+	var dilimler: Array = []
+	if son <= bas:
+		return dilimler
+	var k0: int = floori(bas / PI)
+	var k1: int = ceili(son / PI)
+	var onceki: float = bas
+	for k in range(k0, k1 + 1):
+		var dilim_son: float = minf((float(k) + 1.0) * PI, son)
+		if dilim_son <= onceki:
+			continue
+		dilimler.append([onceki, dilim_son, sin((onceki + dilim_son) * 0.5) >= 0.0])
+		onceki = dilim_son
+		if onceki >= son:
+			break
+	return dilimler
+
+
 # Eğik elips yayının yalnız ön (sin(a) >= 0, izleyiciye yakın alt yarı) ya da arka yarısını çizer.
-# Aralık PI katlarında bölünür; her parça tümüyle ön ya da arkadır. hale > 0 ise altına ışıma şeridi.
+# hale > 0 ise altına ışıma şeridi.
 static func _egik_elips_katmani(tuval: CanvasItem, merkez: Vector2, rx: float, ry: float, egim: float,
 		bas: float, son: float, on: bool, renk: Color, kalinlik: float, adim: int = 32,
 		hale: float = 0.0) -> void:
-	var a: float = bas
-	while a < son - 0.0001:
-		var sinir: float = minf((floor(a / PI) + 1.0) * PI, son)
-		if (sin((a + sinir) * 0.5) >= 0.0) == on:
-			var n: int = maxi(int(ceil(float(adim) * (sinir - a) / TAU)), 2)
-			var pts := PackedVector2Array()
-			pts.resize(n + 1)
-			for i in n + 1:
-				var t: float = lerpf(a, sinir, float(i) / float(n))
-				pts[i] = merkez + Vector2(cos(t) * rx, sin(t) * ry).rotated(egim)
-			if hale > 0.0:
-				var h_renk := renk
-				h_renk.a *= hale
-				var renkler := PackedColorArray()
-				renkler.resize(pts.size())
-				renkler.fill(h_renk)
-				Isima.serit(tuval, pts, renkler, kalinlik * 3.2, false)
-			tuval.draw_polyline(pts, renk, kalinlik, true)
-		a = sinir
+	for d: Array in _elips_dilimleri(bas, son):
+		if bool(d[2]) != on:
+			continue
+		var a: float = d[0]
+		var sinir: float = d[1]
+		var n: int = maxi(int(ceil(float(adim) * (sinir - a) / TAU)), 2)
+		var pts := PackedVector2Array()
+		pts.resize(n + 1)
+		for i in n + 1:
+			var t: float = lerpf(a, sinir, float(i) / float(n))
+			pts[i] = merkez + Vector2(cos(t) * rx, sin(t) * ry).rotated(egim)
+		if hale > 0.0:
+			var h_renk := renk
+			h_renk.a *= hale
+			var renkler := PackedColorArray()
+			renkler.resize(pts.size())
+			renkler.fill(h_renk)
+			Isima.serit(tuval, pts, renkler, kalinlik * 3.2, false)
+		tuval.draw_polyline(pts, renk, kalinlik, true)
 
 
 static func _karadelik_ciz(tuval: CanvasItem, merkez: Vector2, r: float, zaman: float, kademe: int,

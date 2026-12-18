@@ -534,3 +534,8 @@ Tasarım: `docs/superpowers/specs/2026-12-17-ustalik-kalkan-design.md`, plan: `d
 - Not: kullanıcı ileride çekirdeğe özel oyun içi animasyonlar planlıyor.
 - [x] `TUMU GECTI (668 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.
 
+
+### 63.1 Donma düzeltmesi (2026-12-18)
+- **Belirti:** oyun bir süre sonra tamamen donuyordu (kara delik çekirdeğiyle; ekran piksel piksel aynı kalıyordu).
+- **Kök neden:** `_egik_elips_katmani`'ndaki `while` döngüsü PI katına çok yakın açıda (ör. 10π'nin hemen altı) kayan nokta yuvarlaması yüzünden ilerlemiyordu → sonsuz döngü.
+- **Düzeltme:** `_elips_dilimleri(bas, son)` tam sayı indeksli sınırlı döngü; test `test_elips_dilimleri_pi_sinirinda_kilitlenmez`. `TUMU GECTI (669 test)`, `DUMAN GECTI`, `DUMAN DURUM GECTI`.
