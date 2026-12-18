@@ -27,7 +27,8 @@ var arena: Arena
 var kaydirma: KaydirmaAlgilayici
 var durum: int = Durum.MENU
 var skor := 0
-var gecen_sure := 0.0  # Yalnızca OYUN durumunda artar; zorluk buna bağlı.
+var gecen_sure := 0.0  # Gerçek oyun süresi; yalnızca OYUN durumunda artar. Zorluğa girmez (bkz. _zorluk_saniyesi).
+var _bas_skor := 0  # Ana oyunda zorluk skoruna eklenen başlangıç skoru (test kısayolları dışında 0).
 var cifte := CifteKalkan.new()
 var kurtarici := Kurtarici.new()
 var seri := SeriSayaci.new()  # Kaçırmadan blok serisi (PLAN.md §47); yalnız ana oyunda sayar.
@@ -156,7 +157,7 @@ func _ready() -> void:
 		if durum == Durum.OYUN:
 			var ogretici_acildi := false
 			if bolum_adi == "" and not _level_modunda():  # Ana oyunda görülen saldırı Bölümler'de o hıza kadar açılır (PLAN.md §20).
-				Kayit.saldiri_gordu(ad, HizOku.kademe_bul(gecen_sure))
+				Kayit.saldiri_gordu(ad, _zorluk_kademesi())
 				# Görev "kaç farklı saldırıyla karşılaştın" (PLAN.md §44): görülen saldırı sayısı yazılır.
 				if _gorev_sayilir():
 					_gorev_bitti(Kayit.sayac_en_az("saldiri_cesit", Kayit.gorulen_saldiri_sayisi(), false))
@@ -415,8 +416,8 @@ func _yeni_kosu_temizle() -> void:
 	_kosu_sayildi = false
 
 
-# baslangic: zorluk ve saldırı havuzu için oyun saniyesi (test kısayolu dışında 0).
-func oyunu_baslat(baslangic := 0.0) -> void:
+# bas_skor: zorluk skoruna eklenen başlangıç skoru (test kısayolu dışında 0; bkz. Ilerleme.kademe_skoru).
+func oyunu_baslat(bas_skor := 0) -> void:
 	_ekranlari_kapat()
 	bolum_adi = ""
 	bolum_akisi = null
@@ -428,19 +429,20 @@ func oyunu_baslat(baslangic := 0.0) -> void:
 	_kosu_basi_rekor = Kayit.rekor
 	_yeni_kosu_temizle()
 	skor = 0
-	gecen_sure = baslangic
+	_bas_skor = bas_skor
+	gecen_sure = 0.0
 	cifte = CifteKalkan.new()
 	seri = SeriSayaci.new()
 	_donma_kalan = 0.0
 	hud.skor_goster(skor)
-	var bas_kademe: int = HizOku.kademe_bul(baslangic)
+	var bas_kademe: int = _zorluk_kademesi()
 	_skinleri_uygula()
 	arena_cizim.hiz_kademesi = bas_kademe
 	hud.hiz_kademesi(bas_kademe, false)
-	# Kademeden başlayınca (bitiş Tekrar'ı) serbest aralık o saniyeye göre; baştan başlarken eskisi gibi.
-	_ana_oyun_akisini_kur(SaldiriAkisi.serbest_suresi(baslangic) if baslangic > 0.0 else SaldiriAkisi.ILK_SERBEST)
+	# Başlangıç skoruyla başlayınca serbest aralık o zorluğa göre; baştan başlarken eskisi gibi.
+	_ana_oyun_akisini_kur(SaldiriAkisi.serbest_suresi(_zorluk_saniyesi()) if _bas_skor > 0 else SaldiriAkisi.ILK_SERBEST)
 	durum_degistir(Durum.OYUN)
-	Ses.kosu_basladi(HizOku.kademe_bul(baslangic))  # Pad hız kademesinde (PLAN.md §21).
+	Ses.kosu_basladi(bas_kademe)  # Pad hız kademesinde (PLAN.md §21).
 	# İlk ana oyunda, oklar başlamadan önce temel öğretici (tasarım §5.2).
 	if bolum_adi == "" and not Kayit.ogretici_gorulmus("TEMEL"):
 		if ogretici.basla("TEMEL", true, kalkan.yon):
@@ -448,7 +450,7 @@ func oyunu_baslat(baslangic := 0.0) -> void:
 			_ogretici_durumu_uygula()
 	if izgara != null:
 		izgara.sifirla()
-		izgara.sure_ayarla(0.0 if ogretici.aktif() else baslangic)
+		izgara.sure_ayarla(0.0 if ogretici.aktif() else _zorluk_saniyesi())
 
 
 func _ana_oyun_akisini_kur(ilk_serbest: float = SaldiriAkisi.ILK_SERBEST) -> void:
@@ -669,7 +671,7 @@ func devam_et() -> void:
 	pause_ekrani.gizle()
 	if bolum_adi == "" and not _level_modunda() and not Ses.pad_caliyor():
 		Ses.menu_modu(false)
-		Ses.hiz_kademesi(HizOku.kademe_bul(gecen_sure))
+		Ses.hiz_kademesi(_zorluk_kademesi())
 		Ses.pad_baslat()
 	_geri_sayim_no += 1
 	var no := _geri_sayim_no
@@ -695,11 +697,23 @@ static func bolum_devam_maliyeti(seviye: int, devam_sayisi: int) -> int:
 	return maxi(seviye + 1, 1) << clampi(devam_sayisi, 0, 20)
 
 
-# Hız kademesi: bölümde seviyenin kendi hızı, ana oyunda geçen süre.
+# Hız kademesi: bölümde/levelde kendi hız saniyesi, ana oyunda skordan eşdeğer saniye.
 func _etkin_hiz_kademesi() -> int:
+	return _zorluk_kademesi()
+
+
+# Zorluk saniyesi: levelde ve bölümde sabit hız saniyesi; ana oyunda skordan eşdeğer saniye
+# (tasarım 2026-12-18 §6.1). gecen_sure zorluğa girmez.
+func _zorluk_saniyesi() -> float:
+	if _level_modunda() and level_akisi != null:
+		return level_akisi.hiz_saniyesi()
 	if bolum_adi != "" and bolum_akisi != null:
-		return HizOku.kademe_bul(bolum_akisi.hiz_saniyesi())
-	return HizOku.kademe_bul(gecen_sure)
+		return bolum_akisi.hiz_saniyesi()
+	return Ilerleme.esdeger_saniye(skor + _bas_skor)
+
+
+func _zorluk_kademesi() -> int:
+	return HizOku.kademe_bul(_zorluk_saniyesi())
 
 
 
@@ -761,7 +775,7 @@ func _kalp_tamiriyle_devam_et() -> void:
 		hud.skor_kutusu.visible = false  # Ölüm sahnesi onu açmış olabilir; ustalıkta skor yok.
 		uretici.baslat(bolum_akisi)  # Seviye akışı korunur: kaldığı yerden sürer.
 	else:
-		_ana_oyun_akisini_kur(SaldiriAkisi.serbest_suresi(gecen_sure))
+		_ana_oyun_akisini_kur(SaldiriAkisi.serbest_suresi(_zorluk_saniyesi()))
 	durum_degistir(Durum.DURAKLADI)
 	_geri_sayim_no += 1
 	kaybetme.tamir_baslat()
@@ -1093,7 +1107,7 @@ func _ogretici_bitisini_isle() -> void:
 	elif _ogretici_saldiri != "":
 		_ogretici_saldiri = ""
 		if uretici != null and uretici.akis != null and uretici.akis.has_method("saldiri_iptal"):
-			uretici.akis.saldiri_iptal(gecen_sure)
+			uretici.akis.saldiri_iptal(_zorluk_saniyesi())
 
 
 func _mavi_ogretici_baslat() -> void:
@@ -1257,7 +1271,7 @@ func _pratik_oku_gonder() -> void:
 
 # Saldırı öğreticisinin DENEME adımını başlatır (veya geri sarma sonrası baştan kurar).
 func _saldiri_denemesini_baslat() -> void:
-	hayalet.deneme_baslat(ogretici.ad, gecen_sure, arena)
+	hayalet.deneme_baslat(ogretici.ad, _zorluk_saniyesi(), arena)
 	kalkan.karsi_goster(0.0)
 	if ogretici.ad == "KISKAC":
 		hayalet.cift_ipucu_oynat(true)
@@ -1365,7 +1379,7 @@ func _gosterimi_baslat(ad: String) -> void:
 	if _soluk_tween:
 		_soluk_tween.kill()
 	arena_cizim.halka_gizli = true
-	hayalet.baslat(ad, gecen_sure, arena)
+	hayalet.baslat(ad, _zorluk_saniyesi(), arena)
 	kalkan.visible = false
 	oklar.modulate.a = GERCEK_SOLUK
 	uretici.modulate.a = GERCEK_SOLUK
@@ -1666,23 +1680,21 @@ func _process(delta: float) -> void:
 	arena_cizim.uyari = kiskac_uyarisi.parlaklik()
 	var od := delta * ogretici.hiz_carpani() * _zaman_olcegi
 	gecen_sure += od
-	var t := gecen_sure  # Zorluk saniyesi: ana oyunda geçen süre, bölüm/levelde sabit hız saniyesi.
+	var t := _zorluk_saniyesi()  # Ana oyunda skordan eşdeğer saniye, bölüm/levelde sabit hız saniyesi.
 	if _level_modunda():
-		t = level_akisi.hiz_saniyesi()
 		Zorluk.asiri = level_akisi.asiri()
 	elif bolum_adi == "":
 		Zorluk.asiri = 0.0
-		var hiz_kademesi := HizOku.kademe_bul(gecen_sure)
+		var hiz_kademesi := HizOku.kademe_bul(t)
 		arena_cizim.hiz_kademesi = hiz_kademesi
 		if izgara != null:
-			izgara.sure_ayarla(0.0 if ogretici.aktif() else gecen_sure)
+			izgara.sure_ayarla(0.0 if ogretici.aktif() else t)
 		hud.hiz_kademesi(hiz_kademesi, true)  # Yükselişte kademe sesi (PLAN.md §19).
 		Ses.hiz_kademesi(hiz_kademesi)  # Pad sertleşir (PLAN.md §21); aynı kademede iş yapmaz.
 		# Görev "2. hız kademesine ulaş" (PLAN.md §44); kademeden Tekrar da sayılır.
 		if _gorev_sayilir():
 			_gorev_bitti(Kayit.sayac_en_az("kademe_en", hiz_kademesi, false))
 	else:
-		t = bolum_akisi.hiz_saniyesi()
 		Zorluk.asiri = bolum_akisi.asiri()
 		if izgara != null:
 			izgara.sure_ayarla(0.0)
@@ -1883,7 +1895,7 @@ func _blok_say(ses_anahtari: String = "", yon: int = Yon.YOK, seri_puani: int = 
 	skor += 1
 	hud.skor_goster(skor)
 	var eski_katman: int = seri.katman()
-	var yeni_basamak: int = seri.blok(HizOku.kademe_bul(gecen_sure), seri_puani)
+	var yeni_basamak: int = seri.blok(_zorluk_kademesi(), seri_puani)
 	var yeni_katman: int = seri.katman()
 	var katman_yukseldi: bool = yeni_katman > eski_katman
 	hud.seri_ilerleme(seri.sayi)
@@ -1913,7 +1925,7 @@ func _blok_say(ses_anahtari: String = "", yon: int = Yon.YOK, seri_puani: int = 
 			if not _kosu_yonleri.has(yon):
 				_kosu_yonleri.append(yon)
 			_gorev_bitti(Kayit.sayac_en_az("dort_yon", _kosu_yonleri.size(), false))
-	var kazanc := cifte.blok_kaydet(HizOku.kademe_bul(gecen_sure))
+	var kazanc := cifte.blok_kaydet(_zorluk_kademesi())
 	_kazanci_goster(kazanc)
 	# "Tam kalkan kazan" görevi her kazanımı toplar (PLAN.md §44).
 	if (kazanc & CifteKalkan.KAZANC_HALKA) != 0 and _gorev_sayilir():

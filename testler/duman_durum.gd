@@ -12,6 +12,12 @@ var hatalar: Array[String] = []
 var sesler: Array[String] = []  # Ses.calindi ile çalınan dosyaların kısa adları (PLAN.md §18).
 
 
+# Ilerleme.kademe_skoru'nu çalışma anında yükler: Ilerleme HizOku'ya, HizOku da Ses autoload'una
+# bağlı; SceneTree betiği autoload'lar kurulmadan derlendiği için sınıf adıyla anılamaz.
+func _kademe_skoru(kademe: int) -> int:
+	return load("res://scriptler/ilerleme.gd").kademe_skoru(kademe)
+
+
 func _initialize() -> void:
 	kayit = root.get_node_or_null("Kayit")
 	if kayit != null:  # Gerçek rekor dosyasına dokunma; önceki koşunun dosyasını temizle.
@@ -613,10 +619,10 @@ func _saldiri_sayfasi_kademeler() -> void:
 # Ana oyunda başlayan saldırı Bölümler'de o hıza kadar açılır (PLAN.md §20).
 func _ana_oyunda_gorulen_saldiri_acilir() -> void:
 	kayit.gorulen = {}
-	sahne.oyunu_baslat(130.0)
+	sahne.oyunu_baslat(_kademe_skoru(3))
 	sahne.uretici.saldiri_basladi.emit("ALDATMACA")
 	_dogrula(kayit.gorulen.get("ALDATMACA", 0) == 3,
-		"130. sn'de görülen saldırı 3. kademe olarak kaydedilmeli, %s" % [kayit.gorulen])
+		"3. kademe skorunda görülen saldırı 3. kademe olarak kaydedilmeli, %s" % [kayit.gorulen])
 	sahne.ana_menuye_don()
 
 
@@ -1354,7 +1360,7 @@ func _bitisten_tekrarda_temiz() -> void:
 	_dogrula(sahne.arena_cizim.kalp_gorunur, "Tekrar'da sağlam kalp görünmeli")
 	_dogrula(sahne.get_viewport().canvas_transform == Transform2D.IDENTITY, "Tekrar birim dönüşümle başlamalı")
 	# Tekrar her zaman baştan (2026-12-13: kademe dönüşü kaldırıldı); duraklat Tekrar'ı da baştandır.
-	sahne.oyunu_baslat(170.0)
+	sahne.oyunu_baslat(_kademe_skoru(4))
 	sahne.skor = 40
 	sahne.oyunu_bitir()
 	await create_timer(sahne.BITIS_ACILIS + 0.1).timeout
@@ -1645,15 +1651,18 @@ func _bolumde_kutu_tire() -> void:
 	_dogrula(kutu.visible, "ana oyunda skor kutusu görünmeli")
 
 
-# Hız oku (PLAN.md §19.5): ana oyunda 40. sn'de 2. kademe ve kademe sesi.
+# Hız oku (PLAN.md §19.5): ana oyunda 2. kademenin skoruna ulaşınca 2. kademe ve kademe sesi.
+# Zorluk skora bağlı (2026-12-18 §6.1): süre beklemek yerine bir blok eklenir.
 func _ana_oyunda_60_snde_kademe_2() -> void:
-	sahne.oyunu_baslat(39.5)
+	sahne.oyunu_baslat(_kademe_skoru(2) - 1)
 	var ok = sahne.hud.skor_kutusu.hiz_oku
 	_dogrula(not ok.visible, "hız oku ekranda görünmemeli")
-	_dogrula(ok.kademe == 1, "39,5. sn'de 1. kademe olmalı, %d" % ok.kademe)
+	_dogrula(ok.kademe == 1, "2. kademe skorunun bir altında 1. kademe olmalı, %d" % ok.kademe)
 	sesler.clear()
-	await create_timer(0.7).timeout
-	_dogrula(ok.kademe == 2, "40. sn geçince 2. kademe olmalı, %d" % ok.kademe)
+	sahne._blok_say()
+	await process_frame
+	await process_frame
+	_dogrula(ok.kademe == 2, "2. kademe skoruna ulaşınca 2. kademe olmalı, %d" % ok.kademe)
 	_dogrula(sesler.any(func(ad: String): return ad.begins_with("kademe_")), "kademe atlayınca kademe sesi çalmalı: %s" % [sesler])
 	var ses = root.get_node("Ses")
 	_dogrula(ses.kademe == 2 and ses.pad_dosyasi().ends_with("_2.ogg"),
@@ -1662,12 +1671,12 @@ func _ana_oyunda_60_snde_kademe_2() -> void:
 
 # Tekrar: ok sessizce yeni koşunun kademesine döner.
 func _tekrarda_hiz_oku_sifirlanir() -> void:
-	sahne.oyunu_baslat(130.0)
+	sahne.oyunu_baslat(_kademe_skoru(3))
 	var ok = sahne.hud.skor_kutusu.hiz_oku
-	_dogrula(ok.kademe == 3, "130. sn'den başlayınca 3. kademe olmalı, %d" % ok.kademe)
+	_dogrula(ok.kademe == 3, "3. kademe skorundan başlayınca 3. kademe olmalı, %d" % ok.kademe)
 	var ses = root.get_node("Ses")
 	_dogrula(ses.kademe == 3 and ses.pad_dosyasi().ends_with("_3.ogg"),
-		"130. sn'den başlayan koşunun pad'i 3. kademede olmalı, %s" % ses.pad_dosyasi())
+		"3. kademe skorundan başlayan koşunun pad'i 3. kademede olmalı, %s" % ses.pad_dosyasi())
 	sesler.clear()
 	sahne._tekrar()
 	_dogrula(ok.kademe == 1, "Tekrar'da 1. kademeye dönmeli, %d" % ok.kademe)
@@ -2345,7 +2354,7 @@ func _kiskac_uyarisi() -> void:
 
 func _siradaki_ok_kademe_renginde() -> void:
 	var ok_betik: Script = load("res://scriptler/ok.gd")
-	sahne.oyunu_baslat(130.0)
+	sahne.oyunu_baslat(_kademe_skoru(3))
 	var ok_ana = ok_betik.new()
 	ok_ana.yon = Yon.SAG
 	ok_ana.oran = 0.3
@@ -2354,7 +2363,7 @@ func _siradaki_ok_kademe_renginde() -> void:
 	await process_frame
 	await process_frame
 	_dogrula(ok_ana.siradaki_mi and ok_ana.hiz_kademesi == 3 and ok_ana.renk_anahtari() == "siradaki_ok_3",
-		"130. sn'de sıradaki ok 3. kademe (turuncu) olmalı: %s / %d" % [ok_ana.renk_anahtari(), ok_ana.hiz_kademesi])
+		"3. kademe skorunda sıradaki ok 3. kademe (turuncu) olmalı: %s / %d" % [ok_ana.renk_anahtari(), ok_ana.hiz_kademesi])
 	sahne.bolumu_baslat("YAGMUR", 4)  # 5. seviye: 160. sn hızı → 4. kademe.
 	var ok_bolum = ok_betik.new()
 	ok_bolum.yon = Yon.SOL
@@ -2404,11 +2413,11 @@ func _bolumler_sag_alt_butonlar_ve_guvenli_alan() -> void:
 func _dinamik_bitis_ve_kademeli_blok_sesi() -> void:
 	var eski_rekor: int = kayit.rekor
 	# 1. Kademe 3'te blok notası nota_<midi>_3 çalmalı.
-	sahne.oyunu_baslat(130.0)
+	sahne.oyunu_baslat(_kademe_skoru(3))
 	sesler.clear()
 	sahne._blok_say()
 	_dogrula(sesler.any(func(ad: String): return ad.begins_with("nota_") and ad.ends_with("_3")),
-		"130. sn'de blok sesi 3. kademe notası olmalı: %s" % [sesler])
+		"3. kademe skorunda blok sesi 3. kademe notası olmalı: %s" % [sesler])
 	# 2. Eski rekor (50) geçilince bitis_rekor çalmalı (eski_rekor Kayit.rekor_dene öncesi okunmalı).
 	kayit.rekor = 50
 	sahne.skor = 55
@@ -2437,7 +2446,7 @@ func _dinamik_bitis_ve_kademeli_blok_sesi() -> void:
 func _ucretsiz_devam_kalp_tamiri_ve_hayal_kirikligi() -> void:
 	var eski_rekor: int = kayit.rekor
 	kayit.rekor = 100
-	sahne.oyunu_baslat(130.0)
+	sahne.oyunu_baslat(_kademe_skoru(3))
 	sahne.skor = 95
 	sahne.cifte.hak_var = true
 	sahne.cifte.ac()
@@ -2452,7 +2461,7 @@ func _ucretsiz_devam_kalp_tamiri_ve_hayal_kirikligi() -> void:
 	_dogrula(sahne.durum == Durum.DURAKLADI, "kalp tamiri sırasında durum DURAKLADI olmalı")
 	_dogrula(not sahne.cifte.acik and sahne.cifte.hak_var, "devamda açık ayna kapanmalı, birikmiş hak korunmalı")
 	_dogrula(sahne.uretici.akis._serbest_kalan < SaldiriAkisi.ILK_SERBEST,
-		"130. sn devamında serbest süre 10 sn değil serbest_suresi olmalı: %.2f" % sahne.uretici.akis._serbest_kalan)
+		"3. kademe skorundaki devamda serbest süre 10 sn değil serbest_suresi olmalı: %.2f" % sahne.uretici.akis._serbest_kalan)
 	await create_timer(sahne.kaybetme.TAMIR_TOPLAM + 0.15).timeout
 	_dogrula(not sahne.kaybetme.tamir_calisiyor, "TAMIR_TOPLAM sonrası tamir bitmeli")
 	_dogrula(sahne.arena_cizim.kalp_gorunur and sahne.kalkan.visible, "tamir bitince kalp ve kalkan görünmeli")
@@ -2461,7 +2470,9 @@ func _ucretsiz_devam_kalp_tamiri_ve_hayal_kirikligi() -> void:
 	await create_timer(sahne.GERI_SAYIM_ADIMI * 3.0 + 0.25).timeout
 	_dogrula(sahne.durum == Durum.OYUN, "geri sayım sonrası oyun devam etmeli, durum %d" % sahne.durum)
 	_dogrula(sahne.skor == 95, "devam sonrası skor korunmalı, %d" % sahne.skor)
-	_dogrula(sahne.gecen_sure >= 130.0, "devam sonrası hız/süre korunmalı, %.1f" % sahne.gecen_sure)
+	# Zorluk skora bağlı (2026-12-18 §6.1): devamda başlangıç skoru ve kademe korunmalı.
+	_dogrula(sahne._bas_skor == _kademe_skoru(3) and sahne._zorluk_kademesi() == 3,
+		"devam sonrası zorluk korunmalı, bas_skor %d kademe %d" % [sahne._bas_skor, sahne._zorluk_kademesi()])
 	# Rekoru geçemeden tekrar ölünce hayal kırıklığı + ciddi normal atmosfer.
 	sahne.skor = 98
 	sesler.clear()
@@ -2477,7 +2488,7 @@ func _ucretsiz_devam_kalp_tamiri_ve_hayal_kirikligi() -> void:
 	_dogrula(sesler.has("kaybetme_dongusu"),
 		"hayal kırıklığında ciddi kaybetme_dongusu çalmalı: %s" % [sesler])
 	# Kalp tamiri yarıda duraklatılırsa kalp ve kalkan temiz geri yüklenmeli.
-	sahne.oyunu_baslat(60.0)
+	sahne.oyunu_baslat(_kademe_skoru(2))
 	sahne.skor = 90
 	sahne.oyunu_bitir()
 	await create_timer(sahne.kaybetme.TOPLAM + sahne.KAYBETME_SONRASI + 0.15).timeout
@@ -3016,7 +3027,7 @@ func _gorev_seri_sayaci() -> void:
 	for i in 25:
 		sahne._blok_say()
 	_dogrula(kayit.sayac("seri_tek") == 0, "1. kademede seri sayılmamalı, %d" % kayit.sayac("seri_tek"))
-	sahne.oyunu_baslat(40.0)  # 2. kademenin başı (HizOku.KADEME_SINIRLARI[1]).
+	sahne.oyunu_baslat(_kademe_skoru(2))  # 2. kademenin başladığı skor.
 	for i in 20:
 		sahne._blok_say()
 	_dogrula(kayit.sayac("seri_tek") == 20, "20 blokta seri_tek 20 olmalı, %d" % kayit.sayac("seri_tek"))

@@ -17,6 +17,12 @@ var menu_sure := 0.0
 var menu_adim := 0
 
 
+# Ilerleme.kademe_skoru'nu çalışma anında yükler: Ilerleme HizOku'ya, HizOku da Ses autoload'una
+# bağlı; SceneTree betiği autoload'lar kurulmadan derlendiği için sınıf adıyla anılamaz.
+func _kademe_skoru(kademe: int) -> int:
+	return load("res://scriptler/ilerleme.gd").kademe_skoru(kademe)
+
+
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	klasor = args[0]
@@ -75,7 +81,7 @@ func _process(delta: float) -> bool:
 			kayit.ogretilen.assign(["TEMEL", "HALKA", "MAVI_OK", "YAGMUR", "KISKAC", "GIRDAP",
 				"KUSATMA", "ALDATMACA", "PINGPONG"])
 			kayit.mavi_ok = 50
-		sahne.oyunu_baslat(110.0)
+		sahne.oyunu_baslat(_kademe_skoru(3))
 		sahne.uretici.durdur()
 		sahne.hud.seri_basamak(20)
 		gecen = 0.0
