@@ -6,7 +6,8 @@ Ritimden bağımsız olanlar tek dosyadır:
   sesler/yetenek/<ad>.ogg         (kalkan_tak, ulti_ac, kopya, ulti_bitis)
 
 Seviye: her dosyanın en yüksek 100 ms'lik RMS'i aynı stil/akordaki "hak" sesine (tekler 8 hak
-dosyasının ortalamasına) DUZEY_FARKI_DB kadar farkla uydurulur; tepe TEPE_SINIRI'nı aşmaz.
+dosyasının ortalamasına) DUZEY_FARKI_DB kadar farkla uydurulur. Sonra ses_olc.py'nin ölçtüğü bütün dosya
+RMS'i hak'ınkinin ±RMS_PAYI_DB içine çekilir (spec: ±2 dB); tepe TEPE_SINIRI'nı aşmaz.
 
 Çalıştır:
   python araclar/yetenek_sesleri.py   -> 52 dosya üretir ve seviye tablosunu basar
@@ -30,6 +31,7 @@ TEKLER = ["kalkan_tak", "ulti_ac", "kopya", "ulti_bitis"]
 # Hak sesine göre seviye farkı (dB, spec: ±2). 4. yük tok ve parlak; kopya hafif.
 DUZEY_FARKI_DB = {"yuk_4": 1.5, "ulti_hazir": 1.0, "kopya": -1.5}
 PENCERE = 0.1          # Yükseklik ölçüsü: en yüksek bu uzunluktaki pencerenin RMS'i (sn).
+RMS_PAYI_DB = 1.7      # Bütün dosya RMS'i hak'tan en fazla bu kadar sapar (ses_olc.py ölçüsü).
 TEPE_SINIRI = 0.94
 ULTI_AC_SURESI = 0.5
 KOPYA_SURESI = 0.15
@@ -156,8 +158,16 @@ def tek(ad):
     return su.kirp(k.bitir()) * su.ANA_KAZANC
 
 
-def seviyele(x, hedef_db):
+def rms_db(x):
+    """ses_olc.py ile aynı: bütün dosyanın RMS'i (dBFS)."""
+    return _db(float(np.sqrt(np.mean(x * x))))
+
+
+def seviyele(x, hedef_db, hak_rms_db):
     x = x * 10 ** ((hedef_db - pencere_rms_db(x)) / 20)
+    fark = rms_db(x) - hak_rms_db
+    if abs(fark) > RMS_PAYI_DB:
+        x = x * 10 ** ((np.sign(fark) * RMS_PAYI_DB - fark) / 20)
     tepe = float(np.abs(x).max())
     if tepe > TEPE_SINIRI:
         x = x * (TEPE_SINIRI / tepe)
@@ -165,8 +175,9 @@ def seviyele(x, hedef_db):
 
 
 def hak_seviyesi(stil, akor):
+    """(en yüksek pencere RMS'i, bütün dosya RMS'i) dB."""
     x, _ = sf.read(os.path.join(su.CIKIS, stil, f"hak_{akor}.ogg"), dtype="float64")
-    return pencere_rms_db(x)
+    return pencere_rms_db(x), rms_db(x)
 
 
 def uret():
@@ -174,27 +185,29 @@ def uret():
     hak_hepsi = []
     for stil in su.STILLER:
         for akor in su.AKOR_SIRASI:
-            hedef = hak_seviyesi(stil, akor)
-            hak_hepsi.append(hedef)
+            pencere, rms = hak_seviyesi(stil, akor)
+            hak_hepsi.append((pencere, rms))
             for ad in AKORLU:
                 su.tohumla(f"{stil}/{ad}_{akor}")
-                x = seviyele(akorlu(stil, ad, akor), hedef + DUZEY_FARKI_DB.get(ad, 0.0))
+                x = seviyele(akorlu(stil, ad, akor), pencere + DUZEY_FARKI_DB.get(ad, 0.0), rms)
                 yol = os.path.join(su.CIKIS, stil, f"{ad}_{akor}.ogg")
                 su.yaz(yol, x)
-                satirlar.append((f"{stil}/{ad}_{akor}", hedef, yol))
-    ortalama = float(np.mean(hak_hepsi))
+                satirlar.append((f"{stil}/{ad}_{akor}", pencere, rms, yol))
+    ort_pencere = float(np.mean([h[0] for h in hak_hepsi]))
+    ort_rms = float(np.mean([h[1] for h in hak_hepsi]))
     for ad in TEKLER:
         su.tohumla(f"yetenek/{ad}")
-        x = seviyele(tek(ad), ortalama + DUZEY_FARKI_DB.get(ad, 0.0))
+        x = seviyele(tek(ad), ort_pencere + DUZEY_FARKI_DB.get(ad, 0.0), ort_rms)
         yol = os.path.join(YETENEK_KLASORU, f"{ad}.ogg")
         su.yaz(yol, x)
-        satirlar.append((f"yetenek/{ad}", ortalama, yol))
-    print(f"{'Dosya':<28} {'pencere dB':>10} {'hak dB':>8} {'fark':>6} {'tepe dB':>8} {'sure':>6}")
-    for ad, hedef, yol in satirlar:
+        satirlar.append((f"yetenek/{ad}", ort_pencere, ort_rms, yol))
+    print(f"{'Dosya':<26} {'RMS':>7} {'hakRMS':>7} {'fark':>6} | {'pencere':>7} {'hakPen':>7} {'fark':>6} | "
+          f"{'tepe':>6} {'sure':>5}")
+    for ad, pencere, rms, yol in satirlar:
         x, _ = sf.read(yol, dtype="float64")
-        olcum = pencere_rms_db(x)
-        print(f"{ad:<28} {olcum:>10.2f} {hedef:>8.2f} {olcum - hedef:>6.2f} {_db(float(np.abs(x).max())):>8.2f} "
-              f"{len(x) / SR:>6.2f}")
+        r, p = rms_db(x), pencere_rms_db(x)
+        print(f"{ad:<26} {r:>7.2f} {rms:>7.2f} {r - rms:>6.2f} | {p:>7.2f} {pencere:>7.2f} {p - pencere:>6.2f} | "
+              f"{_db(float(np.abs(x).max())):>6.2f} {len(x) / SR:>5.2f}")
     print(f"{len(satirlar)} dosya üretildi")
 
 
