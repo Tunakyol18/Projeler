@@ -189,10 +189,10 @@ func test_ulti_baslat_ve_bitis() -> void:
 	dogrula(y.ulti_aktif, "başlayınca ulti aktif olmalı")
 	dogrula(is_equal_approx(y.ulti_kalan, y.ULTI_SURE), "başlayınca kalan süre ULTI_SURE olmalı")
 	dogrula(y.ulti_baslat() == false, "aktifken tekrar başlamamalı")
-	dogrula(y.ilerle(4.9) == false, "4,9 sn'de bitmemeli")
-	dogrula(y.ulti_aktif, "4,9 sn'de aktif kalmalı")
-	dogrula(y.ilerle(0.2) == true, "5 sn dolunca bitti bildirmeli")
-	dogrula(y.ulti_aktif == false, "5 sn dolunca aktif olmamalı")
+	dogrula(y.ilerle(y.ULTI_SURE - 0.1) == false, "süre dolmadan bitmemeli")
+	dogrula(y.ulti_aktif, "süre dolmadan aktif kalmalı")
+	dogrula(y.ilerle(0.2) == true, "süre dolunca bitti bildirmeli")
+	dogrula(y.ulti_aktif == false, "süre dolunca aktif olmamalı")
 	dogrula(y.ilerle(1.0) == false, "aktif değilken tekrar bitti bildirmemeli")
 
 
@@ -233,3 +233,60 @@ func test_acik_mi() -> void:
 	dogrula(s.acik_mi("yuk", 3) == true, "yük kademe 3'te açık")
 	dogrula(s.acik_mi("ulti", 3) == false, "ulti kademe 3'te kapalı")
 	dogrula(s.acik_mi("ulti", 4) == true, "ulti kademe 4'te açık")
+
+
+# --- Eşikli kayıt (Ustalık) ve elle patlama (2026-12-19) ---
+
+func test_esikli_hak_50() -> void:
+	var y = _yetenek()
+	if y == null:
+		return
+	for i in 49:
+		dogrula(y.blok_kaydet_esik(1, 50, 0, false) == 0, "%d. blokta olay olmamalı" % (i + 1))
+	var olay: int = y.blok_kaydet_esik(1, 50, 0, false)
+	dogrula(olay == y.OLAY_HAK, "50. blokta OLAY_HAK, %d" % olay)
+	dogrula(y.kalkan_hakki, "50. blokta hak gelmeli")
+	dogrula(is_equal_approx(y.kalkan_orani(), 0.0), "hak sonrası oran 0")
+	y.blok_kaydet_esik(1, 50, 0, true)
+	dogrula(y.ulti_dolum == 0, "eşikli kayıt ultiyi doldurmaz")
+
+
+func test_esikli_yuk_6() -> void:
+	var y = _yetenek()
+	if y == null:
+		return
+	var olay := 0
+	for i in 24:
+		olay = y.blok_kaydet_esik(1, 25, y.USTALIK_YUK_ESIK, true)
+	dogrula(y.yuk == 4, "24 blokta 4 yük, %d" % y.yuk)
+	dogrula((olay & y.OLAY_HAZIR) != 0, "4. yükte OLAY_HAZIR")
+	dogrula(y.patlamaya_hazir(), "4 yükte patlamaya hazır")
+
+
+func test_esikli_yuk_kapali() -> void:
+	var y = _yetenek()
+	if y == null:
+		return
+	for i in 100:
+		dogrula(y.blok_kaydet_esik(1, 25, 0, true) == 0, "yük kapalıyken olay olmamalı")
+	dogrula(y.yuk == 0, "yük kapalıyken yük 0")
+
+
+func test_patlat() -> void:
+	var y = _yetenek()
+	if y == null:
+		return
+	y.yuk = 3
+	y.sayac = 5
+	dogrula(not y.patlat(), "3 yükte patlamaz")
+	dogrula(y.yuk == 3, "patlamayınca yük kalır")
+	y.yuk = 4
+	dogrula(y.patlat(), "4 yükte patlar")
+	dogrula(y.yuk == 0 and y.sayac == 0, "patlayınca yük ve sayaç 0")
+
+
+func test_ulti_suresi_10() -> void:
+	var y = _yetenek()
+	if y == null:
+		return
+	dogrula(is_equal_approx(y.ULTI_SURE, 10.0), "ULTI_SURE 10 sn")

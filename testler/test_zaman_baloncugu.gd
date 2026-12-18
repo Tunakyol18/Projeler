@@ -116,7 +116,7 @@ func test_hicbir_ok_ulti_bitmeden_varmaz() -> void:
 			ok.varis_suresi = varis
 			ok.oran = balon_r / arena.dogma_yaricapi
 			var gecen := 0.0
-			while gecen < 5.0 - ADIM * 0.5:
+			while gecen < Yetenekler.ULTI_SURE - ADIM * 0.5:
 				var m: float = ok.mesafe(arena)
 				ok.ilerle(ADIM * Z.yavaslatma(m, balon_r))
 				gecen += ADIM
@@ -127,6 +127,6 @@ func test_hicbir_ok_ulti_bitmeden_varmaz() -> void:
 				arena.dogma_yaricapi / varis * Z.yavaslatma(son, balon_r), int(arena.kisa_kenar)])
 			dogrula(son > arena.kalkan_yaricapi, "varış %.2f: ok 5 sn'de kalkan yarıçapına varmamalı (%.1f <= %.1f)" % [varis, son, arena.kalkan_yaricapi])
 			dogrula(yol_yuzde > 10.0, "varış %.2f: ok baloncuk yarıçapının %%10'undan fazla ilerlemeli (%%%.1f)" % [varis, yol_yuzde])
-			dogrula(yol_yuzde < 30.0, "varış %.2f: ok baloncuk yarıçapının %%30'undan az ilerlemeli, durmuş kadar yavaş (%%%.1f)" % [varis, yol_yuzde])
+			dogrula(yol_yuzde < 45.0, "varış %.2f: ok baloncuk yarıçapının %%45'inden az ilerlemeli, durmuş kadar yavaş (%%%.1f)" % [varis, yol_yuzde])
 			ok.free()
 	Zorluk.asiri = eski_asiri
