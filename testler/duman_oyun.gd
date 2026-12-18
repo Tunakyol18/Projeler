@@ -1,8 +1,8 @@
 extends SceneTree
 
 # Uçtan uca duman testi: gerçek oyun sahnesini başsız çalıştırır, kalkanı otomatik çevirerek
-# 50 blok yapar (tam kalkan halkası dolmalı), sonra okları kaçırır (ilk kaçış halkayı yemeli,
-# ikincisi oyunu bitirmeli).
+# bloklar; kalkan hakkı gelince kalkan düğmesine basar (tam kalkan takılmalı), sonra okları kaçırır
+# (ilk kaçış halkayı yemeli, ikincisi oyunu bitirmeli).
 #   godot --headless --path . --script res://testler/duman_oyun.gd
 
 const ZAMAN_OLCEGI := 4.0
@@ -17,6 +17,8 @@ var hatalar: Array[String] = []
 var gecen := 0.0
 var saldiri_sayisi := 0
 var saldirilar: Array[String] = []
+var dugmeyle_takilan := 0  # Kalkan düğmesiyle takılan tam kalkan sayısı (halka_kazan görevi bunu saymalı).
+var halka_kazan_bas := 0   # Koşu başındaki halka_kazan (sahne _ready'de kayıt dosyasını yeniden okur).
 var _bitti := false
 
 
@@ -46,6 +48,7 @@ func _process(delta: float) -> bool:
 			baslatildi = true
 			if kayit != null:
 				kayit.ogretilen.assign([])  # Uçtan uca: temel ve saldırı öğreticileri de geçilsin.
+				halka_kazan_bas = kayit.sayac("halka_kazan")
 			sahne.uretici.saldiri_basladi.connect(_saldiri_basladi)
 			sahne.gecisi_baslat()
 		return false
@@ -81,9 +84,16 @@ func _process(delta: float) -> bool:
 				en_yakin = ok
 		if en_yakin != null and en_yakin.oran < 0.6:
 			sahne.kalkan.cevir(en_yakin.yon)
+		# Kalkan hakkı düğmeye gelince bot kalkanı takar (Yetenekler, spec 2026-12-18 §6.3).
+		if sahne.yetenekler.kalkan_hakki and not sahne.cifte.halka_var:
+			var onceki_halka: int = kayit.sayac("halka_kazan")
+			if sahne._kalkan_dugmesi():
+				dugmeyle_takilan += 1
+				_dogrula(kayit.sayac("halka_kazan") == onceki_halka + 1,
+					"düğmeyle takılan kalkan görevi saymalı: %d → %d" % [onceki_halka, kayit.sayac("halka_kazan")])
 	match asama:
 		"blok":
-			# Ayna hakkı artık blokla kazanılmaz (§43); halka 50 blokta dolar.
+			# Ayna hakkı artık blokla kazanılmaz (§43); halka kademe 2'den sonra düğmeyle takılır.
 			# Kıskaç sürerken kaçırma: ısırık iki ok, halka yalnız birini yutar (rastgele kalma, 2026-12-14).
 			if sahne.skor >= CifteKalkan.HALKA_BLOK_YAVAS and sahne.cifte.halka_var and not sahne.kiskac_aktif():
 				_dogrula(sahne.arena_cizim.halka_var, "halka dolunca çizimde görünmeli")
@@ -108,19 +118,10 @@ func _process(delta: float) -> bool:
 				_dogrula(kayit_ara.sayac("dort_yon") == 4, "dört yönden de bloklanmalı, %d" % kayit_ara.sayac("dort_yon"))
 				_dogrula(kayit_ara.sayac("kosu") >= 1, "ilk ölüm bir oyun saymalı, %d" % kayit_ara.sayac("kosu"))
 				_dogrula(kayit_ara.sayac("saldiri_cesit") >= 1, "farklı saldırı sayacı artmalı, %d" % kayit_ara.sayac("saldiri_cesit"))
-				# Halka Kıskaç'ın verdiği hakla gelmiş olabilir: blokla kazanım yolunu burada ayrıca sına.
-				var kademe: int = sahne.arena_cizim.hiz_kademesi
-				sahne.cifte.halka_var = false
-				sahne.cifte.halka_sayac = CifteKalkan.halka_gereken(kademe) - 1
-				var onceki_halka: int = kayit_ara.sayac("halka_kazan")
-				sahne._blok_say("", Yon.SAG)
-				_dogrula(kayit_ara.sayac("halka_kazan") == onceki_halka + 1,
-					"blokla kazanılan halka sayılmalı: %d → %d" % [onceki_halka, kayit_ara.sayac("halka_kazan")])
-				sahne.cifte.halka_var = false
-				sahne.cifte.halka_sayac = CifteKalkan.halka_gereken(kademe) - 1
-				sahne._blok_say("", Yon.SOL)
-				_dogrula(kayit_ara.sayac("halka_kazan") == onceki_halka + 2,
-					"ikinci kazanılan halka da toplama eklenmeli: %d → %d" % [onceki_halka, kayit_ara.sayac("halka_kazan")])
+				# Halka Kıskaç'ın verdiği hakla da gelmiş olabilir; görev yalnız düğmeyle takışları sayar.
+				var halka_artis: int = kayit_ara.sayac("halka_kazan") - halka_kazan_bas
+				_dogrula(halka_artis == dugmeyle_takilan,
+					"halka_kazan artışı düğmeyle takış sayısına eşit olmalı: %d / %d" % [halka_artis, dugmeyle_takilan])
 				_dogrula(kayit_ara.sayac("kademe_en") == sahne.arena_cizim.hiz_kademesi,
 					"kademe_en son kademeye eşit olmalı: %d / %d" % [kayit_ara.sayac("kademe_en"), sahne.arena_cizim.hiz_kademesi])
 				# Level 1 duman adımı: başlatıp birkaç saniye ilerlet (hata yok).

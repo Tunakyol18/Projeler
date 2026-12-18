@@ -76,6 +76,12 @@ func _calistir() -> void:
 	_cift_dokunus_ayna_kalkanini_acar()
 	_kiskac_disinda_ayna_acilmaz()
 	await _ayna_acilinca_halka_kalir()
+	# Yetenekler Görev 4: tam kalkan düğmeyle (spec 2026-12-18 §6.3).
+	test_kalkan_akisi_hak_tak_kir()
+	test_ana_oyunda_otomatik_halka_yok()
+	test_yukler_kurtarici()
+	test_kilpayi_3_sayar()
+	test_halka_varken_dugme_pasif()
 	if sahne.has_method("ayarlari_ac"):
 		_ayarlar_ana_menuden_acilir_ve_geri_doner()
 		_ayarlar_bolumleri_sirali()
@@ -1553,6 +1559,157 @@ func _ayna_acilinca_halka_kalir() -> void:
 	sahne.ana_menuye_don()
 
 
+# --- Yetenekler: kalkan düğmesi (spec 2026-12-18 §6.3, §6.7) ---
+
+var _gorev_yedek: Dictionary = {}
+var _toplanan_yedek: Array[String] = []
+
+
+# Ana oyunu verilen kademenin skorundan, ok üretimi durmuş hâlde başlatır; yetenekler yoksa false.
+# Görev sayaçları yedeklenip sıfırlanır (sayımlar mutlak denetlenir), _kalkan_akisi_bitir geri yükler.
+func _kalkan_akisi_kur(kademe: int) -> bool:
+	_gorev_yedek = kayit.gorev_sayaclari.duplicate(true)
+	_toplanan_yedek.assign(kayit.toplanan_gorevler)
+	_gorev_sayaclarini_sifirla()
+	sahne.oyunu_baslat(_kademe_skoru(kademe))
+	sahne.uretici.durdur()
+	if sahne.get("yetenekler") == null:
+		_dogrula(false, "oyun.yetenekler yok (Görev 4)")
+		_kalkan_akisi_bitir()
+		return false
+	return true
+
+
+# Testin izini bırakmadan menüye döner. Bloklar rekora / ödül çubuğuna sayılmaz; görev sayaçları
+# geri yüklenir. Sıfırlanmış sayaçlar sonraki testlerde (ör. ölüm, seviye) görevi yeniden bitirip
+# "hak" sesi çalardı ve ses testlerini bozardı.
+func _kalkan_akisi_bitir() -> void:
+	sahne.skor = 0
+	sahne.ana_menuye_don()
+	kayit.gorev_sayaclari = _gorev_yedek
+	kayit.toplanan_gorevler.assign(_toplanan_yedek)
+	sahne.hud.gorev_bildirimlerini_temizle()
+
+
+# Kalkanın göremediği yönden çekirdeğe bir ok değdirir (Carpisma.Sonuc.VURUS).
+func _cekirdege_ok_vur() -> void:
+	sahne.kalkan.cevir(Yon.YUKARI)
+	var ok: Node2D = load("res://scriptler/ok.gd").new()
+	ok.yon = Yon.SAG
+	ok.oran = Arena.KALP_VARIS_ORANI * 0.8
+	ok.varis_suresi = 1.6
+	sahne.oklar.add_child(ok)
+	sahne._process(0.016)
+
+
+# Kademe 2: 25 blokta düğmeye hak gelir (halka kendiliğinden takılmaz); düğme takar ve görevi
+# sayar; ok değince halka kırılır, yetenek sayacı ve yükler sıfırlanır.
+func test_kalkan_akisi_hak_tak_kir() -> void:
+	if not _kalkan_akisi_kur(2):
+		return
+	for i in 25:
+		sahne._blok_say()
+	_dogrula(sahne.yetenekler.kalkan_hakki, "kademe 2'de 25 blokta kalkan hakkı gelmeli")
+	_dogrula(not sahne.cifte.halka_var, "hak gelince halka kendiliğinden takılmamalı")
+	_dogrula(kayit.sayac("halka_kazan") == 0, "hak gelmesi görevi saymamalı, %d" % kayit.sayac("halka_kazan"))
+	_dogrula(sahne._kalkan_dugmesi(), "hak varken düğme kalkanı takmalı")
+	_dogrula(sahne.cifte.halka_var and not sahne.cifte.guclu, "düğmeden sonra güçsüz halka takılı olmalı")
+	_dogrula(sahne.arena_cizim.halka_var, "takılan halka çizimde görünmeli")
+	_dogrula(not sahne.yetenekler.kalkan_hakki, "takınca düğmedeki hak harcanmalı")
+	_dogrula(kayit.sayac("halka_kazan") == 1, "kalkan takmak halka_kazan'ı 1 artırmalı, %d" % kayit.sayac("halka_kazan"))
+	_dogrula(not sahne._kalkan_dugmesi(), "hak yokken düğme bir şey yapmamalı")
+	_dogrula(kayit.sayac("halka_kazan") == 1, "boş basış görevi saymamalı, %d" % kayit.sayac("halka_kazan"))
+	for i in 5:
+		sahne._blok_say()
+	_dogrula(sahne.yetenekler.sayac == 5, "takılıyken sayaç sürmeli, %d" % sahne.yetenekler.sayac)
+	_cekirdege_ok_vur()
+	_dogrula(sahne.durum == Durum.OYUN, "halka oku yutmalı, oyun sürmeli")
+	_dogrula(not sahne.cifte.halka_var, "ok değince halka kırılmalı")
+	_dogrula(sahne.yetenekler.yuk == 0 and sahne.yetenekler.sayac == 0,
+		"halka kırılınca yükler ve sayaç sıfırlanmalı (yuk=%d, sayac=%d)" % [sahne.yetenekler.yuk, sahne.yetenekler.sayac])
+	_kalkan_akisi_bitir()
+
+
+# Ana oyunda "50 blokta halka" kuralı kalktı: kademe 4'te 100 blok bile halkayı takmaz, hak
+# düğmede bekler; Q tuşu (geçici, Görev 5 düğmeyi ekler) kalkanı takar.
+func test_ana_oyunda_otomatik_halka_yok() -> void:
+	if not _kalkan_akisi_kur(4):
+		return
+	for i in 100:
+		sahne._blok_say()
+	_dogrula(not sahne.cifte.halka_var, "ana oyunda bloklarla halka kendiliğinden gelmemeli")
+	_dogrula(not sahne.arena_cizim.halka_var, "halka çizimi de görünmemeli")
+	_dogrula(sahne.yetenekler.kalkan_hakki, "hak düğmede beklemeli")
+	var tus := InputEventKey.new()
+	tus.keycode = KEY_Q
+	tus.pressed = true
+	sahne._unhandled_input(tus)
+	_dogrula(sahne.cifte.halka_var, "Q tuşu kalkanı takmalı")
+	_kalkan_akisi_bitir()
+
+
+# Kademe 3: takılı kalkan 25 blokta bir yük alır; 4 yükte Kurtarıcı olur. Kurtarıcı patlayınca
+# da yükler gider.
+func test_yukler_kurtarici() -> void:
+	if not _kalkan_akisi_kur(3):
+		return
+	for i in 25:
+		sahne._blok_say()
+	_dogrula(sahne._kalkan_dugmesi(), "kademe 3'te hak gelip kalkan takılmalı")
+	for i in 75:
+		sahne._blok_say()
+	_dogrula(sahne.yetenekler.yuk == 3 and not sahne.cifte.guclu_mu(),
+		"75 blokta 3 yük olmalı, henüz Kurtarıcı değil (yuk=%d)" % sahne.yetenekler.yuk)
+	for i in 25:
+		sahne._blok_say()
+	_dogrula(sahne._zorluk_kademesi() == 3, "test kademe 3'te kalmalı, %d" % sahne._zorluk_kademesi())
+	_dogrula(sahne.cifte.guclu_mu(), "tak + 100 blokta kalkan Kurtarıcı olmalı (yuk=%d)" % sahne.yetenekler.yuk)
+	_cekirdege_ok_vur()
+	_dogrula(sahne.durum == Durum.OYUN, "Kurtarıcı oku yutmalı, oyun sürmeli")
+	_dogrula(not sahne.cifte.halka_var, "Kurtarıcı patlayınca halka gitmeli")
+	_dogrula(sahne.yetenekler.yuk == 0 and sahne.yetenekler.sayac == 0,
+		"Kurtarıcı patlayınca yükler ve sayaç sıfırlanmalı (yuk=%d, sayac=%d)" % [sahne.yetenekler.yuk, sahne.yetenekler.sayac])
+	_kalkan_akisi_bitir()
+
+
+# Kılpayı bloğu yetenek sayacında Yetenekler.KIL_PAYI_PUANI (3), seride SeriSayaci.KIL_PAYI_PUANI (2) sayar.
+func test_kilpayi_3_sayar() -> void:
+	if not _kalkan_akisi_kur(2):
+		return
+	sahne._blok_say("", Yon.YOK, SeriSayaci.KIL_PAYI_PUANI)
+	_dogrula(sahne.yetenekler.sayac == 3, "kılpayı kalkan sayacını 3 artırmalı, %d" % sahne.yetenekler.sayac)
+	_dogrula(sahne.seri.sayi == 2, "kılpayı seriyi 2 artırmalı, %d" % sahne.seri.sayi)
+	sahne._blok_say()
+	_dogrula(sahne.yetenekler.sayac == 4, "normal blok sayacı 1 artırmalı, %d" % sahne.yetenekler.sayac)
+	_kalkan_akisi_bitir()
+
+
+# Kıskaç'ın bedava halkası takılıyken düğme pasif: hak, yükler ve sayaç korunur, görev sayılmaz.
+func test_halka_varken_dugme_pasif() -> void:
+	if not _kalkan_akisi_kur(3):
+		return
+	for i in 25:
+		sahne._blok_say()
+	_dogrula(sahne.yetenekler.kalkan_hakki, "kademe 3'te 25 blokta hak gelmeli")
+	sahne.cifte.hak_ver()  # Kıskaç'ın verdiği bedava halka.
+	sahne._halkayi_goster()
+	for i in 30:
+		sahne._blok_say()
+	_dogrula(sahne.yetenekler.yuk == 1 and sahne.yetenekler.sayac == 5,
+		"bedava halka da yük almalı (yuk=%d, sayac=%d)" % [sahne.yetenekler.yuk, sahne.yetenekler.sayac])
+	_dogrula(not sahne._kalkan_dugmesi(), "halka takılıyken düğme pasif olmalı")
+	_dogrula(sahne.yetenekler.kalkan_hakki, "pasif düğme hakkı harcamamalı")
+	_dogrula(sahne.yetenekler.yuk == 1 and sahne.yetenekler.sayac == 5,
+		"pasif düğme yük ve sayacı silmemeli (yuk=%d, sayac=%d)" % [sahne.yetenekler.yuk, sahne.yetenekler.sayac])
+	_dogrula(kayit.sayac("halka_kazan") == 0, "Kıskaç halkası ve pasif basış görevi saymamalı, %d" % kayit.sayac("halka_kazan"))
+	# Halka kırılınca bekleyen hak kullanılabilir (spec §8 #5).
+	_cekirdege_ok_vur()
+	_dogrula(not sahne.cifte.halka_var, "ok bedava halkayı kırmalı")
+	_dogrula(sahne._kalkan_dugmesi(), "halka kırılınca bekleyen hak kullanılabilmeli")
+	_dogrula(kayit.sayac("halka_kazan") == 1, "düğmeyle takış görevi saymalı, %d" % kayit.sayac("halka_kazan"))
+	_kalkan_akisi_bitir()
+
+
 # Kullanıcı (2026-12-07): Girdap'ın sarmal oku doğarken akora uygun dönen bir ses; menü demosunda yok.
 func _girdap_okunda_ses() -> void:
 	sahne.oyunu_baslat()
@@ -2056,22 +2213,20 @@ func _ogretici_tek_duzen_ve_kalkan_ustu() -> void:
 	kayit.ogretilen.assign(yedek)
 
 
-# PLAN.md §26: Tam kalkan ilk kazanılınca sonraki saldırı kartında HALKA öğreticisi oynar; saldırı da
-# yeniyse onun öğreticisi hemen ardından gelir (arada "Sıra sende!" yok), saldırı ikisinden sonra başlar.
+# Yetenekler Görev 4: tam kalkan düğmeyle takıldığı için pasif HALKA öğreticisi devre dışı
+# (Görev 9 tamamen kaldırır). Halka varken yeni saldırı kartında doğrudan saldırının öğreticisi oynar.
 func _halka_ogreticisi() -> void:
 	var yedek: Array[String] = kayit.ogretilen.duplicate()
 	kayit.ogretilen.assign(["TEMEL"])
 	sahne.oyunu_baslat()
 	sahne.cifte.halka_var = true
 	sahne.uretici.saldiri_basladi.emit("YAGMUR")
-	_dogrula(sahne.ogretici.asama == Ogretici.Asama.OKUMA and sahne.ogretici.ad == "HALKA",
-		"halka varken sonraki kartta HALKA OKUMA başlamalı (asama=%d, ad=%s)" % [sahne.ogretici.asama, sahne.ogretici.ad])
-	_dogrula(sahne.hud.tanitim.visible and sahne.hud.tanitim_baslik.text == tr("HALKA_ADI"),
-		"HALKA tanıtım başlığı HALKA_ADI olmalı, '%s'" % sahne.hud.tanitim_baslik.text)
+	_dogrula(sahne.ogretici.asama == Ogretici.Asama.OKUMA and sahne.ogretici.ad == "YAGMUR",
+		"halka varken de doğrudan YAGMUR OKUMA başlamalı, HALKA değil (asama=%d, ad=%s)" % [sahne.ogretici.asama, sahne.ogretici.ad])
 	var sira := await _ogreticileri_bitir()
-	_dogrula(sira == ["HALKA", "YAGMUR"], "HALKA'dan sonra YAGMUR öğreticisi gelmeli: %s" % [sira])
-	_dogrula(kayit.ogretici_gorulmus("HALKA") and kayit.ogretici_gorulmus("YAGMUR"),
-		"iki öğretici de kaydedilmeli")
+	_dogrula(sira == ["YAGMUR"], "yalnız YAGMUR öğreticisi oynamalı: %s" % [sira])
+	_dogrula(not kayit.ogretici_gorulmus("HALKA") and kayit.ogretici_gorulmus("YAGMUR"),
+		"HALKA kaydedilmemeli, YAGMUR kaydedilmeli")
 	sahne.ana_menuye_don()
 	kayit.ogretilen.assign(yedek)
 
@@ -2132,15 +2287,13 @@ func _halka_ve_kiskac_hologrami_karismaz() -> void:
 				sahne._yon_girdisi(hedef)
 	Engine.time_scale = 1.0
 	_dogrula(gosterimde_halka_gizli, "KISKAC hologram gösterimi sırasında oyuncunun gerçek tam kalkan halkası gizlenmeli")
-	_dogrula(sahne.ogretici.ad == "HALKA" and sahne.ogretici.asama == Ogretici.Asama.OKUMA,
-		"KISKAC'tan hemen sonra HALKA kartı açılmalı (ad=%s, asama=%d)" % [sahne.ogretici.ad, sahne.ogretici.asama])
+	# Yetenekler Görev 4: pasif HALKA öğreticisi devre dışı; KISKAC'tan sonra öğretici kalmaz.
+	_dogrula(not sahne.ogretici.aktif(),
+		"KISKAC'tan sonra HALKA kartı açılmamalı (ad=%s, asama=%d)" % [sahne.ogretici.ad, sahne.ogretici.asama])
 	_dogrula(not sahne.arena_cizim.halka_gizli and sahne.kalkan.visible and not sahne.hayalet.visible,
-		"öğreticiler arasında hologram kapanmalı, gerçek kalkan ve halka görünmeli")
-	var sira := await _ogreticileri_bitir()
-	_dogrula(sira == ["HALKA"], "KISKAC'tan sonra yalnızca HALKA kalmalı: %s" % [sira])
-	_dogrula(not sahne.arena_cizim.halka_gizli, "hologram bitince gerçek tam kalkan halkası yeniden görünmeli")
-	_dogrula(kayit.ogretici_gorulmus("KISKAC") and kayit.ogretici_gorulmus("HALKA"),
-		"KISKAC ve HALKA ikisi de tamamlanmalı")
+		"öğretici bitince hologram kapanmalı, gerçek kalkan ve halka görünmeli")
+	_dogrula(kayit.ogretici_gorulmus("KISKAC") and not kayit.ogretici_gorulmus("HALKA"),
+		"KISKAC tamamlanmalı, HALKA kaydedilmemeli")
 	sahne.ana_menuye_don()
 	kayit.ogretilen.assign(yedek)
 

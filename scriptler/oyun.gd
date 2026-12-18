@@ -30,6 +30,9 @@ var skor := 0
 var gecen_sure := 0.0  # Gerçek oyun süresi; yalnızca OYUN durumunda artar. Zorluğa girmez (bkz. _zorluk_saniyesi).
 var _bas_skor := 0  # Ana oyunda zorluk skoruna eklenen başlangıç skoru (test kısayolları dışında 0).
 var cifte := CifteKalkan.new()
+# Ana oyunun kalkan hakkı, yükleri ve ulti dolumu (spec 2026-12-18 §6.2). Her oyunu_baslat'ta yeni;
+# Bölüm ve Level kullanmaz (bkz. _blok_say, VURUS dalı).
+var yetenekler := Yetenekler.new()
 var kurtarici := Kurtarici.new()
 var seri := SeriSayaci.new()  # Kaçırmadan blok serisi (PLAN.md §47); yalnız ana oyunda sayar.
 var _donma_kalan := 0.0       # Kıl payının kısa donması (sn).
@@ -432,6 +435,7 @@ func oyunu_baslat(bas_skor := 0) -> void:
 	_bas_skor = bas_skor
 	gecen_sure = 0.0
 	cifte = CifteKalkan.new()
+	yetenekler = Yetenekler.new()
 	seri = SeriSayaci.new()
 	_donma_kalan = 0.0
 	hud.skor_goster(skor)
@@ -1070,8 +1074,11 @@ func _yarim_kosuyu_kaydet() -> void:
 		_cubuga_ekle()  # Yarıda bırakılan koşu da çubuğa sayılır (PLAN.md §44).
 
 
+# Yetenekler Görev 4: halka artık düğmeyle takıldığı için pasif HALKA öğreticisi devre dışı
+# (her zaman false). Fonksiyon ve çağrıları Görev 9'da kalkar. Eski koşul:
+# bolum_adi == "" and not _level_modunda() and cifte.halka_var and not Kayit.ogretici_gorulmus("HALKA")
 func _halka_ogretici_hazir() -> bool:
-	return bolum_adi == "" and not _level_modunda() and cifte.halka_var and not Kayit.ogretici_gorulmus("HALKA")
+	return false
 
 
 # Öğreticileri sırayla başlatır; sonuncusu dışındakilerde "Sıra sende!" yoktur.
@@ -1772,6 +1779,8 @@ func _oklari_ilerlet(od: float) -> bool:
 				else:
 					var gucluydu: bool = cifte.guclu_mu()
 					if cifte.hakki_kullan():
+						if bolum_adi == "":  # Ana oyun: kalkan kırıldı ya da patladı, yükler gider (§6.3).
+							yetenekler.halka_kirildi()
 						if ok.bumerang_ruzgarli_mi():
 							ok.sek()
 							ok.guncelle(arena)
@@ -1925,14 +1934,50 @@ func _blok_say(ses_anahtari: String = "", yon: int = Yon.YOK, seri_puani: int = 
 			if not _kosu_yonleri.has(yon):
 				_kosu_yonleri.append(yon)
 			_gorev_bitti(Kayit.sayac_en_az("dort_yon", _kosu_yonleri.size(), false))
-	var kazanc := cifte.blok_kaydet(_zorluk_kademesi())
-	_kazanci_goster(kazanc)
-	# "Tam kalkan kazan" görevi her kazanımı toplar (PLAN.md §44).
-	if (kazanc & CifteKalkan.KAZANC_HALKA) != 0 and _gorev_sayilir():
+	# Ana oyunda tam kalkan blokla kendiliğinden gelmez: Yetenekler hak / yük sayar (spec §6.3).
+	# Kılpayı seride SeriSayaci.KIL_PAYI_PUANI, kalkan sayacında Yetenekler.KIL_PAYI_PUANI sayar.
+	var yetenek_puani: int = Yetenekler.KIL_PAYI_PUANI if seri_puani >= SeriSayaci.KIL_PAYI_PUANI else 1
+	_yetenek_olaylarini_isle(yetenekler.blok_kaydet(yetenek_puani, _zorluk_kademesi(), cifte.halka_var))
+
+
+# Yetenekler.blok_kaydet olaylarının görüntü ve sesi. Bitler birlikte gelebilir (4. yük: YUK | HAZIR).
+# HUD çağrıları Görev 5'te, yük animasyonu Görev 6'da, ulti Görev 7'de eklenir.
+func _yetenek_olaylarini_isle(olay: int) -> void:
+	if (olay & Yetenekler.OLAY_HAK) != 0:
+		Ses.an_cal("hak")
+	if (olay & Yetenekler.OLAY_YUK) != 0:
+		kalkan.kil_parla()
+	if (olay & Yetenekler.OLAY_HAZIR) != 0:
+		cifte.guclu = true
+		arena_cizim.halka_guclendi()
+
+
+# Kalkan düğmesi (geçici olarak Q tuşu; düğme Görev 5'te): düğmedeki hak tam kalkanı takar.
+# Yalnız ana oyunda, oyun sırasında, öğretici girdiyi açıkken ve kalkan kademesi açıkken çalışır.
+# Öğretici sürerken yok sayılır (spec §8 #8: henüz düğmeyi isteyen öğretici yok; Görev 9 ekler).
+# Halka zaten takılıysa (ör. Kıskaç'ın bedava halkası) düğme pasiftir: kalkan_tak yük ve
+# sayacı sıfırlayacağı için ona hiç gidilmez. Takıldıysa true.
+func _kalkan_dugmesi() -> bool:
+	if durum != Durum.OYUN or not ogretici.girdi_acik() or ogretici.aktif():
+		return false
+	if bolum_adi != "" or _level_modunda():
+		return false
+	if not Yetenekler.acik_mi("kalkan", _zorluk_kademesi()) or cifte.halka_var:
+		return false
+	if not yetenekler.kalkan_tak():
+		return false
+	cifte.halka_var = true
+	cifte.guclu = false
+	cifte.guclenme_sayac = 0
+	_halkayi_goster()
+	Ses.an_cal("hak")
+	# "Kalkan kullan" görevi (spec §6.7): yalnız düğmeyle takış sayılır, Kıskaç'ın halkası sayılmaz.
+	if _gorev_sayilir():
 		_gorev_bitti(Kayit.sayac_ekle("halka_kazan", 1, false))
+	return true
 
 
-# Blokla kazanılan tam kalkan / Kurtarıcı güçlenmesinin görüntü ve sesi (ana oyun + Ustalık).
+# Blokla kazanılan tam kalkan / Kurtarıcı güçlenmesinin görüntü ve sesi (Ustalık).
 func _kazanci_goster(kazanc: int) -> void:
 	if (kazanc & CifteKalkan.KAZANC_HALKA) != 0:
 		_halkayi_goster()
@@ -2128,6 +2173,8 @@ func _unhandled_input(olay: InputEvent) -> void:
 			_ogretici_gec()  # Masaüstünde Enter da "Geç" sayılır.
 		elif olay.keycode == KEY_SPACE:
 			cifte_kalkan_ac()
+		elif olay.keycode == KEY_Q:
+			_kalkan_dugmesi()  # Geçici: kalkan düğmesi Görev 5'te eklenir.
 		else:
 			_yon_girdisi(TUS_YONLERI.get(olay.keycode, Yon.YOK))
 

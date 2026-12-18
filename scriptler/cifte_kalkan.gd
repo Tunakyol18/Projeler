@@ -3,8 +3,9 @@ extends RefCounted
 
 # Ayna kalkanı (eski adı çifte kalkan) ve tam kalkan (koruma halkası) (PLAN.md §26, §43).
 # Ayna hakkı artık blokla kazanılmaz: yalnızca Kıskaç saldırısı verir ve Kıskaç bitince
-# kullanılmamış hak silinir. Tam kalkan hâlâ blokla dolar (hız kademesi 1–2'de 50, 3–4'te 25
-# blokta bir; en fazla 1; doluyken sayacı durur).
+# kullanılmamış hak silinir. Ana oyunda tam kalkan artık blokla kendiliğinden gelmez: hak, yük ve
+# Kurtarıcı'ya güçlenme Yetenekler'de sayılır, kalkan düğmeyle takılır (spec 2026-12-18 §6.3).
+# Buradaki blok sayaçları (blok_kaydet_esik / ustalik_*) yalnız Ustalıkta kullanılır.
 # Oyuncu hakkı açarsa kalkanın karşısında ikinci bir kalkan belirir; SURE dolunca ya da karşı
 # taraf AZAMI_BLOK ok blokladığında kapanır. Tam kalkan ayrıdır: ayna açılınca kalır ve kalbe
 # değen bir oku yutar; kırılınca ayna hakkı gitmez.

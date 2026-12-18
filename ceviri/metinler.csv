@@ -250,13 +250,13 @@ GOREV_SALDIRI_4_ACIKLAMA,Face 8 different attacks,8 farklı saldırıyla karşı
 GOREV_SATIN_1,First Purchase,İlk Alışveriş
 GOREV_SATIN_1_ACIKLAMA,Buy something in the shop,Mağazadan bir şey al
 GOREV_HALKA_1,Extra Guard,Ek Koruma
-GOREV_HALKA_1_ACIKLAMA,Earn a full shield,Tam kalkan kazan
+GOREV_HALKA_1_ACIKLAMA,Use a shield,Kalkan kullan
 GOREV_HALKA_2,Armored,Zırhlı
-GOREV_HALKA_2_ACIKLAMA,Earn a full shield 5 times,Toplam 5 kez tam kalkan kazan
+GOREV_HALKA_2_ACIKLAMA,Use a shield 5 times,Toplam 5 kez kalkan kullan
 GOREV_HALKA_3,Fortress,Kale
-GOREV_HALKA_3_ACIKLAMA,Earn a full shield 15 times,Toplam 15 kez tam kalkan kazan
+GOREV_HALKA_3_ACIKLAMA,Use a shield 15 times,Toplam 15 kez kalkan kullan
 GOREV_HALKA_4,Unbreakable,Yıkılmaz
-GOREV_HALKA_4_ACIKLAMA,Earn a full shield 30 times,Toplam 30 kez tam kalkan kazan
+GOREV_HALKA_4_ACIKLAMA,Use a shield 30 times,Toplam 30 kez kalkan kullan
 GOREV_BOLUM_1,Level Up,Bölüm Başı
 GOREV_BOLUM_1_ACIKLAMA,Clear a level in Levels,Bölümler'de bir seviye geç
 GOREV_BOLUM_2,Step by Step,Basamak Basamak
