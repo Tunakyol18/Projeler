@@ -1783,7 +1783,7 @@ func test_yukler_kurtarici() -> void:
 	_dogrula(sahne._zorluk_kademesi() == 3, "test kademe 3'te kalmalı, %d" % sahne._zorluk_kademesi())
 	_dogrula(sahne.cifte.guclu_mu() and sahne.yetenekler.patlamaya_hazir(), "tak + 100 blokta 4 yük, Kurtarıcı hazır")
 	sahne._process(0.016)
-	_dogrula(sahne.hud.kalkan_dugmesi.durum == YetenekDugmesi.Durum.HAZIR and sahne.hud.kalkan_dugmesi.yuk == 4,
+	_dogrula(sahne.hud.kalkan_dugmesi.durum == sahne.hud.kalkan_dugmesi.Durum.HAZIR and sahne.hud.kalkan_dugmesi.yuk == 4,
 		"4 yükte kalkan düğmesi HAZIR")
 	var seri_once: int = sahne.seri.sayi
 	var kalkan_gorevi: int = kayit.sayac("tam_kalkan")

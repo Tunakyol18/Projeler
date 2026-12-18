@@ -209,23 +209,22 @@ Arşivdeki bölümlerden bugün geçerli olan kurallar. Ayrıntı için parantez
 - **Tam kalkan (halka), ana oyun (2026-12-18, §64):** kendiliğinden gelmez; eski 50/25 blok kuralı ana oyunda yok.
   Kademe 2'den itibaren her 25 blokta düğmeye **kalkan hakkı** gelir (en fazla 1, hak beklerken sayaç durur);
   oyuncu düğmeye (masaüstü/web: **Q**) basınca düğmeden çekirdeğe ışık izi ve halka. Kademe 3'ten itibaren kalkan
-  kırılmadıkça her 25 blokta **1 yük** (her biri bir kenardan uçar); **4 yükte Kurtarıcı** (ok değince patlar).
-  Kırılınca yükler gider. Kıskaç'ın verdiği hak halkayı yine doğrudan doldurur, var olan güçlenmeyi silmez.
-- **Tam kalkan, Ustalık:** değişmedi, seviyeye bağlı otomatik halka + boss'ta Kurtarıcı (§61, §62).
-- **Ulti (Zaman Baloncuğu):** kademe 4'ten itibaren 100 blokta dolar, düğme / **E**; 5 sn (§64).
+  kırılmadıkça her 25 blokta **1 yük** (yük düğmede 4 noktayla görünür, uçan parça yok); **4 yükte düğme HAZIR**,
+  basınca Kurtarıcı patlar (§65). Basmadan ok değerse normal kırılır. Kırılınca yükler gider. Kıskaç'ın verdiği hak halkayı yine doğrudan doldurur, var olan güçlenmeyi silmez.
+- **Tam kalkan, Ustalık (2026-12-19, §65):** kalkan düğmesi var (ulti yok); blokla düğmeye hak: 5–6. seviye 50,
+  7. seviye ve boss 25 blok. Boss girişinde düğmeye hak; boss'ta her 6 blokta 1 yük, 4 yükte elle Kurtarıcı.
+- **Ulti (Zaman Baloncuğu):** kademe 4'ten itibaren 100 blokta dolar, düğme / **E**; 10 sn (§64, §65).
 - **Kılpayı:** kalkan ve ulti sayaçlarında 3 blok, seride 2 (§64).
 - **Zorluk skora bağlı (2026-12-18, §64):** ana oyunda kademe, ok hızı, saldırı ve mavi ok olasılıkları geçen süreye
   değil skordan hesaplanan eşdeğer saniyeye (`Ilerleme.esdeger_saniye`) bağlı; kademe 2/3/4 skor 50/146/278'de
   başlar. Bölüm ve Level kendi sabit hız saniyesini kullanır.
 - **Ayna kalkan:** yalnız Kıskaç saldırısı verir, Kıskaç bitince kullanılmayan hak silinir; 8 sn / 6 ok (§43).
 - **Ustalıklar (bölümler, `bolum_adi != ""`):** skor, görev sayacı ve ayna hakkı yok (§14.4); kıl payı ve
-  seriyle büyüyen arka halkalar var, seri sayısı ve müzik katmanı yok (§58). Blokla tam kalkan: 5–6. seviye 50,
-  7. seviye 25, boss 25 blok + Kurtarıcı (§61, §62).
+  seriyle büyüyen arka halkalar var, seri sayısı ve müzik katmanı yok (§58). Tam kalkan yukarıdaki Ustalık satırı (§65).
 - **Ustalık uzunluğu:** 7 seviye + boss; boss 3 aşama × [1, 1, 2] dalga (her aşamanın son dalgaları); boss'ta ekran
   kenarı uyarı çerçevesi yok (§62).
-- **Tam kalkan animasyonu:** halka takılınca (Ustalıkta kazanınca) yerinde büyür; Ustalıkta Kurtarıcı kazanımında
-  4 yönden gelme, ana oyunda her yük kendi kenarından gelir (4.de Kurtarıcı parıltısı); gelen ve patlamada fırlayan
-  parçalar seçili kalkan skini olarak çizilir (§61, §64).
+- **Tam kalkan animasyonu:** halka takılınca yerinde büyür; yük o çeyreği hemen parlatır (4.de Kurtarıcı parıltısı);
+  Kurtarıcı patlamasında 4 skinli parça fırlar, süzülür, hızlanıp çıkar (0,9 sn) (§61, §64, §65).
 - **Leveller:** tek can; halka verilmez; deterministik akış (Leveller altyapısı, §10).
 - **Seri:** ana oyunda 2. kademeden sayar, her 10'da basamak; kıl payı +2; 10/25/50'de müzik ve halka katmanları;
   ok kaçınca (halka kırılınca) ve Devam'da sıfırlanır (§47, §50).
@@ -640,3 +639,32 @@ Ayarlar → Öğreticileri sıfırla.
 7. Bir saldırı öğreticisinde Geç'e bas → anlatılan saldırı kartı ve okları yine gelir.
 8. Her öğretici yalnız bir kez çıkar; dikey telefonda üst satır (skor | kademe göstergesi | duraklat) dengeli, düğmeler
    Geç ile çakışmıyor; kılpayı yazısı seri satırında simetrik.
+
+## 65. Kurtarıcı elle, yük düğmede, Ustalıkta kalkan düğmesi, ulti saati (2026-12-19)
+Tasarım: [`docs/superpowers/specs/2026-12-19-kurtarici-elle-design.md`](superpowers/specs/2026-12-19-kurtarici-elle-design.md),
+plan: `docs/superpowers/plans/2026-12-19-kurtarici-elle.md`. Dal `yetenekler`.
+
+- **Yük:** kenardan uçan kalkan skini kalktı; yük gelince halkanın o çeyreği hemen parlar, asıl gösterge kalkan
+  düğmesi: 4 nokta büyüdü (`YUK_NOKTA_ORANI` 0,13), dolu nokta ışımalı, yeni dolan nokta pop yapar.
+- **Kurtarıcı elle:** 4 yükte kalkan düğmesi HAZIR (pop, dalga, nefes + 4 nokta); basınca (Q) patlar. Seri
+  sıfırlanmaz, `tam_kalkan` görevi saymaz, temizlenen oklar skor/seri saymaz, mavi oklar kalır. Basmadan ok değerse
+  normal kırılma (yükler gider). Hareket `Kurtarici.yaricap_orani`: 0,9 sn; %25'te yarıçap ×1,6'ya fırlar, %60'a dek
+  ×1,75'e süzülür, sonra ease-in ile ekran dışına; parçalar süzülürken tam görünür.
+- **Ustalık:** kalkan düğmesi (ulti ve kademe göstergesi yok). Blokla düğmeye hak (5–6. seviye 50, 7. seviye ve boss
+  25); 1–4. seviyede düğme yok. Boss girişinde düğmeye hak (eskiden takılı halka). Boss'ta takılı kalkana her
+  `USTALIK_YUK_ESIK` = 6 blokta 1 yük. Kıskaç'ın hakkı (`hak_ver`) dokunulmadı (kullanıcı ayrıca bakacak).
+- **Ulti:** `ULTI_SURE` 10 sn (kullanıcı). Açılışta baloncuğun üstünde yarı saydam saat: 0,5 sn akrep (0,9 tur/sn)
+  ve yelkovan (5 tur/sn) hızlı döner, 0,08 sn'de ikisi birden %2 hıza frenler, 0,4 sn'de solar (`BaloncukCizim.SAAT_*`).
+- **Öğretici:** `YUK_METIN` "4 yükte kalkan düğmesine bas" (TR + EN).
+- **Testler:** `test_yetenekler` (eşikli kayıt, `patlat`), `test_kurtarici` (eğri), `test_arena_yuk`, `test_yetenek_dugmesi`
+  (yük pop, HAZIR), `test_baloncuk_cizim` (saat), `test_zaman_baloncugu` (10 sn'de yol sınırı %45), `duman_durum`
+  (elle patlama, dolu yükte kırılma, Ustalık düğmesi, boss hakkı ve yükleri).
+
+### 65.1 Tablette nasıl denenir
+1. Ana oyun, skor 146 sonrası kalkanı tak: her 25 blokta düğmedeki bir nokta parlayıp pop yapar, arenada uçan parça
+   yok. 4. yükte düğme parlar ve nefes alır, halkada dönen 4 nokta.
+2. Düğmeye bas: 4 parça fırlar, biraz ötede yavaşlar, sonra hızlanıp ekrandan çıkar; yoldaki oklar kırılır, seri sürer.
+3. 4 yükteyken basma, bir oku çekirdeğe bırak: halka normal kırılır, patlama yok.
+4. Ulti: açılınca baloncukta saat, ibreler hızlı dönüp aniden yavaşlar; ulti 10 sn sürer.
+5. Ustalık → bir ustalık 5. seviyeden: altta kalkan düğmesi, 50 blokta hak; bas → kalkan takılır. Boss'ta girişte
+   düğmede hak; takınca her 6 blokta yük, 4'te bas → patlama. Ulti düğmesi yok.
