@@ -41,7 +41,8 @@ var yetenekler := Yetenekler.new()
 var baloncuk := ZamanBaloncugu.new()
 var _nefes_kalan := -1.0  # Ulti patladıktan sonraki nefes payı (sn); > 0 iken hiç ok doğmaz.
 # Görev 9: ilk kez açılan yeteneğin bekleyen öğreticisi (sahne boşalınca başlar); doluyken üretim durur.
-var _bekleyen_yetenek_ogretici := ""
+var _bekleyen_yetenek_ogretici := ""  # Tetiklenmiş, sahnenin boşalmasını bekleyen yetenek öğreticisi (§6.6).
+var _yetenek_ogretici_sirasi: Array[String] = []  # Bekleyen varken tetiklenenler (aynı blokta YUK + ULTI gibi).
 var kurtarici := Kurtarici.new()
 var seri := SeriSayaci.new()  # Kaçırmadan blok serisi (PLAN.md §47); yalnız ana oyunda sayar.
 var _donma_kalan := 0.0       # Kıl payının kısa donması (sn).
@@ -177,14 +178,10 @@ func _ready() -> void:
 				# Görev "kaç farklı saldırıyla karşılaştın" (PLAN.md §44): görülen saldırı sayısı yazılır.
 				if _gorev_sayilir():
 					_gorev_bitti(Kayit.sayac_en_az("saldiri_cesit", Kayit.gorulen_saldiri_sayisi(), false))
-				# Gereken öğreticiler art arda oynar; saldırı hepsi bitince başlar. Kıskaç önce gelir
-				# (çift dokunuşu öğretir), sonra tam kalkan, sonra saldırının kendisi.
+				# Görülmemiş saldırının öğreticisi oynar; saldırı o bitince başlar. Ulti ya da nefes
+				# sürerken açılmaz (spec 2026-12-18 §8 #7): saldırı normal gelir, öğretici sonraki sefere kalır.
 				var kuyruk: Array[String] = []
-				if ad == "KISKAC" and not Kayit.ogretici_gorulmus("KISKAC"):
-					kuyruk.append("KISKAC")
-				if _halka_ogretici_hazir():
-					kuyruk.append("HALKA")
-				if not Kayit.ogretici_gorulmus(ad) and not kuyruk.has(ad):
+				if not Kayit.ogretici_gorulmus(ad) and not _ulti_suruyor() and _nefes_kalan <= 0.0:
 					kuyruk.append(ad)
 				if _ogretici_sirasini_baslat(kuyruk):
 					ogretici_acildi = true
@@ -463,6 +460,7 @@ func oyunu_baslat(bas_skor := 0) -> void:
 	baloncuk = ZamanBaloncugu.new()
 	_nefes_kalan = -1.0
 	_bekleyen_yetenek_ogretici = ""
+	_yetenek_ogretici_sirasi.clear()
 	seri = SeriSayaci.new()
 	_donma_kalan = 0.0
 	hud.skor_goster(skor)
@@ -492,9 +490,11 @@ func _ana_oyun_akisini_kur(ilk_serbest: float = SaldiriAkisi.ILK_SERBEST) -> voi
 	uretici.akis.ayna_bagla(cifte)
 	uretici.akis.mavi_ok_acik = true
 	uretici.akis.ogretici_bekle = func(ad: String) -> bool:
-		return bolum_adi == "" and (_halka_ogretici_hazir() or not Kayit.ogretici_gorulmus(ad))
+		return bolum_adi == "" and not Kayit.ogretici_gorulmus(ad)
+	# Ulti/nefes sürerken mavi öğretici istenmez (§8 #7); mavi ok o zaman öğreticisiz gelir.
 	uretici.akis.mavi_ogretici_bekle = func() -> bool:
-		return bolum_adi == "" and not Kayit.ogretici_gorulmus("MAVI_OK")
+		return bolum_adi == "" and not Kayit.ogretici_gorulmus("MAVI_OK") and not _ulti_suruyor() \
+			and _nefes_kalan <= 0.0
 
 
 # Bir saldırının bölümünü verilen seviyeden (0 tabanlı; seviye sayısı = boss) başlatır (PLAN.md §40).
@@ -1111,13 +1111,6 @@ func _yarim_kosuyu_kaydet() -> void:
 		_cubuga_ekle()  # Yarıda bırakılan koşu da çubuğa sayılır (PLAN.md §44).
 
 
-# Yetenekler Görev 4: halka artık düğmeyle takıldığı için pasif HALKA öğreticisi devre dışı
-# (her zaman false). Fonksiyon ve çağrıları Görev 9'da kalkar. Eski koşul:
-# bolum_adi == "" and not _level_modunda() and cifte.halka_var and not Kayit.ogretici_gorulmus("HALKA")
-func _halka_ogretici_hazir() -> bool:
-	return false
-
-
 # Öğreticileri sırayla başlatır; sonuncusu dışındakilerde "Sıra sende!" yoktur.
 func _ogretici_sirasini_baslat(kuyruk: Array[String]) -> bool:
 	if kuyruk.is_empty() or ogretici.aktif():
@@ -1137,21 +1130,30 @@ func _siradaki_ogretici() -> bool:
 	return true
 
 
-# Kendiliğinden biten öğreticiyi kaydeder; sırada başkası varsa gerçek görünümü geri getirip onu açar.
-# Kuyruk bitince bekleyen gerçek saldırı iptal edilir, oyun serbest aralıktan devam eder (§57 C).
+# Biten öğreticiyi kaydeder; sırada başkası varsa gerçek görünümü geri getirip onu açar.
+# Kuyruk kendiliğinden (DENEME tamamlanarak) bitince bekleyen gerçek saldırı iptal edilir, oyun serbest
+# aralıktan devam eder (§57 C). "Geç" ile atlanınca saldırı iptal edilmez, normal başlar (spec
+# 2026-12-18 §6.6 "Geç" hatası): öğretici açılınca atlanan saldırı adı ve Kıskaç uyarısı şimdi gelir.
 func _ogretici_bitisini_isle() -> void:
 	var biten := ogretici.biten_al()
 	if biten == "":
 		return
+	var gecildi := ogretici.gecildi
 	Kayit.ogretici_gordu(biten)
 	Kayit.kaydet()
 	if not _ogretici_kuyrugu.is_empty():
 		_gercek_gorunumu_dondur()
 		_siradaki_ogretici()
 	elif _ogretici_saldiri != "":
+		var saldiri := _ogretici_saldiri
 		_ogretici_saldiri = ""
-		if uretici != null and uretici.akis != null and uretici.akis.has_method("saldiri_iptal"):
+		if gecildi:
+			hud.saldiri_adi_goster(tr("SALDIRI_" + saldiri))
+			if saldiri == "KISKAC":
+				_kiskac_uyarisi_baslat()
+		elif uretici != null and uretici.akis != null and uretici.akis.has_method("saldiri_iptal"):
 			uretici.akis.saldiri_iptal(_zorluk_saniyesi())
+	_uretim_durumunu_guncelle()
 
 
 func _mavi_ogretici_baslat() -> void:
@@ -1175,9 +1177,11 @@ func _ogretici_karti_goster() -> void:
 			gorev = tr("TEMEL_2_GOREV")
 		elif ogretici.asama == Ogretici.Asama.PRATIK:
 			gorev = tr("TEMEL_4_GOREV")
-	elif ogretici.ad == "HALKA":
-		baslik = tr("HALKA_ADI")
-		metin = tr("ACIKLAMA_HALKA")
+	elif Ogretici.DUGME_TURU.has(ogretici.ad) or ogretici.ad == "YUK":
+		baslik = tr(ogretici.ad + "_BASLIK")
+		metin = tr(ogretici.ad + "_METIN")
+		if ogretici.asama == Ogretici.Asama.ISARET:
+			gorev = tr("DUGME_GOREV")
 	elif ogretici.ad == "MAVI_OK":
 		baslik = tr("MAVI_OK_ADI")
 		metin = tr("ACIKLAMA_MAVI_OK")
@@ -1188,7 +1192,7 @@ func _ogretici_karti_goster() -> void:
 			gorev = tr("CIFT_GOREV")
 	var etiket: String
 	match ogretici.asama:
-		Ogretici.Asama.CEVIR, Ogretici.Asama.DENEME, Ogretici.Asama.PRATIK:
+		Ogretici.Asama.CEVIR, Ogretici.Asama.DENEME, Ogretici.Asama.PRATIK, Ogretici.Asama.ISARET:
 			etiket = tr("OGRETICI_DENE")
 		Ogretici.Asama.GOSTERIM:
 			etiket = tr("OGRETICI_IZLE")
@@ -1257,6 +1261,11 @@ func _ogretici_durumu_uygula() -> void:
 				_gosterimi_baslat(ogretici.ad)
 				hud.alt_dugme_goster(false)
 				_deneme_gorsellerini_kapat()
+			Ogretici.Asama.ISARET:
+				# Oyun durgun, sahne boş; el düğmeyi gösterir, kart "Bas!" der, Geç kalır (§6.6).
+				_ogretici_karti_goster()
+				hud.alt_dugme_goster(false)
+				hud.el_isareti_goster(String(Ogretici.DUGME_TURU.get(ogretici.ad, "")))
 			_:
 				if hayalet.pratik_aktif() or hayalet.deneme_aktif():
 					hayalet.durdur()
@@ -1264,6 +1273,7 @@ func _ogretici_durumu_uygula() -> void:
 				kalkan.karsi_goster(0.0)
 				hud.tanitim_gizle()
 				hud.gec_gizle()
+				hud.el_isareti_gizle()
 				_deneme_gorsellerini_kapat()
 	if asama == Ogretici.Asama.CEVIR and not _ogretici_okuma_acik and ogretici.okuma_bitti():
 		_ogretici_okuma_acik = true
@@ -1447,6 +1457,12 @@ func _gosterimi_temizle() -> void:
 	ogretici.iptal()
 	_ogretici_kuyrugu.clear()
 	_ogretici_saldiri = ""
+	_bekleyen_yetenek_ogretici = ""
+	_yetenek_ogretici_sirasi.clear()
+	if hud != null:
+		hud.el_isareti_gizle()
+		hud.ulti_ipucu_gizle()
+	_uretim_durumunu_guncelle()
 	_ogretici_asama = Ogretici.Asama.YOK
 	_ogretici_okuma_acik = false
 	_pratik_yon = Yon.YOK
@@ -1761,9 +1777,13 @@ func _process(delta: float) -> void:
 	var aktif_kademe: int = HizOku.kademe_bul(t)
 	_siradaki_oku_isaretle(aktif_kademe)
 	_kiskac_hatirlatmasi()
+	_bekleyen_yetenek_ogreticisini_baslat()
 	if ogretici.aktif():
 		if ogretici.asama == Ogretici.Asama.OKUMA:
 			hud.tanitim_ilerleme(ogretici.ilerleme())
+		elif ogretici.asama == Ogretici.Asama.ISARET:
+			hud.tanitim_ilerleme(ogretici.ilerleme())
+			hud.el_isareti_ilerle(delta)
 		elif ogretici.asama == Ogretici.Asama.CEVIR or ogretici.asama == Ogretici.Asama.PRATIK:
 			hud.tanitim_ilerleme(ogretici.ilerleme())
 		elif ogretici.asama == Ogretici.Asama.GOSTERIM:
@@ -2001,6 +2021,13 @@ func _blok_say(ses_anahtari: String = "", yon: int = Yon.YOK, seri_puani: int = 
 # Düğmeler her karede _yetenek_hudunu_guncelle ile güncellenir (OLAY_ULTI_HAZIR: ulti düğmesi HAZIR olur).
 # Yük parçası arenada kendi yönünden gelir; 4.'sünün güçlenme görüntüsü yuk_eklendi(4)'ten çıkar (§7.2).
 func _yetenek_olaylarini_isle(olay: int) -> void:
+	# Yetenek öğreticileri ilk kullanılabilir anda tetiklenir (spec §6.6); görülmüşse iste bir şey yapmaz.
+	if (olay & Yetenekler.OLAY_HAK) != 0:
+		_yetenek_ogreticisi_iste("KALKAN_DUGME")
+	if (olay & Yetenekler.OLAY_YUK) != 0:
+		_yetenek_ogreticisi_iste("YUK")
+	if (olay & Yetenekler.OLAY_ULTI_HAZIR) != 0:
+		_yetenek_ogreticisi_iste("ULTI")
 	if (olay & Yetenekler.OLAY_HAK) != 0:
 		Ses.an_cal("hak")
 	if (olay & Yetenekler.OLAY_YUK) != 0:
@@ -2018,12 +2045,12 @@ func _yuk_oturdu(yon: int) -> void:
 
 
 # Kalkan düğmesi (dokunuş ya da Q tuşu): düğmedeki hak tam kalkanı takar.
-# Yalnız ana oyunda, oyun sırasında, öğretici girdiyi açıkken ve kalkan kademesi açıkken çalışır.
-# Öğretici sürerken yok sayılır (spec §8 #8: henüz düğmeyi isteyen öğretici yok; Görev 9 ekler).
+# Yalnız ana oyunda, oyun sırasında ve kalkan kademesi açıkken çalışır. Öğretici sürerken yalnız
+# KALKAN_DUGME'nin ISARET adımında kabul edilir ve öğreticiyi bitirir (spec §8 #8).
 # Halka zaten takılıysa (ör. Kıskaç'ın bedava halkası) düğme pasiftir: kalkan_tak yük ve
 # sayacı sıfırlayacağı için ona hiç gidilmez. Takıldıysa true.
 func _kalkan_dugmesi() -> bool:
-	if durum != Durum.OYUN or not ogretici.girdi_acik() or ogretici.aktif():
+	if durum != Durum.OYUN or not ogretici.dugme_girdisi_acik("kalkan"):
 		return false
 	if bolum_adi != "" or _level_modunda():
 		return false
@@ -2038,6 +2065,7 @@ func _kalkan_dugmesi() -> bool:
 	_halka_iz_kalan = Yetenekler.KALKAN_IZ_SURE
 	hud.kalkan_izi_ayarla(0.0)
 	Ses.an_cal("hak")
+	_isaret_bitir()  # Öğretici görevden önce kapanır: ilk takış da görevi sayar.
 	# "Kalkan kullan" görevi (spec §6.7): yalnız düğmeyle takış sayılır, Kıskaç'ın halkası sayılmaz.
 	if _gorev_sayilir():
 		_gorev_bitti(Kayit.sayac_ekle("halka_kazan", 1, false))
@@ -2045,10 +2073,10 @@ func _kalkan_dugmesi() -> bool:
 
 
 # Zaman Baloncuğu ulti düğmesi (dokunuş ya da E tuşu): dolu ulti çubuğu baloncuğu açar (spec §6.4).
-# Kalkan düğmesiyle aynı kapılar: yalnız ana oyunda, oyun sırasında, öğretici yokken ve ulti kademesi
-# açıkken. Nefes payında da başlamaz. Başladıysa true.
+# Kalkan düğmesiyle aynı kapılar: yalnız ana oyunda, oyun sırasında, öğretici yokken (ya da ULTI
+# öğreticisinin ISARET adımında) ve ulti kademesi açıkken. Nefes payında da başlamaz. Başladıysa true.
 func _ulti_dugmesi() -> bool:
-	if durum != Durum.OYUN or not ogretici.girdi_acik() or ogretici.aktif():
+	if durum != Durum.OYUN or not ogretici.dugme_girdisi_acik("ulti"):
 		return false
 	if bolum_adi != "" or _level_modunda() or _nefes_kalan > 0.0:
 		return false
@@ -2059,7 +2087,19 @@ func _ulti_dugmesi() -> bool:
 	baloncuk.sifirla()
 	baloncuk_cizim.ac()
 	Ses.an_cal("hak")  # Geçici; ulti sesi Görev 10.
+	if ogretici.asama == Ogretici.Asama.ISARET:
+		_isaret_bitir()
+		hud.ulti_ipucu_goster(tr("ULTI_IPUCU"))  # İlk kopyaya ya da ulti bitene kadar (§6.6).
 	return true
+
+
+# ISARET'te istenen düğmeye basıldı ve yetenek çalıştı: öğretici biter, oyun normal hızda sürer.
+func _isaret_bitir() -> void:
+	if ogretici.asama != Ogretici.Asama.ISARET:
+		return
+	ogretici.isaret_tamam()
+	_ogretici_durumu_uygula()
+	_ogretici_bitisini_isle()
 
 
 func _ulti_suruyor() -> bool:
@@ -2067,8 +2107,10 @@ func _ulti_suruyor() -> bool:
 
 
 # Ulti ve nefes saatleri gerçek zamanla akar (5 sn / 1 sn); duraklatmada ve kıl payı donmasında
-# _process buraya gelmediği için donar. Kopyalar okların zamanıyla (od) ilerler.
-func _ulti_ilerle(delta: float, od: float) -> void:
+# _process buraya gelmediği için donar. Kopyalar okların zamanıyla (od) ilerler. Öğretici açıkken
+# (hiz_carpani 0) iki saat de durur: nefes bitip öğretilen saldırıyı iptal edemez (spec §8 #7).
+func _ulti_ilerle(gercek_delta: float, od: float) -> void:
+	var delta := gercek_delta * ogretici.hiz_carpani()
 	if _nefes_kalan > 0.0:
 		_nefes_kalan -= delta
 		if _nefes_kalan <= 0.0:
@@ -2110,6 +2152,7 @@ func _kopya_sildi(ok: Ok) -> void:
 func _ulti_bitir() -> void:
 	baloncuk.sifirla()
 	baloncuk_cizim.kapat_patlama()
+	hud.ulti_ipucu_gizle()
 	for ok: Ok in oklar.get_children():
 		if ok.is_queued_for_deletion() or ok.mavi:
 			continue
@@ -2138,6 +2181,8 @@ func _ulti_iptal() -> void:
 	yetenekler.olum()
 	baloncuk.sifirla()
 	_nefes_kalan = -1.0
+	if hud != null:
+		hud.ulti_ipucu_gizle()
 	if arena_cizim != null:
 		arena_cizim.nefes_baslat(0.0)
 	if baloncuk_cizim != null:
@@ -2149,13 +2194,70 @@ func _ulti_iptal() -> void:
 	_uretim_durumunu_guncelle()
 
 
-# Ok üretiminin durması tek yerden hesaplanır (ana oyunun SaldiriAkisi'nda): ulti nefesi ya da bekleyen
-# bir yetenek öğreticisi. Ulti sırasında üretim sürer (spec §6.4).
-# Görev 9: yetenek öğreticisi açıkken de durur — koşulu buraya eklenir.
+# Ok üretiminin durması tek yerden hesaplanır (ana oyunun SaldiriAkisi'nda): ulti nefesi ya da sahnenin
+# boşalmasını bekleyen bir yetenek öğreticisi. Ulti sırasında üretim sürer (spec §6.4). Öğretici açıkken
+# oyun zaten durgundur (hiz_carpani 0), ayrıca durdurmaya gerek yok.
 func _uretim_durumunu_guncelle() -> void:
 	if uretici == null or not (uretici.akis is SaldiriAkisi):
 		return
 	uretici.akis.uretim_durdu = _nefes_kalan > 0.0 or _bekleyen_yetenek_ogretici != ""
+
+
+# Yetenek ilk kez kullanılabilir oldu (spec §6.6): görülmemişse öğretici bekler, yeni ok doğmaz; sahne
+# boşalınca _bekleyen_yetenek_ogreticisini_baslat açar. Yalnız ana oyunda. Bekleyen varken gelen sıraya
+# girer (aynı blokta YUK ve ULTI gibi), sonra art arda oynar.
+func _yetenek_ogreticisi_iste(ad: String) -> void:
+	if bolum_adi != "" or _level_modunda() or Kayit.ogretici_gorulmus(ad):
+		return
+	if ad == _bekleyen_yetenek_ogretici or ad == ogretici.ad or _yetenek_ogretici_sirasi.has(ad):
+		return
+	if _bekleyen_yetenek_ogretici != "":
+		_yetenek_ogretici_sirasi.append(ad)
+		return
+	_bekleyen_yetenek_ogretici = ad
+	_uretim_durumunu_guncelle()
+
+
+# Her kare: bekleyen yetenek öğreticisi sahne boşalınca açılır (yolda ok yok, ulti ve nefes yok, başka
+# öğretici yok). O ana kadar yetenek kullanıldıysa (hak takıldı, ulti açıldı) öğretici bırakılır; görülmemiş
+# kaldığı için sonraki tetikte yine gelir.
+func _bekleyen_yetenek_ogreticisini_baslat() -> void:
+	if _bekleyen_yetenek_ogretici == "" and not _yetenek_ogretici_sirasi.is_empty():
+		_bekleyen_yetenek_ogretici = _yetenek_ogretici_sirasi.pop_front()
+		_uretim_durumunu_guncelle()
+	if _bekleyen_yetenek_ogretici == "" or ogretici.aktif():
+		return
+	if yetenekler.ulti_aktif or _nefes_kalan > 0.0:
+		return  # Spec §8 #7: ulti (ve ardındaki nefes) bitene kadar ertelenir.
+	if uretici.akis.kalan_varis() > 0.0 or _yoldaki_ok_sayisi() > 0:
+		return
+	var ad := _bekleyen_yetenek_ogretici
+	_bekleyen_yetenek_ogretici = ""
+	_uretim_durumunu_guncelle()
+	if not _yetenek_kullanilabilir(ad) or not ogretici.basla(ad):
+		return
+	_ogretici_kuyrugu.clear()
+	_ogretici_saldiri = ""
+	_ogretici_durumu_uygula()
+	Ses.an_cal("kart")
+
+
+# Öğreticinin göstereceği yetenek şu an gerçekten kullanılabilir mi (ISARET'te basış işe yaramalı).
+func _yetenek_kullanilabilir(ad: String) -> bool:
+	match ad:
+		"KALKAN_DUGME":
+			return yetenekler.kalkan_hakki and not cifte.halka_var
+		"ULTI":
+			return yetenekler.ulti_orani() >= 1.0 and not yetenekler.ulti_aktif
+	return true
+
+
+func _yoldaki_ok_sayisi() -> int:
+	var n := 0
+	for ok: Ok in oklar.get_children():
+		if not ok.is_queued_for_deletion():
+			n += 1
+	return n
 
 
 # Ana oyunda her kare: düğme durumları ve kademe göstergesi. Kademe 2 ve 4'e ilk geçişte düğme kilit
@@ -2444,7 +2546,8 @@ func _yon_girdisi(yon: int, ilk := true) -> void:
 				# Ulti: kalkanın baktığı yöne yeni bir kaydırma kopya kalkan gönderir; farklı yön çevirir.
 				# Bir dokunuşun tekrar eden yön olayları kopya göndermez (spec §6.4).
 				if ilk and yon == kalkan.yon and _ulti_suruyor():
-					baloncuk.kopya_gonder(yon)
+					if baloncuk.kopya_gonder(yon):
+						hud.ulti_ipucu_gizle()
 				else:
 					kalkan.cevir(yon)
 				if ogretici.asama == Ogretici.Asama.CEVIR:

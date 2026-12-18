@@ -5,8 +5,9 @@ extends SceneTree
 # ayrıca öbür temalarda kademe 4 (tema_<ad>) ve İngilizce kademe 2 çekimi. Pencere boyutundan bağımsız
 # olsun diye her çekim kendi SubViewport'unda çizilir (cihazdaki gibi 720 kısa kenara ölçeklenir).
 # Başsız (--headless) çalışmaz: görüntü için gerçek çizici gerekir. Gerçek kayıt dosyasına dokunmaz.
-#   godot --path . --script res://araclar/yetenek_goruntu.gd [-- <klasör>] [yuk|ulti]   (varsayılan build/goruntu;
-#   "yuk" verilirse yalnız yük kareleri, "ulti" verilirse yalnız Zaman Baloncuğu kareleri çekilir)
+#   godot --path . --script res://araclar/yetenek_goruntu.gd [-- <klasör>] [yuk|ulti|ogretici]   (varsayılan
+#   build/goruntu; "yuk" yalnız yük kareleri, "ulti" yalnız Zaman Baloncuğu kareleri, "ogretici" yalnız yetenek
+#   öğreticisi kareleri: ISARET'te düğmeyi gösteren el ve ulti ipucu)
 
 const BOYUTLAR := {"telefon": Vector2i(1080, 2340), "tablet": Vector2i(2560, 1600),
 	"dikey_tablet": Vector2i(1600, 2560)}
@@ -42,10 +43,13 @@ const YUK_CEKIMLERI := [
 # Her kare ilgili anda dondurulur (oyun döngüsü ve baloncuk çizimi durur).
 const ULTI_CEKIMLERI := ["acilis", "ic_3_ok", "kopya", "son_saniye", "pop", "nefes"]
 const ULTI_TEMALARI := ["neon", "synthwave"]
+# Yetenek öğreticisi kareleri (Görev 9, spec §6.6): dikey telefon ve yatay tablet.
+const OGRETICI_CEKIMLERI := ["kalkan_isaret", "ulti_isaret", "ulti_ipucu"]
 
 var klasor := "res://build/goruntu"
 var yalniz_yuk := false
 var yalniz_ulti := false
+var yalniz_ogretici := false
 
 
 func _kademe_skoru(kademe: int) -> int:
@@ -59,6 +63,8 @@ func _initialize() -> void:
 			yalniz_yuk = true
 		elif arguman == "ulti":
 			yalniz_ulti = true
+		elif arguman == "ogretici":
+			yalniz_ogretici = true
 		else:
 			klasor = arguman
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(klasor))
@@ -69,6 +75,12 @@ func _initialize() -> void:
 
 
 func _calistir() -> void:
+	if yalniz_ogretici:
+		for cihaz: String in YUK_CIHAZLARI:
+			for cekim: String in OGRETICI_CEKIMLERI:
+				await _ogretici_cek(cihaz, BOYUTLAR[cihaz], cekim)
+		quit(0)
+		return
 	if not yalniz_yuk and not yalniz_ulti:
 		for cihaz: String in BOYUTLAR:
 			for cekim: Array in CEKIMLER:
@@ -197,6 +209,50 @@ func _ulti_cek(cihaz: String, boyut: Vector2i, cekim: String, tema: String) -> v
 	await create_timer(0.1).timeout
 	await RenderingServer.frame_post_draw
 	var yol := "%s/yetenek_%s_ulti_%s_%s.png" % [klasor, cihaz, cekim, tema]
+	vp.get_texture().get_image().save_png(yol)
+	print("yazildi: ", ProjectSettings.globalize_path(yol))
+	vp.queue_free()
+	await process_frame
+
+
+# Yetenek öğreticisi karesi: KALKAN_DUGME / ULTI görülmemiş sayılır, yetenek tetiklenir, ISARET'te
+# (el düğmeyi gösterirken) ya da ulti öğreticisinden hemen sonra (baloncuk + ipucu) dondurulur.
+func _ogretici_cek(cihaz: String, boyut: Vector2i, cekim: String) -> void:
+	var vp := _viewport_kur(boyut)
+	var sahne: Node = load("res://sahneler/oyun.tscn").instantiate()
+	vp.add_child(sahne)
+	await process_frame
+	await process_frame
+	_ogretileni_doldur()
+	var kayit := root.get_node_or_null("Kayit")
+	var ad := "KALKAN_DUGME" if cekim == "kalkan_isaret" else "ULTI"
+	if kayit != null:
+		kayit.ogretilen.erase(ad)
+	root.get_node("Tema").sec("neon")
+	TranslationServer.set_locale("tr")
+	sahne.oyunu_baslat(_kademe_skoru(2 if ad == "KALKAN_DUGME" else 4))
+	sahne.hud.kalkan_dugmesi.tus_harfi = ""
+	sahne.hud.ulti_dugmesi.tus_harfi = ""
+	sahne.uretici.durdur()
+	await process_frame
+	if ad == "KALKAN_DUGME":
+		for i in 25:
+			sahne._blok_say()
+	else:
+		sahne.yetenekler.ulti_dolum = sahne.yetenekler.ULTI_ESIK - 1
+		sahne._blok_say()
+	await create_timer(sahne.ogretici.SALDIRI_OKUMA_SURESI + 0.6).timeout  # ISARET'e geçer.
+	if cekim == "ulti_ipucu":
+		sahne._ulti_dugmesi()
+		await create_timer(sahne.baloncuk.ACILIS_SURE + 0.1).timeout
+		sahne.set_process(false)
+		sahne.baloncuk_cizim.canli = false
+	else:
+		await create_timer(sahne.hud.EL_PERIYOT * 0.5).timeout  # El basışın ortasında.
+		sahne.set_process(false)
+	await create_timer(0.1).timeout
+	await RenderingServer.frame_post_draw
+	var yol := "%s/yetenek_%s_ogretici_%s.png" % [klasor, cihaz, cekim]
 	vp.get_texture().get_image().save_png(yol)
 	print("yazildi: ", ProjectSettings.globalize_path(yol))
 	vp.queue_free()

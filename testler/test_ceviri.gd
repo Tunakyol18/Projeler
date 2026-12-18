@@ -11,7 +11,7 @@ const GEREKLI := [
 	"PARLAMA", "TITRESIM",
 	"OYNA",
 	"YAKINDA", "KILITLI_IPUCU", "KADEME_IPUCU", "KILIT_NOTU",
-	"OGRETICI_SIRA_SENDE", "HALKA_ADI", "ACIKLAMA_HALKA", "MAVI_OK_ADI", "ACIKLAMA_MAVI_OK",
+	"OGRETICI_SIRA_SENDE", "MAVI_OK_ADI", "ACIKLAMA_MAVI_OK",
 	"OGRETICILER", "SIFIRLA", "SIFIRLANDI",
 	"KIL_PAYI", "DIL", "DIL_ADI", "EMIN_MISIN",
 	"SKINLER", "MAGAZA", "SKIN_KALP", "SKIN_ALEV", "SKIN_KRISTAL", "SKIN_REAKTOR", "SKIN_NOVA", "SKIN_HILAL", "SECILI",
@@ -20,6 +20,8 @@ const GEREKLI := [
 	"OK_KALP", "OK_SU", "OK_SONIK", "OK_GLITCH", "OK_KARADELIK", "OK_GUNES", "OK_DIKEN",
 	"OK_ALEV", "OK_KRISTAL", "OK_REAKTOR", "OK_NOVA", "OK_HILAL",
 	"GERI_SAR",
+	"KALKAN_DUGME_BASLIK", "KALKAN_DUGME_METIN", "YUK_BASLIK", "YUK_METIN", "ULTI_BASLIK", "ULTI_METIN",
+	"DUGME_GOREV", "ULTI_IPUCU",
 ]
 
 
@@ -61,7 +63,6 @@ const ACIKLAMA_TR := {
 	"ACIKLAMA_ALDATMACA": "Renkli ok seni yanıltır. Önce hızlı beyaz oklar çarpar.",
 	"ACIKLAMA_KISKAC": "İki ok, zıt yönlerden aynı anda gelir. Ekrana çift dokun; ayna kalkanı arkanı korur.",
 	"ACIKLAMA_KUSATMA": "Oklar yavaş ama her yönden gelir. Hepsini sırayla karşıla.",
-	"ACIKLAMA_HALKA": "Çekirdeğe değen bir oku senin yerine durdurur. Sonra kırılır.",
 	"ACIKLAMA_MAVI_OK": "Mavi oku karşılama, çekirdeğe ulaşsın. Mavi oklarla devam edebilir ve skin alabilirsin.",
 }
 

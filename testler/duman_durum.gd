@@ -35,7 +35,7 @@ func _calistir() -> void:
 	await process_frame
 	# Varsayılan: bütün öğreticiler görülmüş sayılır; öğretici testleri listeyi kendi kurar.
 	kayit.ogretilen.assign(Saldirilar.SIRA)
-	kayit.ogretilen.append_array(["TEMEL", "HALKA", "MAVI_OK", "AYNA"])
+	kayit.ogretilen.append_array(["TEMEL", "MAVI_OK", "AYNA", "KALKAN_DUGME", "YUK", "ULTI"])
 	await _cift_geri_bildirimi_tek_basis_sayilir()
 	await _geri_tusu_pause_ekraninda_devam_eder()
 	await _geri_sayimda_geri_tusu_tekrar_duraklatir()
@@ -112,6 +112,15 @@ func _calistir() -> void:
 	devam_yollari_ulti()
 	ogretici_sirasinda_ulti_baslamaz()
 	ultiden_cikis_bolumu_etkilemez()
+	# Yetenekler Görev 9: yetenek öğreticileri (ISARET), "Geç" hatası, HALKA öğreticisi yok (spec §6.6, §8 #7–8).
+	ilk_hakta_kalkan_ogreticisi()
+	kalkan_ogreticisinde_gec()
+	yuk_ogreticisi_tek_kart()
+	ulti_ogreticisi_baloncugu_acar()
+	ulti_sirasinda_ogretici_ertelenir()
+	await gec_sonrasi_saldiri_gelir()
+	await kendiliginden_biten_iptal_eder()
+	await halka_ogreticisi_yok()
 	if sahne.has_method("ayarlari_ac"):
 		_ayarlar_ana_menuden_acilir_ve_geri_doner()
 		_ayarlar_bolumleri_sirali()
@@ -280,9 +289,7 @@ func _kayan_listeye_dokunus_takmaz() -> void:
 	await _gec_tusu_kalkani_cevirmez()
 	await _ogretici_kart_tasmaz()
 	await _ogretici_tek_duzen_ve_kalkan_ustu()
-	await _halka_ogreticisi()
 	await _halka_ve_kiskac_hologrami_karismaz()
-	_halka_kirildiysa_ogretici_yok()
 	_ogretici_bir_kez()
 	_ogretici_bolumde_yok()
 	_bloklar_ayna_hakki_vermez()
@@ -1298,7 +1305,7 @@ func _bitis_yerlesimi() -> void:
 func _uzun_oyunda_dugum_artmaz() -> void:
 	# Normal hızda 3 dk koşu: ilk kez görülen saldırılardaki öğretici yavaşlatması ok sayısını düşürmesin.
 	var ogretilen_yedek: Array[String] = kayit.ogretilen.duplicate()
-	kayit.ogretilen.assign(Saldirilar.SIRA + ["AYNA", "TEMEL", "HALKA", "MAVI_OK"])
+	kayit.ogretilen.assign(Saldirilar.SIRA + ["AYNA", "TEMEL", "MAVI_OK", "KALKAN_DUGME", "YUK", "ULTI"])
 	sahne.oyunu_baslat()
 	await process_frame
 	var bas_cocuk: int = sahne.get_child_count()
@@ -2433,6 +2440,255 @@ func ultiden_cikis_bolumu_etkilemez() -> void:
 	_dogrula(is_equal_approx(once - ok.oran, 0.016 / ok.varis_suresi), "bölümde oklar yavaşlamamalı")
 	_kalkan_akisi_bitir()
 
+# --- Yetenek öğreticileri (Görev 9, spec §6.6) ---
+
+# Kayıttaki öğretilenlerden verilen adları çıkarır; eski listeyi döner (test sonunda geri yüklenir).
+func _ogretilmemis_yap(adlar: Array) -> Array[String]:
+	var yedek: Array[String] = kayit.ogretilen.duplicate()
+	var yeni: Array[String] = []
+	for ad: String in yedek:
+		if not adlar.has(ad):
+			yeni.append(ad)
+	kayit.ogretilen.assign(yeni)
+	return yedek
+
+
+func _tus_bas(kod: Key) -> void:
+	var tus := InputEventKey.new()
+	tus.keycode = kod
+	tus.pressed = true
+	sahne._unhandled_input(tus)
+
+
+# Kademe 2'de ilk hak: öğretici bekler (yeni ok doğmaz), yoldaki ok gidince KALKAN_DUGME açılır; ISARET'te
+# kaydırma ve Boşluk yok sayılır, Q kalkanı takar ve öğreticiyi bitirir.
+func ilk_hakta_kalkan_ogreticisi() -> void:
+	var yedek := _ogretilmemis_yap(["KALKAN_DUGME"])
+	if not _kalkan_akisi_kur(2):
+		kayit.ogretilen.assign(yedek)
+		return
+	sahne._ana_oyun_akisini_kur(5.0)  # Üretim açık: bekleme sırasında ok doğmadığı görülebilsin.
+	sahne.uretici.akis.mavi_ok_acik = false
+	var yoldaki := _ulti_oku(Yon.SOL, 3.0, 30.0)  # Yavaş, sahneyi dolu tutan ok.
+	for i in 25:
+		sahne._blok_say()
+	_dogrula(sahne.yetenekler.kalkan_hakki, "kademe 2'de 25 blokta hak gelmeli")
+	_dogrula(sahne._bekleyen_yetenek_ogretici == "KALKAN_DUGME", "ilk hakta KALKAN_DUGME beklemeli, '%s'" % sahne._bekleyen_yetenek_ogretici)
+	_dogrula(sahne.uretici.akis.uretim_durdu, "öğretici beklerken üretim durmalı")
+	var dogan := [0]
+	var say := func(_ok): dogan[0] += 1
+	sahne.uretici.ok_dogdu.connect(say)
+	_kare_ilerlet(2.0)
+	sahne.uretici.ok_dogdu.disconnect(say)
+	_dogrula(dogan[0] == 0, "öğretici beklerken yeni ok doğmamalı (%d doğdu)" % dogan[0])
+	_dogrula(not sahne.ogretici.aktif(), "yolda ok varken öğretici açılmamalı")
+	yoldaki.queue_free()
+	sahne._process(0.016)
+	_dogrula(sahne.ogretici.aktif() and sahne.ogretici.ad == "KALKAN_DUGME" and sahne.ogretici.asama == Ogretici.Asama.OKUMA,
+		"sahne boşalınca KALKAN_DUGME OKUMA açılmalı (ad=%s, asama=%d)" % [sahne.ogretici.ad, sahne.ogretici.asama])
+	_dogrula(sahne.hud.tanitim_baslik.text == tr("KALKAN_DUGME_BASLIK") and sahne.hud.tanitim_aciklama.text == tr("KALKAN_DUGME_METIN"),
+		"kart KALKAN_DUGME metinlerini göstermeli, '%s'" % sahne.hud.tanitim_baslik.text)
+	_dogrula(not sahne._kalkan_dugmesi(), "OKUMA'da kalkan düğmesi yok sayılmalı")
+	_kare_ilerlet(Ogretici.SALDIRI_OKUMA_SURESI + 0.05)
+	_dogrula(sahne.ogretici.asama == Ogretici.Asama.ISARET, "okumadan sonra ISARET olmalı, %d" % sahne.ogretici.asama)
+	_dogrula(sahne.hud.el_isareti_turu() == "kalkan", "ISARET'te el kalkan düğmesini göstermeli")
+	_dogrula(sahne.hud.tanitim_gorev.text == tr("DUGME_GOREV"), "ISARET'te görev 'Bas!' olmalı, '%s'" % sahne.hud.tanitim_gorev.text)
+	var uc: Vector2 = sahne.hud.el_ucu()
+	var d: Control = sahne.hud.kalkan_dugmesi
+	_dogrula(Rect2(d.position, d.size).has_point(uc), "parmak ucu kalkan düğmesinin üstünde olmalı (%s / %s)" % [uc, Rect2(d.position, d.size)])
+	var yon0: int = sahne.kalkan.yon
+	sahne._yon_girdisi(Yon.ters(yon0))
+	_dogrula(sahne.kalkan.yon == yon0, "ISARET'te kaydırma kalkanı çevirmemeli")
+	_tus_bas(KEY_E)
+	_dogrula(sahne.ogretici.asama == Ogretici.Asama.ISARET, "ISARET'te E öğreticiyi bitirmemeli")
+	_tus_bas(KEY_Q)
+	_dogrula(sahne.cifte.halka_var, "ISARET'te Q kalkanı takmalı")
+	_dogrula(not sahne.ogretici.aktif(), "Q basınca öğretici bitmeli")
+	_dogrula(not sahne.uretici.akis.uretim_durdu, "öğretici bitince üretim sürmeli")
+	_dogrula(kayit.ogretici_gorulmus("KALKAN_DUGME"), "KALKAN_DUGME görülmüş sayılmalı")
+	_dogrula(sahne.hud.el_isareti_turu() == "" and not sahne.hud.tanitim.visible, "öğretici bitince el ve kart gizlenmeli")
+	_dogrula(kayit.sayac("halka_kazan") == 1, "öğreticideki ilk takış görevi saymalı, %d" % kayit.sayac("halka_kazan"))
+	_kalkan_akisi_bitir()
+	kayit.ogretilen.assign(yedek)
+
+
+# Yetenek öğreticisinde Geç: hak düğmede kalır, kalkan takılmaz, üretim sürer.
+func kalkan_ogreticisinde_gec() -> void:
+	var yedek := _ogretilmemis_yap(["KALKAN_DUGME"])
+	if not _kalkan_akisi_kur(2):
+		kayit.ogretilen.assign(yedek)
+		return
+	for i in 25:
+		sahne._blok_say()
+	sahne._process(0.016)
+	_dogrula(sahne.ogretici.ad == "KALKAN_DUGME", "boş sahnede KALKAN_DUGME hemen açılmalı")
+	_kare_ilerlet(Ogretici.ASGARI_KART + 0.05)
+	_gec_bas()
+	_dogrula(not sahne.ogretici.aktif() and sahne.ogretici.gecildi, "Geç öğreticiyi bitirmeli")
+	_dogrula(sahne.yetenekler.kalkan_hakki and not sahne.cifte.halka_var, "Geç'te hak kullanılmamış kalmalı")
+	_dogrula(not sahne.uretici.akis.uretim_durdu, "Geç'ten sonra üretim sürmeli")
+	_dogrula(kayit.ogretici_gorulmus("KALKAN_DUGME"), "Geç ile atlanan da görülmüş sayılmalı")
+	_dogrula(sahne._kalkan_dugmesi(), "Geç'ten sonra düğme normal çalışmalı")
+	_kalkan_akisi_bitir()
+	kayit.ogretilen.assign(yedek)
+
+
+# Kademe 3'te ilk yük: yalnız kart (ISARET yok), okuma bitince kendiliğinden kapanır.
+func yuk_ogreticisi_tek_kart() -> void:
+	var yedek := _ogretilmemis_yap(["YUK"])
+	if not _kalkan_akisi_kur(3):
+		kayit.ogretilen.assign(yedek)
+		return
+	for i in 25:
+		sahne._blok_say()
+	_dogrula(sahne._kalkan_dugmesi(), "kademe 3'te hak takılmalı")
+	for i in 25:
+		sahne._blok_say()
+	_dogrula(sahne.yetenekler.yuk == 1, "25 blokta ilk yük gelmeli (%d)" % sahne.yetenekler.yuk)
+	sahne._process(0.016)
+	_dogrula(sahne.ogretici.ad == "YUK" and sahne.ogretici.adim_sayisi() == 1, "ilk yükte YUK kartı açılmalı (ad=%s)" % sahne.ogretici.ad)
+	_dogrula(sahne.hud.tanitim_baslik.text == tr("YUK_BASLIK"), "YUK kartı başlığı, '%s'" % sahne.hud.tanitim_baslik.text)
+	_kare_ilerlet(Ogretici.SALDIRI_OKUMA_SURESI + 0.05)
+	_dogrula(not sahne.ogretici.aktif() and kayit.ogretici_gorulmus("YUK"), "YUK okuma bitince kapanmalı ve kaydedilmeli")
+	_dogrula(not sahne.uretici.akis.uretim_durdu, "YUK bitince üretim sürmeli")
+	_kalkan_akisi_bitir()
+	kayit.ogretilen.assign(yedek)
+
+
+# Ulti ilk dolunca ULTI öğreticisi; ISARET'te E baloncuğu açar, "Aynı yöne kaydır!" görünür ve ilk kopyada gizlenir.
+func ulti_ogreticisi_baloncugu_acar() -> void:
+	var yedek := _ogretilmemis_yap(["ULTI"])
+	if not _kalkan_akisi_kur(4):
+		kayit.ogretilen.assign(yedek)
+		return
+	sahne.yetenekler.ulti_dolum = Yetenekler.ULTI_ESIK - 1
+	sahne._blok_say()
+	sahne._process(0.016)
+	_dogrula(sahne.ogretici.ad == "ULTI", "ulti dolunca ULTI öğreticisi açılmalı (ad=%s)" % sahne.ogretici.ad)
+	_kare_ilerlet(Ogretici.SALDIRI_OKUMA_SURESI + 0.05)
+	_dogrula(sahne.ogretici.asama == Ogretici.Asama.ISARET and sahne.hud.el_isareti_turu() == "ulti",
+		"ULTI ISARET'inde el ulti düğmesini göstermeli")
+	_dogrula(not sahne.yetenekler.ulti_aktif, "ISARET'e kadar ulti başlamamalı")
+	_tus_bas(KEY_E)
+	_dogrula(sahne.yetenekler.ulti_aktif, "ISARET'te E ultiyi başlatmalı")
+	_dogrula(not sahne.ogretici.aktif() and kayit.ogretici_gorulmus("ULTI"), "E basınca ULTI öğreticisi bitmeli")
+	_dogrula(sahne.hud.ulti_ipucu_acik() and sahne.hud.ulti_ipucu.text == tr("ULTI_IPUCU"), "baloncuk açılınca ipucu görünmeli")
+	var balon_ust: float = sahne.hud.get_global_transform().origin.y + sahne.hud.ulti_ipucu.position.y + sahne.hud.ulti_ipucu.size.y
+	var balon_r: float = _zb().balon_yaricapi(sahne.arena.kalkan_yaricapi)
+	_dogrula(balon_ust <= sahne.arena.merkez.y - balon_r + 0.5, "ipucu baloncuğun üstünde olmalı (%.1f / %.1f)" % [balon_ust, sahne.arena.merkez.y - balon_r])
+	sahne._process(0.1)
+	_dogrula(sahne.hud.ulti_ipucu_acik(), "ipucu kopya gönderilene kadar kalmalı")
+	sahne.kalkan.cevir(Yon.YUKARI)
+	sahne._yon_girdisi(Yon.YUKARI)
+	_dogrula(sahne.baloncuk.kopyalar.size() == 1, "aynı yöne kaydırma kopya göndermeli")
+	_dogrula(not sahne.hud.ulti_ipucu_acik(), "ilk kopyada ipucu gizlenmeli")
+	sahne.hud.ulti_ipucu_goster(tr("ULTI_IPUCU"))
+	sahne.yetenekler.ulti_kalan = 0.05
+	sahne._process(0.06)
+	_dogrula(not sahne.hud.ulti_ipucu_acik(), "ulti bitince ipucu gizlenmeli")
+	_kalkan_akisi_bitir()
+	kayit.ogretilen.assign(yedek)
+
+
+# Spec §8 #7: ulti sırasında tetiklenen öğretici ulti ve nefes bitene kadar ertelenir; saldırı öğreticisi
+# ulti/nefeste açılmaz; açık bir öğretici varken nefes saati akmaz (öğretilen saldırıyı iptal etmez).
+func ulti_sirasinda_ogretici_ertelenir() -> void:
+	var yedek := _ogretilmemis_yap(["KALKAN_DUGME", "PINGPONG"])
+	if not _ulti_kur():
+		kayit.ogretilen.assign(yedek)
+		return
+	for i in 25:
+		sahne._blok_say()
+	_dogrula(sahne._bekleyen_yetenek_ogretici == "KALKAN_DUGME", "ulti sırasında da hak öğreticiyi beklemeye almalı")
+	_kare_ilerlet(0.5)
+	_dogrula(not sahne.ogretici.aktif(), "ulti sürerken öğretici açılmamalı (sahne boş olsa da)")
+	sahne.uretici.saldiri_basladi.emit("PINGPONG")
+	_dogrula(not sahne.ogretici.aktif(), "ulti sürerken saldırı öğreticisi açılmamalı")
+	var gecen := 0.0
+	while sahne.yetenekler.ulti_aktif and gecen < Yetenekler.ULTI_SURE + 1.0:
+		sahne._process(0.04)
+		gecen += 0.04
+	_dogrula(sahne._nefes_kalan > 0.0 and not sahne.ogretici.aktif(), "nefeste de öğretici açılmamalı")
+	_kare_ilerlet(sahne.baloncuk.ULTI_NEFES + 0.1)
+	_dogrula(sahne.ogretici.ad == "KALKAN_DUGME", "nefes bitince KALKAN_DUGME açılmalı (ad=%s)" % sahne.ogretici.ad)
+	_kalkan_akisi_bitir()
+	# Açık öğretici varken nefes saati durur: nefes bitip saldırıyı iptal edemez.
+	if not _ulti_kur():
+		kayit.ogretilen.assign(yedek)
+		return
+	sahne.yetenekler.ulti_kalan = 0.05
+	sahne._process(0.06)
+	var nefes: float = sahne._nefes_kalan
+	sahne.ogretici.basla("PINGPONG", true, sahne.kalkan.yon)
+	_kare_ilerlet(0.5)
+	_dogrula(is_equal_approx(sahne._nefes_kalan, nefes), "öğretici açıkken nefes saati akmamalı (%.2f / %.2f)" % [sahne._nefes_kalan, nefes])
+	_kalkan_akisi_bitir()
+	kayit.ogretilen.assign(yedek)
+
+
+# Spec §6.6 "Geç" hatası: saldırı öğreticisi Geç ile atlanınca bekleyen gerçek saldırı iptal edilmez.
+func gec_sonrasi_saldiri_gelir() -> void:
+	var yedek: Array[String] = kayit.ogretilen.duplicate()
+	kayit.ogretilen.assign(["TEMEL"])
+	sahne.oyunu_baslat()
+	var akis = sahne.uretici.akis
+	akis.mavi_ok_acik = false
+	akis.saldiri_kur(Saldirilar.bul("PINGPONG"), sahne._zorluk_saniyesi())
+	sahne.uretici.saldiri_basladi.emit("PINGPONG")
+	_dogrula(sahne.ogretici.ad == "PINGPONG" and sahne.ogretici.asama == Ogretici.Asama.OKUMA, "PINGPONG öğreticisi açılmalı")
+	_kare_ilerlet(Ogretici.ASGARI_KART + 0.05)
+	_gec_bas()
+	_dogrula(not sahne.ogretici.aktif(), "Geç öğreticiyi bitirmeli")
+	_dogrula(akis.aktif_ad == "PINGPONG" and akis.asama != SaldiriAkisi.Asama.SERBEST,
+		"Geç'ten sonra saldırı iptal edilmemeli (ad=%s, asama=%d)" % [akis.aktif_ad, akis.asama])
+	_dogrula(sahne.hud.saldiri_duyurusu.visible, "Geç'ten sonra saldırı adı görünmeli")
+	_kare_ilerlet(SaldiriAkisi.KART_SURESI + 0.2, 0.02)
+	_dogrula(akis.aktif_ad == "PINGPONG" and akis.asama != SaldiriAkisi.Asama.KART and akis.asama != SaldiriAkisi.Asama.SERBEST,
+		"kart süresinden sonra saldırı duyuru/oklarla sürmeli (asama=%d)" % akis.asama)
+	sahne.ana_menuye_don()
+	kayit.ogretilen.assign(yedek)
+	await process_frame
+
+
+# PLAN.md §57 C korunur: DENEME tamamlanarak biten öğreticiden sonra bekleyen saldırı iptal olur.
+func kendiliginden_biten_iptal_eder() -> void:
+	var yedek: Array[String] = kayit.ogretilen.duplicate()
+	kayit.ogretilen.assign(["TEMEL"])
+	sahne.oyunu_baslat()
+	var akis = sahne.uretici.akis
+	akis.mavi_ok_acik = false
+	akis.saldiri_kur(Saldirilar.bul("YAGMUR"), sahne._zorluk_saniyesi())
+	sahne.uretici.saldiri_basladi.emit("YAGMUR")
+	var sira := await _ogreticileri_bitir()
+	_dogrula(sira == ["YAGMUR"] and not sahne.ogretici.gecildi, "YAGMUR öğreticisi kendiliğinden bitmeli: %s" % [sira])
+	_dogrula(akis.asama == SaldiriAkisi.Asama.SERBEST and akis.aktif_ad == "",
+		"kendiliğinden biten öğreticiden sonra saldırı iptal olmalı (ad=%s, asama=%d)" % [akis.aktif_ad, akis.asama])
+	sahne.ana_menuye_don()
+	kayit.ogretilen.assign(yedek)
+
+
+# HALKA öğreticisi kaldırıldı: ana oyunda kalkan takılınca ne o an ne sonraki saldırı kartında HALKA açılır.
+func halka_ogreticisi_yok() -> void:
+	var yedek: Array[String] = kayit.ogretilen.duplicate()
+	kayit.ogretilen.assign(["TEMEL", "KALKAN_DUGME"])
+	if not _kalkan_akisi_kur(2):
+		kayit.ogretilen.assign(yedek)
+		return
+	for i in 25:
+		sahne._blok_say()
+	_tus_bas(KEY_Q)
+	_dogrula(sahne.cifte.halka_var, "Q kalkanı takmalı")
+	_kare_ilerlet(0.3)
+	_dogrula(not sahne.ogretici.aktif(), "kalkan takılınca öğretici açılmamalı (ad=%s)" % sahne.ogretici.ad)
+	sahne.uretici.saldiri_basladi.emit("YAGMUR")
+	_dogrula(sahne.ogretici.ad == "YAGMUR", "halka varken doğrudan YAGMUR öğreticisi açılmalı (ad=%s)" % sahne.ogretici.ad)
+	var sira := await _ogreticileri_bitir()
+	_dogrula(sira == ["YAGMUR"], "yalnız YAGMUR öğreticisi oynamalı: %s" % [sira])
+	_dogrula(not kayit.ogretici_gorulmus("HALKA"), "HALKA kaydedilmemeli")
+	_kalkan_akisi_bitir()
+	kayit.ogretilen.assign(yedek)
+
+
 
 # Kullanıcı (2026-12-07): Girdap'ın sarmal oku doğarken akora uygun dönen bir ses; menü demosunda yok.
 func _girdap_okunda_ses() -> void:
@@ -2937,24 +3193,6 @@ func _ogretici_tek_duzen_ve_kalkan_ustu() -> void:
 	kayit.ogretilen.assign(yedek)
 
 
-# Yetenekler Görev 4: tam kalkan düğmeyle takıldığı için pasif HALKA öğreticisi devre dışı
-# (Görev 9 tamamen kaldırır). Halka varken yeni saldırı kartında doğrudan saldırının öğreticisi oynar.
-func _halka_ogreticisi() -> void:
-	var yedek: Array[String] = kayit.ogretilen.duplicate()
-	kayit.ogretilen.assign(["TEMEL"])
-	sahne.oyunu_baslat()
-	sahne.cifte.halka_var = true
-	sahne.uretici.saldiri_basladi.emit("YAGMUR")
-	_dogrula(sahne.ogretici.asama == Ogretici.Asama.OKUMA and sahne.ogretici.ad == "YAGMUR",
-		"halka varken de doğrudan YAGMUR OKUMA başlamalı, HALKA değil (asama=%d, ad=%s)" % [sahne.ogretici.asama, sahne.ogretici.ad])
-	var sira := await _ogreticileri_bitir()
-	_dogrula(sira == ["YAGMUR"], "yalnız YAGMUR öğreticisi oynamalı: %s" % [sira])
-	_dogrula(not kayit.ogretici_gorulmus("HALKA") and kayit.ogretici_gorulmus("YAGMUR"),
-		"HALKA kaydedilmemeli, YAGMUR kaydedilmeli")
-	sahne.ana_menuye_don()
-	kayit.ogretilen.assign(yedek)
-
-
 # Açık öğreticileri yeni akışla (OKUMA → GOSTERIM → DENEME, bot girdisiyle) sonuna kadar oynatır.
 func _ogreticileri_bitir() -> Array:
 	var sira: Array = []
@@ -3011,26 +3249,13 @@ func _halka_ve_kiskac_hologrami_karismaz() -> void:
 				sahne._yon_girdisi(hedef)
 	Engine.time_scale = 1.0
 	_dogrula(gosterimde_halka_gizli, "KISKAC hologram gösterimi sırasında oyuncunun gerçek tam kalkan halkası gizlenmeli")
-	# Yetenekler Görev 4: pasif HALKA öğreticisi devre dışı; KISKAC'tan sonra öğretici kalmaz.
+	# HALKA öğreticisi kaldırıldı (Yetenekler Görev 9); KISKAC'tan sonra öğretici kalmaz.
 	_dogrula(not sahne.ogretici.aktif(),
 		"KISKAC'tan sonra HALKA kartı açılmamalı (ad=%s, asama=%d)" % [sahne.ogretici.ad, sahne.ogretici.asama])
 	_dogrula(not sahne.arena_cizim.halka_gizli and sahne.kalkan.visible and not sahne.hayalet.visible,
 		"öğretici bitince hologram kapanmalı, gerçek kalkan ve halka görünmeli")
 	_dogrula(kayit.ogretici_gorulmus("KISKAC") and not kayit.ogretici_gorulmus("HALKA"),
 		"KISKAC tamamlanmalı, HALKA kaydedilmemeli")
-	sahne.ana_menuye_don()
-	kayit.ogretilen.assign(yedek)
-
-
-# PLAN.md §26: Halka kazanılıp kart gelmeden kırıldıysa HALKA öğreticisi başlamaz.
-func _halka_kirildiysa_ogretici_yok() -> void:
-	var yedek: Array[String] = kayit.ogretilen.duplicate()
-	kayit.ogretilen.assign(["TEMEL", "YAGMUR"])
-	sahne.oyunu_baslat()
-	sahne.cifte.halka_var = true
-	sahne.cifte.hakki_kullan()
-	sahne.uretici.saldiri_basladi.emit("YAGMUR")
-	_dogrula(not sahne.ogretici.aktif(), "kırılmış halka sonraki kartta HALKA öğreticisi başlatmamalı")
 	sahne.ana_menuye_don()
 	kayit.ogretilen.assign(yedek)
 
@@ -3871,7 +4096,7 @@ func _skinler_ses_onizleme_ve_geri_donus() -> void:
 # Kıskaç'ta çift dokunuş ayna kalkanını açar.
 func _kiskacta_cift_dokunus_ayna() -> void:
 	var eski_ogretilen: Array[String] = kayit.ogretilen.duplicate()
-	kayit.ogretilen.assign(Saldirilar.SIRA + ["TEMEL", "HALKA", "MAVI_OK", "AYNA"])
+	kayit.ogretilen.assign(Saldirilar.SIRA + ["TEMEL", "MAVI_OK", "AYNA", "KALKAN_DUGME", "YUK", "ULTI"])
 	sahne.oyunu_baslat()
 	sahne.uretici.akis.aktif_ad = "KISKAC"
 	sahne.cifte.hak_var = true

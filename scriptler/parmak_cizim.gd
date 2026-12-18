@@ -17,9 +17,10 @@ const KONTUR_KAYMA := 0.025    # Kontur için dokunun 8 yönde kaydırma payı (
 static var _beyaz: Texture2D
 
 
-# uc: parmak ucunun yeri; boy: elin boyu (px); basinc 0–1; alfa 0–1.
+# uc: parmak ucunun yeri; boy: elin boyu (px); basinc 0–1; alfa 0–1. egim: elin dönüşü (radyan;
+# varsayılan hafif eğik dik duruş, PI civarı yukarıdan aşağı işaret eden el).
 static func ciz(ci: CanvasItem, uc: Vector2, boy: float, basinc: float, alfa: float,
-		dolgu: Color, kontur: Color) -> void:
+		dolgu: Color, kontur: Color, egim: float = EGIM) -> void:
 	if alfa <= 0.0 or boy <= 0.0:
 		return
 	var doku := _beyaz_doku()
@@ -28,8 +29,8 @@ static func ciz(ci: CanvasItem, uc: Vector2, boy: float, basinc: float, alfa: fl
 	var bas: float = clampf(basinc, 0.0, 1.0)
 	var kenar := boy * DOKU_BOYU * (1.0 - BASINC_KUCULME * bas)
 	# Basınçta el, parmağın baktığı yöne (uca doğru) biraz iner: dokunuş hissi.
-	var inme: Vector2 = Vector2(0.0, -BASINC_INME * boy * bas).rotated(EGIM)
-	ci.draw_set_transform(uc + inme, EGIM, Vector2.ONE)
+	var inme: Vector2 = Vector2(0.0, -BASINC_INME * boy * bas).rotated(egim)
+	ci.draw_set_transform(uc + inme, egim, Vector2.ONE)
 	var kutu := Rect2(-UC_ORANI * kenar, Vector2(kenar, kenar))
 	# Önce kontur: dokuyu 8 yönde kaydırarak koyu çerçeve.
 	var k := kontur

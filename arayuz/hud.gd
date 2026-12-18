@@ -54,6 +54,12 @@ const IZ_KALINLIK := 0.012              # Kalkan düğmesinden çekirdeğe ış�
 const IZ_KUYRUK := 0.45                 # İzin parlak başının ardındaki solan kuyruk (yol oranı).
 const IZ_PARCA := 8                     # Kuyruğun solma basamağı.
 const IZ_BAS_OLCEK := 1.4               # Parlak baş yarıçapı (kalınlık katı).
+const EL_BOY := 0.75                    # Yetenek öğreticisinde düğmeyi gösteren elin boyu (düğme eni oranı).
+const EL_UC := 0.12                     # Parmak ucunun düğme merkezinin üstünde durduğu yer (düğme eni oranı).
+const EL_EGIM := PI + 0.22              # El yukarıdan aşağı, düğmeye doğru işaret eder (radyan).
+const EL_PERIYOT := 1.1                 # Elin bir basış döngüsü (sn).
+const ULTI_IPUCU_YAZI := 0.045          # "Aynı yöne kaydır!" yazı boyu (kısa kenar oranı).
+const ULTI_IPUCU_PAY := 0.03            # İpucunun baloncuk kenarının üstündeki payı (kısa kenar oranı).
 const GEC_YAZI := 0.045                 # Alt düğme yazı boyu (kısa kenar oranı).
 const GEC_PASIF_ALFA := 0.45            # İlk 0,6 sn tuşun soluk görünümü.
 const ALT_DUGME_KENAR := 0.003          # Çerçeveli "Geç" düğmesinin kenar kalınlığı (kısa kenar oranı).
@@ -137,6 +143,10 @@ var kademe_gostergesi: KademeGostergesi
 var _yetenek_modu := false
 var kalkan_izi: Control           # Kalkan düğmesinden çekirdeğe ışık izi katmanı.
 var _iz_oran := -1.0              # İzin ilerlemesi 0..1; < 0 iz yok.
+var el_katmani: Control           # Yetenek öğreticisinin ISARET adımında düğmeyi gösteren el (düğmelerin üstünde).
+var _el_tur := ""                 # Elin gösterdiği düğme ("kalkan" / "ulti"); boşsa el yok.
+var _el_t := 0.0                  # El basış animasyonunun saati (oyundan ilerler; duraklatmada donar).
+var ulti_ipucu: Label             # Ulti öğreticisinden sonra baloncuğun üstünde "Aynı yöne kaydır!".
 
 
 func _ready() -> void:
@@ -1238,6 +1248,19 @@ func _yetenekleri_kur() -> void:
 			kalkan_dugmesi = d
 		else:
 			ulti_dugmesi = d
+	el_katmani = Control.new()
+	el_katmani.name = "ElIsareti"
+	el_katmani.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	el_katmani.set_anchors_preset(Control.PRESET_FULL_RECT)
+	el_katmani.draw.connect(_el_ciz)
+	add_child(el_katmani)
+	ulti_ipucu = Label.new()
+	ulti_ipucu.name = "UltiIpucu"
+	ulti_ipucu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ulti_ipucu.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ulti_ipucu.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	ulti_ipucu.visible = false
+	add_child(ulti_ipucu)
 
 
 # Düğmeler viewport koordinatında hesaplanır (arena viewport'un ortasında, HUD ise güvenli alan kadar
@@ -1259,6 +1282,9 @@ func _yetenekleri_yerlestir(ekran: Vector2, h: Dictionary) -> void:
 		d.position = alan.position - kayma
 		d.size = alan.size
 		d.queue_redraw()
+	if el_katmani != null:
+		el_katmani.queue_redraw()
+	_ulti_ipucu_yerlestir()
 
 
 # Ana oyunda true; bölüm, level ve menüde false. Mod değişince üst alan yeniden dağıtılır.
@@ -1349,3 +1375,93 @@ func yetenekleri_guncelle(y: Yetenekler, kademe: int, halka_var: bool) -> void:
 		ulti_dugmesi.durum_ayarla(D.HAZIR, 1.0)
 	else:
 		ulti_dugmesi.durum_ayarla(D.DOLUYOR, y.ulti_orani())
+
+
+# --- Yetenek öğreticisi: el işareti ve ulti ipucu (spec §6.6) ---
+
+# ISARET adımında el verilen düğmeyi ("kalkan" / "ulti") yukarıdan gösterir.
+func el_isareti_goster(tur: String) -> void:
+	_el_tur = tur
+	_el_t = 0.0
+	if el_katmani != null:
+		el_katmani.queue_redraw()
+
+
+func el_isareti_gizle() -> void:
+	_el_tur = ""
+	if el_katmani != null:
+		el_katmani.queue_redraw()
+
+
+func el_isareti_turu() -> String:
+	return _el_tur
+
+
+# Elin basış döngüsü oyunun karesinden ilerler (duraklatmada oyun buraya gelmez, el donar).
+func el_isareti_ilerle(delta: float) -> void:
+	if _el_tur == "":
+		return
+	_el_t += delta
+	if el_katmani != null:
+		el_katmani.queue_redraw()
+
+
+# Parmak ucunun düğmedeki yeri (HUD koordinatı; el yoksa Vector2.INF).
+func el_ucu() -> Vector2:
+	var d: YetenekDugmesi = _el_dugmesi()
+	if d == null:
+		return Vector2.INF
+	return d.position + d.size * 0.5 - Vector2(0.0, EL_UC * d.size.x)
+
+
+func _el_dugmesi() -> YetenekDugmesi:
+	if _el_tur == "kalkan":
+		return kalkan_dugmesi
+	if _el_tur == "ulti":
+		return ulti_dugmesi
+	return null
+
+
+func _el_ciz() -> void:
+	var d: YetenekDugmesi = _el_dugmesi()
+	if d == null:
+		return
+	# Basınç yumuşak bir dalgayla 0→1→0: el düğmeye iner ve kalkar.
+	var basinc: float = 0.5 - 0.5 * cos(TAU * _el_t / EL_PERIYOT)
+	ParmakCizim.ciz(el_katmani, el_ucu(), EL_BOY * d.size.x, basinc, 1.0, Tema.renk("yazi"),
+		Tema.renk("arka_plan"), EL_EGIM)
+
+
+# Ulti öğreticisinden sonra baloncuğun üstünde kalıcı ipucu: ilk kopya ya da ulti bitince gizlenir.
+func ulti_ipucu_goster(metin: String) -> void:
+	if ulti_ipucu == null:
+		return
+	ulti_ipucu.text = metin
+	ulti_ipucu.visible = true
+	_ulti_ipucu_yerlestir()
+
+
+func ulti_ipucu_gizle() -> void:
+	if ulti_ipucu != null:
+		ulti_ipucu.visible = false
+
+
+func ulti_ipucu_acik() -> bool:
+	return ulti_ipucu != null and ulti_ipucu.visible
+
+
+# Arena viewport'un ortasında; HUD güvenli alan kadar kaymış (bkz. _kalkan_izi_ciz). Yazının alt kenarı
+# baloncuk kenarının biraz üstünde durur.
+func _ulti_ipucu_yerlestir() -> void:
+	if ulti_ipucu == null or size.x <= 0.0 or size.y <= 0.0:
+		return
+	var kayma := Vector2(offset_left, offset_top)
+	var vp: Vector2 = size + kayma + Vector2(-offset_right, -offset_bottom)
+	var s_vp: float = minf(vp.x, vp.y)
+	var merkez: Vector2 = vp * 0.5 - kayma
+	var balon_r: float = ZamanBaloncugu.BALON_ORANI * Arena.KALKAN_ORANI * s_vp
+	var boy: int = maxi(roundi(ULTI_IPUCU_YAZI * s_vp), 1)
+	ArayuzStil.yazi(ulti_ipucu, boy, true, "vurgu")
+	var yukseklik: float = boy * 1.6
+	ulti_ipucu.size = Vector2(size.x, yukseklik)
+	ulti_ipucu.position = Vector2(0.0, merkez.y - balon_r - ULTI_IPUCU_PAY * s_vp - yukseklik)

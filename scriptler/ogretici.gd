@@ -3,8 +3,9 @@ extends RefCounted
 
 # Öğretici adım makinesi (PLAN.md §25–26, §56–57): TEMEL iki adımdır (CEVIR → PRATIK); saldırı
 # öğreticileri OKUMA (kart, 2,2 sn) → GOSTERIM (hologram) → DENEME (oyuncu gerçek kalkanla).
-# HALKA'da DENEME atlanır (pasif tam kalkan). SIRA_SENDE yoktur; TEMEL'de Geç yoktur, saldırı
-# öğreticilerinde Geç öğreticinin tamamını atlar. Öğretici boyunca gerçek oyun durur.
+# Yetenek öğreticileri (spec 2026-12-18 §6.6): KALKAN_DUGME ve ULTI OKUMA → ISARET (el düğmeyi
+# gösterir, yalnız o düğme basılır), YUK yalnız OKUMA. SIRA_SENDE yoktur; TEMEL'de Geç yoktur, diğer
+# öğreticilerde Geç öğreticinin tamamını atlar. Öğretici boyunca gerçek oyun durur.
 
 const ASGARI_KART := 0.6          # OKUMA açıldıktan sonra "Geç"in etkin olduğu an (sn).
 const OKUMA_SURESI := 1.2         # TEMEL CEVIR'de kart açıldıktan sonra girdi/el ipucunun açılma süresi (sn).
@@ -14,7 +15,7 @@ const AZAMI_GOSTERIM := 14.0      # Güvenlik sınırı: gösterim bu süreden u
 const DENEME_YON_SAYISI := 4
 const PRATIK_OK_SAYISI := 3       # "Oku Durdur" pratiğinde bloklanacak ok sayısı.
 
-enum Asama { YOK, OKUMA, CEVIR, GOSTERIM, DENEME, PRATIK }
+enum Asama { YOK, OKUMA, CEVIR, GOSTERIM, DENEME, PRATIK, ISARET }
 
 # deneme_yon() sonucu. İstenmeyen yön sessizce yok sayılır (YOK_SAYILDI).
 enum Deneme { YOK_SAYILDI, DOGRU }
@@ -33,6 +34,10 @@ var _pratik_tamamlanan := 0     # PRATIK'te bloklanan ok sayısı.
 var kacan := 0                  # PRATIK'te kaçırılan ok sayısı.
 var _rng := RandomNumberGenerator.new()
 var _biten := ""               # Kendiliğinden (iptal edilmeden) biten son öğretici; biten_al() bir kez okur.
+var gecildi := false            # Son öğretici "Geç" ile mi bitti (gec() true yapar, basla sıfırlar).
+
+# Yetenek öğreticisi adı → ISARET'te basılmasını istediği düğme türü (YUK'ta ISARET yok).
+const DUGME_TURU := { "KALKAN_DUGME": "kalkan", "ULTI": "ulti" }
 
 
 # Öğreticiyi başlatır. _sira_sende eski çağrılarla uyumluluk için tutulur (SIRA_SENDE kaldırıldı).
@@ -41,11 +46,14 @@ func basla(ad_: String, _sira_sende: bool = true, kalkan_yon: int = Yon.YUKARI) 
 	if asama != Asama.YOK:
 		return false
 	ad = ad_
+	gecildi = false
 	_ilk_kalkan_yon = kalkan_yon if kalkan_yon in Yon.HEPSI else Yon.YUKARI
 	if ad_ == "TEMEL":
 		_adimlar = [Asama.CEVIR, Asama.PRATIK]
-	elif ad_ == "HALKA":
-		_adimlar = [Asama.OKUMA, Asama.GOSTERIM]
+	elif DUGME_TURU.has(ad_):
+		_adimlar = [Asama.OKUMA, Asama.ISARET]
+	elif ad_ == "YUK":
+		_adimlar = [Asama.OKUMA]
 	else:
 		_adimlar = [Asama.OKUMA, Asama.GOSTERIM, Asama.DENEME]
 	_adim = 0
@@ -83,14 +91,21 @@ func biten_al() -> String:
 	return biten
 
 
-# "Geç" tuşu ya da Enter: saldırı öğreticisinin tamamını atlar (TEMEL'de Geç yoktur).
+# "Geç" tuşu ya da Enter: saldırı/yetenek öğreticisinin tamamını atlar (TEMEL'de Geç yoktur).
 func gec() -> bool:
 	if not gec_etkin():
 		return false
 	var biten := ad
 	iptal()
 	_biten = biten
+	gecildi = true
 	return true
+
+
+# ISARET'te istenen düğmeye basıldı (yetenek çalıştı): öğretici biter, biten_al() adını verir.
+func isaret_tamam() -> void:
+	if asama == Asama.ISARET:
+		_sonraki_adim()
 
 
 # "Geç" tuşu basılabilir mi? OKUMA'da asgari süre dolduysa, GOSTERIM ve DENEME'de hemen.
@@ -98,9 +113,17 @@ func gec_etkin() -> bool:
 	match asama:
 		Asama.OKUMA:
 			return _sure >= ASGARI_KART - 1e-6
-		Asama.GOSTERIM, Asama.DENEME:
+		Asama.GOSTERIM, Asama.DENEME, Asama.ISARET:
 			return true
 	return false
+
+
+# Yetenek düğmesi (ya da Q/E) basılabilir mi? Öğretici yokken true; ISARET'te yalnız istenen düğme;
+# diğer adımlarda false (spec §8 #8: istenmeyen düğme yok sayılır). tur: "kalkan" ya da "ulti".
+func dugme_girdisi_acik(tur: String) -> bool:
+	if asama == Asama.YOK:
+		return true
+	return asama == Asama.ISARET and DUGME_TURU.get(ad, "") == tur
 
 
 # CEVIR'de oyuncunun algılanan kaydırma yönü: istenen yönse sayılır (DOGRU), değilse sessizce yok
@@ -199,7 +222,7 @@ func adim_no() -> int:
 	return mini(_adim + 1, _adimlar.size())
 
 
-# Toplam adım sayısı (TEMEL: 2, HALKA: 2, saldırılar ve MAVI_OK: 3).
+# Toplam adım sayısı (TEMEL, KALKAN_DUGME, ULTI: 2; YUK: 1; saldırılar ve MAVI_OK: 3).
 func adim_sayisi() -> int:
 	return _adimlar.size()
 

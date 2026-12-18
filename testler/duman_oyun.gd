@@ -193,9 +193,7 @@ func _saldiri_basladi(ad: String) -> void:
 	if sahne.ogretici.aktif():
 		_dogrula(sahne.hud.tanitim.visible, "%s öğreticisinde tanıtım kartı görünmeli" % ad)
 		var beklenen := sahne.tr("SALDIRI_" + ad)
-		if sahne.ogretici.ad == "HALKA":
-			beklenen = sahne.tr("HALKA_ADI")
-		elif sahne.ogretici.ad == "TEMEL":
+		if sahne.ogretici.ad == "TEMEL":
 			beklenen = sahne.tr("TEMEL_%d_BASLIK" % maxi(sahne.ogretici.sayfa, 1))
 		_dogrula(sahne.hud.tanitim_baslik.text == beklenen,
 			"tanıtım başlığı '%s' olmalı, '%s' geldi" % [beklenen, sahne.hud.tanitim_baslik.text])

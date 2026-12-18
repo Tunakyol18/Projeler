@@ -1,7 +1,7 @@
 extends TestTemel
 
 # Ogretici adım makinesi testleri (PLAN.md §56–57): TEMEL iki adımdır (CEVIR → PRATIK);
-# saldırı öğreticileri OKUMA → GOSTERIM → DENEME (HALKA'da DENEME yok). SIRA_SENDE yoktur;
+# saldırı öğreticileri OKUMA → GOSTERIM → DENEME; yetenek öğreticileri OKUMA → ISARET (YUK: OKUMA). SIRA_SENDE yoktur;
 # TEMEL'de Geç yoktur, saldırılarda Geç tüm öğreticiyi atlar.
 
 const BETIK := "res://scriptler/ogretici.gd"
@@ -238,19 +238,70 @@ func test_ikinci_basla_ve_iptal() -> void:
 	dogrula(o.ilerle(1.0, true) == "", "iptalden sonra ilerle boş dönmeli")
 
 
-# HALKA'da DENEME atlanır (pasif tam kalkan koruması); OKUMA → GOSTERIM → YOK.
-func test_halka_deneme_atlanir() -> void:
+# Yetenek öğreticisi (spec 2026-12-18 §6.6): KALKAN_DUGME OKUMA → ISARET; ISARET süreyle bitmez,
+# isaret_tamam() ile biter.
+func test_kalkan_dugme_adimlari() -> void:
 	var o := _yeni()
-	if not _asamalar_tam(o) or not o.has_method("biten_al"):
-		dogrula(false, "Ogretici.biten_al() olmalı")
+	if not _asamalar_tam(o) or not o.Asama.has("ISARET"):
+		dogrula(false, "Ogretici.Asama ISARET içermeli")
 		return
-	dogrula(o.basla("HALKA"), "HALKA başlamalı")
-	dogrula(o.adim_no() == 1 and o.adim_sayisi() == 2, "HALKA 2 adım olmalı (%d/%d)" % [o.adim_no(), o.adim_sayisi()])
+	dogrula(o.basla("KALKAN_DUGME"), "KALKAN_DUGME başlamalı")
+	dogrula(o.asama == o.Asama.OKUMA and o.adim_sayisi() == 2, "KALKAN_DUGME OKUMA ile, 2 adım (%d, %d)" % [o.asama, o.adim_sayisi()])
 	o.ilerle(o.SALDIRI_OKUMA_SURESI, false)
-	dogrula(o.asama == o.Asama.GOSTERIM, "HALKA OKUMA sonrası GOSTERIM olmalı")
-	o.ilerle(0.1, true)
-	dogrula(o.asama == o.Asama.YOK, "HALKA gösterim bitince doğrudan bitmeli (%d)" % o.asama)
-	dogrula(o.biten_al() == "HALKA" and o.biten_al() == "", "biten ad bir kez 'HALKA' okunmalı")
+	dogrula(o.asama == o.Asama.ISARET, "okuma süresi dolunca ISARET olmalı (%d)" % o.asama)
+	dogrula(o.ilerle(60.0, true) == "" and o.asama == o.Asama.ISARET, "ISARET süreyle ya da gösterimle bitmemeli")
+	o.isaret_tamam()
+	dogrula(not o.aktif() and o.biten_al() == "KALKAN_DUGME", "isaret_tamam öğreticiyi bitirmeli, biten KALKAN_DUGME")
+	dogrula(not o.gecildi, "isaret_tamam ile biten öğretici geçilmiş sayılmamalı")
+	o.basla("ULTI")
+	o.ilerle(o.SALDIRI_OKUMA_SURESI, false)
+	dogrula(o.asama == o.Asama.ISARET, "ULTI de OKUMA sonrası ISARET olmalı (%d)" % o.asama)
+
+
+func test_yuk_tek_adim() -> void:
+	var o := _yeni()
+	if not _asamalar_tam(o):
+		return
+	dogrula(o.basla("YUK"), "YUK başlamalı")
+	dogrula(o.asama == o.Asama.OKUMA and o.adim_sayisi() == 1, "YUK yalnız OKUMA olmalı (%d, %d)" % [o.asama, o.adim_sayisi()])
+	dogrula(o.ilerle(o.SALDIRI_OKUMA_SURESI, false) == "YUK" and not o.aktif(), "YUK okuma süresi dolunca bitmeli")
+	dogrula(o.biten_al() == "YUK", "biten ad YUK okunmalı")
+
+
+# ISARET'te kaydırma girdisi kapalı; yalnız istenen düğme açık. Öğretici yokken iki düğme de açık.
+func test_isarette_girdi() -> void:
+	var o := _yeni()
+	if not _asamalar_tam(o) or not o.has_method("dugme_girdisi_acik"):
+		dogrula(false, "Ogretici.dugme_girdisi_acik() olmalı")
+		return
+	dogrula(o.dugme_girdisi_acik("kalkan") and o.dugme_girdisi_acik("ulti"), "öğretici yokken iki düğme de açık olmalı")
+	o.basla("KALKAN_DUGME")
+	dogrula(not o.dugme_girdisi_acik("kalkan"), "OKUMA'da kalkan düğmesi kapalı olmalı")
+	o.ilerle(o.SALDIRI_OKUMA_SURESI, false)
+	dogrula(not o.girdi_acik(), "ISARET'te kaydırma girdisi kapalı olmalı")
+	dogrula(o.dugme_girdisi_acik("kalkan"), "ISARET'te kalkan düğmesi açık olmalı")
+	dogrula(not o.dugme_girdisi_acik("ulti"), "KALKAN_DUGME ISARET'inde ulti düğmesi kapalı olmalı")
+	dogrula(is_equal_approx(o.hiz_carpani(), 0.0), "ISARET'te oyun durgun olmalı")
+	var a := _yeni()
+	a.basla("YAGMUR")
+	a.ilerle(a.SALDIRI_OKUMA_SURESI, false)
+	a.ilerle(0.1, true)
+	dogrula(a.asama == a.Asama.DENEME and not a.dugme_girdisi_acik("kalkan") and not a.dugme_girdisi_acik("ulti"),
+		"saldırı öğreticisinde düğmeler kapalı olmalı")
+
+
+func test_gec_isaretler() -> void:
+	var o := _yeni()
+	if not _asamalar_tam(o):
+		return
+	o.basla("KALKAN_DUGME")
+	o.ilerle(o.SALDIRI_OKUMA_SURESI, false)
+	dogrula(o.gec_etkin() and o.gec(), "ISARET'te Geç çalışmalı")
+	dogrula(o.gecildi and not o.aktif() and o.biten_al() == "KALKAN_DUGME", "Geç gecildi'yi true yapmalı, öğretici bitmeli")
+	o.basla("YAGMUR")
+	dogrula(not o.gecildi, "basla gecildi'yi sıfırlamalı")
+	o.ilerle(o.ASGARI_KART, false)
+	dogrula(o.gec() and o.gecildi, "saldırı öğreticisinde de Geç gecildi'yi true yapmalı")
 
 
 func test_saldiri_iptal_serbeste_doner() -> void:

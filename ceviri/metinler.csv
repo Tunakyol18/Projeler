@@ -48,7 +48,6 @@ TEMEL_BASLIK,Protect the Core,Çekirdeği Koru
 TEMEL_METIN,Use the shield to block arrows heading for the core.,Kalkanla çekirdeğe gelen okları karşıla.
 TEMEL_2_GOREV,Swipe to the lit side,Parlayan yöne kaydır
 OGRETICI_GEC,Skip,Geç
-HALKA_ADI,Full shield,Tam kalkan
 ACIKLAMA_YAGMUR,Arrows come one after another from one side.,Oklar art arda aynı yönden gelir.
 ACIKLAMA_FIRTINA,Arrows come in short groups. Each group comes from a new side.,Oklar kısa gruplar hâlinde gelir. Her grup başka bir yönden gelir.
 ACIKLAMA_PINGPONG,The lights show the order. Arrows follow the same order.,Işıklar sırayı gösterir. Oklar aynı sırayla gelir.
@@ -57,7 +56,6 @@ ACIKLAMA_ALDATMACA,The colored arrow is a decoy. The fast white arrows hit first
 ACIKLAMA_KISKAC,Two arrows come from opposite sides at once. Double-tap; the mirror shield guards your back.,"İki ok, zıt yönlerden aynı anda gelir. Ekrana çift dokun; ayna kalkanı arkanı korur."
 ACIKLAMA_KUSATMA,Arrows are slow but come from every side. Block them one by one.,Oklar yavaş ama her yönden gelir. Hepsini sırayla karşıla.
 ACIKLAMA_BUMERANG,Wind arrows bounce back without stopping. Stay with the rhythm.,Rüzgarlı oklar durmadan sekip geri döner. Ritme ayak uydur.
-ACIKLAMA_HALKA,It stops one arrow that reaches the core. Then it breaks.,Çekirdeğe değen bir oku senin yerine durdurur. Sonra kırılır.
 OGRETICILER,Tutorials,Öğreticiler
 SIFIRLA,Reset,Sıfırla
 SIFIRLANDI,Done,Sıfırlandı
@@ -322,3 +320,11 @@ YETENEK_KALKAN,Shield,Kalkan
 YETENEK_YUK,Shield Charges,Kalkan Yükü
 YETENEK_ULTI,Time Bubble,Zaman Baloncuğu
 KADEME_SONRAKI,Next: %s,Sıradaki: %s
+KALKAN_DUGME_BASLIK,Shield,Kalkan
+KALKAN_DUGME_METIN,Tap to wrap the core in a full shield. It stops one arrow.,Dokun: kalkan çekirdeği sarar ve değen bir oku durdurur.
+YUK_BASLIK,Charge,Yük
+YUK_METIN,"While the shield holds, every 25 blocks adds a charge. At 4 charges it explodes instead of breaking.","Kalkan kırılmadan her 25 blokta yük alır. 4 yükte kırılmaz, patlar."
+ULTI_BASLIK,Time Bubble,Zaman Baloncuğu
+ULTI_METIN,Arrows near the core almost stop. Swipe the way your shield faces to fire a copy.,Çekirdeğe yaklaşan oklar neredeyse durur. Kalkanın baktığı yöne kaydır: kopyası fırlar.
+DUGME_GOREV,Tap!,Bas!
+ULTI_IPUCU,Swipe the same way!,Aynı yöne kaydır!
