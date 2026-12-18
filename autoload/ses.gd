@@ -53,6 +53,16 @@ const KIRILMA_SUSMA_DB := -12.0   # Kırılmada pad bu kadar kısılır…
 const KIRILMA_SUSMA_SURE := 0.8   # …ve bu sürede eski düzeyine döner.
 const KIL_PAYI_SUSMA_DB := -10.0  # Kıl payı ağır çekiminde pad "nefes tutma" kısılması.
 const KIL_PAYI_SUSMA_SURE := 0.51 # Donma (0.06) + ağır çekim (0.45) boyunca geri açılır.
+# Yetenek sesleri (spec §6.8; araclar/yetenek_sesleri.py üretir). Akorlular an_cal gibi
+# sesler/<stil>/<an>_<akor>.ogg'dan, tekler (ritimden bağımsız) sesler/yetenek/<ad>.ogg'dan çalar.
+const YETENEK_AKORLU: Array[String] = ["kalkan_hak", "yuk_1", "yuk_2", "yuk_3", "yuk_4", "ulti_hazir"]
+const YETENEK_TEKLER: Array[String] = ["kalkan_tak", "ulti_ac", "kopya", "ulti_bitis"]
+const YETENEK_KLASORU := "res://sesler/yetenek/"
+# Ulti boyunca müzik (pad ve bitiş melodileri) MusicDuck bus'ındaki alçak geçirenle boğuklaşır.
+const ULTI_FILTRE_KESIM_HZ := 650.0   # Ulti sürerken kesim frekansı.
+const ULTI_FILTRE_ACIK_HZ := 20000.0  # Filtre açılırken başladığı / kapanırken döndüğü kesim (duyulmaz).
+const ULTI_FILTRE_GIRIS := 0.25       # Kesimin inme süresi (sn).
+const ULTI_FILTRE_CIKIS := 0.4        # Kesimin geri açılma süresi (sn); sonra efekt kapanır.
 
 var acik := true
 var duzey := 1.0
@@ -98,6 +108,8 @@ var _kaybetme_tween: Tween
 var _kaybetme_dosya := ""
 var _kaybetme_turu: String = "normal"
 var _kaybetme_istendi := false
+var _ulti_filtre_acik := false
+var _ulti_filtre_tween: Tween
 
 
 # Oynatıcılar _init'te kurulur: mantık (melodi, akor, pad durumu, calindi) ağaçta olmadan da çalışır
@@ -339,11 +351,72 @@ func an_cal(an: String) -> void:
 	_cal("%s_%s" % [an, muzik.akor_adi()])
 
 
+# Yetenek sesi (YETENEK_AKORLU o anki akorla, YETENEK_TEKLER tek dosya); bilinmeyen anahtar sessiz geçer.
+func yetenek_cal(anahtar: String) -> void:
+	if anahtar in YETENEK_AKORLU:
+		an_cal(anahtar)
+	elif anahtar in YETENEK_TEKLER:
+		_cal_yol(YETENEK_KLASORU + anahtar + ".ogg", anahtar, linear_to_db(_nota_seviye))
+
+
+# Ulti müzik filtresi: açılınca kesim ULTI_FILTRE_KESIM_HZ'e iner, kapanınca geri açılıp efekt kapanır.
+# Kapatma her zaman güvenlidir (kosu_basladi ve menu_modu(true) da çağırır, filtre takılı kalmaz).
+func ulti_filtre(etkin: bool) -> void:
+	var bus: int = AudioServer.get_bus_index(BUS_MUSIC_DUCK)
+	if bus == -1:
+		_ulti_filtre_acik = etkin
+		return
+	var sira := ulti_filtre_sirasi()
+	if etkin == _ulti_filtre_acik and (etkin or not AudioServer.is_bus_effect_enabled(bus, sira)):
+		return
+	_ulti_filtre_acik = etkin
+	var filtre := AudioServer.get_bus_effect(bus, sira) as AudioEffectLowPassFilter
+	if _ulti_filtre_tween:
+		_ulti_filtre_tween.kill()
+		_ulti_filtre_tween = null
+	var hedef: float = ULTI_FILTRE_KESIM_HZ if etkin else ULTI_FILTRE_ACIK_HZ
+	if etkin and not AudioServer.is_bus_effect_enabled(bus, sira):
+		filtre.cutoff_hz = ULTI_FILTRE_ACIK_HZ
+		AudioServer.set_bus_effect_enabled(bus, sira, true)
+	if not is_inside_tree():
+		filtre.cutoff_hz = hedef
+		AudioServer.set_bus_effect_enabled(bus, sira, etkin)
+		return
+	# Kesim logaritmik ilerler: kulak oktavları eşit duyar.
+	var bas: float = filtre.cutoff_hz
+	_ulti_filtre_tween = create_tween()
+	_ulti_filtre_tween.tween_method(func(oran: float): filtre.cutoff_hz = bas * pow(hedef / bas, oran),
+		0.0, 1.0, ULTI_FILTRE_GIRIS if etkin else ULTI_FILTRE_CIKIS)
+	if not etkin:
+		_ulti_filtre_tween.tween_callback(func(): AudioServer.set_bus_effect_enabled(bus, sira, false))
+
+
+func ulti_filtre_acik() -> bool:
+	return _ulti_filtre_acik
+
+
+# MusicDuck'taki ulti alçak geçireninin sırası; yoksa kapalı olarak eklenir (testlerde çok Ses örneği olur).
+func ulti_filtre_sirasi() -> int:
+	var bus: int = AudioServer.get_bus_index(BUS_MUSIC_DUCK)
+	if bus == -1:
+		return -1
+	for i in AudioServer.get_bus_effect_count(bus):
+		if AudioServer.get_bus_effect(bus, i) is AudioEffectLowPassFilter:
+			return i
+	var filtre := AudioEffectLowPassFilter.new()
+	filtre.cutoff_hz = ULTI_FILTRE_ACIK_HZ
+	AudioServer.add_bus_effect(bus, filtre)
+	var sira: int = AudioServer.get_bus_effect_count(bus) - 1
+	AudioServer.set_bus_effect_enabled(bus, sira, false)
+	return sira
+
+
 # Yeni koşu / bölüm: melodi ve akor baştan, pad tam düzeyde ve verilen hız kademesinde.
 func kosu_basladi(kademe_ := 1) -> void:
 	muzik.sifirla()
 	seri_katman = 0
 	_pad_kisilma_sifirla()
+	ulti_filtre(false)
 	kademe = clampi(kademe_, 1, EN_YUKSEK_KADEME)
 	menu_modu(false)
 	pad_baslat()
@@ -506,6 +579,7 @@ func menu_modu(menude: bool) -> void:
 		seri_katman = 0
 		muzik.katman = 0
 		_pad_kisilma_sifirla()
+		ulti_filtre(false)
 	_menude = menude
 	_nota_seviye = db_to_linear(MENU_NOTA_DB) if menude else 1.0
 	_seviye_uygula()

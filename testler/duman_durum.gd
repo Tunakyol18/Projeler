@@ -2341,10 +2341,14 @@ func ulti_duraklatmada_donar() -> void:
 	sahne.duraklat()
 	_kare_ilerlet(2.0)
 	_dogrula(is_equal_approx(sahne.yetenekler.ulti_kalan, kalan), "duraklatmada ulti donmalı (%.2f / %.2f)" % [sahne.yetenekler.ulti_kalan, kalan])
+	var ses = root.get_node("Ses")
+	_dogrula(not ses.ulti_filtre_acik(), "duraklatmada ulti müzik filtresi kapanmalı")
 	sahne.durum_degistir(Durum.OYUN)  # Geri sayımsız devam.
+	_dogrula(ses.ulti_filtre_acik(), "devamda ulti sürüyorsa müzik filtresi geri açılmalı")
 	sahne._process(0.1)
 	_dogrula(sahne.yetenekler.ulti_kalan < kalan - 0.05, "devam edince ulti azalmalı")
 	_kalkan_akisi_bitir()
+	_dogrula(not ses.ulti_filtre_acik(), "menüye dönünce ulti müzik filtresi kapanmalı")
 
 
 # Spec §4.6: dolu (başlatılmamış) ulti ölümde korunur; aktif ulti ölümde iptal olur.

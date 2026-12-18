@@ -141,13 +141,17 @@ func _process(delta: float) -> bool:
 			# Gerçek karelerde (time_scale 4, üretim açık): ulti → patlama → nefes (üretim durur) → serbest akış.
 			if sahne.durum == Durum.BITTI:  # Bot ölürse ulti iptal olmuş olmalı; aşama yine de geçilir.
 				_dogrula(not sahne.yetenekler.ulti_aktif and sahne._nefes_kalan < 0.0, "ölümde ulti ve nefes kapanmalı")
+				_dogrula(not root.get_node("Ses").ulti_filtre_acik(), "ölümde müzik filtresi kapanmalı")
 				ulti_sonu = "olum"
 				_level_asamasina_gec()
 			elif not ulti_basladi:
 				ulti_basladi = sahne._ulti_dugmesi()  # Öğretici kartı açıksa "Geç"ten sonra başlar.
+				if ulti_basladi:
+					_dogrula(root.get_node("Ses").ulti_filtre_acik(), "ulti başlayınca müzik filtresi açılmalı")
 			elif sahne._nefes_kalan > 0.0:
 				nefes_goruldu = true
 				_dogrula(not sahne.yetenekler.ulti_aktif and sahne.uretici.akis.uretim_durdu, "nefeste ulti bitmiş, üretim durmuş olmalı")
+				_dogrula(not root.get_node("Ses").ulti_filtre_acik(), "ulti bitince müzik filtresi kapanmalı")
 			elif nefes_goruldu:
 				_dogrula(not sahne.uretici.akis.uretim_durdu, "nefes bitince üretim sürmeli")
 				_dogrula(sahne.uretici.akis.asama == SaldiriAkisi.Asama.SERBEST, "nefesten sonra serbest aralık gelmeli")

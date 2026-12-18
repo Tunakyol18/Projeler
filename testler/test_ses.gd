@@ -933,3 +933,69 @@ func test_ruh_kirilma_sesleri() -> void:
 	ses.ruh_catladi()
 	ses.ruh_parcalandi()
 	dogrula(calinanlar == ["ruh_kirilma", "ruh_parcalanma"], "ruh sesleri sırayla çalmalı: %s" % [calinanlar])
+
+
+# Yetenek sesleri (spec §6.8): akorlu anahtarlar her stil ve akor için, tekler sesler/yetenek/ altında.
+func test_yetenek_sesleri_var() -> void:
+	var s = _ses_betigi()
+	if s == null:
+		return
+	for anahtar: String in s.YETENEK_AKORLU:
+		for stil_: String in ["fiziksel", "neon"]:
+			for akor: String in Muzik.AKORLAR:
+				var yol: String = s.dosya_yolu(stil_, "%s_%s" % [anahtar, akor])
+				dogrula(ResourceLoader.exists(yol), "yetenek sesi eksik: %s" % yol)
+	for anahtar: String in s.YETENEK_TEKLER:
+		var yol: String = s.YETENEK_KLASORU + anahtar + ".ogg"
+		dogrula(ResourceLoader.exists(yol), "yetenek sesi eksik: %s" % yol)
+	var hepsi: Array = s.YETENEK_AKORLU + s.YETENEK_TEKLER
+	for anahtar: String in ["kalkan_hak", "kalkan_tak", "yuk_1", "yuk_2", "yuk_3", "yuk_4", "ulti_hazir",
+			"ulti_ac", "kopya", "ulti_bitis"]:
+		dogrula(hepsi.has(anahtar), "yetenek anahtarı tanımlı olmalı: %s" % anahtar)
+
+
+func test_yetenek_cal_akorlu_ve_tekler() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	var calinanlar := _dinle(ses)
+	ses.kosu_basladi(1)
+	calinanlar.clear()
+	ses.yetenek_cal("kalkan_hak")
+	ses.yetenek_cal("yuk_4")
+	ses.yetenek_cal("kopya")
+	ses.yetenek_cal("yok_boyle")
+	dogrula(calinanlar == ["kalkan_hak_am", "yuk_4_am", "kopya"],
+		"akorlu yetenek sesi o anki akorla, tekler adıyla çalmalı: %s" % [calinanlar])
+	dogrula(ses.son_dosya() == ses.YETENEK_KLASORU + "kopya.ogg", "tek yetenek sesi kendi klasöründen: %s" % ses.son_dosya())
+	ses.free()
+
+
+# Ulti filtresi MusicDuck bus'ındaki alçak geçireni açar/kapatır; Music kaydırıcısına dokunmaz.
+func test_ulti_filtre_muzik_duck() -> void:
+	var ses = _agacta_ses()
+	if ses == null:
+		return
+	var duck := AudioServer.get_bus_index(&"MusicDuck")
+	var muzik_idx := AudioServer.get_bus_index(&"Music")
+	var muzik_db := AudioServer.get_bus_volume_db(muzik_idx)
+	ses.ulti_filtre(true)
+	var sira: int = ses.ulti_filtre_sirasi()
+	dogrula(sira >= 0 and AudioServer.get_bus_effect(duck, sira) is AudioEffectLowPassFilter,
+		"MusicDuck'ta alçak geçiren olmalı")
+	dogrula(sira >= 0 and AudioServer.is_bus_effect_enabled(duck, sira), "ulti_filtre(true) filtreyi açmalı")
+	dogrula(ses.ulti_filtre_acik(), "ulti_filtre_acik true olmalı")
+	ses.menu_modu(true)  # Menüye dönüş filtreyi her durumda kapatır.
+	dogrula(not ses.ulti_filtre_acik(), "menüye dönünce filtre kapanmalı")
+	ses.menu_modu(false)
+	ses.ulti_filtre(true)
+	ses.kosu_basladi(1)
+	dogrula(not ses.ulti_filtre_acik(), "yeni koşu filtreyi kapatmalı")
+	ses.ulti_filtre(true)
+	ses.ulti_filtre(false)
+	ses.free()  # Ağaçtan çıkınca kapanış tween'i kalmaz; filtre kalıcı açık kalmasın.
+	var ses2 = ornek_olustur(BETIK)
+	ses2.ulti_filtre(false)  # Ağaçta değilken anında kapanır.
+	dogrula(not AudioServer.is_bus_effect_enabled(duck, sira), "ulti_filtre(false) filtreyi kapatmalı")
+	dogrula(absf(AudioServer.get_bus_volume_db(muzik_idx) - muzik_db) < 0.01, "ulti filtresi Music düzeyini değiştirmemeli")
+	ses2.free()

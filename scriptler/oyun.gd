@@ -246,6 +246,8 @@ func durum_degistir(yeni: int) -> void:
 	arena_cizim.canli = durum != Durum.DURAKLADI  # Yük gelişi ve güçlenme duraklatmada donar.
 	if baloncuk_cizim != null:
 		baloncuk_cizim.canli = durum == Durum.OYUN  # Ulti görselleri yalnız oyun sırasında akar.
+	# Ulti müzik filtresi yalnız oyun sırasında: duraklatma/bitiş/menüde kapanır, devamda ulti sürüyorsa döner.
+	Ses.ulti_filtre(durum == Durum.OYUN and _ulti_suruyor())
 	if durum != Durum.OYUN and durum != Durum.DURAKLADI:
 		_kalkan_izini_kes()  # Koşu bitti: yarım iz halka göstermez.
 	if izgara != null:
@@ -2031,15 +2033,23 @@ func _yetenek_olaylarini_isle(olay: int) -> void:
 	if (olay & Yetenekler.OLAY_ULTI_HAZIR) != 0:
 		_yetenek_ogreticisi_iste("ULTI")
 	if (olay & Yetenekler.OLAY_HAK) != 0:
-		Ses.an_cal("hak")
+		Ses.yetenek_cal("kalkan_hak")
 	if (olay & Yetenekler.OLAY_YUK) != 0:
 		arena_cizim.yuk_eklendi(yetenekler.yuk)
+		# yuk_N sesi parça halkaya oturunca (_yuk_oturdu) çalar; parça uçmuyorsa (halka çizimi iz
+		# bitince belirecek) hemen çalar. 4. yükün sesi Kurtarıcı hazırı da karşılar (OLAY_HAZIR sessiz).
+		if not arena_cizim.yuk_geliyor():
+			Ses.yetenek_cal("yuk_%d" % yetenekler.yuk)
 	if (olay & Yetenekler.OLAY_HAZIR) != 0:
 		cifte.guclu = true
+	if (olay & Yetenekler.OLAY_ULTI_HAZIR) != 0:
+		Ses.yetenek_cal("ulti_hazir")
 
 
-# Yük parçası halkaya oturdu: o çeyrekte kısa kıvılcım ve kalkan parlaması.
+# Yük parçası halkaya oturdu: o çeyrekte kısa kıvılcım, kalkan parlaması ve yuk_N sesi
+# (yuk_sayisi o an oturan parçanınki: yeni parça gelmeden önce eskisi oturur).
 func _yuk_oturdu(yon: int) -> void:
+	Ses.yetenek_cal("yuk_%d" % arena_cizim.yuk_sayisi)
 	var dis: Vector2 = Yon.vektor(yon)
 	efektler.kivilcim(arena.merkez + dis * arena.halka_yaricapi, dis.angle(), int(Tema.efekt("kivilcim")),
 		arena.kisa_kenar, "vurgu")
@@ -2066,7 +2076,7 @@ func _kalkan_dugmesi() -> bool:
 	# Mantık hemen; halka çizimi düğmeden çekirdeğe giden ışık izi bitince belirir (spec §7.1).
 	_halka_iz_kalan = Yetenekler.KALKAN_IZ_SURE
 	hud.kalkan_izi_ayarla(0.0)
-	Ses.an_cal("hak")
+	Ses.yetenek_cal("kalkan_tak")
 	_isaret_bitir()  # Öğretici görevden önce kapanır: ilk takış da görevi sayar.
 	# "Kalkan kullan" görevi (spec §6.7): yalnız düğmeyle takış sayılır, Kıskaç'ın halkası sayılmaz.
 	if _gorev_sayilir():
@@ -2088,7 +2098,8 @@ func _ulti_dugmesi() -> bool:
 		return false
 	baloncuk.sifirla()
 	baloncuk_cizim.ac()
-	Ses.an_cal("hak")  # Geçici; ulti sesi Görev 10.
+	Ses.yetenek_cal("ulti_ac")
+	Ses.ulti_filtre(true)  # Ulti boyunca müzik boğuk (spec §6.8); bitiş, iptal ve durum değişimi kapatır.
 	if ogretici.asama == Ogretici.Asama.ISARET:
 		_isaret_bitir()
 		hud.ulti_ipucu_goster(tr("ULTI_IPUCU"))  # İlk kopyaya ya da ulti bitene kadar (§6.6).
@@ -2154,6 +2165,8 @@ func _kopya_sildi(ok: Ok) -> void:
 func _ulti_bitir() -> void:
 	baloncuk.sifirla()
 	baloncuk_cizim.kapat_patlama()
+	Ses.yetenek_cal("ulti_bitis")
+	Ses.ulti_filtre(false)
 	hud.ulti_ipucu_gizle()
 	for ok: Ok in oklar.get_children():
 		if ok.is_queued_for_deletion() or ok.mavi:
@@ -2182,6 +2195,7 @@ func _nefes_bitti() -> void:
 func _ulti_iptal() -> void:
 	yetenekler.olum()
 	baloncuk.sifirla()
+	Ses.ulti_filtre(false)  # Sessiz kapanır (ölüm, devam, ekran değişimi).
 	_nefes_kalan = -1.0
 	if hud != null:
 		hud.ulti_ipucu_gizle()
@@ -2551,6 +2565,7 @@ func _yon_girdisi(yon: int, ilk := true) -> void:
 				# Bir dokunuşun tekrar eden yön olayları kopya göndermez (spec §6.4).
 				if ilk and yon == kalkan.yon and _ulti_suruyor():
 					if baloncuk.kopya_gonder(yon):
+						Ses.yetenek_cal("kopya")
 						hud.ulti_ipucu_gizle()
 				else:
 					kalkan.cevir(yon)
