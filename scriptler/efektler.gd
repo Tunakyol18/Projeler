@@ -82,6 +82,26 @@ func blok(nokta: Vector2, aci: float, adet: int, kisa_kenar: float, renk: String
 	queue_redraw()
 
 
+# Yalnız blok kıvılcımı (ok parçası yok): ör. tam kalkana yük oturduğunda (yetenekler §7.2).
+func kivilcim(nokta: Vector2, aci: float, adet: int, kisa_kenar: float, renk: String = "vurgu") -> void:
+	_kisa_kenar = kisa_kenar
+	_kivilcim_sac(nokta, aci, adet, kisa_kenar, renk)
+	queue_redraw()
+
+
+func _kivilcim_sac(nokta: Vector2, aci: float, adet: int, kk: float, renk: String) -> void:
+	for i in adet:
+		kivilcimlar.append({
+			"konum": nokta,
+			"hiz": Vector2.from_angle(aci + _rng.randf_range(-KIVILCIM_YAYILMA, KIVILCIM_YAYILMA))
+				* kk * _rng.randf_range(KIVILCIM_HIZ[0], KIVILCIM_HIZ[1]),
+			"yas": 0.0,
+			"omur": _rng.randf_range(KIVILCIM_OMUR[0], KIVILCIM_OMUR[1]),
+			"renk": renk,
+			"kalinlik": 1.0,
+		})
+
+
 # Mızrak blokta parçalanmaz: kalkanın üstünde kısa bir an durur, sonra şeffaflaşır (en çok YAPISAN_AZAMI tane).
 func _mizrak_yapis(nokta: Vector2, aci: float, renk: String) -> void:
 	while yapisanlar.size() >= YAPISAN_AZAMI:
@@ -366,16 +386,7 @@ func _ok_parcalanmasi(nokta: Vector2, aci: float, adet: int, kk: float,
 				})
 		_:
 			# Klasik ok (varsayılan + bilinmeyen adlar): mevcut 3 parça + adet kıvılcım.
-			for i in adet:
-				kivilcimlar.append({
-					"konum": nokta,
-					"hiz": Vector2.from_angle(aci + _rng.randf_range(-KIVILCIM_YAYILMA, KIVILCIM_YAYILMA))
-						* kk * _rng.randf_range(KIVILCIM_HIZ[0], KIVILCIM_HIZ[1]),
-					"yas": 0.0,
-					"omur": _rng.randf_range(KIVILCIM_OMUR[0], KIVILCIM_OMUR[1]),
-					"renk": renk,
-					"kalinlik": 1.0,
-				})
+			_kivilcim_sac(nokta, aci, adet, kk, renk)
 			var yerler := [0.0, Ok.UZUNLUK_ORANI * 0.4, Ok.UZUNLUK_ORANI * 0.8]
 			for i in PARCA_SAYISI:
 				parcalar.append({

@@ -83,6 +83,9 @@ func _calistir() -> void:
 	iz_surerken_halka_kirilirsa_cizilmez()
 	test_ana_oyunda_otomatik_halka_yok()
 	test_yukler_kurtarici()
+	# Yetenekler Görev 6: yük animasyonları arenada (spec §7.2).
+	yukler_arenada_yonlerden_gelir()
+	iz_surerken_gelen_yuk_halkayla_gorunur()
 	test_kilpayi_3_sayar()
 	test_halka_varken_dugme_pasif()
 	# Yetenekler Görev 5: düğmeler, kademe göstergesi, girdi kuralı (spec §6.5, Review Focus 1 ve 5).
@@ -1753,6 +1756,72 @@ func test_yukler_kurtarici() -> void:
 	_dogrula(not sahne.cifte.halka_var, "Kurtarıcı patlayınca halka gitmeli")
 	_dogrula(sahne.yetenekler.yuk == 0 and sahne.yetenekler.sayac == 0,
 		"Kurtarıcı patlayınca yükler ve sayaç sıfırlanmalı (yuk=%d, sayac=%d)" % [sahne.yetenekler.yuk, sahne.yetenekler.sayac])
+	_kalkan_akisi_bitir()
+
+
+# Arenadaki yük çiziminin kendi zamanı (gerçek kare beklemeden).
+func _arena_ilerlet(sure: float) -> void:
+	var adim := 0.04
+	var gecen := 0.0
+	while gecen < sure:
+		sahne.arena_cizim._process(minf(adim, sure - gecen))
+		gecen += adim
+
+
+# Her yük sırayla üst, sağ, alt, sol yönden gelip parlak çeyrek olur; 4. parça yoldayken güçlü
+# görünüm beklenir, oturunca güçlenme parıltısı ve dalgası başlar. Duraklatmada donar, kırılınca söner.
+func yukler_arenada_yonlerden_gelir() -> void:
+	if not _kalkan_akisi_kur(3):
+		return
+	var a: Node2D = sahne.arena_cizim
+	for i in 25:
+		sahne._blok_say()
+	sahne._kalkan_dugmesi()
+	_kalkan_izini_ilerlet(Yetenekler.KALKAN_IZ_SURE + 0.05)
+	_dogrula(a.halka_var and a.yuk_sayisi == 0, "takılan halka yüksüz görünmeli (yuk_sayisi=%d)" % a.yuk_sayisi)
+	for i in 25:
+		sahne._blok_say()
+	_dogrula(a.yuk_sayisi == 1 and a.son_yuk_yonu == Yon.YUKARI and a.yuk_geliyor(),
+		"1. yük üstten gelmeli (yuk_sayisi=%d, yön=%d)" % [a.yuk_sayisi, a.son_yuk_yonu])
+	_arena_ilerlet(a.YUK_GELIS + 0.05)
+	_dogrula(not a.yuk_geliyor(), "yük YUK_GELIS'te oturmalı")
+	for i in 50:
+		sahne._blok_say()
+	_dogrula(a.yuk_sayisi == 3 and a.son_yuk_yonu == Yon.ASAGI, "3. yük alttan gelmeli (yön=%d)" % a.son_yuk_yonu)
+	_arena_ilerlet(a.YUK_GELIS + 0.05)
+	for i in 25:
+		sahne._blok_say()
+	_dogrula(sahne.cifte.guclu_mu() and a.yuk_sayisi == 4 and a.son_yuk_yonu == Yon.SOL,
+		"4. yük soldan gelmeli, mantık hemen Kurtarıcı (yön=%d)" % a.son_yuk_yonu)
+	sahne._process(0.016)  # Her kare çizim eşitlemesi.
+	_dogrula(not a.halka_guclu, "4. parça yoldayken güçlü görünüm başlamamalı")
+	sahne.durum_degistir(Durum.DURAKLADI)
+	_arena_ilerlet(a.YUK_GELIS * 2.0)
+	_dogrula(a.yuk_geliyor() and not a.halka_guclu, "duraklatmada yük gelişi donmalı")
+	sahne.durum_degistir(Durum.OYUN)
+	_arena_ilerlet(a.YUK_GELIS + 0.05)
+	sahne._process(0.016)
+	_dogrula(a.halka_guclu and a._dalga_t >= 0.0, "4. parça oturunca güçlenme parıltısı ve dalgası başlamalı")
+	_cekirdege_ok_vur()
+	_dogrula(not a.halka_var and a.yuk_sayisi == 0, "Kurtarıcı patlayınca parlak çeyrekler sönmeli (%d)" % a.yuk_sayisi)
+	_kalkan_akisi_bitir()
+
+
+# Işık izi sürerken gelen yük uçuş göstermez; halka belirince parlak çeyrek olarak görünür.
+func iz_surerken_gelen_yuk_halkayla_gorunur() -> void:
+	if not _kalkan_akisi_kur(3):
+		return
+	var a: Node2D = sahne.arena_cizim
+	for i in 25:
+		sahne._blok_say()
+	sahne._kalkan_dugmesi()
+	for i in 25:
+		sahne._blok_say()
+	_dogrula(not a.halka_var and not a.yuk_geliyor(), "iz sürerken yük parçası uçmamalı")
+	_kalkan_izini_ilerlet(Yetenekler.KALKAN_IZ_SURE + 0.05)
+	_dogrula(a.halka_var and a.yuk_sayisi == 1, "halka belirince yük çeyreği görünmeli (yuk_sayisi=%d)" % a.yuk_sayisi)
+	_cekirdege_ok_vur()
+	_dogrula(a.yuk_sayisi == 0, "halka kırılınca parlak çeyrekler sönmeli (%d)" % a.yuk_sayisi)
 	_kalkan_akisi_bitir()
 
 

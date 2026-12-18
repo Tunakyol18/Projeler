@@ -3,6 +3,7 @@ extends Node2D
 # Kalbi ve koruma halkasını çizer. Boyutlar Arena'dan, renkler Tema'dan gelir.
 
 signal halka_birlesti
+signal yuk_oturdu(yon: int)  # Yük parçası halkaya oturdu (oyun kıvılcım çıkarır).
 
 const KALP_NOKTA_SAYISI := 48
 const UNLEM_ARA_ORANI := 0.045       # Kıskaç ünleminin kalkan üst çeperinden uzaklığı (kısa kenar oranı).
@@ -12,6 +13,9 @@ const KAZANMA_BIRLESME := 0.35       # Kurtarıcı kazanımında 4 skinli kalkan
 const HALKA_BELIRME := 0.45          # İlk tam kalkan kazanımında halkanın yerinde büyüyerek belirme süresi (sn).
 const KAZANMA_DALGA := 0.4           # Birleşme anında dışa yayılan ışık dalgası süresi (sn).
 const GUCLENME_NABIZ := 0.3          # Güçlenme anındaki kısa şişme nabzı süresi (sn).
+const YUK_GELIS := 0.35              # Bir yükün skinli kalkan parçası ekran kenarından gelip oturma süresi (sn).
+const YUK_KALINLIK := 1.3            # Yük almış çeyreğin halka kalınlığına göre kalınlığı.
+const YUK_OZ_ACIKLIK := 0.55         # Yük almış çeyreğin parlak özü: halka renginin bu kadar açığı.
 
 var arena: Arena
 var skin: String = CekirdekCizim.VARSAYILAN:
@@ -64,6 +68,10 @@ var _kirilma := 1.0         # 0→1: halka kırılınca parçalara ayrılıp kay
 var _kazanma_t := -1.0      # 0..KAZANMA_BIRLESME: Kurtarıcı kazanımında 4 skinli kalkan kenarlardan gelir (<0 yok)
 var _dalga_t := -1.0        # 0..KAZANMA_DALGA: birleşme ışık dalgası (<0 yok)
 var _guclenme_t := -1.0     # 0..GUCLENME_NABIZ: güçlenme şişme nabzı (<0 yok)
+var yuk_sayisi := 0         # Takılı tam kalkandaki yük (0..4); oturan yükler parlak çeyrek çizilir.
+var son_yuk_yonu: int = Yon.YOK  # En son eklenen yükün geldiği yön.
+var canli := true           # false iken (duraklatma) yük gelişi ve güçlenme animasyonları donar.
+var _yuk_t := -1.0          # 0..YUK_GELIS: son yükün parçası kenardan geliyor (<0 yok)
 var _patlama_yaricap := -1.0  # >0: Kurtarıcı patlamasında 4 çeyreğin o anki yarıçapı
 var _patlama_oran := 0.0    # 0..1: Kurtarıcı patlaması ilerleme oranı
 var _zaman := 0.0           # Nabız ve dönen ışık için geçen süre (yalnızca halka varken/kırılırken akar)
@@ -72,8 +80,14 @@ var _halka_tween: Tween
 
 func _process(delta: float) -> void:
 	var ciz := false
+	var anim_delta: float = delta if canli else 0.0  # Tek seferlik animasyonlar duraklatmada donar.
+	if _yuk_t >= 0.0:
+		_yuk_t += anim_delta
+		if _yuk_t >= YUK_GELIS:
+			_yuk_oturt()
+		ciz = true
 	if _kazanma_t >= 0.0:
-		_kazanma_t += delta
+		_kazanma_t += anim_delta
 		if _kazanma_t >= KAZANMA_BIRLESME:
 			_kazanma_t = -1.0
 			_dalga_t = 0.0
@@ -81,12 +95,12 @@ func _process(delta: float) -> void:
 			halka_birlesti.emit()
 		ciz = true
 	if _dalga_t >= 0.0:
-		_dalga_t += delta
+		_dalga_t += anim_delta
 		if _dalga_t >= KAZANMA_DALGA:
 			_dalga_t = -1.0
 		ciz = true
 	if _guclenme_t >= 0.0:
-		_guclenme_t += delta
+		_guclenme_t += anim_delta
 		if _guclenme_t >= GUCLENME_NABIZ:
 			_guclenme_t = -1.0
 		ciz = true
@@ -128,11 +142,53 @@ func halka_guclendi() -> void:
 	queue_redraw()
 
 
+# Takılı kalkana yük eklendi (yuk: 1..4). Parça sırayla üst, sağ, alt, sol kenardan ease-in-out
+# YUK_GELIS'te gelip oturur; oturunca o çeyrek parlak kalır, 4.'sü Kurtarıcı güçlenmesini başlatır.
+# Halka henüz görünmüyorsa (düğme ışık izi sürüyor) yalnız sayı tutulur; çeyrek halka belirince çizilir.
+func yuk_eklendi(yuk: int) -> void:
+	if _yuk_t >= 0.0:
+		_yuk_oturt()  # Önceki parça yoldaysa hemen oturur.
+	yuk_sayisi = clampi(yuk, 0, Yetenekler.AZAMI_YUK)
+	if yuk_sayisi <= 0:
+		return
+	son_yuk_yonu = Yon.HEPSI[yuk_sayisi - 1]
+	if halka_var:
+		_yuk_t = 0.0
+	queue_redraw()
+
+
+# Son yükün parçası kenardan gelip halkaya oturdu mu (gelirken güçlü görünüm henüz gösterilmez).
+func yuk_geliyor() -> bool:
+	return _yuk_t >= 0.0
+
+
+func _yuk_oturt() -> void:
+	_yuk_t = -1.0
+	if not halka_var:
+		return
+	yuk_oturdu.emit(son_yuk_yonu)
+	if yuk_sayisi >= Yetenekler.AZAMI_YUK:
+		# 4. parça: bugünkü Kurtarıcı güçlenme parıltısı, nabzı ve dalgası (4'lü birleşme olmadan).
+		halka_guclu = true
+		_kazanma_t = -1.0
+		_dalga_t = 0.0
+		_guclenme_t = 0.0
+		halka_birlesti.emit()
+	queue_redraw()
+
+
+func _yuklari_sil() -> void:
+	yuk_sayisi = 0
+	son_yuk_yonu = Yon.YOK
+	_yuk_t = -1.0
+
+
 func halka_kirildi() -> void:
 	if _halka_tween:
 		_halka_tween.kill()
 	halka_var = false
 	halka_guclu = false
+	_yuklari_sil()
 	_kazanma_t = -1.0
 	_dalga_t = -1.0
 	_guclenme_t = -1.0
@@ -148,6 +204,7 @@ func halka_patlat() -> void:
 		_halka_tween.kill()
 	halka_var = false
 	halka_guclu = false
+	_yuklari_sil()
 	_kazanma_t = -1.0
 	_dalga_t = -1.0
 	_guclenme_t = -1.0
@@ -172,6 +229,7 @@ func halka_sifirla() -> void:
 		_halka_tween.kill()
 	halka_var = false
 	halka_guclu = false
+	_yuklari_sil()
 	_halka_belirme = 1.0
 	_kirilma = 1.0
 	_kazanma_t = -1.0
@@ -220,10 +278,13 @@ func _draw() -> void:
 			var nabiz_ek: float = sin(clampf(_guclenme_t / GUCLENME_NABIZ, 0.0, 1.0) * PI) * 0.16 if _guclenme_t >= 0.0 else 0.0
 			var ciz_r: float = arena.halka_yaricapi * (1.0 + nabiz_ek)
 			HalkaCizim.ciz(self, arena.merkez, ciz_r, _zaman, _halka_belirme, 0.0, halka_stil)
+			_yuklu_ceyrekleri_ciz(ciz_r, isima)
 			if _kazanma_t >= 0.0:
 				_kazanma_birlesmesi_ciz()
-			elif halka_guclu:
+			elif halka_guclu and not yuk_geliyor():
 				_guclu_parilti_ciz(ciz_r, isima)
+			if yuk_geliyor():
+				_yuk_gelisi_ciz()
 		elif _kirilma < 1.0:
 			HalkaCizim.ciz(self, arena.merkez, arena.halka_yaricapi, _zaman, 1.0, _kirilma, halka_stil)
 		if _dalga_t >= 0.0:
@@ -262,6 +323,51 @@ func _kenar_uzakligi(y: int, ekran: Vector2) -> float:
 		Yon.SAG:
 			return maxf(ekran.x - arena.merkez.x, arena.kisa_kenar * 0.5)
 	return arena.kisa_kenar * 0.5
+
+
+# Oturan yükler: halkanın o çeyreği üstüne daha kalın ve parlak skinli kalkan yayı + tema vurgusu
+# (yolda olan son parça henüz sayılmaz). Halkanın nefes / belirme yarıçapıyla birlikte atar.
+func _yuklu_ceyrekleri_ciz(ciz_r: float, isima: float) -> void:
+	var oturan: int = yuk_sayisi - (1 if yuk_geliyor() else 0)
+	if oturan <= 0:
+		return
+	var b: float = clampf(_halka_belirme, 0.0, 1.0)
+	var e: float = 1.0 - pow(1.0 - b, 3.0)
+	if e <= 0.0:
+		return
+	var r: float = HalkaCizim.belirme_yaricapi(ciz_r, b) * HalkaCizim.nefes(_zaman)
+	var kalinlik: float = HalkaCizim.KALINLIK * ciz_r * YUK_KALINLIK
+	var yarim: float = KalkanCizim.YAY_GENISLIGI * 0.5
+	var vurgu: Color = Tema.renk("vurgu")
+	# Parlak öz: skinin kendi halka renginin açığı (skin kimliği korunur, sabit renk yok).
+	var oz: Color = HalkaCizim.ana_renk(halka_stil).lightened(YUK_OZ_ACIKLIK)
+	oz.a = 0.9 * e
+	for i in oturan:
+		var y: int = Yon.HEPSI[i]
+		var aci: float = Yon.aci(y)
+		KalkanCizim.ciz(self, halka_stil, arena.merkez, r, aci, kalinlik, 1.0, _zaman, e)
+		draw_arc(arena.merkez, r, aci - yarim * 0.7, aci + yarim * 0.7, 24, oz, maxf(kalinlik * 0.28, 1.5), true)
+		var cizgi := vurgu
+		cizgi.a = 0.75 * e
+		if isima > 0.0:
+			var hale := vurgu
+			hale.a = 0.4 * isima * e
+			Isima.yay(self, arena.merkez, r + kalinlik * 0.5, aci - yarim, aci + yarim, 24, hale, kalinlik * 0.9)
+		draw_arc(arena.merkez, r + kalinlik * 0.5, aci - yarim * 0.8, aci + yarim * 0.8, 24, cizgi,
+			maxf(kalinlik * 0.12, 1.2), true)
+
+
+# Son yükün tek skinli kalkan parçası: kendi yönündeki ekran kenarından ease-in-out ile gelip oturur
+# (_kazanma_birlesmesi_ciz'in tek parçalık hâli).
+func _yuk_gelisi_ciz() -> void:
+	var t: float = clampf(_yuk_t / YUK_GELIS, 0.0, 1.0)
+	var e: float = 2.0 * t * t if t < 0.5 else 1.0 - pow(-2.0 * t + 2.0, 2.0) * 0.5
+	var ekran: Vector2 = get_viewport_rect().size
+	var r: float = arena.halka_yaricapi
+	var kalinlik: float = HalkaCizim.KALINLIK * r * YUK_KALINLIK
+	var ofset: Vector2 = Yon.vektor(son_yuk_yonu) * (_kenar_uzakligi(son_yuk_yonu, ekran) * (1.0 - e))
+	KalkanCizim.ciz(self, halka_stil, arena.merkez + ofset, r, Yon.aci(son_yuk_yonu), kalinlik, 1.0 - e,
+		_zaman, 0.35 + 0.65 * e)
 
 
 # Birleşme anında halkadan dışa genişleyip sönen ince ışık dalgası.

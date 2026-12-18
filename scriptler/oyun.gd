@@ -193,6 +193,7 @@ func _ready() -> void:
 	uretici.hak_verildi.connect(_hak_ver)
 	uretici.duyuru_yandi.connect(func(a: bool): Ses.an_cal("ping" if a else "pong"))
 	arena_cizim.halka_birlesti.connect(kalkan.kil_parla)
+	arena_cizim.yuk_oturdu.connect(_yuk_oturdu)
 	hud.duraklat_istendi.connect(duraklat)
 	hud.ogretici_gec_istendi.connect(_ogretici_gec)
 	pause_ekrani.devam_istendi.connect(devam_et)
@@ -235,6 +236,7 @@ func durum_degistir(yeni: int) -> void:
 	hud.visible = durum == Durum.OYUN or durum == Durum.DURAKLADI
 	hud.duraklat_butonu_goster(durum == Durum.OYUN)
 	hud.yetenekleri_dondur(durum != Durum.OYUN)  # Duraklatmada düğme animasyonları durur.
+	arena_cizim.canli = durum != Durum.DURAKLADI  # Yük gelişi ve güçlenme duraklatmada donar.
 	if durum != Durum.OYUN and durum != Durum.DURAKLADI:
 		_kalkan_izini_kes()  # Koşu bitti: yarım iz halka göstermez.
 	if izgara != null:
@@ -661,10 +663,14 @@ func _hak_ver() -> void:
 
 # Halka çizimi CifteKalkan.halka_var'ı izler; yeni dolduysa 4 parça birleşir. Düğmeyle takılan
 # halkanın ışık izi sürerken çizim bekler (iz bitince _kalkan_izi_ilerle çağırır).
+# Yük parçası yoldayken güçlü görünüm beklenir: 4. parça oturunca ArenaCizim kendisi başlatır (§7.2).
 func _halkayi_goster() -> void:
 	if cifte.halka_var and not arena_cizim.halka_var and _halka_iz_kalan < 0.0:
 		arena_cizim.halka_kazanildi()
-	arena_cizim.halka_guclu = cifte.guclu_mu()
+		if bolum_adi == "" and not _level_modunda():  # İz sürerken gelen yükler halka belirince görünür.
+			arena_cizim.yuk_sayisi = yetenekler.yuk
+	if not arena_cizim.yuk_geliyor():
+		arena_cizim.halka_guclu = cifte.guclu_mu()
 
 
 func duraklat() -> void:
@@ -1955,15 +1961,23 @@ func _blok_say(ses_anahtari: String = "", yon: int = Yon.YOK, seri_puani: int = 
 
 
 # Yetenekler.blok_kaydet olaylarının görüntü ve sesi. Bitler birlikte gelebilir (4. yük: YUK | HAZIR).
-# Düğmeler her karede _yetenek_hudunu_guncelle ile güncellenir; yük animasyonu Görev 6, ulti Görev 7.
+# Düğmeler her karede _yetenek_hudunu_guncelle ile güncellenir; ulti Görev 7.
+# Yük parçası arenada kendi yönünden gelir; 4.'sünün güçlenme görüntüsü yuk_eklendi(4)'ten çıkar (§7.2).
 func _yetenek_olaylarini_isle(olay: int) -> void:
 	if (olay & Yetenekler.OLAY_HAK) != 0:
 		Ses.an_cal("hak")
 	if (olay & Yetenekler.OLAY_YUK) != 0:
-		kalkan.kil_parla()
+		arena_cizim.yuk_eklendi(yetenekler.yuk)
 	if (olay & Yetenekler.OLAY_HAZIR) != 0:
 		cifte.guclu = true
-		arena_cizim.halka_guclendi()
+
+
+# Yük parçası halkaya oturdu: o çeyrekte kısa kıvılcım ve kalkan parlaması.
+func _yuk_oturdu(yon: int) -> void:
+	var dis: Vector2 = Yon.vektor(yon)
+	efektler.kivilcim(arena.merkez + dis * arena.halka_yaricapi, dis.angle(), int(Tema.efekt("kivilcim")),
+		arena.kisa_kenar, "vurgu")
+	kalkan.kil_parla()
 
 
 # Kalkan düğmesi (dokunuş ya da Q tuşu): düğmedeki hak tam kalkanı takar.
