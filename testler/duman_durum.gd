@@ -85,6 +85,8 @@ func _calistir() -> void:
 	test_yukler_kurtarici()
 	# Yetenekler Görev 6: yük animasyonları arenada (spec §7.2).
 	yukler_arenada_yonlerden_gelir()
+	dolu_yukte_ok_degerse_kirilir()
+	ustalikta_kalkan_dugmesi()
 	iz_surerken_gelen_yuk_halkayla_gorunur()
 	test_kilpayi_3_sayar()
 	test_halka_varken_dugme_pasif()
@@ -762,12 +764,19 @@ func _kademede_hak_verilir() -> void:
 	_dogrula(not sahne.cifte.hak_var, "bölümde bloklarla hak kazanılmamalı")
 
 
-# Boss'a girerken oyuncuya bir tam kalkan verilir (tasarım §5.3).
+# Boss'a girerken kalkan düğmesine hak verilir (2026-12-19; eskiden halka takılı gelirdi).
 func _boss_basinda_tam_kalkan() -> void:
 	sahne.bolumu_baslat("PINGPONG", 7)
 	await create_timer(0.2).timeout
 	_dogrula(sahne.bolum_seviye == 7, "boss 8. seviye olarak başlamalı, %d" % sahne.bolum_seviye)
-	_dogrula(sahne.cifte.halka_var, "boss başında tam kalkan verilmeli")
+	_dogrula(sahne.yetenekler.kalkan_hakki and not sahne.cifte.halka_var, "boss başında düğmeye hak gelmeli, halka takılı gelmemeli")
+	_dogrula(sahne.hud.kalkan_dugmesi.visible and not sahne.hud.ulti_dugmesi.visible, "boss'ta kalkan düğmesi görünür, ulti yok")
+	_dogrula(not sahne.hud.kademe_gostergesi.visible, "Ustalıkta kademe göstergesi yok")
+	_dogrula(sahne._kalkan_dugmesi() and sahne.cifte.halka_var, "boss'ta düğme kalkanı takmalı")
+	for i in Yetenekler.USTALIK_YUK_ESIK * Yetenekler.AZAMI_YUK:
+		sahne._blok_say()
+	_dogrula(sahne.yetenekler.patlamaya_hazir(), "boss'ta 24 blokta 4 yük (yuk=%d)" % sahne.yetenekler.yuk)
+	_dogrula(sahne._kalkan_dugmesi() and sahne.kurtarici.aktif and not sahne.cifte.halka_var, "boss'ta 4 yükte düğme patlatmalı")
 	_dogrula(sahne.hud.seviye_cizgisi.boss, "HUD çizgisinde boss parçası olmalı")
 	sahne.ana_menuye_don()
 
@@ -1767,31 +1776,44 @@ func test_yukler_kurtarici() -> void:
 	_dogrula(sahne._kalkan_dugmesi(), "kademe 3'te hak gelip kalkan takılmalı")
 	for i in 75:
 		sahne._blok_say()
-	_dogrula(sahne.yetenekler.yuk == 3 and not sahne.cifte.guclu_mu(),
-		"75 blokta 3 yük olmalı, henüz Kurtarıcı değil (yuk=%d)" % sahne.yetenekler.yuk)
+	_dogrula(sahne.yetenekler.yuk == 3 and not sahne._kalkan_dugmesi(),
+		"3 yükte düğme patlatmamalı (yuk=%d)" % sahne.yetenekler.yuk)
 	for i in 25:
 		sahne._blok_say()
 	_dogrula(sahne._zorluk_kademesi() == 3, "test kademe 3'te kalmalı, %d" % sahne._zorluk_kademesi())
-	_dogrula(sahne.cifte.guclu_mu(), "tak + 100 blokta kalkan Kurtarıcı olmalı (yuk=%d)" % sahne.yetenekler.yuk)
-	_cekirdege_ok_vur()
-	_dogrula(sahne.durum == Durum.OYUN, "Kurtarıcı oku yutmalı, oyun sürmeli")
-	_dogrula(not sahne.cifte.halka_var, "Kurtarıcı patlayınca halka gitmeli")
-	_dogrula(sahne.yetenekler.yuk == 0 and sahne.yetenekler.sayac == 0,
-		"Kurtarıcı patlayınca yükler ve sayaç sıfırlanmalı (yuk=%d, sayac=%d)" % [sahne.yetenekler.yuk, sahne.yetenekler.sayac])
+	_dogrula(sahne.cifte.guclu_mu() and sahne.yetenekler.patlamaya_hazir(), "tak + 100 blokta 4 yük, Kurtarıcı hazır")
+	sahne._process(0.016)
+	_dogrula(sahne.hud.kalkan_dugmesi.durum == YetenekDugmesi.Durum.HAZIR and sahne.hud.kalkan_dugmesi.yuk == 4,
+		"4 yükte kalkan düğmesi HAZIR")
+	var seri_once: int = sahne.seri.sayi
+	var kalkan_gorevi: int = kayit.sayac("tam_kalkan")
+	_dogrula(sahne._kalkan_dugmesi(), "4 yükte düğme Kurtarıcı'yı patlatmalı")
+	_dogrula(sahne.kurtarici.aktif and not sahne.cifte.halka_var, "patlama başlamalı, halka gitmeli")
+	_dogrula(sahne.yetenekler.yuk == 0 and sahne.yetenekler.sayac == 0, "patlayınca yük ve sayaç 0")
+	if seri_once >= 0:
+		_dogrula(sahne.seri.sayi == seri_once, "elle patlama seriyi sıfırlamamalı")
+	_dogrula(kayit.sayac("tam_kalkan") == kalkan_gorevi, "elle patlama tam_kalkan görevini saymamalı")
 	_kalkan_akisi_bitir()
 
 
-# Arenadaki yük çiziminin kendi zamanı (gerçek kare beklemeden).
-func _arena_ilerlet(sure: float) -> void:
-	var adim := 0.04
-	var gecen := 0.0
-	while gecen < sure:
-		sahne.arena_cizim._process(minf(adim, sure - gecen))
-		gecen += adim
+# 4 yük doluyken basmadan ok değerse kalkan normal kırılır, yükler gider, patlama olmaz (seçenek A).
+func dolu_yukte_ok_degerse_kirilir() -> void:
+	if not _kalkan_akisi_kur(3):
+		return
+	for i in 25:
+		sahne._blok_say()
+	sahne._kalkan_dugmesi()
+	for i in 100:
+		sahne._blok_say()
+	_dogrula(sahne.yetenekler.patlamaya_hazir(), "100 blokta 4 yük")
+	_cekirdege_ok_vur()
+	_dogrula(sahne.durum == Durum.OYUN and not sahne.cifte.halka_var, "kalkan oku yutup kırılmalı")
+	_dogrula(not sahne.kurtarici.aktif, "basılmadan patlama olmamalı")
+	_dogrula(sahne.yetenekler.yuk == 0, "kırılınca yükler gitmeli")
+	_kalkan_akisi_bitir()
 
 
-# Her yük sırayla üst, sağ, alt, sol yönden gelip parlak çeyrek olur; 4. parça yoldayken güçlü
-# görünüm beklenir, oturunca güçlenme parıltısı ve dalgası başlar. Duraklatmada donar, kırılınca söner.
+# Her yük sırayla üst, sağ, alt, sol çeyreği hemen parlatır (uçan parça yok, 2026-12-19).
 func yukler_arenada_yonlerden_gelir() -> void:
 	if not _kalkan_akisi_kur(3):
 		return
@@ -1801,35 +1823,20 @@ func yukler_arenada_yonlerden_gelir() -> void:
 	sahne._kalkan_dugmesi()
 	_kalkan_izini_ilerlet(Yetenekler.KALKAN_IZ_SURE + 0.05)
 	_dogrula(a.halka_var and a.yuk_sayisi == 0, "takılan halka yüksüz görünmeli (yuk_sayisi=%d)" % a.yuk_sayisi)
-	for i in 25:
-		sahne._blok_say()
-	_dogrula(a.yuk_sayisi == 1 and a.son_yuk_yonu == Yon.YUKARI and a.yuk_geliyor(),
-		"1. yük üstten gelmeli (yuk_sayisi=%d, yön=%d)" % [a.yuk_sayisi, a.son_yuk_yonu])
-	_arena_ilerlet(a.YUK_GELIS + 0.05)
-	_dogrula(not a.yuk_geliyor(), "yük YUK_GELIS'te oturmalı")
-	for i in 50:
-		sahne._blok_say()
-	_dogrula(a.yuk_sayisi == 3 and a.son_yuk_yonu == Yon.ASAGI, "3. yük alttan gelmeli (yön=%d)" % a.son_yuk_yonu)
-	_arena_ilerlet(a.YUK_GELIS + 0.05)
-	for i in 25:
-		sahne._blok_say()
-	_dogrula(sahne.cifte.guclu_mu() and a.yuk_sayisi == 4 and a.son_yuk_yonu == Yon.SOL,
-		"4. yük soldan gelmeli, mantık hemen Kurtarıcı (yön=%d)" % a.son_yuk_yonu)
-	sahne._process(0.016)  # Her kare çizim eşitlemesi.
-	_dogrula(not a.halka_guclu, "4. parça yoldayken güçlü görünüm başlamamalı")
-	sahne.durum_degistir(Durum.DURAKLADI)
-	_arena_ilerlet(a.YUK_GELIS * 2.0)
-	_dogrula(a.yuk_geliyor() and not a.halka_guclu, "duraklatmada yük gelişi donmalı")
-	sahne.durum_degistir(Durum.OYUN)
-	_arena_ilerlet(a.YUK_GELIS + 0.05)
+	var beklenen := [Yon.YUKARI, Yon.SAG, Yon.ASAGI, Yon.SOL]
+	for n in 4:
+		for i in 25:
+			sahne._blok_say()
+		_dogrula(a.yuk_sayisi == n + 1 and a.son_yuk_yonu == beklenen[n],
+			"%d. yük %d çeyreğinde (yuk_sayisi=%d, yön=%d)" % [n + 1, beklenen[n], a.yuk_sayisi, a.son_yuk_yonu])
 	sahne._process(0.016)
-	_dogrula(a.halka_guclu and a._dalga_t >= 0.0, "4. parça oturunca güçlenme parıltısı ve dalgası başlamalı")
+	_dogrula(a.halka_guclu and a._dalga_t >= 0.0, "4. yükte güçlenme parıltısı ve dalgası hemen başlamalı")
 	_cekirdege_ok_vur()
-	_dogrula(not a.halka_var and a.yuk_sayisi == 0, "Kurtarıcı patlayınca parlak çeyrekler sönmeli (%d)" % a.yuk_sayisi)
+	_dogrula(not a.halka_var and a.yuk_sayisi == 0, "kalkan kırılınca parlak çeyrekler sönmeli (%d)" % a.yuk_sayisi)
 	_kalkan_akisi_bitir()
 
 
-# Işık izi sürerken gelen yük uçuş göstermez; halka belirince parlak çeyrek olarak görünür.
+# Işık izi sürerken gelen yük halka belirince parlak çeyrek olarak görünür.
 func iz_surerken_gelen_yuk_halkayla_gorunur() -> void:
 	if not _kalkan_akisi_kur(3):
 		return
@@ -1839,12 +1846,35 @@ func iz_surerken_gelen_yuk_halkayla_gorunur() -> void:
 	sahne._kalkan_dugmesi()
 	for i in 25:
 		sahne._blok_say()
-	_dogrula(not a.halka_var and not a.yuk_geliyor(), "iz sürerken yük parçası uçmamalı")
+	_dogrula(not a.halka_var and a.yuk_sayisi == 1, "iz sürerken yük sayısı tutulmalı")
 	_kalkan_izini_ilerlet(Yetenekler.KALKAN_IZ_SURE + 0.05)
 	_dogrula(a.halka_var and a.yuk_sayisi == 1, "halka belirince yük çeyreği görünmeli (yuk_sayisi=%d)" % a.yuk_sayisi)
 	_cekirdege_ok_vur()
 	_dogrula(a.yuk_sayisi == 0, "halka kırılınca parlak çeyrekler sönmeli (%d)" % a.yuk_sayisi)
 	_kalkan_akisi_bitir()
+
+
+# Ustalıkta kalkan düğmesi 5. seviyeden (0 tabanlı 4) itibaren; blokla halka kendiliğinden takılmaz.
+func ustalikta_kalkan_dugmesi() -> void:
+	sahne.bolumu_baslat("PINGPONG", 3)
+	sahne._process(0.016)
+	_dogrula(not sahne.hud.kalkan_dugmesi.visible, "Ustalık 4. seviyede kalkan düğmesi görünmemeli")
+	for i in 60:
+		sahne._blok_say()
+	_dogrula(not sahne.yetenekler.kalkan_hakki and not sahne.cifte.halka_var, "4. seviyede blok kalkan vermemeli")
+	sahne.ana_menuye_don()
+	sahne.bolumu_baslat("PINGPONG", 4)
+	sahne._process(0.016)
+	_dogrula(sahne.hud.kalkan_dugmesi.visible and not sahne.hud.ulti_dugmesi.visible, "5. seviyede kalkan düğmesi var, ulti yok")
+	for i in 50:
+		sahne._blok_say()
+	_dogrula(sahne.yetenekler.kalkan_hakki and not sahne.cifte.halka_var, "5. seviyede 50 blokta düğmeye hak, halka takılı değil")
+	_dogrula(sahne._kalkan_dugmesi() and sahne.cifte.halka_var, "düğme Ustalıkta kalkanı takmalı")
+	for i in 100:
+		sahne._blok_say()
+	_dogrula(sahne.yetenekler.yuk == 0, "boss öncesi yük yok")
+	_dogrula(not sahne._ulti_dugmesi(), "Ustalıkta ulti çalışmamalı")
+	sahne.ana_menuye_don()
 
 
 # Kılpayı bloğu yetenek sayacında Yetenekler.KIL_PAYI_PUANI (3), seride SeriSayaci.KIL_PAYI_PUANI (2) sayar.

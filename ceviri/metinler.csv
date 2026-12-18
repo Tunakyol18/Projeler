@@ -323,7 +323,7 @@ KADEME_SONRAKI,Next: %s,Sıradaki: %s
 KALKAN_DUGME_BASLIK,Shield,Kalkan
 KALKAN_DUGME_METIN,Tap to wrap the core in a full shield. It stops one arrow.,Dokun: kalkan çekirdeği sarar ve değen bir oku durdurur.
 YUK_BASLIK,Charge,Yük
-YUK_METIN,"While the shield holds, every 25 blocks adds a charge. At 4 charges it explodes instead of breaking.","Kalkan kırılmadan her 25 blokta yük alır. 4 yükte kırılmaz, patlar."
+YUK_METIN,"While the shield holds, every 25 blocks adds a charge. At 4 charges press the shield button to blast the arrows away.","Kalkan kırılmadan her 25 blokta yük alır. 4 yükte kalkan düğmesine bas: kalkan patlar, okları siler."
 ULTI_BASLIK,Time Bubble,Zaman Baloncuğu
 ULTI_METIN,Arrows near the core almost stop. Swipe the way your shield faces to fire a copy.,Çekirdeğe yaklaşan oklar neredeyse durur. Kalkanın baktığı yöne kaydır: kopyası fırlar.
 DUGME_GOREV,Tap!,Bas!

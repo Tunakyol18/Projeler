@@ -140,3 +140,43 @@ func test_ok_soguk_ton() -> void:
 	ok.yavas_oran = 1.0
 	dogrula(ok.soguk_orani() == 0.0, "baloncuktan çıkınca ton normale dönmeli")
 	ok.free()
+
+
+# Ulti saati (2026-12-19): akrep ve yelkovan önce hızlı döner, sonra ikisi birden aniden yavaşlar, saat solar.
+func _acisal_hiz(t0: float, t1: float) -> Vector2:
+	var s: Script = load(YOL)
+	var a0: Vector2 = s.saat_acilari(t0)
+	var a1: Vector2 = s.saat_acilari(t1)
+	return (a1 - a0) / (t1 - t0)
+
+
+func test_saat_hizli_sonra_yavas() -> void:
+	var s: Script = load(YOL)
+	if s == null or not s.has_method("saat_acilari"):
+		dogrula(false, "BaloncukCizim.saat_acilari yok")
+		return
+	var hizli: Vector2 = _acisal_hiz(0.1, 0.2)
+	var t_yavas: float = s.SAAT_HIZLI + s.SAAT_FREN + 0.05
+	var yavas: Vector2 = _acisal_hiz(t_yavas, t_yavas + 0.1)
+	dogrula(hizli.y > yavas.y * 20.0, "yelkovan frenle 20 kattan çok yavaşlamalı (%.2f → %.3f)" % [hizli.y, yavas.y])
+	dogrula(hizli.x > yavas.x * 10.0, "akrep de yavaşlamalı (%.2f → %.3f)" % [hizli.x, yavas.x])
+	dogrula(hizli.y > hizli.x, "yelkovan akrepten hızlı dönmeli")
+
+
+func test_saat_solar_ve_donar() -> void:
+	var b := _kur()
+	if b == null or not b.has_method("saat_alfasi"):
+		dogrula(false, "BaloncukCizim.saat_alfasi yok")
+		if b != null:
+			b.free()
+		return
+	b.ac()
+	_ilerlet(b, 0.1)
+	dogrula(b.saat_alfasi() > 0.0, "ulti açılınca saat görünmeli")
+	b.canli = false
+	_ilerlet(b, 5.0)
+	dogrula(b.saat_alfasi() > 0.0, "duraklatmada saat donmalı")
+	b.canli = true
+	_ilerlet(b, b.SAAT_HIZLI + b.SAAT_FREN + b.SAAT_SOLMA + 0.05)
+	dogrula(is_equal_approx(b.saat_alfasi(), 0.0), "süre sonunda saat solmalı")
+	b.free()

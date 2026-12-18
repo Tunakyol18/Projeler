@@ -15,7 +15,8 @@ const HALKA_ORANI := 0.9          # Dolum halkasının yarıçapı.
 const HALKA_KALINLIK := 0.11      # Dolum halkası kalınlığı.
 const IZ_ALFA := 0.28             # Dolum halkasının boş izi.
 const IKON_ORANI := 0.46          # İkonun yarıçapı.
-const YUK_NOKTA_ORANI := 0.085    # Yük noktası yarıçapı.
+const YUK_NOKTA_ORANI := 0.13     # Yük noktası yarıçapı (2026-12-19: 0,085'ten büyüdü, yük düğmeden okunur).
+const YUK_ISIMA := 2.2            # Dolu yük noktasının ışıma yarıçapı (nokta yarıçapı katı).
 const TUS_YAZI := 0.34            # Tuş harfi yazı boyu.
 const ETIKET_YAZI := 0.36         # "AÇILDI" yazı boyu.
 const PASIF_ALFA := 0.38
@@ -35,6 +36,8 @@ const KILIT_SURE := 0.4           # Alttan kayarak ve saydamlıktan gelme.
 const KILIT_KAYMA := 0.8          # Kayma yolu (düğme boyu oranı).
 const ACILDI_SURE := 1.2          # "AÇILDI" etiketinin görünme süresi.
 const ACILDI_SOLMA := 0.3
+const YUK_POP_SURE := 0.25        # Yeni dolan yük noktasının pop süresi (sn).
+const YUK_POP_OLCEK := 1.6
 
 var tur := "kalkan"               # "kalkan" ya da "ulti"
 var tus_harfi := ""               # Boş değilse ikonun altında çizilir (klavyeli platform).
@@ -48,6 +51,7 @@ var _t := 0.0                     # Genel saat (nefes, skin animasyonu).
 var _hazir_t := -1.0              # HAZIR'a geçişten beri geçen süre; -1 değilse pop/dalga oynar.
 var _basma_t := -1.0
 var _kilit_t := -1.0
+var _yuk_pop_t := -1.0             # Yük artınca son dolan noktanın pop saati.
 
 
 func _init() -> void:
@@ -65,6 +69,8 @@ func durum_ayarla(d: int, oran_: float, yuk_: int = 0) -> void:
 		_hazir_t = 0.0
 	elif d != Durum.HAZIR:
 		_hazir_t = -1.0
+	if tur == "kalkan" and yuk_ > yuk and durum != Durum.GIZLI:  # Yeni yük: o nokta pop yapar.
+		_yuk_pop_t = 0.0
 	var degisti: bool = d != durum or not is_equal_approx(oran_, oran) or yuk_ != yuk
 	durum = d
 	oran = clampf(oran_, 0.0, 1.0)
@@ -105,6 +111,10 @@ func _process(delta: float) -> void:
 		_basma_t += delta
 		if _basma_t >= BASMA_SURE:
 			_basma_t = -1.0
+	if _yuk_pop_t >= 0.0:
+		_yuk_pop_t += delta
+		if _yuk_pop_t >= YUK_POP_SURE:
+			_yuk_pop_t = -1.0
 	if _kilit_t >= 0.0:
 		_kilit_t += delta
 		if _kilit_t >= maxf(KILIT_SURE, ACILDI_SURE):
@@ -164,6 +174,8 @@ func _draw() -> void:
 			_yay(merkez, halka_r, oran, _renk(dolum_renk, alfa), kalinlik)
 		Durum.HAZIR:
 			draw_arc(merkez, halka_r, 0.0, TAU, 48, _renk(hazir_renk, alfa), kalinlik, true)
+			if tur == "kalkan" and yuk > 0:  # 4 yük: Kurtarıcı patlamaya hazır.
+				_yuk_noktalari(merkez, halka_r, r, hazir_renk, kilit_renk, alfa)
 		Durum.KULLANIMDA:
 			if tur == "ulti":
 				_yay(merkez, halka_r, oran, _renk(hazir_renk, alfa), kalinlik)
@@ -201,14 +213,20 @@ func _yay(merkez: Vector2, r: float, o: float, renk: Color, kalinlik: float) -> 
 	draw_arc(merkez, r, -PI * 0.5, -PI * 0.5 + TAU * o, maxi(int(48 * o), 4), renk, kalinlik, true)
 
 
-# Takılı kalkanın yükleri: halkada üst, sağ, alt, sol dört nokta (§7.2 sırası).
+# Takılı kalkanın yükleri: halkada üst, sağ, alt, sol dört nokta (§7.2 sırası). Dolu nokta parlak ve
+# ışımalı, son dolan nokta pop yapar.
 func _yuk_noktalari(merkez: Vector2, halka_r: float, r: float, dolu: Color, bos: Color, alfa: float) -> void:
 	draw_arc(merkez, halka_r, 0.0, TAU, 48, _renk(dolu, 0.45 * alfa), maxf(r * HALKA_KALINLIK * 0.6, 1.0), true)
-	var nr: float = maxf(r * YUK_NOKTA_ORANI, 2.0)
+	var nr: float = maxf(r * YUK_NOKTA_ORANI, 2.5)
 	for i in Yetenekler.AZAMI_YUK:
 		var p: Vector2 = merkez + Vector2.from_angle(-PI * 0.5 + i * PI * 0.5) * halka_r
 		if i < yuk:
-			draw_circle(p, nr * 1.15, _renk(dolu, alfa))
+			var o := 1.15
+			if _yuk_pop_t >= 0.0 and i == yuk - 1:
+				o *= 1.0 + (YUK_POP_OLCEK - 1.0) * sin(clampf(_yuk_pop_t / YUK_POP_SURE, 0.0, 1.0) * PI)
+			if Tema.parlama:
+				Isima.parilti(self, p, nr * o * YUK_ISIMA, _renk(dolu, 0.55 * alfa))
+			draw_circle(p, nr * o, _renk(dolu, alfa))
 		else:
 			draw_circle(p, nr, _renk(Tema.renk("yetenek_zemin"), alfa))
 			draw_arc(p, nr, 0.0, TAU, 16, _renk(bos, alfa), maxf(nr * 0.35, 1.0), true)

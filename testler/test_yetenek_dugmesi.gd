@@ -201,3 +201,19 @@ func test_yetenek_modunda_ust_alan_dengeli() -> void:
 	for ekran: Vector2 in [Vector2(1080, 2340), Vector2(2560, 1600)]:
 		var eski: Dictionary = y.hud(ekran)
 		dogrula(not eski.has("kademe"), "%s: yetenek modu kapalıyken kademe alanı olmamalı" % ekran)
+
+
+# Yük geri bildirimi (2026-12-19): yük artınca nokta pop yapar; 4 yükte HAZIR görünümü (patlatmaya hazır).
+func test_yuk_pop_ve_hazir() -> void:
+	var d = _dugme()
+	if d == null:
+		return
+	d.tur = "kalkan"
+	d.durum_ayarla(d.Durum.KULLANIMDA, 1.0, 1)
+	dogrula(d._yuk_pop_t < 0.0, "ilk ayarda pop olmamalı")
+	d.durum_ayarla(d.Durum.KULLANIMDA, 1.0, 2)
+	dogrula(d._yuk_pop_t >= 0.0, "yük artınca pop başlamalı")
+	d.durum_ayarla(d.Durum.HAZIR, 1.0, 4)
+	dogrula(d.yuk == 4 and d._hazir_t >= 0.0, "4 yükte HAZIR ve pop/dalga başlamalı")
+	d.free()
+

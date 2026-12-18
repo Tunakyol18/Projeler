@@ -513,9 +513,12 @@ func bolumu_baslat(ad: String, seviye: int) -> void:
 	skor = 0
 	gecen_sure = 0.0
 	cifte = CifteKalkan.new()
+	yetenekler = Yetenekler.new()  # Ustalıkta kalkan düğmesi, boss'ta yük + elle Kurtarıcı; ulti yok (2026-12-19).
 	seri = SeriSayaci.new()
 	_donma_kalan = 0.0
 	bolum_akisi = BolumAkisi.new(_bolum_rng, ad, seviye)
+	_son_yetenek_kademe = Yetenekler.KALKAN_KADEME if CifteKalkan.ustalik_gereken(seviye) > 0 else 0
+	hud.yetenekler_gorunur(true, false)
 	hud.bolumde_goster(bolum_akisi.seviye_sayisi(), bolum_akisi.boss_var())
 	_skinleri_uygula()
 	var hiz := HizOku.kademe_bul(bolum_akisi.hiz_saniyesi())
@@ -603,10 +606,9 @@ func _seviye_basladi(seviye: int, boss: bool, hak: bool) -> void:
 	if hak:
 		_hak_ver()
 	if boss:
-		# Boss'a girerken oyuncuya bir tam kalkan verilir (tasarım §5.3).
-		cifte.halka_var = true
-		cifte.halka_sayac = 0  # Bedava halka kırılınca eski sayaçtan erken yeni halka gelmesin (inceleme 2026-12-18).
-		_halkayi_goster()
+		# Boss'a girerken kalkan düğmesine bir hak verilir (2026-12-19; eskiden halka takılı gelirdi).
+		if not cifte.halka_var:
+			yetenekler.kalkan_hakki = true
 
 
 # "Bölümler'de bir seviye geç" görevi (PLAN.md §44): geçilen her yeni seviye +1 yazar. Koşunun
@@ -1852,22 +1854,16 @@ func _oklari_ilerlet(od: float) -> bool:
 					_level_bitir(false)
 					return false
 				else:
-					var gucluydu: bool = cifte.guclu_mu()
 					if cifte.hakki_kullan():
-						if bolum_adi == "":  # Ana oyun: kalkan kırıldı ya da patladı, yükler gider (§6.3).
-							yetenekler.halka_kirildi()
+						# Kalkan kırıldı, yükler gider (§6.3). 4 yük dolu olsa da patlamaz: Kurtarıcı
+						# yalnız düğmeyle (2026-12-19).
+						yetenekler.halka_kirildi()
 						if ok.bumerang_ruzgarli_mi():
 							ok.sek()
 							ok.guncelle(arena)
 						else:
 							ok.queue_free()
-						if gucluydu:
-							arena_cizim.halka_patlat()
-							kurtarici.baslat(arena.halka_yaricapi, get_viewport_rect().size)
-							_donma_kalan = Carpisma.KIL_PAYI_DONMA
-							_titrestir(TITRESIM_KIL_PAYI_MS)
-						else:
-							arena_cizim.halka_kirildi()
+						arena_cizim.halka_kirildi()
 						Ses.an_cal("ayna_kir")
 						var eski_katman: int = seri.katman()
 						hud.seri_sifirla(seri.sifirla() and bolum_adi == "")  # Ok kaçtı: seri bozulur (§47); Ustalıkta sayı görünmediği için animasyon yok.
@@ -2063,10 +2059,10 @@ func _yuk_oturdu(yon: int) -> void:
 func _kalkan_dugmesi() -> bool:
 	if durum != Durum.OYUN or not ogretici.dugme_girdisi_acik("kalkan"):
 		return false
-	if bolum_adi != "" or _level_modunda():
+	if _level_modunda() or not _kalkan_acik():
 		return false
-	if not Yetenekler.acik_mi("kalkan", _zorluk_kademesi()) or cifte.halka_var:
-		return false
+	if cifte.halka_var:
+		return _kurtarici_patlat()  # 4 yük doluysa elle patlama; değilse düğme pasif.
 	if not yetenekler.kalkan_tak():
 		return false
 	cifte.halka_var = true
@@ -2081,6 +2077,27 @@ func _kalkan_dugmesi() -> bool:
 	# "Kalkan kullan" görevi (spec §6.7): yalnız düğmeyle takış sayılır, Kıskaç'ın halkası sayılmaz.
 	if _gorev_sayilir():
 		_gorev_bitti(Kayit.sayac_ekle("halka_kazan", 1, false))
+	return true
+
+
+# Kalkan düğmesi açık mı: ana oyunda kademe 2+, Ustalıkta blokla kalkan veren seviyeler (5. seviye+).
+func _kalkan_acik() -> bool:
+	if bolum_adi != "":
+		return bolum_akisi != null and CifteKalkan.ustalik_gereken(bolum_akisi.seviye) > 0
+	return Yetenekler.acik_mi("kalkan", _zorluk_kademesi())
+
+
+# Kurtarıcı elle (2026-12-19): 4 yük doluyken düğmeye basınca halka 4 parçaya ayrılıp patlar, parçalar
+# çeyreklerindeki okları temizler. Oyuncunun kararı olduğu için seri sıfırlanmaz, görev saymaz. Patladıysa true.
+func _kurtarici_patlat() -> bool:
+	if not yetenekler.patlat():
+		return false
+	cifte.hakki_kullan()
+	_kalkan_izini_kes()
+	arena_cizim.halka_patlat()
+	kurtarici.baslat(arena.halka_yaricapi, get_viewport_rect().size)
+	_titrestir(TITRESIM_KIL_PAYI_MS)
+	Ses.an_cal("ayna_kir")
 	return true
 
 
@@ -2299,10 +2316,21 @@ func _yoldaki_ok_sayisi() -> int:
 # Ana oyunda her kare: düğme durumları ve kademe göstergesi. Kademe 2 ve 4'e ilk geçişte düğme kilit
 # açılışını oynar; gösterge her yeni kademede (2, 3, 4) o yeteneğin kilidini kırar (spec §7.1, §7.4).
 func _yetenek_hudunu_guncelle() -> void:
-	if bolum_adi != "" or _level_modunda():
+	if _level_modunda():
+		return
+	if bolum_adi != "":
+		if bolum_akisi == null:
+			return
+		var acik: bool = _kalkan_acik()
+		hud.yetenekleri_guncelle(yetenekler, acik, CifteKalkan.ustalik_guclenme_acik(bolum_akisi.seviye),
+			false, cifte.halka_var)
+		if acik and _son_yetenek_kademe < Yetenekler.KALKAN_KADEME:
+			hud.kalkan_dugmesi.kilit_ac()
+			_son_yetenek_kademe = Yetenekler.KALKAN_KADEME
 		return
 	var kademe: int = _zorluk_kademesi()
-	hud.yetenekleri_guncelle(yetenekler, kademe, cifte.halka_var)
+	hud.yetenekleri_guncelle(yetenekler, Yetenekler.acik_mi("kalkan", kademe), Yetenekler.acik_mi("yuk", kademe),
+		Yetenekler.acik_mi("ulti", kademe), cifte.halka_var)
 	hud.kademe_gostergesi.ayarla(skor + _bas_skor)
 	if kademe <= _son_yetenek_kademe:
 		return
@@ -2351,17 +2379,6 @@ func _yetenek_dugmesine_basildi(dugme: YetenekDugmesi) -> void:
 		dugme.basildi_animasyonu()
 
 
-# Blokla kazanılan tam kalkan / Kurtarıcı güçlenmesinin görüntü ve sesi (Ustalık).
-func _kazanci_goster(kazanc: int) -> void:
-	if (kazanc & CifteKalkan.KAZANC_HALKA) != 0:
-		_halkayi_goster()
-		Ses.an_cal("hak")
-	if (kazanc & CifteKalkan.KAZANC_GUCLU) != 0:
-		arena_cizim.halka_guclendi()
-		kalkan.kil_parla()
-		Ses.an_cal("hak")
-
-
 # Kurtarıcı patlamasında 4 çeyrek parçanın geçtiği normal ve bumerang okları temizlenir; mavi oklar kalır.
 func _kurtarici_oklari_temizle(yaricap: float) -> void:
 	for ok: Ok in oklar.get_children():
@@ -2389,10 +2406,11 @@ func _ustalik_blok_say(seri_puani: int) -> void:
 		izgara.dalga_baslat(dalga_gucu)
 		if yeni_katman != eski_katman:
 			izgara.katman = yeni_katman
-	# Geç seviyelerde blokla tam kalkan; boss'ta Kurtarıcı da (2026-12-17/18).
-	var gereken: int = CifteKalkan.ustalik_gereken(bolum_akisi.seviye)
-	if gereken > 0:
-		_kazanci_goster(cifte.blok_kaydet_esik(gereken, CifteKalkan.ustalik_guclenme_acik(bolum_akisi.seviye)))
+	# Geç seviyelerde blokla kalkan düğmesine hak; boss'ta takılı kalkana yük (2026-12-19).
+	var s_: int = bolum_akisi.seviye
+	var yuk_esik: int = Yetenekler.USTALIK_YUK_ESIK if CifteKalkan.ustalik_guclenme_acik(s_) else 0
+	var puan: int = Yetenekler.KIL_PAYI_PUANI if seri_puani >= SeriSayaci.KIL_PAYI_PUANI else 1
+	_yetenek_olaylarini_isle(yetenekler.blok_kaydet_esik(puan, CifteKalkan.ustalik_gereken(s_), yuk_esik, cifte.halka_var))
 
 
 # Seri katmanı değiştiğinde (tatmin paketi): arka halkalar ve müzik katmanı güncellenir.

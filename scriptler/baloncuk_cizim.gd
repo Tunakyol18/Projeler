@@ -31,6 +31,19 @@ const KOPYA_KALINLIK := 0.2        # Kopya kalkan kalınlığı (kalkan yarıça
 const KOPYA_BUYUME := 0.4          # Kopya yol boyunca kalınlıkça bu kadar büyür.
 const KOPYA_IZ := [[0.035, 0.4], [0.07, 0.18]]  # Kısa iz: [kaç sn geriden, saydamlık katı]
 const PATLAMA_KALINLIK := 2.5      # Patlama dalgasının kenar kalınlığı katı (başta).
+# Ulti saati (kullanıcı, 2026-12-19): açılışta akrep ve yelkovan hızlı döner, sonra ikisi birden aniden
+# yavaşlar ve saat solar.
+const SAAT_HIZLI := 0.5            # Hızlı dönüş süresi (sn).
+const SAAT_FREN := 0.08            # Ani fren süresi (sn).
+const SAAT_SOLMA := 0.4            # Frenden sonra solma süresi (sn).
+const SAAT_BELIRME := 0.08         # Başta beliriş süresi (sn).
+const SAAT_YELKOVAN_HIZ := 5.0     # Yelkovan hızlıyken tur/sn.
+const SAAT_AKREP_HIZ := 0.9        # Akrep hızlıyken tur/sn.
+const SAAT_YAVAS := 0.02           # Fren sonrası hız çarpanı (neredeyse durur).
+const SAAT_ORANI := 0.8            # Kadran yarıçapı / o anki baloncuk yarıçapı.
+const SAAT_ALFA := 0.55            # Kadran ve ibrelerin en yüksek saydamlığı.
+const SAAT_YELKOVAN_BOY := 0.92    # İbre boyları (kadran yarıçapı oranı).
+const SAAT_AKREP_BOY := 0.62
 
 var arena: Arena
 var stil: String = KalkanCizim.VARSAYILAN:  # Kopya kalkanın skini (oyuncunun kalkanı).
@@ -44,6 +57,7 @@ var _zaman := 0.0      # Dalgalanma ve dönen halkaların saati.
 var _kalan := INF      # Ultinin kalan süresi (guncelle'den); son saniye yanıp sönmesi buna bağlı.
 var _kopyalar: Array = []
 var _kalkan_yon: int = Yon.YUKARI
+var _saat_t := -1.0    # Ulti saatinin süresi (<0 yok).
 
 
 func ayarla(arena_: Arena, ekran: Vector2) -> void:
@@ -58,6 +72,7 @@ func ac() -> void:
 	_t = 0.0
 	_kalan = INF
 	_kopyalar = []
+	_saat_t = 0.0
 	queue_redraw()
 
 
@@ -75,6 +90,7 @@ func kapat_patlama() -> void:
 func iptal() -> void:
 	_evre = Evre.KAPALI
 	_t = 0.0
+	_saat_t = -1.0
 	_kalan = INF
 	_kopyalar = []
 	queue_redraw()
@@ -97,6 +113,10 @@ func _process(delta: float) -> void:
 		return
 	_t += delta
 	_zaman += delta
+	if _saat_t >= 0.0:
+		_saat_t += delta
+		if _saat_t >= SAAT_HIZLI + SAAT_FREN + SAAT_SOLMA:
+			_saat_t = -1.0
 	if _evre == Evre.ACILIS and _t >= ZamanBaloncugu.ACILIS_SURE:
 		_evre = Evre.SURUYOR
 		_t = 0.0
@@ -192,6 +212,51 @@ func _draw() -> void:
 	_kenar_ciz(r, renk, isima)
 	for kopya: Dictionary in _kopyalar:
 		_kopya_ciz(kopya)
+	if _saat_t >= 0.0:
+		_saat_ciz(r, renk)
+
+
+# Hız çarpanının (hızlı 1 → fren → SAAT_YAVAS) t'ye kadarki integrali: ibrenin aldığı yol (sn eşdeğeri).
+static func _saat_yolu(t: float) -> float:
+	if t <= SAAT_HIZLI:
+		return maxf(t, 0.0)
+	var u: float = t - SAAT_HIZLI
+	if u <= SAAT_FREN:
+		return SAAT_HIZLI + u - (1.0 - SAAT_YAVAS) * u * u / (2.0 * SAAT_FREN)
+	return SAAT_HIZLI + SAAT_FREN * (1.0 + SAAT_YAVAS) * 0.5 + SAAT_YAVAS * (u - SAAT_FREN)
+
+
+# t anında (x: akrep, y: yelkovan) açıları; ikisi de saat 12'den (-PI/2) başlar.
+static func saat_acilari(t: float) -> Vector2:
+	var yol: float = _saat_yolu(t)
+	return Vector2(-PI * 0.5 + TAU * SAAT_AKREP_HIZ * yol, -PI * 0.5 + TAU * SAAT_YELKOVAN_HIZ * yol)
+
+
+func saat_alfasi() -> float:
+	if _saat_t < 0.0:
+		return 0.0
+	var gir: float = clampf(_saat_t / SAAT_BELIRME, 0.0, 1.0)
+	var sol: float = 1.0 - clampf((_saat_t - SAAT_HIZLI - SAAT_FREN) / SAAT_SOLMA, 0.0, 1.0)
+	return gir * sol
+
+
+# Baloncuğun üstünde yarı saydam kadran: ince halka, 12 çentik, akrep ve yelkovan.
+func _saat_ciz(balon_r: float, renk: Color) -> void:
+	var a: float = saat_alfasi() * SAAT_ALFA
+	if a <= 0.0:
+		return
+	var m: Vector2 = arena.merkez
+	var r: float = balon_r * SAAT_ORANI
+	var k: float = maxf(arena.kisa_kenar * KENAR_KALINLIK, 1.2)
+	var c := Color(renk.r, renk.g, renk.b, renk.a * a)
+	draw_arc(m, r, 0.0, TAU, KENAR_NOKTA, c, k, true)
+	for i in 12:
+		var yon := Vector2.from_angle(TAU * i / 12.0)
+		var ic: float = 0.84 if i % 3 == 0 else 0.9
+		draw_line(m + yon * r * ic, m + yon * r, c, k, true)
+	var acilar: Vector2 = saat_acilari(_saat_t)
+	draw_line(m, m + Vector2.from_angle(acilar.x) * r * SAAT_AKREP_BOY, c, k * 2.2, true)
+	draw_line(m, m + Vector2.from_angle(acilar.y) * r * SAAT_YELKOVAN_BOY, c, k * 1.4, true)
 
 
 # Baloncuğun dışı: merkezden en uzak köşeye kadar tek kalın halka (içi kararmaz).

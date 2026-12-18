@@ -141,6 +141,7 @@ var kalkan_dugmesi: YetenekDugmesi
 var ulti_dugmesi: YetenekDugmesi
 var kademe_gostergesi: KademeGostergesi
 var _yetenek_modu := false
+var _kademe_modu := false          # Kademe göstergesi ve üst alan düzeni (yalnız ana oyun; Ustalıkta düğme var, gösterge yok).
 var kalkan_izi: Control           # Kalkan düğmesinden çekirdeğe ışık izi katmanı.
 var _iz_oran := -1.0              # İzin ilerlemesi 0..1; < 0 iz yok.
 var el_katmani: Control           # Yetenek öğreticisinin ISARET adımında düğmeyi gösteren el (düğmelerin üstünde).
@@ -267,7 +268,7 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	if ekran.x <= 0.0 or ekran.y <= 0.0:
 		return
 	_son_hud_ekran = ekran
-	var h := Yerlesim.hud(ekran, _yetenek_modu)
+	var h := Yerlesim.hud(ekran, _kademe_modu)
 	_son_hud = h
 	var kutu: Rect2 = h["kutu"]
 	skor_kutusu.position = kutu.position
@@ -1287,12 +1288,15 @@ func _yetenekleri_yerlestir(ekran: Vector2, h: Dictionary) -> void:
 	_ulti_ipucu_yerlestir()
 
 
-# Ana oyunda true; bölüm, level ve menüde false. Mod değişince üst alan yeniden dağıtılır.
-func yetenekler_gorunur(gorunur: bool) -> void:
+# Ana oyunda (true, true); Ustalıkta (true, false): kalkan düğmesi var, kademe göstergesi ve ulti yok;
+# level ve menüde false. Kademe modu değişince üst alan yeniden dağıtılır.
+func yetenekler_gorunur(gorunur: bool, kademe_gorunur: bool = true) -> void:
 	if kalkan_dugmesi == null:
 		return
-	var degisti: bool = gorunur != _yetenek_modu
+	var yeni_kademe: bool = gorunur and kademe_gorunur
+	var degisti: bool = yeni_kademe != _kademe_modu
 	_yetenek_modu = gorunur
+	_kademe_modu = yeni_kademe
 	if not gorunur:
 		kalkan_dugmesi.durum_ayarla(YetenekDugmesi.Durum.GIZLI, 0.0)
 		ulti_dugmesi.durum_ayarla(YetenekDugmesi.Durum.GIZLI, 0.0)
@@ -1306,7 +1310,7 @@ func yetenekler_gorunur(gorunur: bool) -> void:
 # düşer (Yerlesim.hud); kart kapanınca ikisi de geri gelir.
 func _kademe_gorunurlugu() -> void:
 	if kademe_gostergesi != null:
-		kademe_gostergesi.visible = _yetenek_modu and not tanitim.visible
+		kademe_gostergesi.visible = _kademe_modu and not tanitim.visible
 	if seri_gostergesi != null:
 		seri_gostergesi.visible = not tanitim.visible
 
@@ -1355,24 +1359,26 @@ func yetenekleri_dondur(donuk: bool) -> void:
 			dugum.canli = not donuk
 
 
-# Her kare (ana oyun): düğme durumları. Halka varken kalkan düğmesi hak olsa bile pasiftir (spec §8 #5);
-# düğmeyle takılan kalkan yük açıksa KULLANIMDA'dır (yük noktaları).
-func yetenekleri_guncelle(y: Yetenekler, kademe: int, halka_var: bool) -> void:
+# Her kare (ana oyun ve Ustalık): düğme durumları. Halka varken 4 yük doluysa kalkan düğmesi HAZIR
+# (basınca Kurtarıcı patlar, 2026-12-19); yük açıksa KULLANIMDA (yük noktaları), değilse PASIF.
+func yetenekleri_guncelle(y: Yetenekler, kalkan_acik: bool, yuk_acik: bool, ulti_acik: bool, halka_var: bool) -> void:
 	if kalkan_dugmesi == null or not _yetenek_modu or y == null:
 		return
 	var D := YetenekDugmesi.Durum
-	if not Yetenekler.acik_mi("kalkan", kademe):
+	if not kalkan_acik:
 		kalkan_dugmesi.durum_ayarla(D.GIZLI, 0.0)
 	elif halka_var:
-		if y.kalkan_hakki or not Yetenekler.acik_mi("yuk", kademe):
-			kalkan_dugmesi.durum_ayarla(D.PASIF, 0.0)
-		else:
+		if y.patlamaya_hazir():
+			kalkan_dugmesi.durum_ayarla(D.HAZIR, 1.0, y.yuk)
+		elif yuk_acik:
 			kalkan_dugmesi.durum_ayarla(D.KULLANIMDA, 1.0, y.yuk)
+		else:
+			kalkan_dugmesi.durum_ayarla(D.PASIF, 0.0)
 	elif y.kalkan_hakki:
 		kalkan_dugmesi.durum_ayarla(D.HAZIR, 1.0)
 	else:
 		kalkan_dugmesi.durum_ayarla(D.DOLUYOR, y.kalkan_orani())
-	if not Yetenekler.acik_mi("ulti", kademe):
+	if not ulti_acik:
 		ulti_dugmesi.durum_ayarla(D.GIZLI, 0.0)
 	elif y.ulti_aktif:
 		ulti_dugmesi.durum_ayarla(D.KULLANIMDA, y.ulti_kalan / Yetenekler.ULTI_SURE)
