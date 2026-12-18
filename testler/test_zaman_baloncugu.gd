@@ -127,5 +127,6 @@ func test_hicbir_ok_ulti_bitmeden_varmaz() -> void:
 				arena.dogma_yaricapi / varis * Z.yavaslatma(son, balon_r), int(arena.kisa_kenar)])
 			dogrula(son > arena.kalkan_yaricapi, "varış %.2f: ok 5 sn'de kalkan yarıçapına varmamalı (%.1f <= %.1f)" % [varis, son, arena.kalkan_yaricapi])
 			dogrula(yol_yuzde > 10.0, "varış %.2f: ok baloncuk yarıçapının %%10'undan fazla ilerlemeli (%%%.1f)" % [varis, yol_yuzde])
+			dogrula(yol_yuzde < 30.0, "varış %.2f: ok baloncuk yarıçapının %%30'undan az ilerlemeli, durmuş kadar yavaş (%%%.1f)" % [varis, yol_yuzde])
 			ok.free()
 	Zorluk.asiri = eski_asiri

@@ -21,6 +21,7 @@ var _basma_zamani := {}  # { parmak indeksi: sn } — yerinde basılı tutmayı 
 var _uyarildi := {}      # { parmak indeksi: true } — basılı tutma uyarısı o parmak için verildi.
 var son_tek_dokunus := false  # Son bitir() çift olmayan bir dokunuşu mu bitirdi (öğretici uyarısı).
 var son_yon_ilk := false  # Son hareket() yönü o parmağın bu dokunuştaki ilk yönü mü (ulti kopyası yalnız onunla gider).
+# Yalnız yön döndüren bir hareket() çağrısının hemen ardından geçerlidir; YOK dönen çağrılar eski değeri bırakır.
 
 
 func _init(esik_: float) -> void:

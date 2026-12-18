@@ -6,11 +6,13 @@ extends RefCounted
 # Ulti ayar sayıları burada tek yerde (spec §9).
 
 const BALON_ORANI := 2.2       # Baloncuk yarıçapı = kalkan yarıçapı × bu.
-const GECIS_BANDI := 0.25      # Kenardaki geçiş bandı (baloncuk yarıçapının oranı): oklar sertçe durmaz, "takılır".
+const GECIS_BANDI := 0.15      # Kenardaki geçiş bandı (baloncuk yarıçapının oranı): oklar sertçe durmaz, "takılır".
 # Baloncuğun içindeki hız çarpanı. Kullanıcı: oklar tam durmasın, durmuş kadar yavaş ama hareket sezilsin.
-# Başlangıç 0,06 en hızlı kademede oku 5 sn'de çekirdeğe ulaştırıyordu; ölçüm (test_zaman_baloncugu):
-# kenara takılan ok 5 sn'de baloncuk yarıçapının %30'u (varış 0,7) / %26'sı (varış 1,6) kadar ilerler,
-# son hızı kısa kenarın ~%0,3'ü/sn. Geçiş bandı tek başına ~%25 yol aldırır, daha azı bu eğriyle olmaz.
+# Başlangıç 0,06 en hızlı kademede oku 5 sn'de çekirdeğe ulaştırıyordu. Ölçüm (test_zaman_baloncugu,
+# GECIS_BANDI 0,15 ile): kenara takılan ok 5 sn'de baloncuk yarıçapının %24'ü (en hızlı Ping-Pong oku,
+# varış 0,455) / %21'i (varış 0,7) / %17'si (varış 1,6) kadar ilerler (spec §6.4 hedefi %15–25); kalkan
+# yarıçapının en az 1,67 katı dışarıda kalır; son hızı kısa kenarın ~%0,3'ü/sn. Yolun çoğunu geçiş bandı
+# aldırır (ok banda tam hızla girer), bu yüzden alt sınırı bant genişliği belirler.
 const ULTI_YAVAS := 0.005
 const KOPYA_MENZIL := 2.6      # Kopya kalkan kalkan yarıçapından bu kata kadar açılır (baloncuk kenarını biraz geçer).
 const KOPYA_SURE := 0.3        # Bir kopyanın ömrü (sn).
