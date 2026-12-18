@@ -215,6 +215,8 @@ Arşivdeki bölümlerden bugün geçerli olan kurallar. Ayrıntı için parantez
   7. seviye ve boss 25 blok. Boss girişinde düğmeye hak; boss'ta her 6 blokta 1 yük, 4 yükte elle Kurtarıcı.
 - **Ulti (Zaman Baloncuğu):** kademe 4'ten itibaren 100 blokta dolar, düğme / **E**; 10 sn (§64, §65).
 - **Kılpayı:** kalkan ve ulti sayaçlarında 3 blok, seride 2 (§64).
+- **Hızlı başlangıç (2026-12-19, §66):** ana menüde Ayarlar'ın solunda seçici; rekor 250/500/1000/2000'de
+  Hızlı 1–4 açılır, kademe 1–2'yi kısaltır. Skor gerçek, yetenekler kademeyle erken gelir.
 - **Zorluk skora bağlı (2026-12-18, §64):** ana oyunda kademe, ok hızı, saldırı ve mavi ok olasılıkları geçen süreye
   değil skordan hesaplanan eşdeğer saniyeye (`Ilerleme.esdeger_saniye`) bağlı; kademe 2/3/4 skor 50/146/278'de
   başlar. Bölüm ve Level kendi sabit hız saniyesini kullanır.
@@ -668,3 +670,24 @@ plan: `docs/superpowers/plans/2026-12-19-kurtarici-elle.md`. Dal `yetenekler`.
 4. Ulti: açılınca baloncukta saat, ibreler hızlı dönüp aniden yavaşlar; ulti 10 sn sürer.
 5. Ustalık → bir ustalık 5. seviyeden: altta kalkan düğmesi, 50 blokta hak; bas → kalkan takılır. Boss'ta girişte
    düğmede hak; takınca her 6 blokta yük, 4'te bas → patlama. Ulti düğmesi yok.
+
+## 66. Hızlı başlangıç seçici (2026-12-19)
+Kullanıcı isteği: iyileşen oyuncu her koşuda 0'dan başlamak istemiyor. Tasarım sohbette onaylandı (kısa).
+
+- **Seçici:** ana menü sağ üst, Ayarlar'ın hemen solunda; Ayarlar boyunda, eni 2 katı (`BaslangicDugmesi`). İçinde
+  tür adı (Normal, Hızlı, Hızlı 2, Hızlı 3, Hızlı 4; TR + EN), altında 5 çizgi: seçili kalın/parlak, açık normal,
+  kilitli çok sönük. Her basış sıradaki açık türe geçer, sonuncudan sonra Normal. Seçim `Kayit.baslangic_turu`
+  (ayarlar). Rekor 250'ye dek gizli. Yeni tür açılınca kendiliğinden seçilmez.
+- **Türler** (`Ilerleme.BASLANGIC_UZUNLUK`, `BASLANGIC_REKOR`): kademe 1 / kademe 2 blok — Normal 50/96,
+  Hızlı 25/96 (rekor 250), Hızlı 2 20/58 (500), Hızlı 3 0/58 (1000), Hızlı 4 0/38 (2000).
+- **Oyuna etkisi:** `Ilerleme.zorluk_skoru(skor, tür)` gerçek skoru sıkıştırılmış zorluk skoruna çevirir; ana oyunun
+  zorluk saniyesi ve kademe göstergesi bunu kullanır (`oyun.gd _zorluk_skoru`). Skor ve rekor gerçek blok sayısı;
+  yetenek kilitleri kademeyle erken açılır. Tür koşu başında okunur, koşu boyunca sabit; kayıtlı tür kilitliyse en
+  yüksek açık türe iner. Ustalık ve Leveller etkilenmez.
+- **Testler:** `test_ilerleme` (eşleme, kademe sınırları, açılma), `duman_durum` `hizli_baslangic_secici`.
+
+### 66.1 Tablette nasıl denenir
+1. Rekor 250'nin altındaysa menüde seçici yok.
+2. Rekor 250+ ise Ayarlar'ın solunda "Normal" yazan uzun düğme; bas → "Hızlı", alttaki çizgilerde seçili kalınlaşır,
+   kilitliler sönük. Uygulamayı kapatıp aç: seçim korunur.
+3. "Hızlı" ile oyna: kademe 2 yaklaşık 25. blokta gelir; skor her blokta 1 artar.

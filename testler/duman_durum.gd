@@ -87,6 +87,7 @@ func _calistir() -> void:
 	yukler_arenada_yonlerden_gelir()
 	dolu_yukte_ok_degerse_kirilir()
 	ustalikta_kalkan_dugmesi()
+	hizli_baslangic_secici()
 	iz_surerken_gelen_yuk_halkayla_gorunur()
 	test_kilpayi_3_sayar()
 	test_halka_varken_dugme_pasif()
@@ -1875,6 +1876,37 @@ func ustalikta_kalkan_dugmesi() -> void:
 	_dogrula(sahne.yetenekler.yuk == 0, "boss öncesi yük yok")
 	_dogrula(not sahne._ulti_dugmesi(), "Ustalıkta ulti çalışmamalı")
 	sahne.ana_menuye_don()
+
+
+# Hızlı başlangıç (2026-12-19): seçici rekor 250'ye dek gizli, basınca açık türler arasında döner; seçilen
+# tür ana oyunda kademe 1–2'yi kısaltır, skor gerçek kalır.
+func hizli_baslangic_secici() -> void:
+	var eski_rekor: int = kayit.rekor
+	var eski_tur: int = kayit.baslangic_turu
+	var d: Button = sahne.ana_menu.baslangic_butonu
+	kayit.baslangic_turu = 0
+	sahne.ana_menu.goster(100)
+	_dogrula(not d.visible, "rekor 100'de seçici gizli")
+	sahne.ana_menu.goster(600)
+	_dogrula(d.visible, "rekor 600'de seçici görünür")
+	_dogrula(is_equal_approx(d.size.x, d.size.y * 2.0) and is_equal_approx(d.size.y, sahne.ana_menu.ayarlar_butonu.size.y),
+		"seçici Ayarlar boyunda, eni 2 katı (%s)" % d.size)
+	_dogrula(d.position.x + d.size.x <= sahne.ana_menu.ayarlar_butonu.position.x, "seçici Ayarlar'ın solunda")
+	d.pressed.emit()
+	_dogrula(kayit.baslangic_turu == 1, "1. basış Hızlı")
+	d.pressed.emit()
+	_dogrula(kayit.baslangic_turu == 2, "2. basış Hızlı 2")
+	d.pressed.emit()
+	_dogrula(kayit.baslangic_turu == 0, "kilitliler atlanır, Normal'e döner (%d)" % kayit.baslangic_turu)
+	kayit.rekor = 1000
+	kayit.baslangic_turu = 3
+	sahne.oyunu_baslat()
+	sahne._process(0.016)
+	_dogrula(sahne.skor == 0 and sahne._zorluk_kademesi() == 2, "Hızlı 3 kademe 2'den başlar, skor 0 (kademe %d)" % sahne._zorluk_kademesi())
+	_dogrula(sahne.hud.kalkan_dugmesi.visible, "Hızlı 3'te kalkan düğmesi baştan açık")
+	sahne.ana_menuye_don()
+	kayit.rekor = eski_rekor
+	kayit.baslangic_turu = eski_tur
 
 
 # Kılpayı bloğu yetenek sayacında Yetenekler.KIL_PAYI_PUANI (3), seride SeriSayaci.KIL_PAYI_PUANI (2) sayar.

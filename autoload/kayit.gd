@@ -68,6 +68,7 @@ var arka_tini := true  # Eski kayıt uyumluluğu.
 var fps_goster := false  # FPS sayacı (PLAN.md §17.4).
 var parlama := true      # Işıma efekti açık/kapalı (PLAN.md §17.4).
 var titresim := true     # Kıl payı ve seri basamağı titreşimi açık/kapalı.
+var baslangic_turu := 0  # Hızlı başlangıç seçimi (Ilerleme.BASLANGIC_*; 0 = Normal), 2026-12-19.
 var tema: String = "neon"  # Seçili renk teması; geçerli adlar Tema.SIRA'da.
 # Saldırı adı → ana oyunda ya da bölümde görülen en yüksek hız kademesi (1–4) (PLAN.md §20).
 var gorulen := {}
@@ -252,6 +253,7 @@ func yukle() -> void:
 	fps_goster = false
 	parlama = true
 	titresim = true
+	baslangic_turu = 0
 	tema = "neon"
 	gorulen = {}
 	bolum_ilerleme = {}
@@ -321,6 +323,9 @@ func yukle() -> void:
 	var okunan_titresim = dosya.get_value("ayarlar", "titresim", true)
 	if typeof(okunan_titresim) == TYPE_BOOL:
 		titresim = okunan_titresim
+	var okunan_baslangic = dosya.get_value("ayarlar", "baslangic_turu", 0)
+	if typeof(okunan_baslangic) == TYPE_INT:
+		baslangic_turu = clampi(okunan_baslangic, 0, Ilerleme.BASLANGIC_REKOR.size() - 1)
 	var okunan_tema: Variant = dosya.get_value("ayarlar", "tema", "neon")
 	if typeof(okunan_tema) == TYPE_STRING:
 		var tema_adi: String = String(okunan_tema)
@@ -425,6 +430,7 @@ func kaydet() -> void:
 	dosya.set_value("ayarlar", "fps_goster", fps_goster)
 	dosya.set_value("ayarlar", "parlama", parlama)
 	dosya.set_value("ayarlar", "titresim", titresim)
+	dosya.set_value("ayarlar", "baslangic_turu", baslangic_turu)
 	dosya.set_value("ayarlar", "tema", tema)
 	dosya.set_value("bolumler", "gorulen", gorulen)
 	dosya.set_value("bolumler", "ilerleme", bolum_ilerleme)

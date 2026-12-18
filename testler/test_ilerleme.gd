@@ -107,3 +107,28 @@ func test_kalibrasyon_simulasyonu() -> void:
 		print("    kalibrasyon: kademe %d ortalama %.1f sn (hedef %.0f)" % [i + 2, ortalama, hedefler[i]])
 		dogrula(absf(ortalama - hedefler[i]) <= hedefler[i] * KALIBRASYON_PAYI,
 			"kademe %d ortalama %.1f sn, hedef %.0f ±%%%d" % [i + 2, ortalama, hedefler[i], int(KALIBRASYON_PAYI * 100)])
+
+
+# Hızlı başlangıç (2026-12-19): rekora göre açılan 5 tür kademe 1–2'yi kısaltır; skor gerçek kalır.
+func test_baslangic_normal_ayni() -> void:
+	for s in [0, 10, 49, 50, 100, 146, 300, 1200]:
+		dogrula(Ilerleme.zorluk_skoru(s, 0) == s, "Normal'de zorluk skoru = skor (%d)" % s)
+
+
+func test_baslangic_kademe_sinirlari() -> void:
+	var k2: int = Ilerleme.kademe_skoru(2)
+	var k3: int = Ilerleme.kademe_skoru(3)
+	# [tür, kademe 2'ye varış skoru, kademe 3'e varış skoru]
+	for c in [[1, 25, 121], [2, 20, 78], [3, 0, 58], [4, 0, 38]]:
+		dogrula(Ilerleme.zorluk_skoru(c[1], c[0]) == k2, "tür %d: %d skorda kademe 2" % [c[0], c[1]])
+		dogrula(Ilerleme.zorluk_skoru(c[2], c[0]) == k3, "tür %d: %d skorda kademe 3" % [c[0], c[2]])
+		dogrula(Ilerleme.zorluk_skoru(c[2] + 100, c[0]) == k3 + 100, "tür %d: kademe 3'ten sonra 1:1" % c[0])
+
+
+func test_baslangic_acilma() -> void:
+	dogrula(Ilerleme.baslangic_acik_mi(0, 0), "Normal hep açık")
+	dogrula(not Ilerleme.baslangic_acik_mi(1, 249) and Ilerleme.baslangic_acik_mi(1, 250), "Hızlı 250'de")
+	dogrula(not Ilerleme.baslangic_acik_mi(4, 1999) and Ilerleme.baslangic_acik_mi(4, 2000), "Hızlı 4 2000'de")
+	dogrula(Ilerleme.sonraki_baslangic(0, 600) == 1, "Normal → Hızlı")
+	dogrula(Ilerleme.sonraki_baslangic(2, 600) == 0, "son açıktan sonra Normal'e döner")
+	dogrula(Ilerleme.gecerli_baslangic(4, 600) == 2, "kilitli seçim en yüksek açık türe iner")

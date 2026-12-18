@@ -29,6 +29,7 @@ var durum: int = Durum.MENU
 var skor := 0
 var gecen_sure := 0.0  # Gerçek oyun süresi; yalnızca OYUN durumunda artar. Zorluğa girmez (bkz. _zorluk_saniyesi).
 var _bas_skor := 0  # Ana oyunda zorluk skoruna eklenen başlangıç skoru (test kısayolları dışında 0).
+var _baslangic_turu := 0  # Koşu başında okunan hızlı başlangıç türü (koşu boyunca sabit).
 var _dokunus_dugmesi := {}  # { parmak indeksi: YetenekDugmesi } — dokunuşun BAŞLADIĞI yetenek düğmesi.
 var _halka_iz_kalan := -1.0  # Düğmeyle takılan halkanın ışık izi süresi; < 0 iz yok (halka çizimi bekler).
 var _son_yetenek_kademe := 0  # Yetenek kilitleri: koşuda görülen en yüksek kademe (açılış animasyonu bir kez).
@@ -456,6 +457,7 @@ func oyunu_baslat(bas_skor := 0) -> void:
 	_yeni_kosu_temizle()
 	skor = 0
 	_bas_skor = bas_skor
+	_baslangic_turu = Ilerleme.gecerli_baslangic(Kayit.baslangic_turu, Kayit.rekor)
 	gecen_sure = 0.0
 	cifte = CifteKalkan.new()
 	yetenekler = Yetenekler.new()
@@ -751,7 +753,13 @@ func _zorluk_saniyesi() -> float:
 		return level_akisi.hiz_saniyesi()
 	if bolum_adi != "" and bolum_akisi != null:
 		return bolum_akisi.hiz_saniyesi()
-	return Ilerleme.esdeger_saniye(skor + _bas_skor)
+	return Ilerleme.esdeger_saniye(_zorluk_skoru())
+
+
+# Ana oyunun zorluk skoru: gerçek skor hızlı başlangıç türüne göre sıkıştırılır (kademe 1–2 kısalır),
+# test kısayolunun başlangıç skoru eklenir. Ekrandaki skor ve rekor gerçek skordur.
+func _zorluk_skoru() -> int:
+	return Ilerleme.zorluk_skoru(skor, _baslangic_turu) + _bas_skor
 
 
 func _zorluk_kademesi() -> int:
@@ -2331,7 +2339,7 @@ func _yetenek_hudunu_guncelle() -> void:
 	var kademe: int = _zorluk_kademesi()
 	hud.yetenekleri_guncelle(yetenekler, Yetenekler.acik_mi("kalkan", kademe), Yetenekler.acik_mi("yuk", kademe),
 		Yetenekler.acik_mi("ulti", kademe), cifte.halka_var)
-	hud.kademe_gostergesi.ayarla(skor + _bas_skor)
+	hud.kademe_gostergesi.ayarla(_zorluk_skoru())
 	if kademe <= _son_yetenek_kademe:
 		return
 	if kademe >= Yetenekler.KALKAN_KADEME and _son_yetenek_kademe < Yetenekler.KALKAN_KADEME:

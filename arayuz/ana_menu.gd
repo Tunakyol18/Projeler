@@ -41,6 +41,7 @@ var magaza_noktasi: Control  # Alınabilecek skin varsa Mağaza düğmesinde pem
 var _dikey_alt_satir: HBoxContainer
 
 var _en_yuksek: int = 0
+var baslangic_butonu: BaslangicDugmesi  # Ayarlar'ın solunda hızlı başlangıç seçici (2026-12-19).
 var _mavi_ok_sayisi: int = 0
 var _mavi_rozet_goster: bool = false
 var _ekran: Vector2 = Vector2(1280, 800)
@@ -101,12 +102,16 @@ func _ready() -> void:
 	oyna_butonu.pressed.connect(oyna_istendi.emit)
 	bolumler_butonu.pressed.connect(bolumler_istendi.emit)
 	ayarlar_butonu.pressed.connect(ayarlar_istendi.emit)
+	baslangic_butonu = BaslangicDugmesi.new()
+	baslangic_butonu.visible = false
+	add_child(baslangic_butonu)
 	icerik.sort_children.connect(queue_redraw)
 	set_process(false)
 
 
 func goster(en_yuksek: int, mavi_ok_sayisi: int = 0, mavi_rozet_goster: bool = false) -> void:
 	_en_yuksek = en_yuksek
+	baslangic_butonu.ayarla(en_yuksek)
 	_mavi_ok_sayisi = maxi(mavi_ok_sayisi, 0)
 	_mavi_rozet_goster = mavi_rozet_goster
 	etkilesim(true)
@@ -147,13 +152,14 @@ func dugmeleri_gizle(gizli: bool) -> void:
 	sutun.visible = _yatay and not gizli
 	dikey.visible = not _yatay and not gizli
 	ayarlar_butonu.visible = not gizli
+	baslangic_butonu.visible = not gizli and Ilerleme.baslangic_acik_mi(1, _en_yuksek)
 	queue_redraw()
 	sutun.mouse_filter = Control.MOUSE_FILTER_IGNORE if gizli else _sutun_filtre
 	dikey.mouse_filter = Control.MOUSE_FILTER_IGNORE if gizli else _dikey_filtre
 
 
 func etkilesim(acik: bool) -> void:
-	for dugme in [oyna_butonu, bolumler_butonu, magaza_butonu, gorevler_butonu, ayarlar_butonu]:
+	for dugme in [oyna_butonu, bolumler_butonu, magaza_butonu, gorevler_butonu, ayarlar_butonu, baslangic_butonu]:
 		if dugme != null:
 			dugme.disabled = not acik
 
@@ -311,6 +317,10 @@ func _ayar_yerlestir(ekran: Vector2, taban: float, pay: float) -> void:
 	var kenar := taban * AYAR_TUS
 	ayarlar_butonu.size = Vector2(kenar, kenar)
 	ayarlar_butonu.position = Vector2(ekran.x - _guvenli_sag - pay - kenar, _guvenli_ust + pay)
+	# Hızlı başlangıç seçici: Ayarlar ile aynı boy, eni 2 katı, hemen solunda.
+	if baslangic_butonu != null:
+		baslangic_butonu.boyutla(kenar)
+		baslangic_butonu.position = ayarlar_butonu.position - Vector2(baslangic_butonu.size.x + pay * 0.5, 0.0)
 
 
 # Yatay sütunun tahmini yüksekliği ekranın SUTUN_DOLULUK'unu aşarsa tüm ölçüleri orantılı küçültür.
@@ -344,6 +354,8 @@ func gecis_uygula(alfa: float, kayma: Vector2) -> void:
 	sutun.position = _temel_sutun.position + kayma
 	dikey.modulate.a = alfa
 	ayarlar_butonu.modulate.a = alfa
+	if baslangic_butonu != null:
+		baslangic_butonu.modulate.a = alfa
 	queue_redraw()
 
 
@@ -434,6 +446,8 @@ func _stil_uygula() -> void:
 	_gorev_noktasi_yerlestir(taban)
 	_magaza_noktasi_yerlestir(taban)
 	ArayuzStil.ikon_tusu(ayarlar_butonu, "cark", taban * AYAR_TUS)
+	if baslangic_butonu != null:
+		baslangic_butonu.boyutla(taban * AYAR_TUS)  # Tema değişince renkler de yenilensin.
 	ayarlar_butonu.tooltip_text = tr("AYARLAR")
 	ipucu.visible = false
 	queue_redraw()
