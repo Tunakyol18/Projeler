@@ -50,9 +50,10 @@ const UYARI_SALLANMA := 0.012           # Uyarıda kartın yana sallanma payı (
 const IPUCU_YAZI := 0.06                # Oyun içi hatırlatma yazı boyu (kısa kenar oranı).
 const IPUCU_ALT := 0.3                  # Hatırlatmanın ekran merkezinin altındaki uzaklığı (kısa kenar oranı).
 const IPUCU_SURE := 1.6                 # Hatırlatmanın ekranda kalma süresi (sn).
-const GEC_EN := 0.34                    # Alt düğme eni (kısa kenar oranı).
-const GEC_BOY := 0.09                   # Alt düğme boyu (kısa kenar oranı).
-const GEC_ASGARI_BOY := 44.0            # Dokunma hedefi alt sınırı.
+const IZ_KALINLIK := 0.012              # Kalkan düğmesinden çekirdeğe ışık izi kalınlığı (kısa kenar oranı).
+const IZ_KUYRUK := 0.45                 # İzin parlak başının ardındaki solan kuyruk (yol oranı).
+const IZ_PARCA := 8                     # Kuyruğun solma basamağı.
+const IZ_BAS_OLCEK := 1.4               # Parlak baş yarıçapı (kalınlık katı).
 const GEC_YAZI := 0.045                 # Alt düğme yazı boyu (kısa kenar oranı).
 const GEC_PASIF_ALFA := 0.45            # İlk 0,6 sn tuşun soluk görünümü.
 const ALT_DUGME_KENAR := 0.003          # Çerçeveli "Geç" düğmesinin kenar kalınlığı (kısa kenar oranı).
@@ -134,6 +135,8 @@ var kalkan_dugmesi: YetenekDugmesi
 var ulti_dugmesi: YetenekDugmesi
 var kademe_gostergesi: KademeGostergesi
 var _yetenek_modu := false
+var kalkan_izi: Control           # Kalkan düğmesinden çekirdeğe ışık izi katmanı.
+var _iz_oran := -1.0              # İzin ilerlemesi 0..1; < 0 iz yok.
 
 
 func _ready() -> void:
@@ -855,16 +858,9 @@ func _gec_yerlestir() -> void:
 	if gec_butonu == null or _son_hud.is_empty() or not gec_butonu.visible:
 		return
 	var ekran: Vector2 = _son_hud_ekran
-	var s := minf(ekran.x, ekran.y)
-	var kenar: float = Yerlesim.HUD_KENAR * s
-	var en := minf(GEC_EN * s, ekran.x - 2.0 * kenar)
-	var boy := maxf(GEC_BOY * s, GEC_ASGARI_BOY)
-	gec_butonu.size = Vector2(en, boy)
-	var x := (ekran.x - en) * 0.5
-	var telefon: bool = bool(_son_hud.get("telefon", false))
-	var alt: float = kenar + (Yerlesim.TELEFON_ALT * s if telefon else 0.0)
-	var y := ekran.y - alt - boy
-	gec_butonu.position = Vector2(x, maxf(y, kenar))
+	var alan: Rect2 = Yerlesim.alt_dugme(ekran)
+	gec_butonu.size = alan.size
+	gec_butonu.position = alan.position
 	_gec_stili(ekran)
 
 
@@ -1214,21 +1210,27 @@ func ipucu_gizle() -> void:
 # --- Yetenek düğmeleri ve kademe göstergesi (spec 2026-12-18 §6.5) ---
 
 func _yetenekleri_kur() -> void:
+	# Işık izi düğmelerin altında çizilir; HUD'u kaplar, dokunuşu geçirir.
+	kalkan_izi = Control.new()
+	kalkan_izi.name = "KalkanIzi"
+	kalkan_izi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	kalkan_izi.set_anchors_preset(Control.PRESET_FULL_RECT)
+	kalkan_izi.draw.connect(_kalkan_izi_ciz)
+	add_child(kalkan_izi)
 	kademe_gostergesi = KademeGostergesi.new()
 	kademe_gostergesi.name = "KademeGostergesi"
 	kademe_gostergesi.visible = false
 	add_child(kademe_gostergesi)
-	# Tuş harfi yalnız klavyeli platformda (masaüstü, editör, web masaüstü) ve dokunmatik yokken.
-	# emulate_touch_from_mouse açık olduğu için masaüstünde de is_touchscreen_available() true döner;
-	# fare öykünmesi gerçek dokunmatik sayılmaz. Telefondaki web (web_android / web_ios) klavyesiz sayılır.
+	# Tuş harfi yalnız klavyeli platformda: masaüstü (pc), editör ve masaüstü web. Karar yalnız platform
+	# özelliklerine dayanır: emulate_touch_from_mouse açık olduğu için masaüstünde de
+	# is_touchscreen_available() true döner. Telefondaki web (web_android / web_ios) klavyesiz sayılır.
 	var web_masaustu: bool = OS.has_feature("web") and not OS.has_feature("web_android") and not OS.has_feature("web_ios")
-	var dokunmatik: bool = DisplayServer.is_touchscreen_available() and not Input.is_emulating_touch_from_mouse()
-	var klavyeli: bool = (web_masaustu or OS.has_feature("editor") or OS.has_feature("pc")) and not dokunmatik
+	var klavyeli: bool = web_masaustu or OS.has_feature("editor") or OS.has_feature("pc")
 	for tur: String in ["kalkan", "ulti"]:
 		var d := YetenekDugmesi.new()
 		d.name = "KalkanDugmesi" if tur == "kalkan" else "UltiDugmesi"
 		d.tur = tur
-		d.asgari_hedef = GEC_ASGARI_BOY
+		d.asgari_hedef = Yerlesim.GEC_ASGARI_BOY  # "Geç" ile aynı dokunma hedefi.
 		if klavyeli:
 			d.tus_harfi = "Q" if tur == "kalkan" else "E"
 		add_child(d)
@@ -1279,6 +1281,43 @@ func _kademe_gorunurlugu() -> void:
 
 
 # Duraklatmada düğme ve gösterge animasyonları durur (spec §7).
+# Kalkan düğmesinden çekirdeğe ışık izi (spec §7.1). İlerleme oyundan gelir (duraklatmada donar);
+# oran 0..1, bitince kalkan_izi_bitir.
+func kalkan_izi_ayarla(oran: float) -> void:
+	_iz_oran = clampf(oran, 0.0, 1.0)
+	if kalkan_izi != null:
+		kalkan_izi.queue_redraw()
+
+
+func kalkan_izi_bitir() -> void:
+	_iz_oran = -1.0
+	if kalkan_izi != null:
+		kalkan_izi.queue_redraw()
+
+
+func kalkan_izi_aktif() -> bool:
+	return _iz_oran >= 0.0
+
+
+# Düğme merkezinden çekirdeğe (viewport ortası, HUD koordinatında) solan kuyruklu parlak baş.
+func _kalkan_izi_ciz() -> void:
+	if _iz_oran < 0.0 or kalkan_dugmesi == null:
+		return
+	var kayma := Vector2(offset_left, offset_top)
+	var vp: Vector2 = size + kayma + Vector2(-offset_right, -offset_bottom)
+	var bas: Vector2 = kalkan_dugmesi.position + kalkan_dugmesi.size * 0.5
+	var son: Vector2 = vp * 0.5 - kayma
+	var kalinlik: float = IZ_KALINLIK * minf(size.x, size.y)
+	var renk: Color = Tema.renk("yetenek_hazir")
+	var kuyruk: float = maxf(_iz_oran - IZ_KUYRUK, 0.0)
+	for i in IZ_PARCA:
+		var a: float = lerpf(kuyruk, _iz_oran, float(i) / IZ_PARCA)
+		var b: float = lerpf(kuyruk, _iz_oran, float(i + 1) / IZ_PARCA)
+		var c := Color(renk, renk.a * float(i + 1) / IZ_PARCA)
+		kalkan_izi.draw_line(bas.lerp(son, a), bas.lerp(son, b), c, kalinlik, true)
+	kalkan_izi.draw_circle(bas.lerp(son, _iz_oran), kalinlik * IZ_BAS_OLCEK, renk)
+
+
 func yetenekleri_dondur(donuk: bool) -> void:
 	for dugum in [kalkan_dugmesi, ulti_dugmesi, kademe_gostergesi]:
 		if dugum != null:

@@ -20,6 +20,7 @@ const CEKIMLER := [
 	["k2_en", 2, 15, "", "neon", "en"],
 	["k4", 4, 30, "", "neon", "tr"],
 	["k4_kullanimda", 4, 80, "tak", "neon", "tr"],
+	["k2_iz", 2, 25, "iz", "neon", "tr"],
 ]
 const TEMALAR := ["synthwave", "zumrut", "kehribar"]
 
@@ -92,7 +93,14 @@ func _cek(cihaz: String, boyut: Vector2i, cekim: Array) -> void:
 	sahne.hud.kil_payi()
 	if ek == "ad":
 		sahne.hud.saldiri_adi_goster(TranslationServer.translate("SALDIRI_KUSATMA"))
+	if ek == "iz":  # Kalkan düğmesinden çekirdeğe ışık izi, yolun ~%60'ında dondurulmuş.
+		sahne._kalkan_dugmesi()
+		sahne._yetenek_hudunu_guncelle()  # Düğme takılı (pasif) görünsün.
+		sahne.set_process(false)
+		sahne.hud.kalkan_izi_ayarla(0.6)
 	await create_timer(0.45).timeout
+	if ek == "iz":
+		sahne.set_process(true)
 	await RenderingServer.frame_post_draw
 	var yol := "%s/yetenek_%s_%s.png" % [klasor, cihaz, cekim[0]]
 	vp.get_texture().get_image().save_png(yol)

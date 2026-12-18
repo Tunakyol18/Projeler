@@ -15,6 +15,7 @@ const KALKAN_KADEME := 2      # kalkan hakkı bu kademeden itibaren
 const YUK_KADEME := 3         # yük biriktirme bu kademeden itibaren
 const ULTI_KADEME := 4        # ulti bu kademeden itibaren
 const ULTI_SURE := 5.0        # ulti süresi (sn)
+const KALKAN_IZ_SURE := 0.2   # düğmeden çekirdeğe ışık izi (sn); halka çizimi iz bitince belirir (spec §7.1)
 
 # --- blok_kaydet olay bitleri ---
 const OLAY_HAK := 1           # düğmeye kalkan hakkı geldi

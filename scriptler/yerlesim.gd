@@ -25,6 +25,9 @@ const TABLET_KISA_INC := 4.5 # Fiziksel kısa kenar bu inç ve üstüyse tablet.
 const TABLET_DIYAGONAL_INC := 7.0  # Fiziksel köşegen bu inç ve üstüyse tablet.
 const TELEFON_UST := 0.05    # Telefonda kutu ve duraklat bu kadar aşağıda (çentik, yuvarlak köşe).
 const TELEFON_ALT := 0.06    # Telefonda alt hizalı düğmeler ("Geç", Bölümler) bu kadar yukarıda.
+const GEC_EN := 0.34         # Öğreticinin alt düğmesi ("Geç"/"Devam") eni (kısa kenar oranı).
+const GEC_BOY := 0.09        # Alt düğme boyu (kısa kenar oranı).
+const GEC_ASGARI_BOY := 44.0 # Dokunma hedefi alt sınırı.
 const KUTU_EN := 0.42
 const KUTU_ORAN := 0.30      # Kutu boyu / eni (hız oku gizli; sayılar tam yüksekliği kullanır).
 const AD_ARALIGI := 0.065    # Saldırı adının satırı: kutunun altından (yatayda).
@@ -47,6 +50,8 @@ const KADEME_ARA := 0.03         # Dikeyde gösterge ile skor kutusu / duraklat 
 const KADEME_YATAY_ARA := 0.014  # Yatayda gösterge ile skor kutusu arası.
 const KADEME_YATAY_BOY := 0.06   # Yatayda gösterge boyu (kutunun altında küçük şerit).
 const AD_SATIR_ASGARI := 0.07    # Dikeyde üst blok–satır boşluğu bundan darsa satır düzenine geçilmez.
+const DUGME_TASMA := 1.2         # Hazır düğmenin pop ve ışımasıyla vardığı yarıçap (düğme yarıçapı katı).
+const DUGME_GEC_PAYI := 0.02     # Taşmalı düğme ile "Geç" düğmesinin üstü arası.
 # Bölüm seviye çizgisi: üstte soldan duraklat düğmesine kadar uzanan ince şerit (kısa kenarın oranı).
 const SEVIYE_CIZGI_KALINLIK := 0.011
 
@@ -228,16 +233,20 @@ static func kademe_gostergesi(ekran: Vector2, skor_kutusu: Rect2, duraklat: Rect
 # çemberinin alt kenarı). Dikeyde arena ile güvenli alt kenar arasındaki boşluğun ortasında, merkeze simetrik
 # yan yana (solda kalkan). Yatayda ya da o boşluk dar kalırsa alt köşelerde (iki elle tutuşta başparmak hizası),
 # güvenli kenar ile doğma çemberi arasındaki şeridin ortasında.
+# Dikeyde düğme, pop/ışıma taşmasıyla (DUGME_TASMA) birlikte öğreticinin "Geç" düğmesinin üstünde kalır;
+# arena ile Geç arasına sığmazsa alt köşelere iner (Geç yatayda ortadadır).
 static func yetenek_dugmeleri(ekran: Vector2, guvenli: Rect2, arena_alt: float) -> Dictionary:
 	var s := minf(ekran.x, ekran.y)
 	var cap := DUGME_CAP * s
 	var r := cap * 0.5
 	var kenar := DUGME_KENAR * s
-	var alt_bosluk: float = guvenli.end.y - maxf(arena_alt, guvenli.position.y)
+	var ust_sinir: float = maxf(arena_alt, guvenli.position.y) + r
+	var gec_ust: float = guvenli.position.y + alt_dugme(guvenli.size).position.y
+	var alt_sinir: float = gec_ust - DUGME_TASMA * r - DUGME_GEC_PAYI * s
 	var kalkan_m: Vector2
 	var ulti_m: Vector2
-	if ekran.y > ekran.x and alt_bosluk >= cap + 2.0 * HUD_KENAR * s:
-		var y: float = (maxf(arena_alt, guvenli.position.y) + guvenli.end.y) * 0.5
+	if ekran.y > ekran.x and alt_sinir >= ust_sinir:
+		var y: float = clampf((maxf(arena_alt, guvenli.position.y) + guvenli.end.y) * 0.5, ust_sinir, alt_sinir)
 		var x_ara: float = minf(DUGME_ARA * s, minf(ekran.x * 0.5 - guvenli.position.x, guvenli.end.x - ekran.x * 0.5) - r)
 		x_ara = maxf(x_ara, r + 0.01 * s)
 		kalkan_m = Vector2(ekran.x * 0.5 - x_ara, y)
@@ -259,6 +268,17 @@ static func yetenek_dugmeleri(ekran: Vector2, guvenli: Rect2, arena_alt: float) 
 		"kalkan": Rect2(kalkan_m - boyut * 0.5, boyut),
 		"ulti": Rect2(ulti_m - boyut * 0.5, boyut),
 	}
+
+
+# Öğreticinin alt düğmesi ("Geç"/"Devam"): HUD'un (güvenli alan) altında, ortada. ekran = HUD boyutu.
+static func alt_dugme(ekran: Vector2) -> Rect2:
+	var s := minf(ekran.x, ekran.y)
+	var kenar := HUD_KENAR * s
+	var telefon := maxf(ekran.x, ekran.y) / maxf(s, 1.0) > TELEFON_ORANI
+	var en := minf(GEC_EN * s, ekran.x - 2.0 * kenar)
+	var boy := maxf(GEC_BOY * s, GEC_ASGARI_BOY)
+	var alt: float = kenar + (TELEFON_ALT * s if telefon else 0.0)
+	return Rect2((ekran.x - en) * 0.5, maxf(ekran.y - alt - boy, kenar), en, boy)
 
 
 # Ekranın ortasında, ölçü tabanına göre boyutlanan pencere. telefon_taban > 0 ise uzun ekranda

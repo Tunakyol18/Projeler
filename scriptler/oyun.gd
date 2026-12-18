@@ -29,7 +29,8 @@ var durum: int = Durum.MENU
 var skor := 0
 var gecen_sure := 0.0  # Gerçek oyun süresi; yalnızca OYUN durumunda artar. Zorluğa girmez (bkz. _zorluk_saniyesi).
 var _bas_skor := 0  # Ana oyunda zorluk skoruna eklenen başlangıç skoru (test kısayolları dışında 0).
-var _dokunus_baslangici := {}  # { parmak indeksi: Vector2 } — dokunuşun başladığı yer (yetenek düğmesi kararı).
+var _dokunus_dugmesi := {}  # { parmak indeksi: YetenekDugmesi } — dokunuşun BAŞLADIĞI yetenek düğmesi.
+var _halka_iz_kalan := -1.0  # Düğmeyle takılan halkanın ışık izi süresi; < 0 iz yok (halka çizimi bekler).
 var _son_yetenek_kademe := 0  # Yetenek kilitleri: koşuda görülen en yüksek kademe (açılış animasyonu bir kez).
 var cifte := CifteKalkan.new()
 # Ana oyunun kalkan hakkı, yükleri ve ulti dolumu (spec 2026-12-18 §6.2). Her oyunu_baslat'ta yeni;
@@ -234,6 +235,8 @@ func durum_degistir(yeni: int) -> void:
 	hud.visible = durum == Durum.OYUN or durum == Durum.DURAKLADI
 	hud.duraklat_butonu_goster(durum == Durum.OYUN)
 	hud.yetenekleri_dondur(durum != Durum.OYUN)  # Duraklatmada düğme animasyonları durur.
+	if durum != Durum.OYUN and durum != Durum.DURAKLADI:
+		_kalkan_izini_kes()  # Koşu bitti: yarım iz halka göstermez.
 	if izgara != null:
 		izgara.canli = not _level_modunda() and (durum == Durum.OYUN or durum == Durum.DURAKLADI)
 
@@ -254,6 +257,7 @@ func _ekranlari_kapat() -> void:
 	_gecis_suresi = 0.0
 	_gosterimi_temizle()
 	_kiskac_uyarisi_sifirla()
+	_kalkan_izini_kes()
 	Ses.kaybetme_sustur()
 	kaybetme.durdur()
 	kalkan.visible = true
@@ -655,9 +659,10 @@ func _hak_ver() -> void:
 	_halkayi_goster()
 
 
-# Halka çizimi CifteKalkan.halka_var'ı izler; yeni dolduysa 4 parça birleşir.
+# Halka çizimi CifteKalkan.halka_var'ı izler; yeni dolduysa 4 parça birleşir. Düğmeyle takılan
+# halkanın ışık izi sürerken çizim bekler (iz bitince _kalkan_izi_ilerle çağırır).
 func _halkayi_goster() -> void:
-	if cifte.halka_var and not arena_cizim.halka_var:
+	if cifte.halka_var and not arena_cizim.halka_var and _halka_iz_kalan < 0.0:
 		arena_cizim.halka_kazanildi()
 	arena_cizim.halka_guclu = cifte.guclu_mu()
 
@@ -1676,6 +1681,7 @@ func _process(delta: float) -> void:
 	if durum != Durum.OYUN:
 		return
 	_yetenek_hudunu_guncelle()
+	_kalkan_izi_ilerle(delta)
 	# Kıl payının kısa donması (PLAN.md §47, tatmin paketi §6): oklar ve süre bir an durur,
 	# ardından ağır çekim gerçek zamanlı ease-out ile 1.0'a döner (arayüz etkilenmez).
 	if _donma_kalan > 0.0:
@@ -1977,7 +1983,9 @@ func _kalkan_dugmesi() -> bool:
 	cifte.halka_var = true
 	cifte.guclu = false
 	cifte.guclenme_sayac = 0
-	_halkayi_goster()
+	# Mantık hemen; halka çizimi düğmeden çekirdeğe giden ışık izi bitince belirir (spec §7.1).
+	_halka_iz_kalan = Yetenekler.KALKAN_IZ_SURE
+	hud.kalkan_izi_ayarla(0.0)
 	Ses.an_cal("hak")
 	# "Kalkan kullan" görevi (spec §6.7): yalnız düğmeyle takış sayılır, Kıskaç'ın halkası sayılmaz.
 	if _gorev_sayilir():
@@ -2007,6 +2015,26 @@ func _yetenek_hudunu_guncelle() -> void:
 	if kademe <= Yetenekler.ULTI_KADEME:
 		hud.kademe_gostergesi.kilit_kir()
 	_son_yetenek_kademe = kademe
+
+
+# Işık izi oyun zamanıyla ilerler (duraklatmada donar). Bitince halka çizilir; bu arada halka kırıldıysa
+# (cifte.halka_var false) _halkayi_goster bir şey çizmez.
+func _kalkan_izi_ilerle(delta: float) -> void:
+	if _halka_iz_kalan < 0.0:
+		return
+	_halka_iz_kalan -= delta
+	if _halka_iz_kalan > 0.0 and cifte.halka_var:
+		hud.kalkan_izi_ayarla(1.0 - _halka_iz_kalan / Yetenekler.KALKAN_IZ_SURE)
+		return
+	_halka_iz_kalan = -1.0
+	hud.kalkan_izi_bitir()
+	_halkayi_goster()
+
+
+func _kalkan_izini_kes() -> void:
+	_halka_iz_kalan = -1.0
+	if hud != null:
+		hud.kalkan_izi_bitir()
 
 
 # Dokunuşun başladığı yerdeki görünür yetenek düğmesi (yoksa null).
@@ -2200,16 +2228,20 @@ func _ok_dogdu(ok: Ok) -> void:
 func _unhandled_input(olay: InputEvent) -> void:
 	if olay is InputEventScreenTouch:
 		if olay.pressed:
-			_dokunus_baslangici[olay.index] = olay.position
+			# Düğme kararı basışta verilir: bırakırken düğme gizlenmiş/yer değiştirmiş olsa da aynı kalır.
+			var basilan := _yetenek_dugmesi_bul(olay.position)
+			if basilan != null:
+				_dokunus_dugmesi[olay.index] = basilan
+			else:
+				_dokunus_dugmesi.erase(olay.index)
 			kaydirma.basla(olay.index, olay.position, Time.get_ticks_msec() / 1000.0)
 			if isaretler != null:
 				isaretler.iz_ekle(olay.position)
 		else:
 			# Girdi kuralı (spec §6.5): düğmede başlayan dokunuş eşiği geçtiyse kaydırmadır (kalkan zaten
 			# döndü); geçmediyse düğmeye basılır. Düğme dokunuşu çift dokunuş sayacına girmez (ayna açılmaz).
-			var baslangic: Vector2 = _dokunus_baslangici.get(olay.index, olay.position)
-			_dokunus_baslangici.erase(olay.index)
-			var dugme := _yetenek_dugmesi_bul(baslangic)
+			var dugme: YetenekDugmesi = _dokunus_dugmesi.get(olay.index)
+			_dokunus_dugmesi.erase(olay.index)
 			if kaydirma.bitir(olay.index, olay.position, Time.get_ticks_msec() / 1000.0, dugme == null):
 				if isaretler != null:
 					isaretler.dokunus_ekle(olay.position)

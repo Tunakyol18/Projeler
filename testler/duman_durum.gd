@@ -78,6 +78,9 @@ func _calistir() -> void:
 	await _ayna_acilinca_halka_kalir()
 	# Yetenekler Görev 4: tam kalkan düğmeyle (spec 2026-12-18 §6.3).
 	test_kalkan_akisi_hak_tak_kir()
+	kalkan_izi_bitince_halka_gorunur()
+	kalkan_izi_duraklatmada_donar()
+	iz_surerken_halka_kirilirsa_cizilmez()
 	test_ana_oyunda_otomatik_halka_yok()
 	test_yukler_kurtarici()
 	test_kilpayi_3_sayar()
@@ -1626,7 +1629,8 @@ func test_kalkan_akisi_hak_tak_kir() -> void:
 	_dogrula(kayit.sayac("halka_kazan") == 0, "hak gelmesi görevi saymamalı, %d" % kayit.sayac("halka_kazan"))
 	_dogrula(sahne._kalkan_dugmesi(), "hak varken düğme kalkanı takmalı")
 	_dogrula(sahne.cifte.halka_var and not sahne.cifte.guclu, "düğmeden sonra güçsüz halka takılı olmalı")
-	_dogrula(sahne.arena_cizim.halka_var, "takılan halka çizimde görünmeli")
+	_kalkan_izini_ilerlet(Yetenekler.KALKAN_IZ_SURE + 0.02)
+	_dogrula(sahne.arena_cizim.halka_var, "takılan halka iz bitince çizimde görünmeli")
 	_dogrula(not sahne.yetenekler.kalkan_hakki, "takınca düğmedeki hak harcanmalı")
 	_dogrula(kayit.sayac("halka_kazan") == 1, "kalkan takmak halka_kazan'ı 1 artırmalı, %d" % kayit.sayac("halka_kazan"))
 	_dogrula(not sahne._kalkan_dugmesi(), "hak yokken düğme bir şey yapmamalı")
@@ -1639,6 +1643,74 @@ func test_kalkan_akisi_hak_tak_kir() -> void:
 	_dogrula(not sahne.cifte.halka_var, "ok değince halka kırılmalı")
 	_dogrula(sahne.yetenekler.yuk == 0 and sahne.yetenekler.sayac == 0,
 		"halka kırılınca yükler ve sayaç sıfırlanmalı (yuk=%d, sayac=%d)" % [sahne.yetenekler.yuk, sahne.yetenekler.sayac])
+	_kalkan_akisi_bitir()
+
+
+# Işık izini oyun karesiyle ilerletir (uretici durmuş; ok yok).
+func _kalkan_izini_ilerlet(sure: float) -> void:
+	var adim := 0.04
+	var gecen := 0.0
+	while gecen < sure:
+		sahne._process(minf(adim, sure - gecen))
+		gecen += adim
+
+
+# Spec §7.1: başarılı basışta düğmeden çekirdeğe 0.2 sn ışık izi; mantık hemen, halka çizimi iz bitince.
+func kalkan_izi_bitince_halka_gorunur() -> void:
+	if not _kalkan_akisi_kur(2):
+		return
+	for i in 25:
+		sahne._blok_say()
+	_dogrula(sahne._kalkan_dugmesi(), "hak varken düğme kalkanı takmalı")
+	_dogrula(sahne.cifte.halka_var and kayit.sayac("halka_kazan") == 1, "mantık (halka, görev) basışta hemen işlemeli")
+	_dogrula(sahne.hud.kalkan_izi_aktif(), "basıştan hemen sonra ışık izi sürmeli")
+	_dogrula(not sahne.arena_cizim.halka_var, "iz sürerken halka henüz çizilmemeli")
+	_kalkan_izini_ilerlet(Yetenekler.KALKAN_IZ_SURE * 0.5)
+	_dogrula(sahne.hud.kalkan_izi_aktif() and not sahne.arena_cizim.halka_var, "izin yarısında halka hâlâ çizilmemeli")
+	_dogrula(absf(sahne.hud._iz_oran - 0.5) < 0.15, "iz yarıda ~0.5 olmalı, %.2f" % sahne.hud._iz_oran)
+	_kalkan_izini_ilerlet(Yetenekler.KALKAN_IZ_SURE * 0.5 + 0.02)
+	_dogrula(not sahne.hud.kalkan_izi_aktif(), "0.2 sn sonra iz bitmeli")
+	_dogrula(sahne.arena_cizim.halka_var, "iz bitince halka çizimde görünmeli")
+	_kalkan_akisi_bitir()
+
+
+func kalkan_izi_duraklatmada_donar() -> void:
+	if not _kalkan_akisi_kur(2):
+		return
+	for i in 25:
+		sahne._blok_say()
+	sahne._kalkan_dugmesi()
+	_kalkan_izini_ilerlet(0.08)
+	var oran: float = sahne.hud._iz_oran
+	sahne.duraklat()
+	_kalkan_izini_ilerlet(1.0)
+	_dogrula(sahne.hud.kalkan_izi_aktif() and is_equal_approx(sahne.hud._iz_oran, oran),
+		"duraklatmada iz donmalı, %.2f / %.2f" % [sahne.hud._iz_oran, oran])
+	_dogrula(not sahne.arena_cizim.halka_var, "duraklatmada halka çizimi beklemeli")
+	sahne.durum_degistir(Durum.OYUN)  # Geri sayımsız devam.
+	_kalkan_izini_ilerlet(Yetenekler.KALKAN_IZ_SURE)
+	_dogrula(sahne.arena_cizim.halka_var, "devam edince iz biter, halka görünür")
+	_kalkan_akisi_bitir()
+
+
+# İz sürerken ok halkayı kırarsa ya da koşu biterse iz halka göstermez.
+func iz_surerken_halka_kirilirsa_cizilmez() -> void:
+	if not _kalkan_akisi_kur(2):
+		return
+	for i in 25:
+		sahne._blok_say()
+	sahne._kalkan_dugmesi()
+	_cekirdege_ok_vur()
+	_dogrula(sahne.durum == Durum.OYUN and not sahne.cifte.halka_var, "iz sürerken halka oku yutmalı (mantık hemen)")
+	_kalkan_izini_ilerlet(Yetenekler.KALKAN_IZ_SURE + 0.05)
+	_dogrula(not sahne.hud.kalkan_izi_aktif(), "halka kırılınca iz bitmeli")
+	_dogrula(not sahne.arena_cizim.halka_var, "kırılan halka iz bitince çizilmemeli")
+	for i in 25:
+		sahne._blok_say()
+	sahne._kalkan_dugmesi()
+	_dogrula(sahne.hud.kalkan_izi_aktif(), "yeni basışta iz başlamalı")
+	sahne.ana_menuye_don()
+	_dogrula(not sahne.hud.kalkan_izi_aktif() and sahne._halka_iz_kalan < 0.0, "koşu bitince iz kesilmeli")
 	_kalkan_akisi_bitir()
 
 
@@ -1887,13 +1959,18 @@ func dikey_telefonda_dugmeler_guvenli() -> void:
 	if not await _dugme_kur(4):
 		return
 	var hud = sahne.hud
-	var tam := Vector2(720, 1560)
-	for centik: float in [0.0, 60.0]:
-		hud.guvenli_alan_uygula(0.0, centik, 0.0, centik)
-		var ekran := Vector2(tam.x, tam.y - 2.0 * centik)
+	# [tam ekran, üst çentik, alt boşluk]: alt boşluk Geç'i tamamen, düğmeleri yarı yarıya yükseltirdi.
+	for durum_: Array in [[Vector2(720, 1560), 0.0, 0.0], [Vector2(720, 1560), 60.0, 60.0],
+			[Vector2(720, 1440), 0.0, 0.0], [Vector2(720, 1440), 0.0, 48.0], [Vector2(720, 1280), 0.0, 48.0]]:
+		var tam: Vector2 = durum_[0]
+		var centik: float = durum_[1]
+		var alt_pay: float = durum_[2]
+		hud.guvenli_alan_uygula(0.0, centik, 0.0, alt_pay)
+		var ekran := Vector2(tam.x, tam.y - centik - alt_pay)
 		hud.yerlesimi_uygula(ekran)  # Başsız viewport kare; HUD'u telefon boyunda yerleştir.
 		var alan := Rect2(Vector2.ZERO, ekran)
 		var cember_m := tam * 0.5 - Vector2(0.0, centik)  # Arena viewport ortasında; HUD yerel koordinatı.
+		var gec: Rect2 = Yerlesim.alt_dugme(ekran)  # Öğreticinin "Geç" düğmesi (_gec_yerlestir aynısını kullanır).
 		var cember_r: float = Arena.DOGMA_ORANI * tam.x
 		var seri: Rect2 = hud._son_hud["seri"]
 		var kil: Rect2 = hud._son_hud["kil_payi"]
@@ -1905,6 +1982,10 @@ func dikey_telefonda_dugmeler_guvenli() -> void:
 			_dogrula(k.get_center().distance_to(cember_m) > cember_r + k.size.x * 0.5,
 				"dikey telefonda (çentik %d) %s doğma çemberine binmemeli: %s" % [centik, d.name, k])
 			_dogrula(k.get_center().y > cember_m.y + cember_r, "dikey telefonda %s arenanın altında olmalı" % d.name)
+			# Hazır düğmenin pop/ışıması (DUGME_TASMA·r) dahil daire Geç'in üstünde, payla.
+			var tasma: float = k.get_center().y + Yerlesim.DUGME_TASMA * k.size.x * 0.5
+			_dogrula(not k.intersects(gec) and tasma < gec.position.y,
+				"dikey telefonda (%s, alt %d) %s Geç'e binmemeli: taşma %.0f, Geç üstü %.0f" % [tam, alt_pay, d.name, tasma, gec.position.y])
 		_dogrula(not Rect2(hud.kalkan_dugmesi.position, hud.kalkan_dugmesi.size).intersects(
 			Rect2(hud.ulti_dugmesi.position, hud.ulti_dugmesi.size)), "dikey telefonda düğmeler çakışmamalı")
 	hud.guvenli_alan_uygula(0.0, 0.0, 0.0, 0.0)

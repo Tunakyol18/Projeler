@@ -42,7 +42,7 @@ var durum: int = Durum.GIZLI
 var oran := 0.0                   # DOLUYOR: dolum; ulti KULLANIMDA: kalan süre oranı.
 var yuk := 0                      # Kalkan KULLANIMDA: takılı kalkanın yükleri.
 var canli := true                 # false iken (duraklatma) animasyon saatleri durur.
-var asgari_hedef := 44.0          # Dokunma hedefi en az bu çap (HUD GEC_ASGARI_BOY verir).
+var asgari_hedef := 44.0          # Dokunma hedefi en az bu çap (HUD Yerlesim.GEC_ASGARI_BOY verir).
 
 var _t := 0.0                     # Genel saat (nefes, skin animasyonu).
 var _hazir_t := -1.0              # HAZIR'a geçişten beri geçen süre; -1 değilse pop/dalga oynar.

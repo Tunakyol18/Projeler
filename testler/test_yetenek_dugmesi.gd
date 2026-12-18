@@ -84,6 +84,26 @@ func test_yerlesim_dikey_telefon() -> void:
 	dogrula(absf(kalkan.size.x - y.DUGME_CAP * 1080.0) < 1.0, "çap kısa kenarın DUGME_CAP'i olmalı: %s" % kalkan.size)
 
 
+# Alt boşluk (hareket çubuğu) Geç'i tamamen yükseltir; düğme pop/ışımasıyla birlikte Geç'in üstünde kalır.
+func test_yerlesim_dikey_gec_ustunde() -> void:
+	var y = _yerlesim()
+	if y == null:
+		return
+	for durum_: Array in [[Vector2(720, 1440), 0.0], [Vector2(720, 1440), 48.0], [Vector2(720, 1280), 0.0],
+			[Vector2(720, 1280), 48.0], [Vector2(1080, 2340), 72.0]]:
+		var ekran: Vector2 = durum_[0]
+		var guvenli := Rect2(0.0, 0.0, ekran.x, ekran.y - float(durum_[1]))
+		var arena_alt := ekran.y * 0.5 + Arena.DOGMA_ORANI * ekran.x
+		var gec: Rect2 = y.alt_dugme(guvenli.size)
+		var r: Dictionary = y.yetenek_dugmeleri(ekran, guvenli, arena_alt)
+		for ad in ["kalkan", "ulti"]:
+			var k: Rect2 = r[ad]
+			var tasma: float = k.get_center().y + y.DUGME_TASMA * k.size.x * 0.5
+			dogrula(not k.intersects(gec) and tasma < gec.position.y,
+				"%s %s (alt %d) Geç'e binmemeli: taşma %.0f, Geç üstü %.0f" % [ekran, ad, durum_[1], tasma, gec.position.y])
+			dogrula(guvenli.encloses(k), "%s %s güvenli alanda olmalı: %s" % [ekran, ad, k])
+
+
 func test_yerlesim_yatay_tablet() -> void:
 	var y = _yerlesim()
 	if y == null:
