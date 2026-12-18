@@ -89,7 +89,6 @@ const GOREV_KUTU_EN_AZ := 0.36  # Görev kutusunun en dar hâli / kısa kenar.
 
 var seviye_cizgisi: SeviyeCizgisi  # Bölümde skor kutusunun yerine; ana oyunda gizli.
 var level_gostergesi: LevelGostergesi  # Level modunda skor / hedef göstergesi.
-var kenar_uyarisi_cizimi: KenarUyarisi  # Boss'un son aşamasında ekran kenarı çerçevesi.
 var saldiri_adi: Label:
 	get:
 		return saldiri_duyurusu.etiket if saldiri_duyurusu != null else null
@@ -149,10 +148,6 @@ func _ready() -> void:
 	level_gostergesi.name = "LevelGostergesi"
 	level_gostergesi.visible = false
 	add_child(level_gostergesi)
-	kenar_uyarisi_cizimi = KenarUyarisi.new()
-	kenar_uyarisi_cizimi.name = "KenarUyarisi"
-	kenar_uyarisi_cizimi.visible = false
-	add_child(kenar_uyarisi_cizimi)
 	tanitim_zeminini_kur()
 	mavi_bildirim = Control.new()
 	mavi_bildirim.name = "MaviOkBildirim"
@@ -257,9 +252,6 @@ func yerlesimi_uygula(ekran: Vector2) -> void:
 	skor_kutusu.size = kutu.size
 	_seviye_cizgisi_yerlestir()
 	_level_gostergesi_yerlestir()
-	if kenar_uyarisi_cizimi != null:
-		kenar_uyarisi_cizimi.position = Vector2.ZERO
-		kenar_uyarisi_cizimi.size = ekran
 	var duraklat: Rect2 = h["duraklat"]
 	duraklat_butonu.position = duraklat.position
 	duraklat_butonu.size = duraklat.size
@@ -401,8 +393,6 @@ func skor_goster(skor: int) -> void:
 		seviye_cizgisi.visible = false
 	if level_gostergesi != null:
 		level_gostergesi.visible = false
-	if kenar_uyarisi_cizimi != null:
-		kenar_uyarisi_cizimi.guc = 0.0
 	if not tanitim.visible:
 		skor_kutusu.visible = true
 
@@ -427,8 +417,6 @@ func bolumde_goster(seviye_sayisi: int, boss: bool) -> void:
 	seviye_cizgisi.boss_hasar = 0.0
 	seviye_cizgisi.kirilma = 0.0
 	seviye_cizgisi.visible = true
-	if kenar_uyarisi_cizimi != null:
-		kenar_uyarisi_cizimi.guc = 0.0
 	_seviye_cizgisi_yerlestir()
 	_level_gostergesi_yerlestir()
 
@@ -448,12 +436,6 @@ func seviye_ilerleme(oran: float) -> void:
 func boss_hasari(oran: float) -> void:
 	if seviye_cizgisi != null:
 		seviye_cizgisi.boss_hasar = clampf(oran, 0.0, 1.0)
-
-
-# Boss'un son aşamasında ekran kenarlarında titreyen çerçeve (0 = kapalı).
-func kenar_uyarisi(guc: float) -> void:
-	if kenar_uyarisi_cizimi != null:
-		kenar_uyarisi_cizimi.guc = clampf(guc, 0.0, 1.0)
 
 
 # Boss parçasını 0,6 sn'de parçalar; ağır çekimde de gerçek hızda aksın.
@@ -478,8 +460,6 @@ func levelde_goster(level_no: int, hedef: int) -> void:
 	skor_kutusu.visible = false
 	if seviye_cizgisi != null:
 		seviye_cizgisi.visible = false
-	if kenar_uyarisi_cizimi != null:
-		kenar_uyarisi_cizimi.guc = 0.0
 	if level_gostergesi == null:
 		return
 	level_gostergesi.ayarla(level_no, hedef)
@@ -527,8 +507,6 @@ func temizle() -> void:
 		seviye_cizgisi.visible = false
 	if level_gostergesi != null:
 		level_gostergesi.visible = false
-	if kenar_uyarisi_cizimi != null:
-		kenar_uyarisi_cizimi.guc = 0.0
 	skor_kutusu.visible = true
 	saldiri_duyurusu.gizle()
 	tanitim_gizle()

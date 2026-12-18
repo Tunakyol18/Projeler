@@ -567,6 +567,7 @@ func _seviye_basladi(seviye: int, boss: bool, hak: bool) -> void:
 	if boss:
 		# Boss'a girerken oyuncuya bir tam kalkan verilir (tasarım §5.3).
 		cifte.halka_var = true
+		cifte.halka_sayac = 0  # Bedava halka kırılınca eski sayaçtan erken yeni halka gelmesin (inceleme 2026-12-18).
 		_halkayi_goster()
 
 
@@ -591,8 +592,6 @@ func _boss_asamasi(asama: int) -> void:
 func _boss_efektlerini_sifirla() -> void:
 	if izgara != null:
 		izgara.nabiz = 0.0
-	if hud != null:
-		hud.kenar_uyarisi(0.0)
 
 
 func _boss_darbesi(dalga: int, toplam: int) -> void:

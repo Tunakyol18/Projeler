@@ -764,11 +764,8 @@ func _boss_asamasi_efekt_sifirlanir() -> void:
 	await create_timer(0.2).timeout
 	sahne.uretici.boss_asamasi.emit(2)
 	_dogrula(is_equal_approx(sahne.izgara.nabiz, 1.0), "2. aşamada ızgara nabzı 1 olmalı")
-	var kenar = sahne.hud.kenar_uyarisi_cizimi
-	_dogrula(kenar != null and is_equal_approx(kenar.guc, 0.0), "boss'ta kenar uyarısı kapalı olmalı (2026-12-18)")
 	sahne._menuye_don()
 	_dogrula(is_equal_approx(sahne.izgara.nabiz, 0.0), "menüye dönünce ızgara nabzı 0 olmalı")
-	_dogrula(is_equal_approx(sahne.hud.kenar_uyarisi_cizimi.guc, 0.0), "menüye dönünce kenar uyarısı 0 olmalı")
 
 
 func _bolumden_sonra_ana_oyun_temiz() -> void:
