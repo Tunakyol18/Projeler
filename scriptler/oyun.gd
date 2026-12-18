@@ -688,8 +688,7 @@ func _halkayi_goster() -> void:
 		arena_cizim.halka_kazanildi()
 		if bolum_adi == "" and not _level_modunda():  # İz sürerken gelen yükler halka belirince görünür.
 			arena_cizim.yuk_sayisi = yetenekler.yuk
-	if not arena_cizim.yuk_geliyor():
-		arena_cizim.halka_guclu = cifte.guclu_mu()
+	arena_cizim.halka_guclu = cifte.guclu_mu()
 
 
 func duraklat() -> void:
@@ -2023,7 +2022,7 @@ func _blok_say(ses_anahtari: String = "", yon: int = Yon.YOK, seri_puani: int = 
 
 # Yetenekler.blok_kaydet olaylarının görüntü ve sesi. Bitler birlikte gelebilir (4. yük: YUK | HAZIR).
 # Düğmeler her karede _yetenek_hudunu_guncelle ile güncellenir (OLAY_ULTI_HAZIR: ulti düğmesi HAZIR olur).
-# Yük parçası arenada kendi yönünden gelir; 4.'sünün güçlenme görüntüsü yuk_eklendi(4)'ten çıkar (§7.2).
+# Yük çeyreği arenada hemen parlar (uçuş yok, 2026-12-19); 4.'sünün güçlenme görüntüsü yuk_eklendi(4)'ten çıkar.
 func _yetenek_olaylarini_isle(olay: int) -> void:
 	# Yetenek öğreticileri ilk kullanılabilir anda tetiklenir (spec §6.6); görülmüşse iste bir şey yapmaz.
 	if (olay & Yetenekler.OLAY_HAK) != 0:
@@ -2036,9 +2035,9 @@ func _yetenek_olaylarini_isle(olay: int) -> void:
 		Ses.yetenek_cal("kalkan_hak")
 	if (olay & Yetenekler.OLAY_YUK) != 0:
 		arena_cizim.yuk_eklendi(yetenekler.yuk)
-		# yuk_N sesi parça halkaya oturunca (_yuk_oturdu) çalar; parça uçmuyorsa (halka çizimi iz
-		# bitince belirecek) hemen çalar. 4. yükün sesi Kurtarıcı hazırı da karşılar (OLAY_HAZIR sessiz).
-		if not arena_cizim.yuk_geliyor():
+		# yuk_N sesi çeyrek parlayınca (_yuk_oturdu) çalar; halka henüz çizilmiyorsa (iz sürüyor) burada.
+		# 4. yükün sesi Kurtarıcı hazırı da karşılar (OLAY_HAZIR sessiz).
+		if not arena_cizim.halka_var:
 			Ses.yetenek_cal("yuk_%d" % yetenekler.yuk)
 	if (olay & Yetenekler.OLAY_HAZIR) != 0:
 		cifte.guclu = true

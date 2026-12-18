@@ -136,7 +136,6 @@ func _yuk_cek(cihaz: String, boyut: Vector2i, cekim: Array) -> void:
 	if gelis:
 		for i in 25:
 			sahne._blok_say()
-		sahne.arena_cizim._yuk_t = sahne.arena_cizim.YUK_GELIS * 0.5  # Yolun ortasında dondur.
 		sahne.arena_cizim.canli = false
 	await create_timer(0.1).timeout
 	await RenderingServer.frame_post_draw
