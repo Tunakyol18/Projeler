@@ -622,7 +622,7 @@ patlama, nefes), `duman_durum` (düğmeler, dikey telefon yerleşimi, çentik). 
 ### 64.1 Tablette nasıl denenir
 Cihazda skordan başlatma kısayolu yok; kademe 4 için ~278 skora oynamak gerekir. Öğreticileri yeniden görmek için
 Ayarlar → Öğreticileri sıfırla.
-1. Kademe 1'de (skor < 50) alt köşelerde düğme ve yetenek arayüzü yok.
+1. Kademe 1'de (skor < 50) altta yetenek düğmesi ve arayüzü yok.
 2. Skor 50: kalkan düğmesi açılış animasyonuyla belirir; 25 blokta hak gelir (`kalkan_hak` sesi), ilk seferde
    `KALKAN_DUGME` öğreticisi: el düğmeyi gösterir, basınca düğmeden çekirdeğe ışık izi ve halka. Geç'e basılırsa hak
    düğmede kalır.
