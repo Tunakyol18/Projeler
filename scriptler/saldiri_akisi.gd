@@ -36,6 +36,8 @@ var mavi_ogretici_bekle: Callable  # func() -> bool; true ise ilk mavi oktan ön
 var zorunlu_tanim: Dictionary = {}
 # >= 0 ise saldırı bitince serbest süre serbest_suresi(t) yerine buna eşitlenir.
 var serbest_sabit: float = -1.0
+# Ulti nefesi (yetenekler spec §6.4): true iken ilerle() hiç olay üretmez, yalnız saat akar (bekle gibi).
+var uretim_durdu := false
 
 var _rng: RandomNumberGenerator
 var _bekleyen_tanim := {}     # Serbest bölüm sonunda bir kez seçilen, alanı bekleyen saldırı.
@@ -153,6 +155,9 @@ func kalan_adim() -> int:
 
 
 func ilerle(delta: float, t: float) -> Array:
+	if uretim_durdu:
+		_saat += delta
+		return []
 	_varislar = _varislar.filter(func(v): return v["an"] >= _saat)
 	_ayna_ciftleri = _ayna_ciftleri.filter(func(cift): return cift["kalp"] >= _saat)
 	var olaylar := []

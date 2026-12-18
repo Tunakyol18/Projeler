@@ -175,3 +175,40 @@ func test_durgun_basili_ve_tek_dokunus() -> void:
 	dogrula(k.son_tek_dokunus, "kısa dokunuş tek dokunuş sayılmalı")
 	k.basla(3, Vector2.ZERO, 5.1)
 	dogrula(k.bitir(3, Vector2.ZERO, 5.15) and not k.son_tek_dokunus, "ikinci dokunuş çift olmalı")
+
+
+# Ulti kopya kalkanı (spec §6.4): yalnızca bir dokunuşun ilk yön olayı "ilk" sayılır; parmak
+# kalkmadan eşik başına yeniden üretilen yönler ilk değildir.
+func test_ilk_yon_isareti() -> void:
+	var k = _algilayici()
+	if k == null:
+		return
+	k.basla(0, BAS)
+	var sag := BAS + Vector2(45, 0)
+	dogrula(k.hareket(0, sag) == Yon.SAG, "ilk hareket SAG olmalı")
+	dogrula(k.son_yon_ilk == true, "dokunuşun ilk yönü ilk sayılmalı")
+	var sag2 := sag + Vector2(45, 0)
+	dogrula(k.hareket(0, sag2) == Yon.SAG, "aynı yöne devam yine SAG üretmeli")
+	dogrula(k.son_yon_ilk == false, "aynı dokunuştaki tekrar yön ilk sayılmamalı")
+	dogrula(k.hareket(0, sag2 + Vector2(0, -45)) == Yon.YUKARI, "yön değişince YUKARI çıkmalı")
+	dogrula(k.son_yon_ilk == false, "aynı dokunuşta farklı yön de ilk sayılmamalı")
+	k.bitir(0)
+	k.basla(0, BAS)
+	dogrula(k.hareket(0, sag) == Yon.SAG, "yeni dokunuşta SAG çıkmalı")
+	dogrula(k.son_yon_ilk == true, "yeni dokunuşun ilk yönü yine ilk sayılmalı")
+
+
+func test_iki_parmak_ayri() -> void:
+	var k = _algilayici()
+	if k == null:
+		return
+	k.basla(0, BAS)
+	k.basla(1, BAS + Vector2(300, 0))
+	k.hareket(0, BAS + Vector2(45, 0))
+	dogrula(k.son_yon_ilk == true, "0. parmağın ilk yönü ilk sayılmalı")
+	k.hareket(0, BAS + Vector2(90, 0))
+	dogrula(k.son_yon_ilk == false, "0. parmağın tekrarı ilk sayılmamalı")
+	dogrula(k.hareket(1, BAS + Vector2(300, -45)) == Yon.YUKARI, "1. parmak YUKARI üretmeli")
+	dogrula(k.son_yon_ilk == true, "1. parmağın ilk yönü 0. parmaktan etkilenmemeli")
+	k.hareket(0, BAS + Vector2(135, 0))
+	dogrula(k.son_yon_ilk == false, "1. parmak 0. parmağın ilk sayılmasını sıfırlamamalı")

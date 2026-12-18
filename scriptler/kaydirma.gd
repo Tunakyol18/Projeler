@@ -20,6 +20,7 @@ var _son_dokunus_konumu := Vector2.ZERO
 var _basma_zamani := {}  # { parmak indeksi: sn } — yerinde basılı tutmayı yakalamak için.
 var _uyarildi := {}      # { parmak indeksi: true } — basılı tutma uyarısı o parmak için verildi.
 var son_tek_dokunus := false  # Son bitir() çift olmayan bir dokunuşu mu bitirdi (öğretici uyarısı).
+var son_yon_ilk := false  # Son hareket() yönü o parmağın bu dokunuştaki ilk yönü mü (ulti kopyası yalnız onunla gider).
 
 
 func _init(esik_: float) -> void:
@@ -51,6 +52,7 @@ func hareket(indeks: int, konum: Vector2) -> int:
 	if fark.length() < esik:
 		return Yon.YOK
 	_referanslar[indeks] = konum
+	son_yon_ilk = not _yon_verdi.has(indeks)
 	_yon_verdi[indeks] = true
 	return Yon.vektorden(fark)
 

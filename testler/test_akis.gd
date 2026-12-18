@@ -631,3 +631,24 @@ func test_beklenen_saldiri_degismez() -> void:
 	dogrula(kart_adi != "", "bekleme sonunda kart gelmeli")
 	for ad in sorulanlar:
 		dogrula(ad == kart_adi, "bekleme sırasında seçilen saldırı değişmemeli (%s != %s)" % [ad, kart_adi])
+
+
+# Ulti nefesi (spec §6.4): uretim_durdu iken akış ok/kart üretmez, saati yine akar.
+func test_uretim_durdu_ok_uretmez() -> void:
+	var akis = _akis()
+	if akis == null:
+		return
+	akis.uretim_durdu = true
+	var t := 0.0
+	var olay := 0
+	while t < 10.0:
+		olay += akis.ilerle(ADIM, t).size()
+		t += ADIM
+	dogrula(olay == 0, "üretim durmuşken hiç olay gelmemeli, %d geldi" % olay)
+	akis.uretim_durdu = false
+	var sonra := 0
+	var t2 := 0.0
+	while t2 < 10.0:
+		sonra += akis.ilerle(ADIM, t + t2).size()
+		t2 += ADIM
+	dogrula(sonra > 0, "üretim yeniden açılınca olaylar gelmeli")
