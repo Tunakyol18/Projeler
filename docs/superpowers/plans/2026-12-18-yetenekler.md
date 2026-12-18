@@ -42,8 +42,8 @@
 ## Ekip ve yürütme (yönetici: Claude, bu oturum)
 
 - Görevler **sırayla** yürür. Her görev için:
-  - bir taze **uygulayıcı ajan** (model: opus);
-  - görev bitince bir **görev inceleyicisi** (model: sonnet). İnceleyici spec uygunluğunu, Global Constraints'i ve Review Focus'u denetler.
+  - bir taze **uygulayıcı ajan**: model opus (bütün görevler; kullanıcı kararı 2026-12-18). 5 saatlik limit %90 olunca görevler arasında durulur ve kullanıcıya danışılır;
+  - görev bitince bir **görev inceleyicisi** (model: opus). İnceleyici spec uygunluğunu, Global Constraints'i ve Review Focus'u denetler.
 - Bütün görevler bitince **tüm değişiklik için son inceleme** yapılır (model: opus).
 - Ardından yönetici tam test koşusunu yapar, APK'yı tablete yükler ve ekran görüntüleriyle kontrol eder.
 - **Görsel görevlerde** (5, 6, 8) uygulayıcı bir görüntü üretme betiği yazar (`araclar/yetenek_goruntu.gd`, Görev 5'te kurulur) ve çıkan PNG'lerin yolunu raporlar. Yönetici görüntülere bakmadan görevi kabul etmez.
