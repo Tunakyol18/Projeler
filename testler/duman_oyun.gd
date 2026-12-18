@@ -19,6 +19,9 @@ var saldiri_sayisi := 0
 var saldirilar: Array[String] = []
 var dugmeyle_takilan := 0  # Kalkan düğmesiyle takılan tam kalkan sayısı (halka_kazan görevi bunu saymalı).
 var halka_kazan_bas := 0   # Koşu başındaki halka_kazan (sahne _ready'de kayıt dosyasını yeniden okur).
+var ulti_basladi := false  # Ulti aşaması: baloncuk açıldı mı.
+var nefes_goruldu := false # Ulti aşaması: patlama sonrası nefes görüldü mü.
+var ulti_sonu := ""        # Ulti aşaması nasıl bitti: "nefes" ya da "olum" (çıktıda görünür).
 var _bitti := false
 
 
@@ -27,6 +30,9 @@ func _initialize() -> void:
 	kayit = root.get_node_or_null("Kayit")
 	if kayit != null:  # Gerçek rekor dosyasına dokunma.
 		kayit.dosya_yolu = "user://duman_ayarlar.cfg"
+		# Önceki koşunun dosyası kalmasın: ulti adımı kademe_en'i 4 yapar, sonraki koşunun kademe denetimini bozardı.
+		if FileAccess.file_exists(kayit.dosya_yolu):
+			DirAccess.remove_absolute(kayit.dosya_yolu)
 		kayit.rekor = 0
 		# Görev sayaçları önceki koşulardan kalmasın (PLAN.md §41, §44).
 		kayit.gorev_sayaclari = {}
@@ -126,10 +132,27 @@ func _process(delta: float) -> bool:
 					"halka_kazan artışı düğmeyle takış sayısına eşit olmalı: %d / %d" % [halka_artis, dugmeyle_takilan])
 				_dogrula(kayit_ara.sayac("kademe_en") == sahne.arena_cizim.hiz_kademesi,
 					"kademe_en son kademeye eşit olmalı: %d / %d" % [kayit_ara.sayac("kademe_en"), sahne.arena_cizim.hiz_kademesi])
-				# Level 1 duman adımı: başlatıp birkaç saniye ilerlet (hata yok).
-				sahne.level_baslat(0)
+				# Ulti duman adımı: kademe 4'ten yeni koşu, dolu ulti (Yetenekler Görev 7).
+				sahne.oyunu_baslat(load("res://scriptler/ilerleme.gd").kademe_skoru(Yetenekler.ULTI_KADEME))
+				sahne.yetenekler.ulti_dolum = Yetenekler.ULTI_ESIK
 				otomatik = true
-				asama = "level"
+				asama = "ulti"
+		"ulti":
+			# Gerçek karelerde (time_scale 4, üretim açık): ulti → patlama → nefes (üretim durur) → serbest akış.
+			if sahne.durum == Durum.BITTI:  # Bot ölürse ulti iptal olmuş olmalı; aşama yine de geçilir.
+				_dogrula(not sahne.yetenekler.ulti_aktif and sahne._nefes_kalan < 0.0, "ölümde ulti ve nefes kapanmalı")
+				ulti_sonu = "olum"
+				_level_asamasina_gec()
+			elif not ulti_basladi:
+				ulti_basladi = sahne._ulti_dugmesi()  # Öğretici kartı açıksa "Geç"ten sonra başlar.
+			elif sahne._nefes_kalan > 0.0:
+				nefes_goruldu = true
+				_dogrula(not sahne.yetenekler.ulti_aktif and sahne.uretici.akis.uretim_durdu, "nefeste ulti bitmiş, üretim durmuş olmalı")
+			elif nefes_goruldu:
+				_dogrula(not sahne.uretici.akis.uretim_durdu, "nefes bitince üretim sürmeli")
+				_dogrula(sahne.uretici.akis.asama == SaldiriAkisi.Asama.SERBEST, "nefesten sonra serbest aralık gelmeli")
+				ulti_sonu = "nefes"
+				_level_asamasina_gec()
 		"level":
 			if sahne.gecen_sure >= 3.0 or sahne.durum != Durum.OYUN:
 				_dogrula(sahne.durum == Durum.OYUN and sahne.skor >= 1,
@@ -153,7 +176,7 @@ func _process(delta: float) -> bool:
 				asama = "bitti"
 	if asama == "bitti" or gecen > ZAMAN_ASIMI:
 		_dogrula(asama == "bitti", "zaman aşımı, kalan aşama: " + asama)
-		print("DUMAN: skor=%d asama=%s saldiri=%d %s" % [sahne.skor, asama, saldiri_sayisi, saldirilar])
+		print("DUMAN: skor=%d asama=%s saldiri=%d %s ulti=%s" % [sahne.skor, asama, saldiri_sayisi, saldirilar, ulti_sonu])
 		for h in hatalar:
 			print("  - " + h)
 		print("DUMAN GECTI" if hatalar.is_empty() else "DUMAN KALDI")
@@ -181,6 +204,14 @@ func _saldiri_basladi(ad: String) -> void:
 		_dogrula(etiket != null and sahne.hud.saldiri_duyurusu.visible and etiket.visible, "%s saldırısında adı görünmeli" % ad)
 		if etiket != null:
 			_dogrula(etiket.text == sahne.tr("SALDIRI_" + ad), "ad metni SALDIRI_%s çevirisi olmalı, '%s' geldi" % [ad, etiket.text])
+
+
+# Level 1 duman adımı: başlatıp birkaç saniye ilerlet (hata yok).
+func _level_asamasina_gec() -> void:
+	_dogrula(ulti_basladi, "ulti aşamasında baloncuk açılmalı")
+	sahne.level_baslat(0)
+	otomatik = true
+	asama = "level"
 
 
 func _dogrula(kosul: bool, mesaj: String) -> void:
