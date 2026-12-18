@@ -17,6 +17,13 @@ const ISIMA_KATMANI := 2.6     # Işımalı temada okun altındaki saydam kalın
 const BUMERANG_SEKME_ORANI := Bumerang.SEKME_ORANI
 const BUMERANG_DONUS_GECIKMESI := Bumerang.DONUS_GECIKMESI
 const BUMERANG_DONUS_SURE_CARPANI := Bumerang.DONUS_SURE_CARPANI
+# Zaman Baloncuğu (spec §7.3): baloncuktaki ok yavaşladıkça izi uzar, soluklaşıp titreşir ve rengi soğuk
+# tona (Tema "ulti_soguk") kayar.
+const BALONCUK_IZ_UZAMA := 1.5     # Tam yavaşken iz bu kadar kat daha uzun.
+const BALONCUK_SOGUK_TON := 0.5    # Tam yavaşken renk soğuk tona bu oranda kayar.
+const BALONCUK_IZ_SOLUKLUK := 0.55 # Tam yavaşken izin saydamlık katı.
+const BALONCUK_TITRESIM_HZ := 7.0  # İzin titreşme hızı (gerçek zamanla, ok yavaş olsa da sezilsin).
+const BALONCUK_TITRESIM := 0.35    # Titreşimin iz saydamlığındaki payı.
 
 var yon: int = Yon.YUKARI  # Vuruş yönü: çarpışma ve adillik buna bakar.
 var yol: int = OkYolu.DUZ
@@ -44,6 +51,8 @@ var soluk_siradaki_mi := false:  # Bekleyen/seken bumerang sıradaki rengini sol
 		if deger != soluk_siradaki_mi:
 			soluk_siradaki_mi = deger
 			queue_redraw()
+var baloncukta := false    # Ulti baloncuğunun içinde yavaşlıyor (oyun.gd her kare ayarlar).
+var yavas_oran := 1.0      # O anki hız çarpanı (1 = tam hız); iz uzunluğu ve soğuk ton bundan.
 var hiz_kademesi: int = 1:  # 1: yeşil, 2: sarı, 3: turuncu, 4: kırmızı.
 	set(deger):
 		var sinirli: int = clampi(deger, 1, 4)
@@ -52,6 +61,7 @@ var hiz_kademesi: int = 1:  # 1: yeşil, 2: sarı, 3: turuncu, 4: kırmızı.
 			queue_redraw()
 var _kisa_kenar := 0.0
 var _yas := 0.0
+var _titresim_zamani := 0.0  # Baloncukta izin titreşimi için yavaşlamamış saat.
 var _arena: Arena
 var _bumerang_baslangic_orani := 0.0
 var _bumerang_gecen := 0.0
@@ -113,6 +123,8 @@ func sek() -> void:
 
 func ilerle(delta: float) -> void:
 	_yas += delta
+	if baloncukta:
+		_titresim_zamani += delta / maxf(yavas_oran, ZamanBaloncugu.ULTI_YAVAS)  # Çarpanı geri al: gerçek zaman.
 	if _ruzgar_dagiliyor:
 		_ruzgar_dagilma_gecen += delta
 		if _ruzgar_dagilma_gecen >= Bumerang.RUZGAR_DAGILMA_SURESI:
@@ -249,6 +261,15 @@ func renk_anahtari() -> String:
 	return "su_ok" if skin == "su" or skin == "mizrak" else "ok"
 
 
+# 0..1: baloncuktaki yavaşlığın görsel gücü (soğuk ton ve iz).
+func soguk_orani() -> float:
+	return clampf(1.0 - yavas_oran, 0.0, 1.0) if baloncukta else 0.0
+
+
+func iz_carpani() -> float:
+	return 1.0 + BALONCUK_IZ_UZAMA * soguk_orani()
+
+
 func cizim_alfasi() -> float:
 	if soluk_siradaki_mi:
 		return clampf(Bumerang.SOLUK_ALFA_TABAN + Bumerang.SOLUK_ALFA_NABIZ * sin(_yas * Bumerang.SOLUK_NABIZ_HIZI), 0.1, 0.9)
@@ -258,6 +279,11 @@ func cizim_alfasi() -> float:
 func _draw() -> void:
 	var renk := Tema.renk(renk_anahtari())
 	renk.a *= cizim_alfasi()
+	var soguk := soguk_orani()
+	if soguk > 0.0:
+		var a := renk.a
+		renk = renk.lerp(Tema.renk("ulti_soguk"), BALONCUK_SOGUK_TON * soguk)
+		renk.a = a
 	var isima := Tema.efekt("isima") * (Bumerang.SOLUK_ISIMA_CARPANI if soluk_siradaki_mi else 1.0)
 	var kalinlik := _kisa_kenar * KALINLIK_ORANI
 	var k := olcek()
@@ -383,7 +409,7 @@ func _ruzgar_dagilma_ciz(k: float, isima: float) -> void:
 # İz: oktan geriye incelip solan parçalar. Noktalar ekran (üst düğüm) koordinatından okun
 # kendi koordinatına çevrilir. Üye diziler tekrar kullanılır (her karede yeni dizi ayrılmaz).
 func _iz_ciz(renk: Color, kalinlik: float, isima: float, kuyruk: Vector2) -> void:
-	var boy := Tema.efekt("iz") * _kisa_kenar - kuyruk.x
+	var boy := Tema.efekt("iz") * _kisa_kenar * iz_carpani() - kuyruk.x
 	var uzunluk := boy / _arena.dogma_yaricapi
 	var ters := transform.affine_inverse()
 	var taban_aci := Yon.aci(yon)
@@ -418,11 +444,16 @@ func _iz_ciz(renk: Color, kalinlik: float, isima: float, kuyruk: Vector2) -> voi
 	if hale_var:
 		_iz_haleler.resize(sayi)
 	var ok_olcegi := olcek()
+	var soguk := soguk_orani()
+	var iz_alfa := 1.0
+	if soguk > 0.0:  # Baloncukta soluk ve titreşen iz.
+		var titresim := 0.5 + 0.5 * sin(_titresim_zamani * TAU * BALONCUK_TITRESIM_HZ)
+		iz_alfa = lerpf(1.0, BALONCUK_IZ_SOLUKLUK * (1.0 - BALONCUK_TITRESIM + BALONCUK_TITRESIM * titresim), soguk)
 	var bolen := float(sayi - 1)
 	for i in sayi:
 		var kalan := 1.0 - float(i) / bolen  # Oka yakın 1, uçta 0.
 		var c := renk
-		c.a = 0.6 * kalan * ok_olcegi * renk.a
+		c.a = 0.6 * kalan * ok_olcegi * renk.a * iz_alfa
 		_iz_renkler[i] = c
 		if hale_var:
 			c.a *= 0.55 * isima

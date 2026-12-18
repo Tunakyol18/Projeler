@@ -5,8 +5,8 @@ extends SceneTree
 # ayrıca öbür temalarda kademe 4 (tema_<ad>) ve İngilizce kademe 2 çekimi. Pencere boyutundan bağımsız
 # olsun diye her çekim kendi SubViewport'unda çizilir (cihazdaki gibi 720 kısa kenara ölçeklenir).
 # Başsız (--headless) çalışmaz: görüntü için gerçek çizici gerekir. Gerçek kayıt dosyasına dokunmaz.
-#   godot --path . --script res://araclar/yetenek_goruntu.gd [-- <klasör>] [yuk]   (varsayılan build/goruntu;
-#   "yuk" verilirse yalnız yük kareleri çekilir)
+#   godot --path . --script res://araclar/yetenek_goruntu.gd [-- <klasör>] [yuk|ulti]   (varsayılan build/goruntu;
+#   "yuk" verilirse yalnız yük kareleri, "ulti" verilirse yalnız Zaman Baloncuğu kareleri çekilir)
 
 const BOYUTLAR := {"telefon": Vector2i(1080, 2340), "tablet": Vector2i(2560, 1600),
 	"dikey_tablet": Vector2i(1600, 2560)}
@@ -38,8 +38,14 @@ const YUK_CEKIMLERI := [
 	["yuk3_alev", 3, false, "alev"],
 ]
 
+# Zaman Baloncuğu kareleri (Görev 8, spec §7.3): dikey telefon ve yatay tablet, neon ve synthwave.
+# Her kare ilgili anda dondurulur (oyun döngüsü ve baloncuk çizimi durur).
+const ULTI_CEKIMLERI := ["acilis", "ic_3_ok", "kopya", "son_saniye", "pop", "nefes"]
+const ULTI_TEMALARI := ["neon", "synthwave"]
+
 var klasor := "res://build/goruntu"
 var yalniz_yuk := false
+var yalniz_ulti := false
 
 
 func _kademe_skoru(kademe: int) -> int:
@@ -51,6 +57,8 @@ func _initialize() -> void:
 	for arguman: String in argumanlar:
 		if arguman == "yuk":
 			yalniz_yuk = true
+		elif arguman == "ulti":
+			yalniz_ulti = true
 		else:
 			klasor = arguman
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(klasor))
@@ -61,15 +69,21 @@ func _initialize() -> void:
 
 
 func _calistir() -> void:
-	if not yalniz_yuk:
+	if not yalniz_yuk and not yalniz_ulti:
 		for cihaz: String in BOYUTLAR:
 			for cekim: Array in CEKIMLER:
 				await _cek(cihaz, BOYUTLAR[cihaz], cekim)
 		for tema: String in TEMALAR:
 			await _cek("telefon", BOYUTLAR["telefon"], ["tema_" + tema, 4, 80, "tak", tema, "tr"])
-	for cihaz: String in YUK_CIHAZLARI:
-		for cekim: Array in YUK_CEKIMLERI:
-			await _yuk_cek(cihaz, BOYUTLAR[cihaz], cekim)
+	if not yalniz_ulti:
+		for cihaz: String in YUK_CIHAZLARI:
+			for cekim: Array in YUK_CEKIMLERI:
+				await _yuk_cek(cihaz, BOYUTLAR[cihaz], cekim)
+	if not yalniz_yuk:
+		for tema: String in ULTI_TEMALARI:
+			for cihaz: String in YUK_CIHAZLARI:
+				for cekim: String in ULTI_CEKIMLERI:
+					await _ulti_cek(cihaz, BOYUTLAR[cihaz], cekim, tema)
 	root.get_node("Tema").sec("neon")
 	TranslationServer.set_locale("tr")
 	quit(0)
@@ -121,6 +135,86 @@ func _yuk_cek(cihaz: String, boyut: Vector2i, cekim: Array) -> void:
 		kayit.kalkan_skin = eski_stil
 	vp.queue_free()
 	await process_frame
+
+
+# Zaman Baloncuğu karesi: kademe 4'te ulti çubuğu doldurulup baloncuk açılır, istenen anda dondurulur.
+func _ulti_cek(cihaz: String, boyut: Vector2i, cekim: String, tema: String) -> void:
+	var vp := _viewport_kur(boyut)
+	var sahne: Node = load("res://sahneler/oyun.tscn").instantiate()
+	vp.add_child(sahne)
+	await process_frame
+	await process_frame
+	_ogretileni_doldur()
+	root.get_node("Tema").sec(tema)
+	TranslationServer.set_locale("tr")
+	sahne.oyunu_baslat(_kademe_skoru(4))
+	sahne.hud.kalkan_dugmesi.tus_harfi = ""
+	sahne.hud.ulti_dugmesi.tus_harfi = ""
+	sahne.uretici.durdur()
+	await process_frame
+	var balon: Node2D = sahne.baloncuk_cizim
+	var zb: Object = sahne.baloncuk  # Sabitler örnekten: betik derlenirken sınıf adları henüz yok.
+	sahne.yetenekler.ulti_dolum = sahne.yetenekler.ULTI_ESIK
+	if not sahne._ulti_dugmesi():
+		push_error("ulti başlamadı: " + cekim)
+	if cekim == "acilis":
+		await process_frame
+		sahne.set_process(false)
+		balon._t = zb.ACILIS_SURE * 0.5
+		balon.canli = false
+	else:
+		await create_timer(zb.ACILIS_SURE + 0.1).timeout
+		if cekim != "son_saniye":
+			_baloncuga_ok_koy(sahne)
+		await create_timer(0.3).timeout  # Oklar baloncukta yavaşlar, izleri uzar.
+		match cekim:
+			"ic_3_ok":
+				sahne.set_process(false)
+				balon.canli = false
+			"kopya":
+				sahne.set_process(false)
+				sahne.baloncuk.kopya_gonder(sahne.kalkan.yon)
+				sahne.baloncuk.kopyalar[0]["t"] = zb.KOPYA_SURE * 0.4
+				balon.guncelle(sahne.yetenekler.ulti_kalan, sahne.baloncuk.kopyalar, sahne.kalkan.yon)
+				balon.canli = false
+			"son_saniye":
+				sahne.set_process(false)
+				sahne.yetenekler.ulti_kalan = 0.62  # Yanıp sönmenin yarı parlak anı.
+				balon.guncelle(sahne.yetenekler.ulti_kalan, sahne.baloncuk.kopyalar, sahne.kalkan.yon)
+				balon.canli = false
+			"pop":
+				sahne._ulti_bitir()
+				sahne.set_process(false)
+				balon._t = zb.BITIS_SURE * 0.5
+				balon.canli = false
+				await process_frame
+			"nefes":
+				sahne._ulti_bitir()
+				await create_timer(0.5).timeout  # Patlama bitti, nefesin ortası.
+				sahne.set_process(false)
+				sahne.arena_cizim.canli = false
+	balon.queue_redraw()  # Donmuş çizim _process'te yeniden çizilmez: elle ayarlanan an çizilsin.
+	await create_timer(0.1).timeout
+	await RenderingServer.frame_post_draw
+	var yol := "%s/yetenek_%s_ulti_%s_%s.png" % [klasor, cihaz, cekim, tema]
+	vp.get_texture().get_image().save_png(yol)
+	print("yazildi: ", ProjectSettings.globalize_path(yol))
+	vp.queue_free()
+	await process_frame
+
+
+# Baloncuğun kenarına takılmış üç ok: sağdan, soldan ve alttan (kalkan yukarı bakar, kopya üste gider).
+func _baloncuga_ok_koy(sahne: Node) -> void:
+	var yon: Script = load("res://scriptler/yon.gd")
+	var ok_betigi: Script = load("res://scriptler/ok.gd")
+	for veri: Array in [[yon.SAG, 0.5], [yon.SOL, 0.47], [yon.ASAGI, 0.52]]:
+		var ok: Node2D = ok_betigi.new()
+		ok.yon = veri[0]
+		ok.oran = veri[1]
+		ok.varis_suresi = 1.2
+		ok.ilerle(ok.DOGUS_SURESI)  # Doğuş büyümesi bitmiş görünsün.
+		ok.oran = veri[1]
+		sahne._ok_dogdu(ok)
 
 
 func _viewport_kur(boyut: Vector2i) -> SubViewport:

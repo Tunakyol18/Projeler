@@ -116,6 +116,7 @@ var geri_sarma: GeriSarma  # Öğretici denemesinde kaçan oku geri sarar (PLAN.
 var isaretler: Node2D  # Temel öğreticinin yön işaretleri (tasarım §5.2).
 var kaybetme: Kaybetme  # Kaybetme canlandırması (en üstte çizilir).
 var izgara: IzgaraArkaPlan  # Boss'ta nabız gibi atan arka plan ızgarası.
+var baloncuk_cizim: BaloncukCizim  # Zaman Baloncuğu görselleri (arena çiziminin altında).
 
 
 func _ready() -> void:
@@ -127,6 +128,9 @@ func _ready() -> void:
 	arka_katman.add_child(izgara)
 	add_child(arka_katman)
 	_yon_kilidini_uygula()
+	baloncuk_cizim = BaloncukCizim.new()
+	add_child(baloncuk_cizim)
+	move_child(baloncuk_cizim, arena_cizim.get_index())  # Çekirdek, kalkan ve oklar baloncuğun üstünde.
 	efektler = preload("res://scriptler/efektler.gd").new()
 	add_child(efektler)
 	efektler.kalkan = kalkan
@@ -243,6 +247,8 @@ func durum_degistir(yeni: int) -> void:
 	hud.duraklat_butonu_goster(durum == Durum.OYUN)
 	hud.yetenekleri_dondur(durum != Durum.OYUN)  # Duraklatmada düğme animasyonları durur.
 	arena_cizim.canli = durum != Durum.DURAKLADI  # Yük gelişi ve güçlenme duraklatmada donar.
+	if baloncuk_cizim != null:
+		baloncuk_cizim.canli = durum == Durum.OYUN  # Ulti görselleri yalnız oyun sırasında akar.
 	if durum != Durum.OYUN and durum != Durum.DURAKLADI:
 		_kalkan_izini_kes()  # Koşu bitti: yarım iz halka göstermez.
 	if izgara != null:
@@ -392,6 +398,7 @@ func _skinleri_uygula() -> void:
 	arena_cizim.skin = Kayit.skin
 	kalkan.skin = Kayit.kalkan_skin
 	arena_cizim.halka_stil = Kayit.kalkan_skin  # Tam kalkan da kalkanla aynı stilde.
+	baloncuk_cizim.stil = Kayit.kalkan_skin  # Ulti kopya kalkanları da.
 	Ses.cekirdek_sec(Kayit.skin)  # Arka plan müziği seçili çekirdeğe bağlı.
 	Ses.ok_skin_sec(Kayit.ok_skin)  # Blok sesi seçili oka bağlı.
 	for ok: Ok in oklar.get_children():
@@ -1525,6 +1532,7 @@ func _ekran_degisti() -> void:
 	var esik := KaydirmaAlgilayici.esik_hesapla(DisplayServer.screen_get_dpi(), olcek, arena.kisa_kenar)
 	kaydirma = KaydirmaAlgilayici.new(esik)
 	arena_cizim.ayarla(arena)
+	baloncuk_cizim.ayarla(arena, boyut)
 	kalkan.ayarla(arena)
 	uretici.arena = arena
 	if izgara != null:
@@ -1778,14 +1786,17 @@ func _oklari_ilerlet(od: float) -> bool:
 	# Ulti (spec §6.4): baloncuktaki normal ve bumerang oklar yavaşlar; çarpan okun ilerlemeden önceki
 	# mesafesinden. Bumerangın sekme/dönüş evreleri de delta ile ilerlediği için onlar da yavaşlar.
 	# Mavi oklar yavaşlamaz.
+	# Görsel için ok her kare baloncukta mı ve hız çarpanı ne, öğrenir (iz ve soğuk ton, spec §7.3).
 	var balon_r: float = ZamanBaloncugu.balon_yaricapi(arena.kalkan_yaricapi) if _ulti_suruyor() else -1.0
 	for ok: Ok in oklar.get_children():
 		if ok.is_queued_for_deletion():
 			continue
+		var carpan := 1.0
 		if balon_r > 0.0 and not ok.mavi:
-			ok.ilerle(od * ZamanBaloncugu.yavaslatma(ok.mesafe(arena), balon_r))
-		else:
-			ok.ilerle(od)
+			carpan = ZamanBaloncugu.yavaslatma(ok.mesafe(arena), balon_r)
+		ok.yavas_oran = carpan
+		ok.baloncukta = carpan < 1.0
+		ok.ilerle(od * carpan)
 		var mesafe: float = ok.mesafe(arena)
 		match Carpisma.ok_kontrol(ok, mesafe, kalkan.yon, arena, cifte.acik):
 			Carpisma.Sonuc.BLOK:
@@ -2046,6 +2057,7 @@ func _ulti_dugmesi() -> bool:
 	if not yetenekler.ulti_baslat():
 		return false
 	baloncuk.sifirla()
+	baloncuk_cizim.ac()
 	Ses.an_cal("hak")  # Geçici; ulti sesi Görev 10.
 	return true
 
@@ -2065,6 +2077,7 @@ func _ulti_ilerle(delta: float, od: float) -> void:
 		return
 	baloncuk.ilerle(od)
 	_kopyalari_isle()
+	baloncuk_cizim.guncelle(yetenekler.ulti_kalan, baloncuk.kopyalar, kalkan.yon)
 	if yetenekler.ilerle(delta):
 		_ulti_bitir()
 
@@ -2096,6 +2109,7 @@ func _kopya_sildi(ok: Ok) -> void:
 # doğmaz (nefes payı, spec §6.4); yarım kalan saldırı nefes bitince iptal edilir.
 func _ulti_bitir() -> void:
 	baloncuk.sifirla()
+	baloncuk_cizim.kapat_patlama()
 	for ok: Ok in oklar.get_children():
 		if ok.is_queued_for_deletion() or ok.mavi:
 			continue
@@ -2126,6 +2140,12 @@ func _ulti_iptal() -> void:
 	_nefes_kalan = -1.0
 	if arena_cizim != null:
 		arena_cizim.nefes_baslat(0.0)
+	if baloncuk_cizim != null:
+		baloncuk_cizim.iptal()
+	if oklar != null:
+		for ok: Ok in oklar.get_children():  # Kalan oklar soğuk tonu ve uzun izi taşımasın.
+			ok.baloncukta = false
+			ok.yavas_oran = 1.0
 	_uretim_durumunu_guncelle()
 
 

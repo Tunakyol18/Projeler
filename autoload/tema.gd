@@ -40,6 +40,9 @@ const RENKLER := {
 	# sönük tonu, hazır = kalkan rengi, kilit = soluk gri, şerit = temanın vurgu/rekor tonu.
 	"yetenek_zemin": "#1a2160e0", "yetenek_dolum": "#3aa9b8", "yetenek_hazir": "#5DE0E6",
 	"yetenek_kilit": "#8a8fb8", "kademe_serit": "#FFD166",
+	# Zaman Baloncuğu (spec 2026-12-18 §7.3): örtü = baloncuk dışını karartan koyu ton (saydamlık kodda,
+	# en fazla %25), baloncuk = küre ve kenar, soğuk = baloncuktaki okların kaydığı buz tonu.
+	"ulti_ortu": "#03040c", "ulti_baloncuk": "#9CF6FF", "ulti_soguk": "#7FC8FF",
 }
 
 const SIRA: Array[String] = ["neon", "synthwave", "zumrut", "kehribar"]
@@ -54,6 +57,7 @@ const _FARKLAR := {
 		"oyna": "#ff5fa8", "oyna_koyu": "#d6337f", "oyna_yazi": "#FFFFFF", "ruzgar": "#E2B8FF",
 		"yetenek_zemin": "#2a0f44e0", "yetenek_dolum": "#9a52c7", "yetenek_hazir": "#c86bff",
 		"yetenek_kilit": "#9a82b8", "kademe_serit": "#ff9b3d",
+		"ulti_ortu": "#040109", "ulti_baloncuk": "#E2B8FF", "ulti_soguk": "#9FB8FF",
 	},
 	"zumrut": {
 		"arka_plan": "#03110f", "arka_plan_ic": "#08332c", "kilavuz": "#0f3d34", "izgara": "#3dffb01a",
@@ -62,6 +66,7 @@ const _FARKLAR := {
 		"oyna": "#e8ff5a", "oyna_koyu": "#b5d12a", "oyna_yazi": "#03110f", "ruzgar": "#9BFFDC",
 		"yetenek_zemin": "#08332ce0", "yetenek_dolum": "#2bbf86", "yetenek_hazir": "#3dffb0",
 		"yetenek_kilit": "#7fa89b", "kademe_serit": "#e8ff5a",
+		"ulti_ortu": "#010705", "ulti_baloncuk": "#A8FFE0", "ulti_soguk": "#8FE0FF",
 	},
 	"kehribar": {
 		"arka_plan": "#05070f", "arka_plan_ic": "#141c33", "kilavuz": "#1f2a4a", "izgara": "#4d8bff1a",
@@ -70,6 +75,7 @@ const _FARKLAR := {
 		"oyna": "#ffb43d", "oyna_koyu": "#e88a12", "oyna_yazi": "#05070f", "ruzgar": "#A8CCFF",
 		"yetenek_zemin": "#141c33e0", "yetenek_dolum": "#3a69c2", "yetenek_hazir": "#4d8bff",
 		"yetenek_kilit": "#8792b0", "kademe_serit": "#ffb43d",
+		"ulti_ortu": "#020308", "ulti_baloncuk": "#B8D4FF", "ulti_soguk": "#8FD8FF",
 	},
 }
 
